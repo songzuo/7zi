@@ -72,6 +72,7 @@ docs:
     - "RBAC_IMPLEMENTATION.md"
 
   - "📦 部署与 CI/CD":
+    - "FINAL-DEPLOYMENT-GUIDE.md"
     - "DEPLOYMENT-GUIDE.md"
     - "CI-CD-SETUP.md"
     "ENVIRONMENT.md"

@@ -195,7 +195,8 @@
 
 ### 📦 部署与 CI/CD
 
-- **[DEPLOYMENT-GUIDE.md](./DEPLOYMENT-GUIDE.md)** - 部署指南
+- **[FINAL-DEPLOYMENT-GUIDE.md](./FINAL-DEPLOYMENT-GUIDE.md)** - 最终部署指南（现行，生产蓝绿仍有阻塞项）
+- **[DEPLOYMENT-GUIDE.md](./DEPLOYMENT-GUIDE.md)** - 部署指南（早期版本）
 - **[CI-CD-SETUP.md](./CI-CD-SETUP.md)** - CI/CD 配置
 - **[CI_CD_MIGRATION_GUIDE.md](./CI_CD_MIGRATION_GUIDE.md)** - CI/CD 迁移指南
 - **[CI_CD_REPORT.md](./CI_CD_REPORT.md)** - CI/CD 报告
