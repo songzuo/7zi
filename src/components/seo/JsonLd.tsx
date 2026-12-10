@@ -3,6 +3,15 @@
  * 支持 Organization, WebSite, BreadcrumbList, SoftwareApplication
  */
 
+/**
+ * JSON-LD 安全序列化：在 script 标签中内联 JSON 时，JSON.stringify 不转义 `<`，
+ * 若某字段将来改为 CMS/用户数据，含 `</script>` 即可逃逸闭合脚本。
+ * 将 `<` 转义为 \u003c（JSON 语义等价）可彻底阻断该注入面。
+ */
+function jsonForScriptLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 interface OrganizationJsonLdProps {
   name: string
   url: string
@@ -26,7 +35,7 @@ export function OrganizationJsonLd({ name, url, logo, description }: Organizatio
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScriptLd(data) }} />
   )
 }
 
@@ -61,7 +70,7 @@ export function WebSiteJsonLd({ name, url, description, potentialAction }: WebSi
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScriptLd(data) }} />
   )
 }
 
@@ -85,7 +94,7 @@ export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScriptLd(data) }} />
   )
 }
 
@@ -125,6 +134,6 @@ export function SoftwareApplicationJsonLd({
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScriptLd(data) }} />
   )
 }

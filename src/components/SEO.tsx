@@ -25,6 +25,14 @@ interface SEOProps {
   faqs?: Array<{ question: string; questionEn?: string; answer: string; answerEn?: string }>
 }
 
+/**
+ * JSON-LD 安全序列化（同 JsonLd.tsx）：内联 script 时将 `<` 转义为 \u003c，
+ * 阻断字段含 `</script>` 时的标签逃逸。JSON 语义等价，搜索引擎解析不受影响。
+ */
+function jsonForScriptLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 // JSON-LD 结构化数据组件
 export function StructuredData({
   locale = 'zh',
@@ -63,11 +71,11 @@ export function StructuredData({
   // Memoize schema JSON string to prevent recreation
   const schemaJson = useMemo(() => {
     if (schemaList.length === 1) {
-      return JSON.stringify(schemaList[0])
+      return jsonForScriptLd(schemaList[0])
     }
 
     // 多个 schemas 使用 @graph
-    return JSON.stringify({
+    return jsonForScriptLd({
       '@context': 'https://schema.org',
       '@graph': schemaList,
     })
@@ -162,7 +170,7 @@ export function ArticleSchema({
   )
 
   // Memoize schema JSON string
-  const schemaJson = useMemo(() => JSON.stringify(schema), [schema])
+  const schemaJson = useMemo(() => jsonForScriptLd(schema), [schema])
 
   return (
     <Script
@@ -219,7 +227,7 @@ export function ServiceSchema({
   )
 
   // Memoize schema JSON string
-  const schemaJson = useMemo(() => JSON.stringify(schema), [schema])
+  const schemaJson = useMemo(() => jsonForScriptLd(schema), [schema])
 
   return (
     <Script
@@ -281,7 +289,7 @@ export function ProductSchema({
   }, [name, description, image, brand, price, priceCurrency, availability, baseUrl])
 
   // Memoize schema JSON string
-  const schemaJson = useMemo(() => JSON.stringify(schema), [schema])
+  const schemaJson = useMemo(() => jsonForScriptLd(schema), [schema])
 
   return (
     <Script
