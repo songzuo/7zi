@@ -9,6 +9,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { withCors, withRateLimit, withCsrfProtection, withStandardApiSecurity } from '../index'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
+import { clearAllRateLimits } from '@/lib/middleware/rate-limit'
+import { clearAllUserRateLimits } from '@/lib/middleware/user-rate-limit'
 
 // Mock logger to avoid console output during tests
 vi.mock('@/lib/logger', () => ({
@@ -28,6 +30,10 @@ vi.mock('next/headers', () => ({
 describe('Middleware Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // 隔离：rate-limit / user-rate-limit 状态在模块级 Map 中跨用例残留，
+    // 未清零时计数累积导致期望前 N 次成功却提前 429（T615 根因模式 1）。
+    clearAllRateLimits()
+    clearAllUserRateLimits()
   })
 
   describe('withCors', () => {
