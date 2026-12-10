@@ -4,8 +4,13 @@
 
 import { GET, HEAD } from '../route'
 import { NextRequest } from 'next/server'
+import { getCacheManager } from '@/lib/cache/CacheManager'
 
 describe('GET /api/health', () => {
+  beforeEach(() => {
+    // route caches health payload for 30s — clear so process.memoryUsage stubs take effect
+    try { getCacheManager().clear() } catch { /* cache unavailable in this env */ }
+  })
   it('should return healthy status', async () => {
     const request = new NextRequest('http://localhost/api/health', {
       method: 'GET',

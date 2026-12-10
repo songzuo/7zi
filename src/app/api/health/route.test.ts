@@ -87,8 +87,8 @@ describe('GET /api/health', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.status).toBe('healthy')
-      expect(data.checks.memory.status).toBe('ok')
+      expect(data.data.status).toBe('healthy')
+      expect(data.data.checks.memory.status).toBe('ok')
       expect(mockCacheManager.getOrSet).toHaveBeenCalled()
     })
 
@@ -96,22 +96,19 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       const mockHealthStatus = {
-        success: true,
-        data: {
-          status: 'unhealthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 123.456,
-          version: '1.0.0',
-          checks: {
-            memory: {
-              status: 'warning',
-              used: 470, // > 90% of 512MB
-              limit: 512,
-            },
-            node: {
-              status: 'ok',
-              version: 'v20.0.0',
-            },
+        status: 'unhealthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 123.456,
+        version: '1.0.0',
+        checks: {
+          memory: {
+            status: 'warning',
+            used: 470, // > 90% of 512MB
+            limit: 512,
+          },
+          node: {
+            status: 'ok',
+            version: 'v20.0.0',
           },
         },
       }
@@ -131,16 +128,13 @@ describe('GET /api/health', () => {
       const mockNow = new Date('2026-03-19T12:00:00.000Z')
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: mockNow.toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: { status: 'ok', version: 'v20.0.0' },
-          },
+        status: 'healthy' as const,
+        timestamp: mockNow.toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -154,16 +148,13 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 3600.5, // 1 hour
-          version: '1.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: { status: 'ok', version: 'v20.0.0' },
-          },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 3600.5, // 1 hour
+        version: '1.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -177,16 +168,13 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '2.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: { status: 'ok', version: 'v20.0.0' },
-          },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '2.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -202,20 +190,17 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: {
-              status: 'ok',
-              used: 256, // 256 MB
-              limit: 512, // 512 MB limit
-            },
-            node: { status: 'ok', version: 'v20.0.0' },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: {
+            status: 'ok',
+            used: 256, // 256 MB
+            limit: 512, // 512 MB limit
           },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -232,20 +217,17 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'unhealthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: {
-              status: 'warning',
-              used: 460.8, // 90% of 512MB
-              limit: 512,
-            },
-            node: { status: 'ok', version: 'v20.0.0' },
+        status: 'unhealthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: {
+            status: 'warning',
+            used: 460.8, // 90% of 512MB
+            limit: 512,
           },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -259,20 +241,17 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: {
-              status: 'ok',
-              used: 200, // < 90% of 512MB
-              limit: 512,
-            },
-            node: { status: 'ok', version: 'v20.0.0' },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: {
+            status: 'ok',
+            used: 200, // < 90% of 512MB
+            limit: 512,
           },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -288,18 +267,15 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: {
-              status: 'ok',
-              version: 'v22.22.0',
-            },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: {
+            status: 'ok',
+            version: 'v22.22.0',
           },
         },
       })
@@ -317,16 +293,13 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: { status: 'ok', version: 'v20.0.0' },
-          },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
@@ -335,7 +308,7 @@ describe('GET /api/health', () => {
       expect(mockCacheManager.getOrSet).toHaveBeenCalledWith(
         expect.stringContaining('health'),
         expect.any(Function),
-        expect.objectContaining({ ttl: 30000 }) // 30 seconds
+        30000 // TTL in ms — getOrSet(key, factory, ttlMs)
       )
     })
   })
@@ -392,16 +365,13 @@ describe('GET /api/health', () => {
       const mockCacheManager = getCacheManager()
 
       mockCacheManager.getOrSet = vi.fn().mockResolvedValue({
-        success: true,
-        data: {
-          status: 'healthy' as const,
-          timestamp: new Date().toISOString(),
-          uptime: 0,
-          version: '1.0.0',
-          checks: {
-            memory: { status: 'ok', used: 100, limit: 512 },
-            node: { status: 'ok', version: 'v20.0.0' },
-          },
+        status: 'healthy' as const,
+        timestamp: new Date().toISOString(),
+        uptime: 0,
+        version: '1.0.0',
+        checks: {
+          memory: { status: 'ok', used: 100, limit: 512 },
+          node: { status: 'ok', version: 'v20.0.0' },
         },
       })
 
