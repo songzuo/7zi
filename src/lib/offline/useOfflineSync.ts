@@ -82,7 +82,7 @@ export function useOfflineSync(): UseOfflineSyncReturn {
   // 定期刷新待处理数量
   useEffect(() => {
     const interval = setInterval(() => {
-      refreshPendingCount()
+      refreshPendingCount().catch(() => {})
     }, 60000) // 每分钟刷新一次
 
     return () => clearInterval(interval)
@@ -172,7 +172,7 @@ export function useOfflineData<T>(entityType: OfflineEntityType, entityId: strin
       }
     }
 
-    loadData()
+    loadData().catch(() => {})
   }, [entityType, entityId])
 
   // 保存数据
@@ -276,7 +276,7 @@ export function useOfflineReady(): {
       }
     }
 
-    checkReadiness()
+    checkReadiness().catch(() => {})
   }, [])
 
   return { isReady, hasData, pendingOperations }

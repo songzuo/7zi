@@ -34,6 +34,8 @@ export interface PendingOperation {
   retryCount: number
   /** 最后错误信息 */
   lastError?: string
+  /** 下次允许重试的时间戳（退避用），undefined 表示可以立即重试 */
+  nextRetryAt?: number
   /** 同步状态 */
   status: SyncStatus
 }

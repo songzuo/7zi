@@ -162,7 +162,9 @@ export async function batchSaveOfflineData<T>(
     transaction.onerror = () => reject(transaction.error)
 
     for (const item of items) {
-      store.put(item)
+      // 显式挂 handler 推进请求（真实 IDB 本就会推进，这里保证替身/异常环境下同样落盘）
+      const putRequest = store.put(item)
+      putRequest.onerror = () => reject(putRequest.error)
     }
   })
 }
