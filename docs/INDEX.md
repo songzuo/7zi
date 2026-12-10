@@ -314,7 +314,7 @@
 
 ### 新手入门
 
-1. [README.md](./README.md) - 快速了解项目
+1. [README.md](../README.md) - 快速了解项目
 2. [ARCHITECTURE.md](./ARCHITECTURE.md) - 理解整体架构
 3. [QUICKSTART.md](./QUICKSTART.md) - 快速部署
 4. [DEVELOPMENT.md](./DEVELOPMENT.md) - 开始开发
@@ -751,7 +751,7 @@ docs/
   - `adr/README.md`
 - **`agents-scheduler/`** — 🤖 Agents-Scheduler 域 — 1 篇
   - `agents-scheduler/README.md`
-- **`api/`** — API 契约与说明 — 7 篇
+- **`api/`** — API 契约与说明 — 8 篇
   - `api/API-DOCUMENTATION.md`
   - `api/README.md`
   - `api/UNIFIED_RESPONSE_FORMAT.md`
@@ -926,41 +926,6 @@ docs/
 
 ---
 
-**快速链接**:
-
-- [返回项目根目录](../README.md)
-- [快速开始](./QUICKSTART.md)
-- [架构文档](./ARCHITECTURE.md)
-- [API 参考](./API.md)
-- [开发指南](./DEVELOPMENT.md)
-
-
-- **[RELEASE_NOTES_v1.4.0.md](../RELEASE_NOTES_v1.4.0.md)** - 完整发布说明
-- **[WHATS_NEW_v1.4.0.md](./WHATS_NEW_v1.4.0.md)** - 功能展示
-- **[ADR-0006](./adr/0006-agent-scheduler-architecture.md)** - Agent Scheduler 架构决策
-- **[ADR-0007](./adr/0007-performance-monitoring-architecture.md)** - 性能监控架构决策
-- **[ADR-0008](./adr/0008-websocket-room-system-design.md)** - WebSocket 房间系统设计
-- **[ADR-0009](./adr/0009-react-compiler-adoption-strategy.md)** - React Compiler 采用策略
-
----
-
-### v1.1.0 (2026-03-22)
-
-#### 新增功能
-
-- **Global Loading System** - 全局加载状态管理系统
-- **A2A Agent Communication** - Agent 间通信系统
-
-#### 文档更新
-
-- ✅ 创建/更新 [README.md](./README.md) - 项目介绍和快速开始
-- ✅ 创建/更新 [ARCHITECTURE.md](./ARCHITECTURE.md) - 系统架构总览
-- ✅ 创建/更新 [API.md](./API.md) - API 完整文档
-- ✅ 创建 [INDEX.md](./INDEX.md) - 文档索引
-- ✅ 归档临时性报告文档
-
----
-
 ## 📝 文档维护
 
 > 2026-12-10 审查：原先存在两份重复且过期的「文档维护」元数据
@@ -968,8 +933,8 @@ docs/
 
 - **维护者**: 📚 咨询师 (AI 团队)
 - **最后审查**: 2026-12-10
-- **下次审查**: 2026-03-10（下一季度）
-- **文档版本**: v1.14.3
+- **下次审查**: 2027-03-10（下一季度）
+- **文档版本**: v1.14.2（与根 `package.json` 一致）
 - **GitHub 仓库**: https://github.com/songzuo/7zi
 - **问题反馈**: https://github.com/songzuo/7zi/issues
 

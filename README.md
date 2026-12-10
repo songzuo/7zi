@@ -6,8 +6,8 @@
 [![Version](https://img.shields.io/badge/version-1.14.4-blue.svg)](https://github.com/songzuo/7zi)
 [![CI Status](https://github.com/songzuo/7zi/workflows/CI%20-%20Pull%20Request%20Checks/badge.svg)](https://github.com/songzuo/7zi/actions/workflows/ci-pr.yml)
 [![Deploy Status](https://github.com/songzuo/7zi/workflows/Deploy%20-%20Main%20Branch/badge.svg)](https://github.com/songzuo/7zi/actions/workflows/deploy-main.yml)
-[![Next.js](https://img.shields.io/badge/Next.js-16.2.1-black?logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.2.4-blue?logo=react)](https://react.dev/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.1-black?logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.3.1-blue?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 [![Docker](https://img.shields.io/badge/Docker-ghcr.io-blue?logo=docker)](https://ghcr.io/songzuo/7zi)
@@ -1714,8 +1714,8 @@ vercel --prod
 
 ### 📂 文档统计
 
-- **总文档数**: 119 个
-- **最新文档**: 110+ 个
+- **总文档数**: 724 个（`docs/` 下 .md/.yaml/.yml，含未纳入 git 跟踪的本地文件）
+- **已跟踪入库**: 485 个（其余 239 个尚未纳入 git 跟踪）
 - **按角色分类**: 开发者、运维人员、产品经理、测试工程师
 
 ### 📄 v1.3.0 专项文档

@@ -156,7 +156,9 @@ function renderBlock(data) {
     const note = DIR_NOTES[d] ? ` — ${DIR_NOTES[d]}` : ''
     const untracked = info.untracked.length
     const badge = untracked ? `（${untracked} 个未跟踪）` : ''
-    L.push(`- **\`${d}/\`**${note} — ${info.md.length} 篇${badge}`)
+    // 计数口径必须与下面列出的条目一致（清单含 .md 与 .yaml），
+    // 否则会出现「标称 N 篇却列出 N+1 个文件」的自相矛盾。
+    L.push(`- **\`${d}/\`**${note} — ${info.files.length} 篇${badge}`)
     if (COLLAPSE_DIRS.has(d)) {
       L.push(`  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 ${info.files.length} 个文件）`)
     } else {
