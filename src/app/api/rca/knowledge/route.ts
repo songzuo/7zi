@@ -243,12 +243,19 @@ export async function DELETE(request: NextRequest) {
     const kb = rca.getKnowledgeBase()
 
     if (issueId) {
-      // For now, we don't have a delete method in FaultKnowledgeBase
-      // This would require adding that functionality
-      return NextResponse.json(
-        { error: 'Delete by ID not implemented yet' },
-        { status: 501 }
-      )
+      const removed = kb.removeById(issueId)
+      if (!removed) {
+        return NextResponse.json(
+          { error: `Knowledge base entry not found: ${issueId}` },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Knowledge base entry deleted',
+        id: issueId,
+      })
     }
 
     // Clear all if no ID specified

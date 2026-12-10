@@ -260,6 +260,14 @@ export class FaultKnowledgeBase {
   }
 
   /**
+   * Remove a known issue by ID
+   * @returns true if an issue was removed, false if no issue with that ID exists
+   */
+  removeById(id: string): boolean {
+    return this.issues.delete(id)
+  }
+
+  /**
    * Clear knowledge base
    */
   clear(): void {

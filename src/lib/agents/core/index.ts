@@ -77,5 +77,7 @@ export {
 // 中间件
 export { withAgentAuth, withPermissions, withAnyPermission, type AgentContext } from './middleware'
 
-// 通信模块 - TODO: 需要实现
-// export * from './communication'
+// 通信模块说明：
+// 通信模块位于 `src/lib/agents/communication/`（与 core 平级，非 core 子目录），
+// 已由 `src/lib/agents/index.ts` 统一导出，此处不再重复导出以避免同名符号歧义。
+// 需要通信类型/构建器时统一从 `@/lib/agents` 导入。
