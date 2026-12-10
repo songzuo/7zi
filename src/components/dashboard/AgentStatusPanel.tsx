@@ -9,7 +9,7 @@
  * @module components/dashboard/AgentStatusPanel
  */
 
-import { FC, useEffect, useMemo, useState } from 'react'
+import { FC, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bot,
   Clock,
@@ -240,6 +240,39 @@ function getFilterConfig(filter: StatusFilter) {
 const AgentCard: FC<AgentCardProps> = ({ agentInfo, onClick, showMetrics = false }) => {
   const { agent, status, currentTask, resources } = agentInfo
   const statusConfig = getStatusConfig(status)
+  const [detailsExpanded, setDetailsExpanded] = useState(true)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // 菜单仅提供真实可执行的本地动作；关闭后不触发卡片 onClick。
+  useEffect(() => {
+    if (!menuOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
+
+  const handleCopyAgentId = async () => {
+    try {
+      await navigator.clipboard.writeText(agent.agentId)
+    } catch {
+      // Clipboard API 不可用时静默失败；菜单仍会关闭，不伪造成功提示。
+    }
+    setMenuOpen(false)
+  }
 
   return (
     <div
@@ -340,8 +373,8 @@ const AgentCard: FC<AgentCardProps> = ({ agentInfo, onClick, showMetrics = false
         </div>
       </div>
 
-      {/* 详情区域 */}
-      <div className="mt-3 space-y-2">
+      {/* 详情区域：默认展开（保持既有展示契约）；通过卡片菜单可收起/展开 */}
+      {detailsExpanded && <div className="mt-3 space-y-2">
         {/* Provider 和负载 */}
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
@@ -385,22 +418,59 @@ const AgentCard: FC<AgentCardProps> = ({ agentInfo, onClick, showMetrics = false
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
-      {/* Hover 操作按钮 */}
-      {onClick && (
-        <div className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100">
-          <button
-            className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-700"
-            onClick={e => {
-              e.stopPropagation()
-              // TODO: 显示下拉菜单
-            }}
+      {/* Hover 操作菜单：仅本地可执行动作，不触发卡片 onClick；不伪造调度动作 */}
+      <div
+        ref={menuRef}
+        className="absolute top-2 right-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+      >
+        <button
+          type="button"
+          aria-label={`${agent.name} 更多操作`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          className="rounded-lg p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+          onClick={e => {
+            e.stopPropagation()
+            setMenuOpen(open => !open)
+          }}
+        >
+          <MoreVertical className="h-4 w-4 text-zinc-400" />
+        </button>
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label={`${agent.name} 操作菜单`}
+            className="absolute top-9 right-0 z-10 w-44 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-800"
+            onClick={e => e.stopPropagation()}
           >
-            <MoreVertical className="h-4 w-4 text-zinc-400" />
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              role="menuitem"
+              className="w-full rounded-md px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              onClick={e => {
+                e.stopPropagation()
+                setDetailsExpanded(expanded => !expanded)
+                setMenuOpen(false)
+              }}
+            >
+              {detailsExpanded ? '收起详情' : '展开详情'}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="w-full rounded-md px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-700"
+              onClick={e => {
+                e.stopPropagation()
+                void handleCopyAgentId()
+              }}
+            >
+              复制 Agent ID
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

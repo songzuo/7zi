@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import React from 'react'
 
 // ============================================================================
@@ -467,6 +467,55 @@ describe('AgentStatusPanel Component', () => {
 
       render(<AgentStatusPanel />)
       expect(screen.getByText('智能体状态')).toBeInTheDocument()
+    })
+  })
+
+  // ==========================================================================
+  // 10. Action Menu Tests
+  // ==========================================================================
+  describe('Action Menu', () => {
+    it('菜单可开关详情且复制 Agent ID，操作不触发卡片 onClick', async () => {
+      const handleClick = vi.fn()
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      })
+
+      render(<AgentStatusPanel onAgentClick={handleClick} />)
+
+      const idleCard = screen.getByText('Idle Agent').closest('div.group') as HTMLElement
+      expect(idleCard).not.toBeNull()
+      expect(within(idleCard).getByText(/最后心跳/)).toBeInTheDocument()
+
+      const menuButton = screen.getByLabelText('Idle Agent 更多操作')
+      fireEvent.click(menuButton)
+
+      expect(handleClick).not.toHaveBeenCalled()
+      expect(screen.getByRole('menu', { name: 'Idle Agent 操作菜单' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('menuitem', { name: '收起详情' }))
+      expect(within(idleCard).queryByText(/最后心跳/)).not.toBeInTheDocument()
+
+      // 再次打开菜单并复制真实 agentId
+      fireEvent.click(menuButton)
+      fireEvent.click(screen.getByRole('menuitem', { name: '复制 Agent ID' }))
+
+      expect(writeText).toHaveBeenCalledWith('agent-1')
+      expect(handleClick).not.toHaveBeenCalled()
+      await waitFor(() => {
+        expect(screen.queryByRole('menu', { name: 'Idle Agent 操作菜单' })).not.toBeInTheDocument()
+      })
+    })
+
+    it('Escape 可关闭菜单', () => {
+      render(<AgentStatusPanel onAgentClick={() => {}} />)
+
+      fireEvent.click(screen.getByLabelText('Idle Agent 更多操作'))
+      expect(screen.getByRole('menu', { name: 'Idle Agent 操作菜单' })).toBeInTheDocument()
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('menu', { name: 'Idle Agent 操作菜单' })).not.toBeInTheDocument()
     })
   })
 
