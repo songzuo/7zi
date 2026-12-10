@@ -64,6 +64,16 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams
 
+    const sortByParam = searchParams.get('sort_by')
+    const allowedSortFields = ['created_at', 'rating', 'helpful_count'] as const
+    const sortBy = allowedSortFields.includes(sortByParam as typeof allowedSortFields[number])
+      ? (sortByParam as typeof allowedSortFields[number])
+      : 'created_at'
+    const sortOrderParam = searchParams.get('sort_order')?.toLowerCase()
+    const sortOrder = sortOrderParam === 'asc' ? 'asc' : 'desc'
+    const pageParam = Number.parseInt(searchParams.get('page') || '', 10)
+    const perPageParam = Number.parseInt(searchParams.get('per_page') || '', 10)
+
     // Build filters
     const filters: RatingFilters = {
       user_id: searchParams.get('user_id') || undefined,
@@ -78,12 +88,10 @@ export async function GET(request: NextRequest) {
       status: searchParams.get('status') as FeedbackStatus | undefined,
       start_date: searchParams.get('start_date') || undefined,
       end_date: searchParams.get('end_date') || undefined,
-      sort_by: (searchParams.get('sort_by') as RatingFilters['sort_by']) || 'created_at',
-      sort_order: (searchParams.get('sort_order') as RatingFilters['sort_order']) || 'desc',
-      page: searchParams.get('page') ? parseInt(searchParams.get('page')!) : 1,
-      per_page: searchParams.get('per_page')
-        ? Math.min(parseInt(searchParams.get('per_page')!), 100)
-        : 20,
+      sort_by: sortBy,
+      sort_order: sortOrder,
+      page: Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1,
+      per_page: Number.isFinite(perPageParam) && perPageParam > 0 ? Math.min(perPageParam, 100) : 20,
     }
 
     const cacheKey = getRatingsCacheKey(filters)

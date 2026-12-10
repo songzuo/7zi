@@ -99,9 +99,13 @@ export async function getAllUsersPaginated(options: {
     sql += ' WHERE ' + conditions.join(' AND ')
   }
 
-  // 添加排序（数据库层面）
-  const sortBy = options.sortBy || 'created_at'
-  const sortOrder = options.sortOrder || 'desc'
+  // 添加排序（数据库层面）。sortBy/sortOrder 虽有 TS 类型约束，
+  // 仍做运行时白名单校验，避免调用方传入任意字符串拼入 ORDER BY。
+  const allowedSortFields = ['created_at', 'name', 'email', 'last_login_at'] as const
+  const sortBy = allowedSortFields.includes(options.sortBy as typeof allowedSortFields[number])
+    ? (options.sortBy as typeof allowedSortFields[number])
+    : 'created_at'
+  const sortOrder = options.sortOrder === 'asc' ? 'asc' : 'desc'
   sql += ` ORDER BY ${sortBy} ${sortOrder.toUpperCase()}`
 
   // 添加分页（数据库层面）
