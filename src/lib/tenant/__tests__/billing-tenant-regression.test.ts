@@ -110,48 +110,57 @@ describe('listUserTenants 角色对齐', () => {
     vi.clearAllMocks()
   })
 
-  it('某个租户查不到时，其余租户的角色仍应与行一一对应', async () => {
+  // T631：listUserTenants 改为一条 JOIN（tenant_members × tenants）。
+  // 旧 1+N 实现中"租户缺失"表现为 getTenant 返回 null 被过滤；
+  // JOIN 后等价语义是该行根本不出现（INNER JOIN）。下方两个用例按 JOIN
+  // 的行形状（t.* + role 同行）mock，断言不变：role 与租户行一一对应。
+  const joinRow = (id: string, role: string) => ({
+    id,
+    name: 'T',
+    slug: 't',
+    plan: 'starter',
+    status: 'active',
+    isolation_mode: 'shared',
+    database_url: null,
+    schema_name: null,
+    settings: null,
+    created_at: '2024-01-01T00:00:00.000Z',
+    updated_at: '2024-01-01T00:00:00.000Z',
+    role,
+  })
+
+  it('某个租户查不到时（JOIN 不产生该行），其余租户的角色仍应与行一一对应', async () => {
     const { TenantService } = await import('@/lib/tenant/service')
 
-    dbMock.queryRows.mockResolvedValue([
-      { tenant_id: 't-missing', role: 'owner' },
-      { tenant_id: 't-present', role: 'member' },
-    ])
+    // 成员 t-missing 在 tenants 中无对应行 → JOIN 结果只有 t-present 一行，
+    // 且它自带 role=member，不可能取到已消失行的 owner（旧实现索引错位场景）。
+    dbMock.queryRows.mockResolvedValue([joinRow('t-present', 'member')])
 
     const svc = new TenantService()
-    vi.spyOn(svc, 'getTenant').mockImplementation(
-      async (id: string) =>
-        (id === 't-missing' ? null : { id, name: 'T', slug: 't' }) as Awaited<
-          ReturnType<InstanceType<typeof TenantService>['getTenant']>
-        >
-    )
-
     const result = await svc.listUserTenants('user-1')
 
     expect(result).toHaveLength(1)
-    // 之前会取到 rows[0].role（owner），属于张冠李戴
     expect(result[0].id).toBe('t-present')
     expect(result[0].role).toBe('member')
+
+    // JOIN 必须是单次查询（1+N 已消除：不再逐行 getTenant）
+    expect(dbMock.queryRows).toHaveBeenCalledTimes(1)
+    expect(dbMock.queryRows.mock.calls[0][0]).toContain('JOIN')
+    expect(dbMock.queryRows.mock.calls[0][0]).toContain('tenant_members')
   })
 
   it('全部租户都可查到时，角色顺序应与行一致', async () => {
     const { TenantService } = await import('@/lib/tenant/service')
 
     dbMock.queryRows.mockResolvedValue([
-      { tenant_id: 't1', role: 'owner' },
-      { tenant_id: 't2', role: 'member' },
+      joinRow('t1', 'owner'),
+      joinRow('t2', 'member'),
     ])
 
     const svc = new TenantService()
-    vi.spyOn(svc, 'getTenant').mockImplementation(
-      async (id: string) =>
-        ({ id, name: 'T', slug: 't' }) as Awaited<
-          ReturnType<InstanceType<typeof TenantService>['getTenant']>
-        >
-    )
-
     const result = await svc.listUserTenants('user-1')
 
     expect(result.map(r => r.role)).toEqual(['owner', 'member'])
+    expect(result.map(r => r.id)).toEqual(['t1', 't2'])
   })
 })

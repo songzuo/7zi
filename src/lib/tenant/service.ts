@@ -45,6 +45,11 @@ function generateSlug(name: string): string {
  * 租户服务类
  */
 export class TenantService {
+  /** listMembers 默认行数上限（T633） */
+  static readonly LIST_MEMBERS_DEFAULT_LIMIT = 1000
+  /** listMembers 行数上限（T633，对齐 auth getAllUsersPaginated 上限 1000） */
+  static readonly LIST_MEMBERS_MAX_LIMIT = 1000
+
   /**
    * 创建租户
    */
@@ -203,8 +208,24 @@ export class TenantService {
 
   /**
    * 列出租户成员
+   *
+   * T633：加默认上限 + 可选分页参数（向后兼容，现有签名不变）。
+   * 默认 1000 / 上限 1000，对齐 auth/repository.ts getAllUsersPaginated 上限；
+   * 单租户成员量级下默认 1000 不改变现有测试/调用方可见行为，仅防无上限全量读入。
    */
-  async listMembers(tenantId: string): Promise<TenantMember[]> {
+  async listMembers(
+    tenantId: string,
+    options?: { limit?: number; offset?: number }
+  ): Promise<TenantMember[]> {
+    const rawLimit = options?.limit ?? TenantService.LIST_MEMBERS_DEFAULT_LIMIT
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(
+          TenantService.LIST_MEMBERS_MAX_LIMIT,
+          Math.max(1, Math.floor(rawLimit))
+        )
+      : TenantService.LIST_MEMBERS_DEFAULT_LIMIT
+    const rawOffset = options?.offset ?? 0
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0
     const rows = await db.queryRows<{
       id: string
       tenant_id: string
@@ -213,8 +234,8 @@ export class TenantService {
       status: string
       joined_at: string
     }>(
-      'SELECT * FROM tenant_members WHERE tenant_id = ?',
-      [tenantId]
+      'SELECT * FROM tenant_members WHERE tenant_id = ? LIMIT ? OFFSET ?',
+      [tenantId, limit, offset]
     )
 
     return rows.map((row: {
@@ -302,29 +323,47 @@ export class TenantService {
    * 获取用户所属租户列表
    */
   async listUserTenants(userId: string): Promise<(Tenant & { role: TenantMemberRole })[]> {
+    // T631 性能修复：原实现先查成员再逐行 getTenant（1+N 次查询）。
+    // 改为一条 JOIN：返回结构、字段映射与现行 getTenant 保持一致；
+    // 成员存在但租户行缺失时 INNER JOIN 天然剔除该行（等价于旧实现的
+    // filter 掉 null），且 role 与租户同行返回，不存在索引错位问题。
+    // 注：旧实现无 ORDER BY，行序跟随 tenant_members 的查询计划；
+    // 本查询在同一表扫描上联结，顺序语义不变。
     const rows = await db.queryRows<{
-      tenant_id: string
+      id: string
+      name: string
+      slug: string
+      plan: string
+      status: string
+      isolation_mode: string
+      database_url: string | null
+      schema_name: string | null
+      settings: string | null
+      created_at: string
+      updated_at: string
       role: string
     }>(
-      'SELECT tenant_id, role FROM tenant_members WHERE user_id = ? AND status = ?',
+      `SELECT t.*, tm.role AS role
+       FROM tenant_members tm
+       JOIN tenants t ON t.id = tm.tenant_id
+       WHERE tm.user_id = ? AND tm.status = ?`,
       [userId, TenantMemberStatus.ACTIVE]
     )
 
-    // 逐行取租户并保留与 rows 一一对应的 role。
-    // 之前先 filter 掉 null 再用 rows[index] 取 role，一旦有租户查不到，
-    // 后续租户的角色就会张冠李戴（索引错位）。
-    const resolved = await Promise.all(
-      rows.map(async (row: { tenant_id: string; role: string }) => {
-        const tenant = await this.getTenant(row.tenant_id)
-        if (!tenant) return null
-        return {
-          ...tenant,
-          role: row.role as TenantMemberRole,
-        }
-      })
-    )
-
-    return resolved.filter((t): t is Tenant & { role: TenantMemberRole } => t !== null)
+    return rows.map(row => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      plan: row.plan as TenantPlan,
+      status: row.status as TenantStatus,
+      isolationMode: row.isolation_mode as TenantIsolationMode,
+      databaseUrl: row.database_url || undefined,
+      schemaName: row.schema_name || undefined,
+      settings: row.settings ? JSON.parse(row.settings) : undefined,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+      role: row.role as TenantMemberRole,
+    }))
   }
 
   /**
@@ -401,16 +440,23 @@ export class TenantService {
       [tenantId, monthStart.toISOString()]
     )
 
+    // 存储占用暂无独立计量表：此处以本月 usage_records 中 resource_type='storage'
+    // 的累计量（GB）作为已用存储的唯一口径。此前 storageUsed 硬编码 0，与
+    // monthlyUsage.storageGB（同源数据）不一致，导致配额页显示「已用 0 / 本月 3」。
+    // 若后续引入真实文件计量表，应只改这一处口径并删除跨月差异说明。
+    const storageGB =
+      usage.find((u: { resource_type: string }) => u.resource_type === 'storage')?.total_quantity || 0
+
     return {
       totalUsers: userCount?.count || 0,
       totalAgents: agentCount?.count || 0,
       totalWorkflows: workflowCount?.count || 0,
       totalConversations: conversationCount?.count || 0,
-      storageUsed: 0, // TODO: 实现存储计算
+      storageUsed: storageGB,
       monthlyUsage: {
         aiCalls: usage.find((u: { resource_type: string }) => u.resource_type === 'ai_calls')?.total_quantity || 0,
         workflowRuns: usage.find((u: { resource_type: string }) => u.resource_type === 'workflow_runs')?.total_quantity || 0,
-        storageGB: usage.find((u: { resource_type: string }) => u.resource_type === 'storage')?.total_quantity || 0,
+        storageGB,
       },
     }
   }
