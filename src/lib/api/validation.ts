@@ -37,52 +37,132 @@ export const passwordSchema = z
   .regex(/[0-9]/, 'Password must contain at least one number')
 
 /**
- * Pagination schema
+ * Boolean query-param schema.
+ *
+ * `z.coerce.boolean()` cannot be used for query strings: Boolean('false') is
+ * true in JavaScript, so `?include_metrics=false` would enable metrics.
+ * Accept only real booleans and the explicit string forms 'true'/'false'/'1'/'0'.
+ */
+export const booleanQuerySchema = z.preprocess(input => {
+  if (typeof input !== 'string') return input
+  if (input === 'true' || input === '1') return true
+  if (input === 'false' || input === '0') return false
+  return input // let z.boolean() reject arbitrary strings such as 'invalid'
+}, z.boolean())
+
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const ISO_DATETIME_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})?$/
+
+function isRealCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const d = new Date(Date.UTC(year, month - 1, day))
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+}
+
+/**
+ * Accept a plain ISO date (`YYYY-MM-DD`) or an ISO 8601 datetime, rejecting
+ * impossible calendar dates (e.g. `2024-13-45`) that `Date.parse` would roll over.
+ */
+export function isValidDateString(value: string): boolean {
+  const dateOnly = DATE_ONLY_RE.exec(value)
+  if (dateOnly) {
+    return isRealCalendarDate(Number(dateOnly[1]), Number(dateOnly[2]), Number(dateOnly[3]))
+  }
+
+  const dateTime = ISO_DATETIME_RE.exec(value)
+  if (!dateTime) return false
+  if (!isRealCalendarDate(Number(dateTime[1]), Number(dateTime[2]), Number(dateTime[3]))) {
+    return false
+  }
+  const hour = Number(dateTime[4])
+  const minute = Number(dateTime[5])
+  const second = dateTime[6] === undefined ? 0 : Number(dateTime[6])
+  return hour <= 23 && minute <= 59 && second <= 60 && !Number.isNaN(Date.parse(value))
+}
+
+export const dateStringSchema = z
+  .string()
+  .refine(value => isValidDateString(value), {
+    message: 'Invalid date string: expected an ISO date or ISO 8601 datetime',
+  })
+
+/**
+ * Default GitHub owner/repo. The environment is read at parse time (not module
+ * load time) so NEXT_PUBLIC_GITHUB_OWNER / _REPO overrides and tests stubbing
+ * the environment after import both take effect.
+ */
+export const DEFAULT_GITHUB_OWNER = 'songzhuo'
+export const DEFAULT_GITHUB_REPO = 'openclaw-workspace'
+
+export function resolveGitHubOwner(): string {
+  return process.env.NEXT_PUBLIC_GITHUB_OWNER?.trim() || DEFAULT_GITHUB_OWNER
+}
+
+export function resolveGitHubRepo(): string {
+  return process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || DEFAULT_GITHUB_REPO
+}
+
+const pageField = z.coerce.number().int().min(1).default(1)
+const perPageField = (fallback: number) =>
+  z.coerce.number().int().min(1).max(100).default(fallback)
+
+/**
+ * Pagination schema. Generic callers default to 20 items per page; the GitHub
+ * query schemas below override per_page to GitHub's 30 via .extend().
  */
 export const paginationSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(100).default(30),
+  page: pageField,
+  per_page: perPageField(20),
 })
 
 /**
- * Owner and repository schema (required fields, no defaults)
+ * Owner and repository schema. Missing owner/repo fall back to the public
+ * defaults resolved at parse time; explicitly empty values are still rejected.
  */
 export const ownerRepoSchema = z.object({
-  owner: z.string().min(1).max(100),
-  repo: z.string().min(1).max(100),
+  owner: z.string().min(1).max(100).default(resolveGitHubOwner),
+  repo: z.string().min(1).max(100).default(resolveGitHubRepo),
 })
 
 /**
  * GitHub API validation schemas
  */
-export const githubCommitsQuerySchema = paginationSchema.merge(ownerRepoSchema).extend({
-  sha: z.string().optional(),
-  path: z.string().optional(),
-  since: z.string().optional(), // Accept both date and datetime formats
-  until: z.string().optional(), // Accept both date and datetime formats
-})
+export const githubCommitsQuerySchema = paginationSchema
+  .merge(ownerRepoSchema)
+  .extend({
+    // GitHub list endpoints default to 30 items per page.
+    per_page: perPageField(30),
+    sha: z.string().optional(),
+    path: z.string().optional(),
+    since: dateStringSchema.optional(),
+    until: dateStringSchema.optional(),
+  })
 
-export const githubIssuesQuerySchema = paginationSchema.merge(ownerRepoSchema).extend({
-  state: z.enum(['open', 'closed', 'all']).default('all'),
-  labels: z.string().optional(),
-  sort: z.enum(['created', 'updated', 'comments']).default('created'),
-  direction: z.enum(['asc', 'desc']).default('desc'),
-  since: z.string().optional(), // Accept both date and datetime formats
-})
+export const githubIssuesQuerySchema = paginationSchema
+  .merge(ownerRepoSchema)
+  .extend({
+    per_page: perPageField(30),
+    state: z.enum(['open', 'closed', 'all']).default('all'),
+    labels: z.string().optional(),
+    sort: z.enum(['created', 'updated', 'comments']).default('created'),
+    direction: z.enum(['asc', 'desc']).default('desc'),
+    since: dateStringSchema.optional(),
+  })
 
 /**
  * Status API validation schemas
  */
 export const statusQuerySchema = z.object({
   format: z.enum(['json', 'compact']).default('json'),
-  include_metrics: z.coerce.boolean().default(true),
+  include_metrics: booleanQuerySchema.default(true),
 })
 
 /**
  * Health API validation schemas
  */
 export const healthQuerySchema = z.object({
-  detailed: z.coerce.boolean().default(false),
+  detailed: booleanQuerySchema.default(false),
   checks: z.string().optional(), // Comma-separated list of checks to run
 })
 
