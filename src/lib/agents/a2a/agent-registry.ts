@@ -124,6 +124,19 @@ export class InMemoryAgentRegistry implements AgentRegistry {
   }
 
   /**
+   * Update agent load (in-place; avoids unregister/register race that resets heartbeat
+   * and leaves a window where the agent temporarily disappears)
+   */
+  updateLoad(agentId: string, load: number): boolean {
+    const agent = this.agents.get(agentId)
+    if (!agent) return false
+
+    agent.load = load
+    agent.lastHeartbeat = new Date().toISOString()
+    return true
+  }
+
+  /**
    * Cleanup inactive agents
    */
   cleanupInactive(timeoutMs: number): number {
@@ -284,6 +297,12 @@ export class FileAgentRegistry implements AgentRegistry {
 
   updateHeartbeat(agentId: string): boolean {
     const updated = this.registry.updateHeartbeat(agentId)
+    if (updated) this.flush()
+    return updated
+  }
+
+  updateLoad(agentId: string, load: number): boolean {
+    const updated = this.registry.updateLoad(agentId, load)
     if (updated) this.flush()
     return updated
   }

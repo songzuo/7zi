@@ -46,17 +46,10 @@ async function POSTHandler(request: NextRequest, context: RouteContext) {
       registry.updateStatus(id, body.status)
     }
 
-    // Optionally update load if provided
+    // Optionally update load if provided (in-place; unregister/register would
+    // reset the heartbeat and leave a disappearance window)
     if (body.load !== undefined) {
-      const agent = registry.get(id)
-      if (agent) {
-        registry.unregister(id)
-        registry.register({
-          ...agent,
-          load: body.load,
-          lastHeartbeat: new Date().toISOString(),
-        })
-      }
+      registry.updateLoad(id, body.load)
     }
 
     return NextResponse.json({

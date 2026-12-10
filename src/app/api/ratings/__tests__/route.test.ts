@@ -190,7 +190,7 @@ describe('POST /api/ratings', () => {
   })
 
   it('should create a new rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined) // No existing rating
+    mockDb.queryRows.mockReturnValueOnce([]).mockReturnValueOnce([{id:'new',user_id:'anonymous',metadata:null,verified:0}])
 
     const ratingData = {
       target_type: 'agent',
@@ -286,8 +286,8 @@ describe('POST /api/ratings', () => {
   })
 
   it('should detect spam', async () => {
-    const { detectSpam } = require('@/lib/feedback/anti-spam')
-    detectSpam.mockResolvedValueOnce({ is_spam: true, reason: 'Too many submissions', score: 0.9 })
+    const { detectSpam } = await import('@/lib/feedback/anti-spam')
+    vi.mocked(detectSpam).mockResolvedValueOnce({ is_spam: true, reason: 'Too many submissions', score: 0.9 })
 
     const request = new NextRequest('http://localhost/api/ratings', {
       method: 'POST',
@@ -306,13 +306,13 @@ describe('POST /api/ratings', () => {
   })
 
   it('should update existing rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
+    mockDb.queryRows.mockReturnValueOnce([{
       id: '1',
       user_id: 'anonymous',
       target_type: 'agent',
       target_id: 'agent1',
-      rating: 4,
-    })
+      rating: 4, metadata: null,
+    }]).mockReturnValueOnce([{id:'1',user_id:'anonymous',metadata:null,verified:0}])
 
     const ratingData = {
       target_type: 'agent',
@@ -370,11 +370,7 @@ describe('GET_RATING /api/ratings/[id]', () => {
   })
 
   it('should return single rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      rating: 5,
-      metadata: JSON.stringify({ tags: ['great'] }),
-    })
+    mockDb.queryRows.mockReturnValueOnce([{id:'1',rating:5,metadata:JSON.stringify({tags:['great']}),verified:1}])
 
     const request = new NextRequest('http://localhost/api/ratings/1')
     const response = await GET_RATING(request, { params: Promise.resolve({ id: '1' }) })
@@ -383,7 +379,7 @@ describe('GET_RATING /api/ratings/[id]', () => {
   })
 
   it('should return 404 for non-existent rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/ratings/999')
     const response = await GET_RATING(request, { params: Promise.resolve({ id: '999' }) })
@@ -399,11 +395,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
   })
 
   it('should delete rating owned by user', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      user_id: 'user1',
-      rating: 5,
-    })
+    mockDb.queryRows.mockReturnValueOnce([{id:'1',user_id:'user1',rating:5}])
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
       headers: { authorization: 'Bearer user1-token' },
@@ -416,11 +408,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
   })
 
   it('should allow admin to delete any rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      user_id: 'user1',
-      rating: 5,
-    })
+    mockDb.queryRows.mockReturnValueOnce([{id:'1',user_id:'user1',rating:5}])
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
       headers: { authorization: 'Bearer admin-token' },
@@ -432,11 +420,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
   })
 
   it('should forbid deletion of other users ratings', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      user_id: 'user1',
-      rating: 5,
-    })
+    mockDb.queryRows.mockReturnValueOnce([{id:'1',user_id:'user1',rating:5}])
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
       headers: { authorization: 'Bearer user2-token' },
@@ -448,7 +432,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
   })
 
   it('should return 404 for non-existent rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/ratings/999', {
       headers: { authorization: 'Bearer user1-token' },
@@ -481,9 +465,9 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
 
   it('should mark rating as helpful', async () => {
     mockDb.queryRows
-      .mockReturnValueOnce({ id: '1', helpful_count: 10, not_helpful_count: 1 })
-      .mockReturnValueOnce(undefined) // No existing vote
-      .mockReturnValueOnce({ id: '1', helpful_count: 11, not_helpful_count: 1 })
+      .mockReturnValueOnce([{id:'1',helpful_count:10,not_helpful_count:1}])
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([{id:'1',helpful_count:11,not_helpful_count:1}])
 
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
@@ -498,9 +482,9 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
 
   it('should mark rating as not helpful', async () => {
     mockDb.queryRows
-      .mockReturnValueOnce({ id: '1', helpful_count: 10, not_helpful_count: 1 })
-      .mockReturnValueOnce(undefined)
-      .mockReturnValueOnce({ id: '1', helpful_count: 10, not_helpful_count: 2 })
+      .mockReturnValueOnce([{id:'1',helpful_count:10,not_helpful_count:1}])
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce([{id:'1',helpful_count:10,not_helpful_count:2}])
 
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
@@ -515,9 +499,9 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
 
   it('should update existing vote', async () => {
     mockDb.queryRows
-      .mockReturnValueOnce({ id: '1', helpful_count: 10, not_helpful_count: 1 })
-      .mockReturnValueOnce({ rating_id: '1', user_id: 'user1', is_helpful: 1 })
-      .mockReturnValueOnce({ id: '1', helpful_count: 9, not_helpful_count: 2 })
+      .mockReturnValueOnce([{id:'1',helpful_count:10,not_helpful_count:1}])
+      .mockReturnValueOnce([{rating_id:'1',user_id:'user1',is_helpful:1}])
+      .mockReturnValueOnce([{id:'1',helpful_count:9,not_helpful_count:2}])
 
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
@@ -542,7 +526,7 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
   })
 
   it('should return 404 for non-existent rating', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/ratings/999/helpful', {
       method: 'POST',

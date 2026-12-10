@@ -264,6 +264,7 @@ export interface AgentRegistry {
   getAvailable(): AgentRegistration[]
   updateStatus(agentId: string, status: AgentRegistration['status']): boolean
   updateHeartbeat(agentId: string): boolean
+  updateLoad(agentId: string, load: number): boolean
   cleanupInactive(timeoutMs: number): number
 }
 

@@ -104,6 +104,25 @@ export class A2ARequestHandler {
       return this.createSuccess(request.id, result)
     } catch (error) {
       logger.error('A2A Request Handler Error:', error)
+      // Preserve application error codes (TASK_NOT_FOUND, TASK_NOT_CANCELABLE,
+      // UNSUPPORTED_OPERATION, ...). Collapsing every thrown A2A error to
+      // INTERNAL_ERROR loses the protocol semantics and makes the route map
+      // routine client errors (unknown task, missing id) to HTTP 500.
+      const code = (error as { code?: unknown })?.code
+      if (typeof code === 'number' && Number.isFinite(code)) {
+        return this.createError(
+          request.id,
+          code,
+          error instanceof Error ? error.message : 'Internal error'
+        )
+      }
+      if (error instanceof Error && /Missing required field/.test(error.message)) {
+        return this.createError(
+          request.id,
+          A2AErrorCodes.INVALID_PARAMS,
+          error.message
+        )
+      }
       return this.createError(
         request.id,
         A2AErrorCodes.INTERNAL_ERROR,

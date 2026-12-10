@@ -69,6 +69,21 @@ export class InMemoryTaskStore implements TaskStore {
     }
   > = new Map()
 
+  /**
+   * Injectable clock (ms since epoch). Defaults to Date.now.
+   * Routing every timestamp through this single source keeps create/complete/
+   * cleanup consistent and makes age computations deterministically testable.
+   */
+  private readonly now: () => number
+
+  constructor(now: () => number = Date.now) {
+    this.now = now
+  }
+
+  private nowIso(): string {
+    return new Date(this.now()).toISOString()
+  }
+
   createTask(contextId?: string, initialMessage?: Message): Task {
     return this.createTaskWithPriority(contextId, initialMessage, 'normal')
   }
@@ -79,7 +94,7 @@ export class InMemoryTaskStore implements TaskStore {
     priority: TaskWithPriority['priority'] = 'normal'
   ): TaskWithPriority {
     const taskId = uuidv4()
-    const now = new Date().toISOString()
+    const now = this.nowIso()
 
     const task: TaskWithPriority = {
       kind: 'task',
@@ -220,6 +235,10 @@ export class InMemoryTaskStore implements TaskStore {
     if (!task) return false
 
     this.tasks.delete(taskId)
+    // Auxiliary indexes must be cleaned too, otherwise priority/async views
+    // keep returning deleted tasks. cleanupOldTasks routes through here.
+    this.taskWithPriority.delete(taskId)
+    this.asyncTaskStatus.delete(taskId)
 
     // Remove from context index
     if (task.contextId) {
@@ -293,7 +312,7 @@ export class InMemoryTaskStore implements TaskStore {
     const task = this.taskWithPriority.get(taskId)
     if (!task) return undefined
 
-    const now = new Date().toISOString()
+    const now = this.nowIso()
     task.completedAt = now
     task.status = {
       state: 'completed',
@@ -349,7 +368,7 @@ export class InMemoryTaskStore implements TaskStore {
       return 0
     }
 
-    const now = Date.now()
+    const now = this.now()
     let cleaned = 0
 
     for (const [taskId, task] of this.tasks) {

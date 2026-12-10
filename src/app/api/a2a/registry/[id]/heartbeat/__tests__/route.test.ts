@@ -7,15 +7,42 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { POST } from '../route'
 import { createMockNextRequest } from '@/test/utils/mock-request'
 
+// 路由被 withA2AAuth 守门（真实鉴权逻辑，不 mock）：无凭据 → 401。
+// 本套件统一用未绑定的 X-API-Key 通过真实 verifyApiKey 校验
+// （环境变量在 beforeEach 设置、afterEach 还原）。
+const API_KEY = 'heartbeat-test-key'
+
 describe('/api/a2a/registry/[id]/heartbeat', () => {
+  let prevApiKeys: string | undefined
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-03-18T08:00:00.000Z'))
+    prevApiKeys = process.env.A2A_API_KEYS
+    process.env.A2A_API_KEYS = API_KEY
   })
 
   afterEach(() => {
     vi.useRealTimers()
     vi.clearAllMocks()
+    if (prevApiKeys === undefined) delete process.env.A2A_API_KEYS
+    else process.env.A2A_API_KEYS = prevApiKeys
+  })
+
+  it('unauthenticated request → 401（鉴权守门回归）', async () => {
+    const request = createMockNextRequest(
+      'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: {},
+      }
+    )
+    const response = await POST(request, { params: { id: 'agent-123' } })
+    expect(response.status).toBe(401)
+    const data = await response.json()
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('UNAUTHORIZED')
   })
 
   describe('POST request - update heartbeat', () => {
@@ -26,7 +53,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -53,7 +80,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-456/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -76,7 +103,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-789/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -100,7 +127,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-abc/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -123,7 +150,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/non-existent/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -143,7 +170,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
 
       const request = createMockNextRequest('http://localhost:3000/api/a2a/registry//heartbeat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
         body: requestBody,
       })
 
@@ -161,7 +188,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -176,7 +203,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: '{invalid json}',
         }
       )
@@ -197,7 +224,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -216,7 +243,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -235,7 +262,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -254,7 +281,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -273,7 +300,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -292,7 +319,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -311,7 +338,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -328,7 +355,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -347,7 +374,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -372,7 +399,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -394,7 +421,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/agent-123_abc@xyz/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -413,7 +440,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         `http://localhost:3000/api/a2a/registry/${longId}/heartbeat`,
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )
@@ -430,7 +457,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         'http://localhost:3000/api/a2a/registry/12345/heartbeat',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
           body: requestBody,
         }
       )

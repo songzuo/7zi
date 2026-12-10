@@ -3,7 +3,7 @@
  * @description 测试 /api/a2a/jsonrpc 端点（任务管理 API）
  */
 
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST, OPTIONS } from '@/app/api/a2a/jsonrpc/route'
 import { getTaskStore } from '@/lib/agents/a2a/task-store'
@@ -42,12 +42,24 @@ vi.mock('@/lib/api/error-handler', () => ({
 import { validateBody, jsonRpcRequestSchema } from '@/lib/api/validation'
 
 describe('/api/a2a/jsonrpc', () => {
+  // 集成套件走真实鉴权：A2A_API_KEYS 提供未绑定的测试 key，
+  // 每个 POST 请求带 X-API-Key 头（verifyApiKey 真校验，不 mock auth 层）。
+  const API_KEY = 'integration-test-key'
+  let prevApiKeys: string | undefined
+
   const baseUrl = 'http://localhost:3000/api/a2a/jsonrpc'
 
   beforeAll(() => {
+    prevApiKeys = process.env.A2A_API_KEYS
+    process.env.A2A_API_KEYS = API_KEY
     // Reset task store
     const taskStore = getTaskStore()
     taskStore.cleanupOldTasks(0) // Clean all tasks
+  })
+
+  afterAll(() => {
+    if (prevApiKeys === undefined) delete process.env.A2A_API_KEYS
+    else process.env.A2A_API_KEYS = prevApiKeys
   })
 
   afterEach(() => {
@@ -80,7 +92,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should return agent card', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'agent/getCard',
@@ -106,7 +118,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should return agent card with capabilities', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'agent/getCard',
@@ -127,7 +139,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should include agent documentation URL', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'agent/getCard',
@@ -153,7 +165,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should create a task with message', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -192,7 +204,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should create task with contextId', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -220,7 +232,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should support blocking mode', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -250,7 +262,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle missing required messageId field', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -271,7 +283,7 @@ describe('/api/a2a/jsonrpc', () => {
 
       expect(response.status).toBe(200)
       expect(data.error).toBeDefined()
-      expect(data.error.code).toBe(-32603) // Internal error
+      expect(data.error.code).toBe(-32602) // Invalid params (missing required field)
       expect(data.error.message).toContain('messageId')
     })
   })
@@ -285,7 +297,7 @@ describe('/api/a2a/jsonrpc', () => {
       // First create a task
       const createRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -309,7 +321,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Now get the task
       const getRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/get',
@@ -335,7 +347,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Create task with multiple messages
       const createRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -359,7 +371,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Get with limited history
       const getRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/get',
@@ -384,7 +396,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should return error for non-existent task', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/get',
@@ -409,7 +421,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle missing id parameter', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/get',
@@ -438,7 +450,7 @@ describe('/api/a2a/jsonrpc', () => {
       for (let i = 0; i < 3; i++) {
         const createRequest = new NextRequest(baseUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
           body: JSON.stringify({
             jsonrpc: '2.0',
             method: 'message/send',
@@ -460,7 +472,7 @@ describe('/api/a2a/jsonrpc', () => {
       // List tasks
       const listRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/list',
@@ -490,7 +502,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Create tasks with same context
       const createRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -512,7 +524,7 @@ describe('/api/a2a/jsonrpc', () => {
       // List tasks with context filter
       const listRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/list',
@@ -539,7 +551,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Create a task
       const createRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -560,7 +572,7 @@ describe('/api/a2a/jsonrpc', () => {
       // List tasks by status
       const listRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/list',
@@ -584,7 +596,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should support pagination with pageSize', async () => {
       const listRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/list',
@@ -608,7 +620,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should support includeArtifacts option', async () => {
       const listRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/list',
@@ -635,34 +647,16 @@ describe('/api/a2a/jsonrpc', () => {
 
   describe('POST - tasks/cancel (Task Cancellation)', () => {
     it('should cancel a task', async () => {
-      // Create a task
-      const createRequest = new NextRequest(baseUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          method: 'message/send',
-          params: {
-            message: {
-              messageId: 'msg-cancel-1',
-              role: 'user',
-              parts: [{ kind: 'text', text: 'Cancel test' }],
-            },
-          },
-          id: 50,
-        }),
-      })
-
-      vi.mocked(validateBody).mockReturnValue({ success: true, data: {} as any })
-
-      const createResponse = await POST(createRequest)
-      const createData = await createResponse.json()
-      const taskId = createData.result.id
+      // Seed a non-terminal task directly in the shared store: going through
+      // message/send runs the real executor to completion synchronously, so
+      // the returned task is already 'completed' and correctly NOT cancelable.
+      const seeded = getTaskStore().createTask('ctx-cancel-1')
+      const taskId = seeded.id
 
       // Cancel the task
       const cancelRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/cancel',
@@ -688,7 +682,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should return error for non-existent task', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/cancel',
@@ -713,7 +707,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Create and complete a task
       const createRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'message/send',
@@ -737,7 +731,7 @@ describe('/api/a2a/jsonrpc', () => {
       // Try to cancel (may not be completed yet, but test should handle it)
       const cancelRequest = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/cancel',
@@ -760,7 +754,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle missing id parameter', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'tasks/cancel',
@@ -787,7 +781,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle invalid JSON-RPC version', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '1.0', // Invalid version
           method: 'agent/getCard',
@@ -800,7 +794,7 @@ describe('/api/a2a/jsonrpc', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(200)
+      expect(response.status).toBe(400)
       expect(data.jsonrpc).toBe('2.0')
       expect(data.error).toBeDefined()
       expect(data.error.code).toBeDefined()
@@ -810,7 +804,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle unknown method', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'unknown/method',
@@ -832,7 +826,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle missing required fields', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 62,
@@ -852,7 +846,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle invalid JSON body', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: 'invalid json{{{',
       })
 
@@ -868,7 +862,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle empty request body', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify(null),
       })
 
@@ -883,7 +877,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle batch requests', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify([
           {
             jsonrpc: '2.0',
@@ -915,7 +909,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should handle empty batch request', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify([]),
       })
 
@@ -936,7 +930,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should include CORS headers in successful responses', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: JSON.stringify({
           jsonrpc: '2.0',
           method: 'agent/getCard',
@@ -956,7 +950,7 @@ describe('/api/a2a/jsonrpc', () => {
     it('should include CORS headers in error responses', async () => {
       const request = new NextRequest(baseUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
         body: 'invalid json',
       })
 

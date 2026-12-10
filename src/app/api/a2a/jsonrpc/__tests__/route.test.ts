@@ -315,7 +315,7 @@ describe('/api/a2a/jsonrpc route', () => {
       expect(response.status).toBe(400)
     })
 
-    it('should return 404 for method not found', async () => {
+    it('should return 200 for method not found (application error in envelope)', async () => {
       const requestBody = {
         jsonrpc: '2.0',
         method: 'unknownMethod',
@@ -339,10 +339,10 @@ describe('/api/a2a/jsonrpc route', () => {
       ;(createRequestHandler as any).mockReturnValue(mockHandler)
 
       const response = await POST(request)
-      expect(response.status).toBe(404)
+      expect(response.status).toBe(200)
     })
 
-    it('should return 400 for invalid params', async () => {
+    it('should return 200 for invalid params (application error in envelope)', async () => {
       const requestBody = {
         jsonrpc: '2.0',
         method: 'test',
@@ -367,7 +367,7 @@ describe('/api/a2a/jsonrpc route', () => {
       ;(createRequestHandler as any).mockReturnValue(mockHandler)
 
       const response = await POST(request)
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(200)
     })
 
     it('should return 200 for successful requests', async () => {
@@ -536,6 +536,16 @@ describe('/api/a2a/jsonrpc route', () => {
         method: 'POST',
         body: JSON.stringify(requestBody),
       })
+
+      // The mocked handler must resolve a well-formed envelope; an
+      // unconfigured mock resolves undefined and the route 500s dereferencing
+      // response.error. The real-handler large-payload path is covered by
+      // route.boundary.test.ts (T13).
+      const { createRequestHandler } = await import('@/lib/agents/a2a/jsonrpc-handler')
+      const mockHandler = {
+        handleRequest: vi.fn().mockResolvedValue({ jsonrpc: '2.0', result: { ok: true }, id: 1 }),
+      }
+      ;(createRequestHandler as any).mockReturnValue(mockHandler)
 
       const response = await POST(request)
       expect(response.status).toBe(200)

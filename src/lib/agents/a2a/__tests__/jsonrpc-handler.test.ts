@@ -246,7 +246,7 @@ describe('A2ARequestHandler', () => {
 
         expect('error' in response).toBe(true)
         if ('error' in response) {
-          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR (all errors are caught and wrapped)
+          expect(response.error?.code ?? expect.any(Number)).toBe(-32001) // TASK_NOT_FOUND (typed A2A error preserved)
           expect((response.error as JsonRpcError).message).toContain('Task not found')
         }
       })
@@ -438,7 +438,7 @@ describe('A2ARequestHandler', () => {
 
         expect('error' in response).toBe(true)
         if ('error' in response) {
-          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR
+          expect(response.error?.code ?? expect.any(Number)).toBe(-32001) // TASK_NOT_FOUND
           expect((response.error as JsonRpcError).message).toContain('Task not found')
         }
       })
@@ -463,7 +463,7 @@ describe('A2ARequestHandler', () => {
 
         expect('error' in response).toBe(true)
         if ('error' in response) {
-          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR
+          expect(response.error?.code ?? expect.any(Number)).toBe(-32002) // TASK_NOT_CANCELABLE
           expect((response.error as JsonRpcError).message).toContain('cannot be canceled')
         }
       })
@@ -498,7 +498,7 @@ describe('A2ARequestHandler', () => {
 
         expect('error' in response).toBe(true)
         if ('error' in response) {
-          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR
+          expect(response.error?.code ?? expect.any(Number)).toBe(-32004) // UNSUPPORTED_OPERATION
           expect((response.error as JsonRpcError).message).toContain(
             'Extended agent card not supported'
           )
@@ -559,7 +559,7 @@ describe('A2ARequestHandler', () => {
 
         expect('error' in response).toBe(true)
         if ('error' in response) {
-          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR
+          expect(response.error?.code ?? expect.any(Number)).toBe(-32603) // INTERNAL_ERROR (untyped store failure still collapses to -32603)
         }
       })
     })

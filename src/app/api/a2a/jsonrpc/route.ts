@@ -16,7 +16,6 @@ import { getAgentCard, getExtendedAgentCard } from '@/lib/agents/a2a/agent-card'
 import { JsonRpcRequest, JsonRpcResponse } from '@/lib/agents/a2a/types'
 import {
   jsonRpcRequestSchema,
-  jsonRpcBatchRequestSchema,
   validateBody,
   formatValidationErrors,
 } from '@/lib/api/validation'
@@ -95,19 +94,40 @@ async function processSingleRequest(body: unknown): Promise<JsonRpcResponse> {
     }
   }
 
-  // Process the request
-  const response = await handler.handleRequest(request)
-  return response
+  // Process the request. Application-level A2A errors (missing params,
+  // task-not-found, not-cancelable, ...) are JSON-RPC errors inside a
+  // well-formed envelope, so they belong at HTTP 200 — not a transport 500.
+  try {
+    const response = await handler.handleRequest(request)
+    return response
+  } catch (error) {
+    const code = (error as { code?: unknown })?.code
+    if (typeof code === 'number' && Number.isFinite(code)) {
+      return {
+        jsonrpc: '2.0',
+        error: {
+          code,
+          message: error instanceof Error ? error.message : 'Internal error',
+        },
+        id: request.id ?? null,
+      }
+    }
+    if (error instanceof Error && /Missing required field/.test(error.message)) {
+      return {
+        jsonrpc: '2.0',
+        error: { code: -32602, message: error.message },
+        id: request.id ?? null,
+      }
+    }
+    throw error
+  }
 }
 
 /**
  * Process a batch of JSON-RPC requests
  */
 async function processBatchRequest(body: unknown): Promise<JsonRpcResponse[]> {
-  // Validate batch request
-  const validation = validateBody(body, jsonRpcBatchRequestSchema)
-
-  if (!validation.success) {
+  if (!Array.isArray(body) || body.length === 0) {
     return [
       {
         jsonrpc: '2.0',
@@ -120,10 +140,9 @@ async function processBatchRequest(body: unknown): Promise<JsonRpcResponse[]> {
     ]
   }
 
-  const requests = body as JsonRpcRequest[]
-
-  // Process all requests in parallel
-  return Promise.all(requests.map(request => processSingleRequest(request)))
+  // Validate each envelope independently. JSON-RPC batches are not atomic:
+  // a malformed item must not discard valid siblings.
+  return Promise.all(body.map(request => processSingleRequest(request)))
 }
 
 export async function POST(request: NextRequest) {
@@ -143,10 +162,44 @@ export async function POST(request: NextRequest) {
  */
 async function POSTHandler(request: NextRequest) {
   try {
-    // Parse request body
-    const body = await request.json()
+    const rawBody = await request.text()
 
-    // Handle empty request
+    // Empty / whitespace-only / literal-null bodies are invalid envelopes,
+    // not parse failures. This check must run before JSON.parse so that
+    // '' and '   ' don't surface as -32700 from the catch block.
+    if (rawBody.trim() === '' || rawBody.trim() === 'null') {
+      return NextResponse.json(
+        {
+          jsonrpc: '2.0',
+          error: {
+            code: -32600,
+            message: 'Invalid request',
+          },
+          id: null,
+        },
+        { status: 400, headers: getCorsHeaders() }
+      )
+    }
+
+    let body: unknown
+    try {
+      body = JSON.parse(rawBody)
+    } catch (parseError) {
+      logger.error('A2A JSON-RPC parse error', parseError)
+      return NextResponse.json(
+        {
+          jsonrpc: '2.0',
+          error: {
+            code: -32700,
+            message: 'Parse error',
+          },
+          id: null,
+        },
+        { status: 400, headers: getCorsHeaders() }
+      )
+    }
+
+    // Handle empty request (JSON null literal)
     if (body === null || body === undefined) {
       return NextResponse.json(
         {
@@ -185,27 +238,15 @@ async function POSTHandler(request: NextRequest) {
     // Handle single request
     const response = await processSingleRequest(body)
 
-    // Determine appropriate status code
+    // Determine appropriate status code. Application errors (method-not-found,
+    // task-not-found, invalid params, ...) stay inside a well-formed JSON-RPC
+    // envelope at HTTP 200; transport-level envelope problems are 400 and
+    // genuine handler crashes are 500.
     const statusCode = response.error ? determineErrorStatusCode(response.error.code) : 200
 
     return NextResponse.json(response, { status: statusCode, headers: getCorsHeaders() })
   } catch (error) {
     logger.error('A2A JSON-RPC error', error)
-
-    // Check for JSON parse errors
-    if (error instanceof SyntaxError) {
-      return NextResponse.json(
-        {
-          jsonrpc: '2.0',
-          error: {
-            code: -32700,
-            message: 'Parse error',
-          },
-          id: null,
-        },
-        { status: 400, headers: getCorsHeaders() }
-      )
-    }
 
     // Generic error response
     return NextResponse.json(
@@ -231,18 +272,21 @@ async function POSTHandler(request: NextRequest) {
  */
 function determineErrorStatusCode(jsonRpcCode: number): number {
   // JSON-RPC error codes: https://www.jsonrpc.org/specification#error_object
+  // This endpoint speaks JSON-RPC over a single POST: once the envelope was
+  // parseable and authenticated, application errors (method-not-found,
+  // invalid-params, task-not-found, ...) belong in the response body at 200.
+  // Only envelope-level failures (parse/invalid-request) are HTTP 400, and
+  // genuine internal errors are HTTP 500.
   switch (jsonRpcCode) {
     case -32700: // Parse error
     case -32600: // Invalid request
-    case -32602: // Invalid params
       return 400
 
-    case -32601: // Method not found
-      return 404
-
     case -32603: // Internal error
-    default:
       return 500
+
+    default:
+      return 200
   }
 }
 
