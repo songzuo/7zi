@@ -423,6 +423,11 @@ describe('Security Headers', () => {
 describe('Brute Force Protection', () => {
   beforeEach(() => {
     cleanupExpiredEntries()
+    // cleanupExpiredEntries 只清 15 分钟前的条目，窗口内的失败计数仍留在
+    // 模块级全局 Map 中并跨用例累积（同一 IP/路径键）→ 用例间必须显式清掉
+    // 本套件共用的登录键，否则计数断言永远对不上（expected 5 to be 2）。
+    const req = createMockRequest('https://example.com/api/auth/login', 'POST', {})
+    clearFailedAttempts(req as any, { trackByAccount: false } as any, 'test@example.com')
   })
 
   it('should block after max attempts', () => {
@@ -532,6 +537,12 @@ describe('Combined Security Middleware', () => {
 })
 
 describe('End-to-End Security Tests', () => {
+  beforeEach(() => {
+    // 限流状态存于模块级全局 Map，用例间不清理会累积触发
+    // （rate-limit 用例期望前 60 次全 200，状态残留时第 1 次就 429）。
+    clearAllRateLimits()
+  })
+
   it('should protect against XSS in request body', async () => {
     const handler = async (req: any) => {
       const body = await req.json()

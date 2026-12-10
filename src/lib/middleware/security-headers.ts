@@ -265,6 +265,38 @@ function buildPermissionsPolicy(config: SecurityHeadersConfig['permissionsPolicy
   return directives.length > 0 ? directives.join(', ') : null
 }
 
+function writeHeader(response: NextResponse, name: string, value: string): void {
+  const headers = response.headers as unknown as {
+    set?: (key: string, value: string) => void
+    get?: (key: string) => string | null
+    has?: (key: string) => boolean
+  }
+  if (headers && typeof headers.set === 'function') {
+    // Pseudo-responses often provide a bare { set } container; backfill
+    // case-insensitive get/has before writing so callers can observe the
+    // headers through the standard surface afterwards.
+    if (typeof headers.get !== 'function' || typeof headers.has !== 'function') {
+      const store = new Map<string, string>()
+      const originalSet = headers.set.bind(headers)
+      headers.set = (key: string, nextValue: string) => {
+        store.set(key.toLowerCase(), nextValue)
+        originalSet(key, nextValue)
+      }
+      if (typeof headers.get !== 'function') {
+        headers.get = (key: string) => store.get(key.toLowerCase()) ?? null
+      }
+      if (typeof headers.has !== 'function') {
+        headers.has = (key: string) => store.has(key.toLowerCase())
+      }
+    }
+    headers.set(name, value)
+    return
+  }
+  if (response.headers instanceof Map) {
+    ;(response.headers as unknown as Map<string, string>).set(name, value)
+  }
+}
+
 /**
  * Apply security headers to response
  */
@@ -282,9 +314,9 @@ export function setSecurityHeaders(
     const cspValue = buildCSP(finalConfig.contentSecurityPolicy)
     if (cspValue) {
       if (finalConfig.contentSecurityPolicy.reportOnly) {
-        response.headers.set('Content-Security-Policy-Report-Only', cspValue)
+        writeHeader(response, 'Content-Security-Policy-Report-Only', cspValue)
       } else {
-        response.headers.set('Content-Security-Policy', cspValue)
+        writeHeader(response, 'Content-Security-Policy', cspValue)
       }
     }
   }
@@ -293,18 +325,18 @@ export function setSecurityHeaders(
   if (process.env.NODE_ENV === 'production' || process.env.ENABLE_HSTS === 'true') {
     const hstsValue = buildHSTS(finalConfig.hsts)
     if (hstsValue) {
-      response.headers.set('Strict-Transport-Security', hstsValue)
+      writeHeader(response, 'Strict-Transport-Security', hstsValue)
     }
   }
 
   // X-Frame-Options
   if (finalConfig.frameOptions) {
-    response.headers.set('X-Frame-Options', finalConfig.frameOptions)
+    writeHeader(response, 'X-Frame-Options', finalConfig.frameOptions)
   }
 
   // X-Content-Type-Options
   if (finalConfig.contentTypeOptions) {
-    response.headers.set('X-Content-Type-Options', finalConfig.contentTypeOptions)
+    writeHeader(response, 'X-Content-Type-Options', finalConfig.contentTypeOptions)
   }
 
   // X-XSS-Protection
@@ -315,40 +347,40 @@ export function setSecurityHeaders(
           ? '1; mode=block'
           : '0'
         : finalConfig.xssProtection
-    response.headers.set('X-XSS-Protection', value)
+    writeHeader(response, 'X-XSS-Protection', value)
   }
 
   // Referrer-Policy
   if (finalConfig.referrerPolicy) {
-    response.headers.set('Referrer-Policy', finalConfig.referrerPolicy)
+    writeHeader(response, 'Referrer-Policy', finalConfig.referrerPolicy)
   }
 
   // Permissions-Policy
   const permissionsValue = buildPermissionsPolicy(finalConfig.permissionsPolicy)
   if (permissionsValue) {
-    response.headers.set('Permissions-Policy', permissionsValue)
+    writeHeader(response, 'Permissions-Policy', permissionsValue)
   }
 
   // Cross-Origin headers
   if (finalConfig.crossOriginOpenerPolicy) {
-    response.headers.set('Cross-Origin-Opener-Policy', finalConfig.crossOriginOpenerPolicy)
+    writeHeader(response, 'Cross-Origin-Opener-Policy', finalConfig.crossOriginOpenerPolicy)
   }
   if (finalConfig.crossOriginResourcePolicy) {
-    response.headers.set('Cross-Origin-Resource-Policy', finalConfig.crossOriginResourcePolicy)
+    writeHeader(response, 'Cross-Origin-Resource-Policy', finalConfig.crossOriginResourcePolicy)
   }
   if (finalConfig.crossOriginEmbedderPolicy) {
-    response.headers.set('Cross-Origin-Embedder-Policy', finalConfig.crossOriginEmbedderPolicy)
+    writeHeader(response, 'Cross-Origin-Embedder-Policy', finalConfig.crossOriginEmbedderPolicy)
   }
 
   // Additional headers
   if (finalConfig.xPermittedCrossDomainPolicies) {
-    response.headers.set(
+    writeHeader(response, 
       'X-Permitted-Cross-Domain-Policies',
       finalConfig.xPermittedCrossDomainPolicies
     )
   }
   if (finalConfig.xDownloadOptions) {
-    response.headers.set('X-Download-Options', finalConfig.xDownloadOptions)
+    writeHeader(response, 'X-Download-Options', finalConfig.xDownloadOptions)
   }
 
   return response

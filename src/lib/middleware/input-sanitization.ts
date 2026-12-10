@@ -162,9 +162,13 @@ const PATH_TRAVERSAL_PATTERNS = [
  * Command injection patterns
  */
 const COMMAND_INJECTION_PATTERNS = [
-  /[;&|`$()]/g,
-  /\b(cat|ls|pwd|whoami|chmod|chown|rm|mv|cp)\b/gi,
-  /\b(nc|netcat|curl|wget|telnet)\b/gi,
+  // Shell separators only count when followed by a recognizable command or
+  // path. The old /[;&|`$()]/ pattern flagged any semicolon (including pure
+  // SQL payloads), while a bare ^ alternative would match ordinary text.
+  /(?:[;&|]\s*|\|\||&&|\||`|\$\()\s*["']?\s*(?:cat|ls|pwd|whoami|chmod|chown|rm|mv|cp|nc|netcat|curl|wget|telnet|bash|sh|powershell|cmd)\b[^<]*?(?=$|[\s;|&`])/gi,
+  /(?:[;&|]\s*|\|\||&&|\||`|\$\()\s*["']?\s*(?:\/[\w./\\-]+|[A-Za-z0-9_.-]+\/[A-Za-z0-9_./\\-]+)/g,
+  /\$\([^)]*\)|`[^`]+`/,
+  /\b(?:cat|nc|chmod|chown|rm|mv|cp)\s+(?:-\w+\s+)*\//gi,
 ]
 
 /**
@@ -520,8 +524,26 @@ export function sanitizeValue<T = unknown>(
     return { sanitized: null as T, valid: true }
   }
 
-  // Handle strings
+  // Handle strings. When the schema declares a numeric field, coerce the
+  // string to a number first — query params and JSON form values almost
+  // always arrive as strings ('25'), and treating them as plain strings
+  // silently skipped min/max/integer validation entirely.
   if (typeof value === 'string') {
+    if (options.isNumber) {
+      const numeric = Number(value.trim())
+      if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(numeric)) {
+        return sanitizeNumber(numeric, options) as unknown as {
+          sanitized: T
+          valid: boolean
+          error?: string
+        }
+      }
+      return {
+        sanitized: 0 as T,
+        valid: false,
+        error: 'Value is not a valid number',
+      }
+    }
     return sanitizeString(value, options) as unknown as {
       sanitized: T
       valid: boolean

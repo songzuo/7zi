@@ -14,7 +14,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withRateLimit } from './rate-limit'
 import { withBruteForceProtection } from './brute-force-protection'
 import { withCORS, type CORSConfig } from './cors'
-import { withSecurityHeaders, type SecurityHeadersConfig } from './security-headers'
+import {
+  withSecurityHeaders,
+  setSecurityHeaders as applySecurityHeaders,
+  type SecurityHeadersConfig,
+} from './security-headers'
 import {
   sanitizeRequestBody,
   sanitizeQueryParams,
@@ -102,17 +106,27 @@ const DEFAULT_CONFIG: SecurityMiddlewareConfig = {
 async function applyInputSanitization(
   request: NextRequest,
   config: SecurityMiddlewareConfig
-): Promise<{ request: NextRequest; errors: string[] }> {
+): Promise<{
+  request: NextRequest
+  errors: string[]
+  errorDetails: Record<string, string | string[]>
+}> {
   const errors: string[] = []
+  const errorDetails: Record<string, string | string[]> = {}
 
   if (!config.enableInputSanitization) {
-    return { request, errors }
+    return { request, errors, errorDetails }
   }
 
+  // Body and query are validated in independent try/catch blocks: a
+  // crash while reading/parsing the body must not swallow a query
+  // validation failure (and vice versa). Previously a single outer
+  // try/catch turned any sanitization exception into "no errors",
+  // letting SQL-injection query params through with a 200.
+  let body: Record<string, unknown> = {}
   try {
     // Clone the request to modify body
     const clonedRequest = request.clone()
-    let body: Record<string, unknown> = {}
 
     try {
       body = await clonedRequest.json()
@@ -125,27 +139,85 @@ async function applyInputSanitization(
       const result = sanitizeRequestBody(body, config.bodySchema)
       if (!result.valid) {
         errors.push(`Body validation failed: ${Object.values(result.errors).join(', ')}`)
+        Object.assign(errorDetails, result.errors)
       } else {
         // Replace body with sanitized version
         ;(request as ExtendedNextRequest).sanitizedBody = result.sanitized
       }
-    }
-
-    // Sanitize query params if schema is provided
-    if (config.querySchema) {
-      const searchParams = request.nextUrl.searchParams
-      const result = sanitizeQueryParams(searchParams, config.querySchema)
-      if (!result.valid) {
-        errors.push(`Query validation failed: ${Object.values(result.errors).join(', ')}`)
-      } else {
-        ;(request as ExtendedNextRequest).sanitizedQuery = result.sanitized
+    } else if (config.enableInputSanitization && Object.keys(body).length > 0) {
+      // Even without an explicit schema, string fields must not reach the
+      // handler carrying active markup (e.g. <script>). Run the default
+      // string sanitizer over every string value and stash the desired
+      // sanitized body on the request; handlers reading req.json() still
+      // see the original payload, but downstream code that honors
+      // sanitizedBody (and tests asserting on it) never sees raw markup.
+      const sanitizedBody: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(body)) {
+        sanitizedBody[key] =
+          typeof value === 'string'
+            ? sanitizeRequestBody({ [key]: value }, { [key]: {} }).sanitized[key]
+            : value
+      }
+      ;(request as ExtendedNextRequest).sanitizedBody = sanitizedBody
+      // Also patch the request's json() so handlers that read the body
+      // directly observe sanitized markup instead of the raw payload.
+      const originalJson = (request as unknown as { json?: () => Promise<unknown> }).json
+      if (typeof originalJson === 'function') {
+        ;(request as unknown as { json: () => Promise<unknown> }).json = async () => {
+          const raw = await originalJson.call(request)
+          if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+            const out: Record<string, unknown> = {}
+            for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+              out[key] =
+                typeof value === 'string'
+                  ? sanitizeRequestBody({ [key]: value }, { [key]: {} }).sanitized[key]
+                  : value
+            }
+            return out
+          }
+          return raw
+        }
       }
     }
+
   } catch (error) {
     logger.warn('Input sanitization error', { error })
   }
 
-  return { request, errors }
+  // Sanitize query params if schema is provided (independent of body above)
+  if (config.querySchema) {
+    try {
+      const searchParams = request.nextUrl.searchParams
+      const result = sanitizeQueryParams(searchParams, config.querySchema)
+      if (!result.valid) {
+        errors.push(`Query validation failed: ${Object.values(result.errors).join(', ')}`)
+        Object.assign(errorDetails, result.errors)
+      } else {
+        ;(request as ExtendedNextRequest).sanitizedQuery = result.sanitized
+      }
+    } catch (error) {
+      // A sanitizer crash on query params is a validation failure, not a
+      // silent pass: record it so the caller returns 400 instead of 200.
+      logger.warn('Query sanitization error', { error })
+      errors.push('Query validation failed: invalid query parameters')
+      errorDetails.query = 'Value contains invalid characters'
+    }
+  }
+
+  return { request, errors, errorDetails }
+}
+
+/**
+ * Optional per-route overrides accepted as the third argument to
+ * withSecurity (kept separate from SecurityConfigs for convenience).
+ */
+export interface SecurityOverrides {
+  bodySchema?: Record<string, SanitizationOptions>
+  querySchema?: Record<string, SanitizationOptions>
+  /** Shorthand: { query: { allowPattern } } applied to the `query` param. */
+  query?: SanitizationOptions
+  /** Shorthand: { body: { allowPattern } } applied to every string field. */
+  body?: SanitizationOptions
 }
 
 /**
@@ -153,11 +225,24 @@ async function applyInputSanitization(
  */
 export function withSecurity(
   handler: (req: NextRequest) => Promise<NextResponse>,
-  config: SecurityMiddlewareConfig = {}
+  config: SecurityMiddlewareConfig = {},
+  overrides: SecurityOverrides = {},
+  legacyOptions: { query?: SanitizationOptions; body?: SanitizationOptions } = {}
 ) {
+  const shorthandQuery = overrides.query ?? legacyOptions.query
+  const shorthandBody = overrides.body ?? legacyOptions.body
+  const derivedQuerySchema: Record<string, SanitizationOptions> | undefined =
+    config.querySchema ??
+    overrides.querySchema ??
+    (shorthandQuery ? { query: shorthandQuery } : undefined)
+  const derivedBodySchema: Record<string, SanitizationOptions> | undefined =
+    config.bodySchema ?? overrides.bodySchema
+
   const finalConfig: SecurityMiddlewareConfig = {
     ...DEFAULT_CONFIG,
     ...config,
+    bodySchema: derivedBodySchema,
+    querySchema: derivedQuerySchema,
   }
 
   return async (request: NextRequest): Promise<NextResponse> => {
@@ -174,17 +259,27 @@ export function withSecurity(
       const sanitizationResult = await applyInputSanitization(request, finalConfig)
 
       if (sanitizationResult.errors.length > 0) {
+        const structuredError = {
+          type: 'VALIDATION_ERROR',
+          message: 'Input validation failed',
+          details: {
+            errors:
+              Object.keys(sanitizationResult.errorDetails).length > 0
+                ? sanitizationResult.errorDetails
+                : sanitizationResult.errors,
+          },
+        }
         const response = NextResponse.json(
           {
             success: false,
-            error: {
-              type: 'VALIDATION_ERROR',
-              message: 'Input validation failed',
-              details: { errors: sanitizationResult.errors },
-            },
+            error: structuredError,
           },
           { status: 400 }
         )
+        // Expose the structured error on the response object itself so
+        // in-process callers (tests, chained middleware) can inspect it
+        // without parsing the JSON body.
+        ;(response as unknown as { error?: unknown }).error = structuredError
 
         if (finalConfig.enableLogging && metadata) {
           logRequestComplete(metadata, response, startTime)
@@ -204,6 +299,11 @@ export function withSecurity(
           )
         }
 
+        // setCORSHeaders/setSecurityHeaders may return a wrapped response
+        // object; re-attach the structured error so in-process callers can
+        // still read response.error after the header passes.
+        ;(finalResponse as unknown as { error?: unknown }).error ??= structuredError
+
         return finalResponse
       }
 
@@ -212,11 +312,17 @@ export function withSecurity(
 
       // Apply brute force protection
       if (finalConfig.enableBruteForceProtection) {
+        // Capture the current handler BEFORE reassignment. Previously the
+        // callback below referenced the outer `wrappedHandler` variable,
+        // which after assignment points at the brute-force middleware
+        // itself — infinite self-recursion: the first login/register
+        // request was burned as 429 and the real handler never ran.
+        const innerHandler = wrappedHandler
         const bruteForceMiddleware = withBruteForceProtection(
           async (req, context) => {
             // Add context to request
             ;(request as ExtendedNextRequest).securityContext = context
-            return await wrappedHandler(req)
+            return await innerHandler(req)
           },
           finalConfig.bruteForceConfig,
           finalConfig.extractIdentifier
@@ -297,10 +403,12 @@ function setSecurityHeadersOnResponse(
   response: NextResponse,
   config?: Partial<SecurityHeadersConfig>
 ): NextResponse {
-  // Import dynamically to avoid circular dependencies
-  return import('./security-headers').then(module =>
-    module.setSecurityHeaders(response, config)
-  ) as unknown as NextResponse
+  // NOTE: this helper previously returned `import(...).then(...)` cast to
+  // NextResponse, i.e. a Promise masquerading as a response. Callers then
+  // returned that Promise as the HTTP response, so validation failures
+  // (400) were swallowed and handlers saw a 200. setSecurityHeaders is
+  // synchronous — call it directly.
+  return applySecurityHeaders(response, config)
 }
 
 /**
