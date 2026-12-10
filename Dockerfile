@@ -90,9 +90,14 @@ USER nextjs
 # 暴露端口
 EXPOSE 3000
 
-# 健康检查（使用 /api/health 端点而不是根路径）
+# 优雅停机: 显式声明 SIGTERM (standalone server.js 为 PID 1, 依赖信号转发;
+# compose 侧 stop_grace_period: 30s 给在途请求/清理留出窗口)
+STOPSIGNAL SIGTERM
+
+# 健康检查（使用 /api/health 端点而不是根路径; 需处理 error/timeout 防挂死,
+# 逻辑与 scripts/docker-healthcheck.sh、docker-compose.yml 保持一致）
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+  CMD node -e "try{const r=require('http').get('http://localhost:3000/api/health', (res)=>{res.resume();process.exit(res.statusCode===200?0:1)}); r.on('error',()=>process.exit(1)); r.setTimeout(5000, ()=>{r.destroy();process.exit(1)});}catch(e){process.exit(1)}"
 
 # 启动应用
 CMD ["node", "server.js"]
