@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST } from '../route'
 import { createMockNextRequest } from '@/test/utils/mock-request'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 describe('/api/web-vitals', () => {
   beforeEach(() => {
@@ -333,7 +334,7 @@ describe('/api/web-vitals', () => {
   })
 
   describe('GET request - get statistics', () => {
-    it('should return pending message for database integration', async () => {
+    it('should return statistics for authenticated requests', async () => {
       const request = createMockNextRequest('http://localhost:3000/api/web-vitals')
 
       const response = await GET(request)
@@ -341,7 +342,8 @@ describe('/api/web-vitals', () => {
 
       expect(response.status).toBe(200)
       expect(data.success).toBe(true)
-      expect(data.data.message).toBe('Database integration pending')
+      expect(data.data.hours).toBe(24)
+      expect(data.data).not.toHaveProperty('message', 'Database integration pending')
     })
 
     it('should handle route query parameter', async () => {

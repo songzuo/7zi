@@ -279,7 +279,6 @@ const PUBLIC_API_PATHS = new Set([
   '/api/csrf-token',
   '/api/csp-violation',
   '/api/contact',
-  '/api/web-vitals',
   '/api/sentry-test',
 ])
 
@@ -298,10 +297,10 @@ const ROUTE_MANAGED_API_PREFIXES = [
   '/api/v1/tenants/transfer',
 ]
 
-function isPublicApiPath(pathname: string): boolean {
+function isPublicApiPath(request: NextRequest, pathname: string): boolean {
   if (PUBLIC_API_PATHS.has(pathname)) return true
-  // 遥测上报 POST（web-vitals / vitals / performance/metrics）保持匿名写入面。
-  return false
+  // 遥测上报仅 POST 写面匿名公开；GET 统计摘要须走下方兜底鉴权（或路由自身鉴权）。
+  return request.method === 'POST' && pathname === '/api/web-vitals'
 }
 
 function isRouteManagedApiPath(request: NextRequest, pathname: string): boolean {
@@ -328,7 +327,7 @@ function extractApiToken(request: NextRequest): string | null {
 }
 
 async function applyGlobalApiAuth(request: NextRequest, pathname: string): Promise<NextResponse | null> {
-  if (isPublicApiPath(pathname) || isRouteManagedApiPath(request, pathname)) {
+  if (isPublicApiPath(request, pathname) || isRouteManagedApiPath(request, pathname)) {
     return null
   }
 

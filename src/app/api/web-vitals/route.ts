@@ -18,6 +18,7 @@ import {
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
 import { getWebVitalsDB } from '@/lib/web-vitals-db'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 
 // ============================================
 // 类型定义
@@ -266,6 +267,9 @@ export async function POST(request: NextRequest) {
  * GET 请求 - 返回 Web Vitals 统计摘要（可选）
  */
 export async function GET(request: NextRequest) {
+  // 统计摘要是读面：路由级再守一道（即使 proxy 白名单变更也不会裸奔）。
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const route = searchParams.get('route') || undefined

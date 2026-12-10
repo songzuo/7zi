@@ -90,6 +90,16 @@ describe('proxy-auth-fallback（全局兜底鉴权）', () => {
     expect(res.status).not.toBe(401)
   })
 
+  it('方法级公开：/api/web-vitals POST 无 token 放行（遥测写面）', async () => {
+    const res = await proxy(new NextRequest('http://localhost:3000/api/web-vitals', { method: 'POST' }))
+    expect(res.status).not.toBe(401)
+  })
+
+  it('方法级公开：/api/web-vitals GET 无 token → 401（统计读面不公开）', async () => {
+    const res = await proxy(req('http://localhost:3000/api/web-vitals'))
+    expect(res.status).toBe(401)
+  })
+
   it('路由自理前缀：/api/metrics/prometheus 无用户 token 放行到路由（由 METRICS_TOKEN 校验）', async () => {
     const res = await proxy(req('http://localhost:3000/api/metrics/prometheus'))
     expect(res.status).not.toBe(401)
