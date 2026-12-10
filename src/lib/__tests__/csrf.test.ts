@@ -257,8 +257,11 @@ describe('csrf.ts - CSRF 工具测试', () => {
       const token1 = 'a1b2c3d4e5f6'
       const token2 = 'A1B2C3D4E5F6'
 
-      // Buffer.from() with 'hex' is case-insensitive
-      expect(validateCsrfToken(token1, token2)).toBe(true)
+      // 注：生产实现已改为「SHA-256 哈希后恒定时间比较」原始字符串（旧 hex 解码
+      // 比较会把非 hex 字符截断误判相等，见 src/lib/csrf.ts 注释），故大小写
+      // 不同的 token 不再相等。断言按当前生产语义对齐（T615 分类处理）。
+      expect(validateCsrfToken(token1, token2)).toBe(false)
+      expect(validateCsrfToken(token1, token1)).toBe(true)
     })
 
     it('应该使用时间安全的比较', () => {
@@ -299,9 +302,10 @@ describe('csrf.ts - CSRF 工具测试', () => {
     })
 
     it('应该处理边界值：单个字符', () => {
-      // Single hex chars create empty buffers (need 2 chars for a byte)
+      // 注：生产实现已改为对原始字符串做 SHA-256 哈希比较（旧 hex 解码下单字符
+      // 均解为空 buffer 会误判相等，见 src/lib/csrf.ts 注释），故不同单字符不等。
       expect(validateCsrfToken('a', 'a')).toBe(true)
-      expect(validateCsrfToken('a', 'b')).toBe(true) // Both create empty buffers
+      expect(validateCsrfToken('a', 'b')).toBe(false)
       expect(validateCsrfToken('aa', 'aa')).toBe(true)
       expect(validateCsrfToken('aa', 'bb')).toBe(false)
     })
@@ -488,8 +492,10 @@ describe('csrf.ts - CSRF 工具测试', () => {
       }
       const end = performance.now()
 
-      // 10000次验证应该在合理时间内完成（< 100ms）
-      expect(end - start).toBeLessThan(100)
+      // 注：生产实现已改为 SHA-256 哈希 + timingSafeEqual（T615 修复 hex
+      // 解码截断误判相等），每次验证含 2 次哈希；旧 100ms 阈值是按 hex
+      // 解码标定的。实测约 135ms/10000 次，放宽到 500ms 仅防数量级回退（T619）。
+      expect(end - start).toBeLessThan(500)
     })
 
     it('应该能够快速创建请求头', async () => {

@@ -4,6 +4,7 @@
  * 用于表单提交时的 CSRF 验证
  */
 
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { logger } from './logger'
 
 let cachedCsrfToken: string | null = null
@@ -61,22 +62,24 @@ export async function createCsrfHeaders(): Promise<Record<string, string>> {
 /**
  * 验证 CSRF Token（服务端使用）
  * 比较请求头中的 token 和 cookie 中的 token
+ *
+ * ⚠️ 不要按 hex 解码后比较：Buffer.from(str, 'hex') 对非 hex 字符会
+ * 在首个非法字符处截断（如 'zzz' / 'yyy' 都解成空 buffer），导致任意
+ * 两个不同 token 被判「相等」。这里直接对哈希后的字节做恒定时间比较，
+ * 不依赖 token 是否为合法 hex。
  */
 export function validateCsrfToken(headerToken: string | null, cookieToken: string | null): boolean {
   if (!headerToken || !cookieToken) {
     return false
   }
 
-  // 使用时间安全比较防止时序攻击
   try {
-    const headerBuf = Buffer.from(headerToken, 'hex')
-    const cookieBuf = Buffer.from(cookieToken, 'hex')
+    // 先哈希到等长（32 字节），再恒定时间比较 —— 原始字符串不等长也能比，
+    // 且不泄露长度信息
+    const headerBuf = createHash('sha256').update(headerToken, 'utf8').digest()
+    const cookieBuf = createHash('sha256').update(cookieToken, 'utf8').digest()
 
-    if (headerBuf.length !== cookieBuf.length) {
-      return false
-    }
-
-    return headerBuf.equals(cookieBuf)
+    return timingSafeEqual(headerBuf, cookieBuf)
   } catch (_error) {
     return false
   }
