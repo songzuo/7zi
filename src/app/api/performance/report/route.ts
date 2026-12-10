@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import type { PerformanceMetric, MetricStats } from '../metrics/route'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
@@ -373,6 +374,8 @@ function generateTopIssues(metrics: Record<string, MetricReport>): Array<{
  * Generate performance report
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
 

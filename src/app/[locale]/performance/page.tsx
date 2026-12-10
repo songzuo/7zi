@@ -262,9 +262,13 @@ export default function PerformanceDashboard() {
     try {
       setLoading(true)
 
+      const authHeaders = () => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+        return token ? { Authorization: `Bearer ${token}` } : {}
+      }
       const [reportRes, alertsRes] = await Promise.all([
-        fetch(`/api/performance/report?period=${selectedPeriod}`),
-        fetch('/api/performance/alerts'),
+        fetch(`/api/performance/report?period=${selectedPeriod}`, { headers: authHeaders() }),
+        fetch('/api/performance/alerts', { headers: authHeaders() }),
       ])
 
       const reportData = await reportRes.json()
@@ -296,7 +300,12 @@ export default function PerformanceDashboard() {
     try {
       const res = await fetch('/api/performance/alerts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof window !== 'undefined' && localStorage.getItem('token')
+            ? { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            : {}),
+        },
         body: JSON.stringify({ action: 'acknowledge', alertId }),
       })
 

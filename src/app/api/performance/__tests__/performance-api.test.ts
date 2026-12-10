@@ -18,6 +18,7 @@ import {
 } from '@/app/api/performance/alerts/route'
 import { GET as getReport } from '@/app/api/performance/report/route'
 import type { PerformanceMetric } from '@/app/api/performance/metrics/route'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 // ========================================
 // Types
@@ -33,6 +34,7 @@ function createMockRequest(method: string, url: string, body?: MockRequestBody):
   return {
     method,
     url,
+    headers: new Headers({ authorization: 'Bearer test-token' }),
     json: async () => body,
   } as unknown as NextRequest
 }
@@ -79,7 +81,8 @@ describe('Performance Metrics API', () => {
       })
 
       const res = await postMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -93,10 +96,11 @@ describe('Performance Metrics API', () => {
       })
 
       const res = await postMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(400)
-      expect(data.error).toBe('Invalid metrics data')
+      expect(_raw.message ?? data.message ?? data.error?.message ?? data.error).toBe('Invalid metrics data')
     })
 
     it('should accept multiple metrics in batch', async () => {
@@ -146,7 +150,8 @@ describe('Performance Metrics API', () => {
       })
 
       const res = await postMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -208,7 +213,8 @@ describe('Performance Metrics API', () => {
     it('should retrieve all metrics', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/metrics')
       const res = await getMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -220,7 +226,8 @@ describe('Performance Metrics API', () => {
     it('should filter metrics by route', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/metrics?route=/')
       const res = await getMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -230,7 +237,8 @@ describe('Performance Metrics API', () => {
     it('should filter metrics by metric name', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/metrics?metric=LCP')
       const res = await getMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -242,7 +250,8 @@ describe('Performance Metrics API', () => {
     it('should calculate statistics correctly', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/metrics')
       const res = await getMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.stats).toBeDefined()
@@ -264,7 +273,8 @@ describe('Performance Metrics API', () => {
         `http://localhost/api/performance/metrics?before=${oldTimestamp}`
       )
       const res = await deleteMetrics(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -278,7 +288,8 @@ describe('Performance Alerts API', () => {
     it('should retrieve alert rules and active alerts', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/alerts')
       const res = await getAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -292,7 +303,8 @@ describe('Performance Alerts API', () => {
     it('should include summary statistics', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/alerts')
       const res = await getAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(data.summary.total).toBeDefined()
       expect(data.summary.unacknowledged).toBeDefined()
@@ -319,7 +331,8 @@ describe('Performance Alerts API', () => {
       })
 
       const res = await postAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -336,10 +349,11 @@ describe('Performance Alerts API', () => {
       })
 
       const res = await postAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(400)
-      expect(data.error).toBeDefined()
+      expect(_raw.message ?? data.message ?? data.error).toBeDefined()
     })
 
     it('should acknowledge an alert', async () => {
@@ -349,10 +363,11 @@ describe('Performance Alerts API', () => {
       })
 
       const res = await postAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       // Alert might not exist, but should not error
-      expect(data.success !== undefined || data.error !== undefined).toBe(true)
+      expect(_raw.success !== undefined || _raw.error !== undefined || data.success !== undefined || data.error !== undefined).toBe(true)
     })
   })
 
@@ -361,7 +376,8 @@ describe('Performance Alerts API', () => {
       // First, get existing rules
       const getReq = createMockRequest('GET', 'http://localhost/api/performance/alerts')
       const getRes = await getAlerts(getReq)
-      const getData = await getRes.json()
+      const _getRaw = await getRes.json()
+      const getData = _getRaw?.data ?? _getRaw
 
       if (getData.rules.length > 0) {
         const ruleId = getData.rules[0].id
@@ -372,7 +388,8 @@ describe('Performance Alerts API', () => {
         })
 
         const res = await putAlerts(req)
-        const data = await res.json()
+        const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
         expect(res.status).toBe(200)
         expect(data.success).toBe(true)
@@ -388,7 +405,8 @@ describe('Performance Alerts API', () => {
         'http://localhost/api/performance/alerts?clearAcknowledged=true'
       )
       const res = await deleteAlerts(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -411,7 +429,8 @@ describe('Performance Report API', () => {
     it('should generate a performance report', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/report?period=24h')
       const res = await getReport(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(res.status).toBe(200)
       expect(data.success).toBe(true)
@@ -424,7 +443,8 @@ describe('Performance Report API', () => {
     it('should include summary statistics', async () => {
       const req = createMockRequest('GET', 'http://localhost/api/performance/report?period=24h')
       const res = await getReport(req)
-      const data = await res.json()
+      const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
       expect(data.report.summary.totalMetrics).toBeDefined()
       expect(data.report.summary.totalRoutes).toBeDefined()
@@ -442,7 +462,8 @@ describe('Performance Report API', () => {
           `http://localhost/api/performance/report?period=${period}`
         )
         const res = await getReport(req)
-        const data = await res.json()
+        const _raw = await res.json()
+      const data = _raw?.data ? { ..._raw.data, success: _raw.success } : _raw
 
         expect(res.status).toBe(200)
         expect(data.success).toBe(true)

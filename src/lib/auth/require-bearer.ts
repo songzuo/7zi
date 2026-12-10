@@ -18,7 +18,7 @@ export type BearerAuthResult =
   | { ok: false; response: Response }
 
 export async function requireBearerAuth(request: NextRequest): Promise<BearerAuthResult> {
-  const authHeader = request.headers.get('authorization')
+  const authHeader = request.headers?.get?.('authorization')
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return {
       ok: false,

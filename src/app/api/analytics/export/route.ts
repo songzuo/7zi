@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import {
   type ExportOptions,
@@ -149,6 +150,8 @@ function getContentType(format: ExportFormat): string {
  * Export analytics data in various formats
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     // 请求体解析失败是**客户端错误**（400），不是服务端错误（500）。
     // 与 metrics 端点同源问题，一并显式捕获。
@@ -245,7 +248,9 @@ export async function POST(request: NextRequest) {
  * GET /api/analytics/export
  * Get export options and supported formats
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const response = {
     success: true,
     data: {

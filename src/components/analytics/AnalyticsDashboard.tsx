@@ -239,7 +239,12 @@ const AnalyticsDashboardComponent: React.FC<AnalyticsDashboardProps> = ({
       try {
         const response = await fetch('/api/analytics/export', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(typeof window !== 'undefined' && localStorage.getItem('token')
+              ? { Authorization: `Bearer ${localStorage.getItem('token')}` }
+              : {}),
+          },
           body: JSON.stringify({
             format,
             data: timeSeries,

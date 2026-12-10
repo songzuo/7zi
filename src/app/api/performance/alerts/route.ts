@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import type { AlertRule, PerformanceAlert } from '../metrics/route'
 import {
@@ -145,6 +146,8 @@ function generateRuleId(): string {
  * Retrieve active alerts and alert rules
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
   const showAcknowledged = searchParams.get('showAcknowledged') === 'true'
   const severity = searchParams.get('severity')
@@ -203,6 +206,8 @@ export async function GET(request: NextRequest) {
  * Create new alert rule or acknowledge alert
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     const { action, rule, alertId } = body
@@ -273,6 +278,8 @@ export async function POST(request: NextRequest) {
  * Update existing alert rule
  */
 export async function PUT(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     const { ruleId, updates } = body
@@ -312,6 +319,8 @@ export async function PUT(request: NextRequest) {
  * Delete alert rule or clear acknowledged alerts
  */
 export async function DELETE(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
   const ruleId = searchParams.get('ruleId')
   const clearAcknowledged = searchParams.get('clearAcknowledged') === 'true'

@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import {
   createSuccessResponse,
@@ -280,6 +281,8 @@ function calculateMetricStats(metrics: PerformanceMetric[]): MetricStats {
  * Retrieve performance metrics with filtering
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
   const route = searchParams.get('route')
   const metric = searchParams.get('metric')
@@ -418,6 +421,8 @@ export async function POST(request: NextRequest) {
  * Clear old performance metrics
  */
 export async function DELETE(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
   const beforeTimestamp = parseInt(searchParams.get('before') || '0')
 

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST, DELETE } from '../route'
 import { createMockNextRequest } from '@/test/utils/mock-request'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 describe('/api/performance/metrics', () => {
   beforeEach(() => {

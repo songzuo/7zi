@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 vi.mock('@/lib/logger', () => ({
   logger: { auth: vi.fn(),
@@ -132,7 +133,7 @@ describe('Analytics export - error paths', () => {
 
 describe('GET /api/analytics/export - options endpoint', () => {
   it('returns the supported formats and limits', async () => {
-    const response = await GET()
+    const response = await GET(new NextRequest('http://localhost/api/analytics/export'))
     const body = await response.json()
 
     expect(response.status).toBe(200)

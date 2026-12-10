@@ -14,6 +14,8 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
+
 // Mock XLSX Wrapper (replaces ExcelJS mock)
 vi.mock('@/lib/export/xlsx-wrapper', () => {
   const mockWorksheet = {
@@ -405,7 +407,7 @@ describe('POST /api/analytics/export', () => {
 
 describe('GET /api/analytics/export', () => {
   it('should return export options', async () => {
-    const response = await GET()
+    const response = await GET(new NextRequest('http://localhost/api/analytics/export'))
     const responseData = await response.json()
 
     expect(responseData.success).toBe(true)
@@ -416,7 +418,7 @@ describe('GET /api/analytics/export', () => {
   })
 
   it('should return maxRecords limit', async () => {
-    const response = await GET()
+    const response = await GET(new NextRequest('http://localhost/api/analytics/export'))
     const responseData = await response.json()
 
     expect(responseData.data).toHaveProperty('maxRecords')
@@ -424,7 +426,7 @@ describe('GET /api/analytics/export', () => {
   })
 
   it('should return available options', async () => {
-    const response = await GET()
+    const response = await GET(new NextRequest('http://localhost/api/analytics/export'))
     const responseData = await response.json()
 
     expect(responseData.data).toHaveProperty('options')
@@ -433,7 +435,7 @@ describe('GET /api/analytics/export', () => {
   })
 
   it('should return response with expected structure', async () => {
-    const response = await GET()
+    const response = await GET(new NextRequest('http://localhost/api/analytics/export'))
     const responseData = await response.json()
 
     expect(responseData).toHaveProperty('success')

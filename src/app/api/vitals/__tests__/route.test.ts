@@ -38,6 +38,8 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
+
 describe('POST /api/vitals', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -318,7 +320,7 @@ describe('POST /api/vitals', () => {
       expect(response.status).toBe(500)
     })
 
-    it('空请求体应该返回错误', async () => {
+    it('空请求体应该返回验证错误', async () => {
       const request = new NextRequest('http://localhost/api/vitals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -327,7 +329,7 @@ describe('POST /api/vitals', () => {
 
       const response = await POST(request)
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
     })
   })
 

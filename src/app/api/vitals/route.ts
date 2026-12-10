@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -103,6 +104,8 @@ export async function POST(request: NextRequest) {
  * GET endpoint - retrieve stored metrics (for debugging/monitoring)
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
 
   // 查询参数
@@ -194,6 +197,8 @@ function calculateStats(metrics: Metric[]) {
  * DELETE endpoint - clear old metrics (for maintenance)
  */
 export async function DELETE(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
   const beforeTimestamp = parseInt(searchParams.get('before') || '0')
 
