@@ -12,6 +12,7 @@ import { logger } from '@/lib/logger'
 import {
   TASK_FIELDS,
   TASK_FIELD_NAMES,
+  FETCH_TASKS_MAX_PAGE_SIZE,
   fetchTasks,
   TaskEntity,
 } from '../lib/task-repository'
@@ -56,6 +57,10 @@ interface ExportRequestBody {
 }
 
 const VALID_FORMATS = ['csv', 'json', 'xlsx', 'excel'] as const
+// T646 保留项：单次导出总行数兜底（防呆上限）。它不是单页 pageSize —— fetchTasks
+// 已按 FETCH_TASKS_MAX_PAGE_SIZE=1000 截断单页，故该兜底当前恒不触发；保留是为
+// 将来若上层改走不分页数据源时，仍有一道防无限/超大导出的硬上限。与 pageSize
+// 上限不可混为一谈（后者见 getExportService 的 maxPageSize）。
 const MAX_EXPORT_ROWS = 100000
 
 // ============================================================================
@@ -73,8 +78,10 @@ function getExportService(): ExportService<TaskEntity> {
       maxConcurrentExports: 3,
       exportTimeoutMs: 5 * 60 * 1000, // 5分钟
       streamingThreshold: 10 * 1024 * 1024, // 10MB
-      defaultPageSize: 1000,
-      maxPageSize: 100000,
+      // T646：单页上限与仓储层 FETCH_TASKS_MAX_PAGE_SIZE(=1000) 同口径复用同一常量，
+      // 不再自带 100000 魔数（该值此前仅声明、fetchData 未生效，属口径漂移）。
+      defaultPageSize: FETCH_TASKS_MAX_PAGE_SIZE,
+      maxPageSize: FETCH_TASKS_MAX_PAGE_SIZE,
       enableQueue: false, // 同步导出不需要队列
     })
   }
@@ -286,8 +293,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 验证必填字段
-    if (!body.format || !body.filename) {
+    // 验证必填字段（T857：JSON null 体时 body.format 会抛 TypeError 落 500，应为 400）
+    if (!body || typeof body !== 'object' || !body.format || !body.filename) {
       return NextResponse.json(
         { error: '缺少必填字段: format, filename' },
         { status: 400 }

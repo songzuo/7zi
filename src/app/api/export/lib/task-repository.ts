@@ -384,6 +384,14 @@ export interface FetchTasksOptions {
 }
 
 /**
+ * 分页默认值与上限（T633：原实现仅 page+pageSize 同时传时才分页，
+ * pageSize 上限 100000 且缺省无 LIMIT 全量读入内存）。
+ * 默认 100 / 上限 1000 与仓内 auth/repository.ts getAllUsersPaginated 口径一致。
+ */
+export const FETCH_TASKS_DEFAULT_PAGE_SIZE = 100
+export const FETCH_TASKS_MAX_PAGE_SIZE = 1000
+
+/**
  * 从真实数据库读取任务。
  *
  * 任何异常都降级为「空结果 + degraded=true」，绝不抛出 —— 上层据此返回 200 空导出，
@@ -403,12 +411,20 @@ export async function fetchTasks(options: FetchTasksOptions = {}): Promise<TaskF
 
     const params: unknown[] = [...whereParams]
 
-    if (options.page && options.pageSize) {
-      const page = Math.max(1, Math.floor(options.page))
-      const pageSize = Math.min(100000, Math.max(1, Math.floor(options.pageSize)))
-      sql += ' LIMIT ? OFFSET ?'
-      params.push(pageSize, (page - 1) * pageSize)
-    }
+    // T633：始终分页（缺省 page=1、pageSize=100，上限 1000），避免无 LIMIT 全量读入内存。
+    // 调用方显式传 page/pageSize 时口径不变；仅传 pageSize 上限由 100000 收紧为 1000。
+    // T638：page 非有限值（NaN/Infinity）回落第 1 页，避免 NaN OFFSET 打进 SQL 触发降级。
+    const page = Math.max(
+      1,
+      Number.isFinite(options.page) ? Math.floor(options.page as number) : 1
+    )
+    const rawPageSize = options.pageSize ?? FETCH_TASKS_DEFAULT_PAGE_SIZE
+    const pageSize = Math.min(
+      FETCH_TASKS_MAX_PAGE_SIZE,
+      Math.max(1, Number.isFinite(rawPageSize) ? Math.floor(rawPageSize) : FETCH_TASKS_DEFAULT_PAGE_SIZE)
+    )
+    sql += ' LIMIT ? OFFSET ?'
+    params.push(pageSize, (page - 1) * pageSize)
 
     const db = getDatabase()
 

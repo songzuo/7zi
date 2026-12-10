@@ -46,8 +46,13 @@ export async function GET(request: NextRequest) {
       statusParam === 'failed' || statusParam === 'cancelled'
         ? statusParam
         : undefined
-    const page = parseInt(searchParams.get('page') || '1')
-    const pageSize = parseInt(searchParams.get('pageSize') || '20')
+    // T638：分页上限收口（原实现无上限且非数字得 NaN 会穿透到切片逻辑）。
+    // 默认 20 / 上限 1000，与导出仓储 fetchTasks（默认 100/上限 1000）同族口径；
+    // 上限取 1000 是为了兼容该端点「列表浏览」语义下一次取回较多 job 的既有用法。
+    const rawPage = parseInt(searchParams.get('page') || '1', 10)
+    const page = Math.max(1, Number.isFinite(rawPage) ? rawPage : 1)
+    const rawPageSize = parseInt(searchParams.get('pageSize') || '20', 10)
+    const pageSize = Math.min(1000, Math.max(1, Number.isFinite(rawPageSize) ? rawPageSize : 20))
 
     // 查询任务列表
     const service = getExportService()
