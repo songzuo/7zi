@@ -16,6 +16,7 @@
  *   ALLOWED_ORIGIN - CORS origin (default: http://localhost:3000)
  *   LOG_LEVEL - Logging level (default: info)
  *   JWT_SECRET - JWT secret for authentication
+ *   WS_ALLOW_DEMO - Set to 'true' to allow unauthenticated demo connections (local dev only; default off)
  */
 
 const { Server: SocketIOServer } = require('socket.io')
@@ -31,6 +32,8 @@ const { getJWTSecret } = require('./lib/jwt-secret')
 const PORT = parseInt(process.env.PORT || '3002', 10)
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info'
+// Demo 模式默认关闭：仅显式 WS_ALLOW_DEMO=true 时允许无 token / 无效 token 连接（供本地联调）。
+const ALLOW_DEMO_MODE = process.env.WS_ALLOW_DEMO === 'true'
 
 // JWT Secret - validated via getJWTSecret() (see src/lib/jwt-secret.js)
 const JWT_SECRET = getJWTSecret()
@@ -197,8 +200,12 @@ async function authenticateSocket(socket, next) {
   try {
     const token = socket.handshake.auth.token
 
-    // Demo mode: allow connections without token
+    // Demo mode: allow connections without token ONLY when explicitly enabled.
     if (!token) {
+      if (!ALLOW_DEMO_MODE) {
+        logger.warn('Connection rejected: No token', { socketId: socket.id })
+        return next(new Error('Authentication required'))
+      }
       logger.warn('Connection accepted: No token (demo mode)', { socketId: socket.id })
       const demoUserId = socket.handshake.auth.userId || `user-${Math.random().toString(36).substr(2, 9)}`
       const demoUserName = socket.handshake.auth.userName || `User ${Math.floor(Math.random() * 1000)}`
@@ -232,7 +239,14 @@ async function authenticateSocket(socket, next) {
     logger.info('User authenticated', { socketId: socket.id, userId: socket.data.user.id })
     next()
   } catch (error) {
-    // Demo mode: accept connection even with invalid token
+    if (!ALLOW_DEMO_MODE) {
+      logger.warn('Connection rejected: Invalid token', {
+        socketId: socket.id,
+        error: error.message,
+      })
+      return next(new Error('Authentication required'))
+    }
+    // Demo mode: accept connection even with invalid token (explicit opt-in only)
     logger.warn('Connection accepted with invalid token (demo mode)', {
       socketId: socket.id,
       error: error.message,

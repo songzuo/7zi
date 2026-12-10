@@ -3,6 +3,8 @@
 const { test, describe, before, after } = require('node:test')
 const assert = require('node:assert')
 const { io } = require('socket.io-client')
+// 本套集成用例走 demo 连接路径，须在 require 前显式开启（服务端默认关闭）。
+process.env.WS_ALLOW_DEMO = 'true'
 const { createServer } = require('../src/index.js')
 
 const TEST_PORT = 3003

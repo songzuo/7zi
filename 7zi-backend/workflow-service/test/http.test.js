@@ -17,10 +17,23 @@ const BASE_URL = `http://localhost:${TEST_PORT}`
 process.env.PORT = String(TEST_PORT)
 process.env.LOG_LEVEL = 'error'
 process.env.CHECKPOINT_INTERVAL = '999999' // disable checkpoint timer during tests
+process.env.SERVICE_API_KEY = 'test-service-key'
 
 // src/index.js 导出的是 { app, engine, server }，没有 createServer；
 // 它自身已经用 PORT 监听，这里直接复用其 server 实例。
 const { server: httpServer } = require('../src/index.js')
+
+// 所有 /api/* 请求自动带共享密钥；/health 不带（服务端保持公开）。
+const _fetch = globalThis.fetch
+globalThis.fetch = (url, init = {}) => {
+  const u = String(url)
+  if (u.includes('/api/')) {
+    const headers = new Headers(init.headers || {})
+    if (!headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + process.env.SERVICE_API_KEY)
+    return _fetch(url, { ...init, headers })
+  }
+  return _fetch(url, init)
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

@@ -16,6 +16,7 @@
  *   NODE_ENV - Environment (default: development)
  *   LOG_LEVEL - Logging level (default: info)
  *   CORS_ORIGIN - CORS origin for cross-origin requests
+ *   SERVICE_API_KEY - Shared secret required as Bearer token for /api/* (required in production)
  */
 
 const express = require('express');
@@ -36,6 +37,8 @@ const PORT = parseInt(process.env.PORT || '3001', 10);
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
 const CORS_ORIGIN = process.env.CORS_ORIGIN || process.env.ALLOWED_ORIGIN || '*';
+// 共享密钥门控：SERVICE_API_KEY 未设置时，生产拒绝启动、非生产仅本地放行需显式开关（见 requireServiceAuth）。
+const SERVICE_API_KEY = process.env.SERVICE_API_KEY || '';
 
 // ============================================================================
 // Logger
@@ -80,6 +83,26 @@ if (LOG_LEVEL === 'debug') {
     next();
   });
 }
+
+// ============================================================================
+// Service Authentication (shared-secret gate for /api/*; /health stays open)
+// ============================================================================
+function requireServiceAuth(req, res, next) {
+  if (!SERVICE_API_KEY) {
+    if (NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'SERVICE_API_KEY is required in production' });
+    }
+    // 非生产未配置密钥：默认拒绝，避免裸奔的独立服务被误暴露；本地联调可设置 SERVICE_API_KEY 后使用。
+    return res.status(401).json({ success: false, error: 'Unauthorized: SERVICE_API_KEY not configured' });
+  }
+  const header = req.get('authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (token !== SERVICE_API_KEY) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
+  return next();
+}
+app.use('/api', requireServiceAuth);
 
 // ============================================================================
 // Workflow Engine Initialization
