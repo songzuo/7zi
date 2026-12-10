@@ -24,6 +24,7 @@ import {
 import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/api-logger'
 import { getOptimizedRatingStats } from '@/lib/db/query-optimizations'
 import { LRUCache } from '@/lib/cache/lru-cache'
+import { resolveOptionalAuth, canAccessOwnedRecord } from '@/lib/api/optional-auth'
 
 // Cache for ratings list - 2 minute TTL
 const ratingsCache = new LRUCache<unknown>(200)
@@ -260,9 +261,10 @@ export async function POST(request: NextRequest) {
       return response
     }
 
-    // Get user ID from session (for now, use a placeholder)
-    // In production, this would come from auth token
-    const userId = body.user_id || 'anonymous'
+    // 身份只来自已验签的 Bearer token；不信任请求体自报的 user_id。
+    // 未认证时归属为 'anonymous'（公开匿名提交语义不变，但无法再伪造他人身份）。
+    const identity = await resolveOptionalAuth(request)
+    const userId = identity.userId || 'anonymous'
 
     // Anti-spam check
     const contentToCheck = `${title || ''}\n${description || ''}`
@@ -443,9 +445,9 @@ export async function DELETE_RATING(request: NextRequest, { params }: { params: 
   try {
     const { id } = await params
 
-    // Get user ID from session (for now, use a placeholder)
-    // In production, this would come from auth token
-    const userId = request.headers.get('x-user-id') || 'anonymous'
+    // 身份只来自已验签的 Bearer token；不再接受可伪造的 x-user-id 头。
+    const identity = await resolveOptionalAuth(request)
+    const userId = identity.userId || 'anonymous'
 
     const db = await getDatabaseAsync()
 
@@ -460,8 +462,9 @@ export async function DELETE_RATING(request: NextRequest, { params }: { params: 
       return response
     }
 
-    // Check if user owns this rating (in production, verify JWT token)
-    if (existing.user_id !== userId && userId !== 'admin') {
+    // 归属校验：仅记录归属者本人或已验签的管理员可删；
+    // 匿名记录（user_id='anonymous'）禁止匿名删除，避免共享桶互删。
+    if (!canAccessOwnedRecord(existing.user_id, identity)) {
       const response = await createForbiddenError('You can only delete your own ratings')
       logRequestComplete(metadata, response, startTime)
       return response
@@ -512,8 +515,9 @@ export async function POST_HELPFUL(request: NextRequest, { params }: { params: P
       return response
     }
 
-    // Get user ID from session (for now, use a placeholder)
-    const userId = request.headers.get('x-user-id') || 'anonymous'
+    // 投票身份同样只来自已验签 token；匿名投票归入 'anonymous' 桶。
+    const identity = await resolveOptionalAuth(request)
+    const userId = identity.userId || 'anonymous'
 
     const db = await getDatabaseAsync()
 

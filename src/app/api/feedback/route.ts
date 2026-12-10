@@ -27,6 +27,7 @@ import {
 import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/api-logger'
 import { getOptimizedFeedbackStats } from '@/lib/db/query-optimizations'
 import { verify } from '@/lib/auth/jwt'
+import { resolveOptionalAuth } from '@/lib/api/optional-auth'
 
 /**
  * GET /api/feedback
@@ -220,9 +221,10 @@ export async function POST(request: NextRequest) {
       return response
     }
 
-    // Get user ID from session (for now, use a placeholder)
-    // In production, this would come from auth token
-    const userId = body.user_id || 'anonymous'
+    // 身份只来自已验签的 Bearer token；不信任请求体自报的 user_id。
+    // 未认证时归属为 'anonymous'（公开匿名提交语义不变，但无法再伪造他人身份）。
+    const identity = await resolveOptionalAuth(request)
+    const userId = identity.userId || 'anonymous'
 
     // Anti-spam check
     const spamCheck = await detectSpam(userId, `${title}\n${description}`, 'feedback')
