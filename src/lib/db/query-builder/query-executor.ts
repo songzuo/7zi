@@ -86,11 +86,18 @@ QueryBuilder.prototype.execute = function <
     const maxSize = cacheConfig.maxSize || 50
     if (globalCache.size >= maxSize) {
       // 简单的 LRU: 删除最旧的条目
+      //
+      // 原实现把 oldestTime 初始化为 Date.now()，并且只在
+      // `entry.timestamp < oldestTime` 时才更新候选键。
+      // 同一毫秒内写入的条目 timestamp === Date.now() → 条件不成立 →
+      // oldestKey 始终为 null → **不淘汰任何条目**，缓存无限增长，
+      // maxSize 完全失效（高 QPS 下内存泄漏）。
+      // 修法：oldestTime 初始化为 Infinity，并允许相等时也替换候选。
       let oldestKey: string | null = null
-      let oldestTime = Date.now()
+      let oldestTime = Infinity
 
       Array.from(globalCache.entries()).forEach(([key, entry]) => {
-        if (entry.timestamp < oldestTime) {
+        if (entry.timestamp <= oldestTime) {
           oldestTime = entry.timestamp
           oldestKey = key
         }

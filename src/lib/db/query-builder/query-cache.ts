@@ -69,10 +69,12 @@ export class PreparedStatementCache {
 
   private evictOldest() {
     let oldestKey: string | null = null
-    let oldestTime = Date.now()
+    // 与 query-executor 同理：初值必须是 Infinity，否则同毫秒写入的条目
+    // timestamp === Date.now() 不会被选中 → 淘汰失效、缓存无限增长。
+    let oldestTime = Infinity
 
     Array.from(this.cache.entries()).forEach(([key, entry]) => {
-      if (entry.lastUsed < oldestTime) {
+      if (entry.lastUsed <= oldestTime) {
         oldestTime = entry.lastUsed
         oldestKey = key
       }
@@ -115,15 +117,22 @@ QueryBuilder.prototype.setCacheConfig = function (config: QueryCacheConfig): Que
  */
 QueryBuilder.prototype._getCacheKey = function (): string {
   const config = this._getConfig()
+  // 注意：缓存键**必须包含参数值**。
+  //
+  // 原实现只把 condition 文本和 typeof value 放进键里：
+  //   conditions: config.conditions?.map(c => ({ condition: c.condition, type: typeof c.value }))
+  // 于是 `WHERE status = 'active'` 与 `WHERE status = 'inactive'` 生成**同一个键**
+  // —— 第二次查询直接命中第一条的缓存并返回错误数据（跨条件数据串味，
+  // 属于数据正确性缺陷，而不只是缓存命中率问题）。
   const key = JSON.stringify({
     from: config.from,
-    conditions: config.conditions?.map(c => ({ condition: c.condition, type: typeof c.value })),
+    conditions: config.conditions?.map(c => ({ condition: c.condition, value: c.value })),
     sort: config.sort,
     pagination: config.pagination,
     select: config.select,
     joins: config.joins?.map(j => ({ type: j.type, table: j.table, on: j.on, alias: j.alias })),
     groupBy: config.groupBy,
-    having: config.having?.map(h => h.condition),
+    having: config.having?.map(h => ({ condition: h.condition, value: h.value })),
     distinct: config.distinct,
     indexHint: this._getIndexHint(),
   })

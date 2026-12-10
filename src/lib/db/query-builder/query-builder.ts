@@ -490,13 +490,16 @@ export class QueryBuilder {
     // 构建 WHERE 子句
     let whereClause = ''
     const params: unknown[] = []
-    if (conditions && conditions.length > 0) {
-      const conditionStr = conditions.map(c => c.condition).join(' AND ')
-      whereClause = `WHERE ${conditionStr}`
-      params.push(...conditions.map(c => c.value))
-    }
 
     // 添加子查询参数
+    //
+    // 子查询出现在 SQL 的 FROM 子句里，其占位符位置**先于**外层 WHERE 的占位符。
+    // 因此参数必须按占位符出现顺序追加：FROM(子查询) → WHERE → HAVING → LIMIT。
+    //
+    // 原实现把子查询参数放在 WHERE 参数之后追加，产生的 SQL 形如
+    //   SELECT * FROM (SELECT ... WHERE k = ?) AS a WHERE outer = ?
+    // 而 params 是 [outerValue, subValue] —— 位置错位，绑定后子查询拿到的是
+    // 外层的值（注入/数据错乱风险，且同样的 SQL 文本会命中错误的缓存条目）。
     if (subqueries) {
       for (const subquery of subqueries) {
         if (typeof subquery.query === 'string' && subquery.params) {
@@ -506,6 +509,12 @@ export class QueryBuilder {
           params.push(...subParams)
         }
       }
+    }
+
+    if (conditions && conditions.length > 0) {
+      const conditionStr = conditions.map(c => c.condition).join(' AND ')
+      whereClause = `WHERE ${conditionStr}`
+      params.push(...conditions.map(c => c.value))
     }
 
     // 构建 GROUP BY 子句
@@ -546,8 +555,13 @@ export class QueryBuilder {
     }
 
     // 组合完整的 SQL
-    const sql =
-      `SELECT ${distinctClause}${selectClause} FROM ${fromClause}${indexHintClause} ${joinClause} ${whereClause} ${groupByClause} ${havingClause} ${orderClause} ${limitClause}`.trim()
+    //
+    // 各子句之间用空格拼接，会残留多余空格（"SELECT * FROM agents  WHERE ..."）。
+    // 这里统一归一化：连续空白折叠为单个空格 + 去掉首尾空白。
+    // 归一化后 SQL 文本稳定（同样结构必得同样字符串），缓存键与日志比对才有意义。
+    const rawSql =
+      `SELECT ${distinctClause}${selectClause} FROM ${fromClause}${indexHintClause} ${joinClause} ${whereClause} ${groupByClause} ${havingClause} ${orderClause} ${limitClause}`
+    const sql = rawSql.replace(/\s+/g, ' ').trim()
 
     // 缓存构建结果
     this._cachedQuery = { sql, params: [...params] }

@@ -678,11 +678,15 @@ export class QueryCacheManager {
       })
 
       // Clean expired entries
-      this.cleanExpired().then(cleaned => {
-        if (cleaned > 0) {
-          logger.info(`[QueryCache] Cleaned ${cleaned} expired entries`)
-        }
-      })
+      this.cleanExpired()
+        .then(cleaned => {
+          if (cleaned > 0) {
+            logger.info(`[QueryCache] Cleaned ${cleaned} expired entries`)
+          }
+        })
+        .catch(error => {
+          logger.error('[QueryCache] Failed to clean expired entries', { error })
+        })
     }, this.config.monitoringInterval)
   }
 

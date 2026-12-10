@@ -59,6 +59,13 @@ QueryBuilder.prototype.suggestIndexes = function (): Array<{
   const { from, conditions, joins, sort, groupBy } = config
 
   // 辅助函数: 解析列名
+  //
+  // 支持两种形态：
+  //   1. 带比较运算符的表达式："status = ?" / "agents.status = ?"
+  //   2. 纯列名（ORDER BY 场景）："created_at" / "agents.created_at"
+  //
+  // 原实现只匹配第 1 种（正则里必须有 [=<>!]），
+  // 于是 `orderBy('created_at')` 解析失败 → 根本不生成 ORDER BY 索引建议。
   const parseColumnName = (condition: string): { table: string; column: string } | null => {
     const match = condition.match(/(\w+(?:\.\w+)?)\s*[=<>!]/)
     if (match) {
@@ -70,6 +77,16 @@ QueryBuilder.prototype.suggestIndexes = function (): Array<{
         return { table: from, column: fullColumn }
       }
     }
+
+    // 纯列名（可能带 ASC/DESC 后缀）
+    const plain = condition.trim().match(/^(\w+)(?:\.(\w+))?(?:\s+(?:ASC|DESC))?$/i)
+    if (plain) {
+      if (plain[2]) {
+        return { table: plain[1], column: plain[2] }
+      }
+      return { table: from, column: plain[1] }
+    }
+
     return null
   }
 
@@ -122,11 +139,22 @@ QueryBuilder.prototype.suggestIndexes = function (): Array<{
       const table = join.alias || join.table.split('(')[0].trim()
 
       // 解析 JOIN ON 条件中的列
+      //
+      // 原实现只收集 `tableName === table`（table = alias || 表名）的列。
+      // 带别名时（如 JOIN wallets AS w ON agents.id = wallets.agent_id）
+      // ON 条件里写的是**原表名** wallets，永远不等于别名 w →
+      // joinColumns 恒为空 → JOIN 索引建议完全不会生成（最高优先级 95 失效）。
+      //
+      // 修法：把 join 的原表名与别名都视作「被连接表」，
+      // 收集 ON 条件中属于该表的列；别名存在时索引名用别名。
+      const joinedTableNames = new Set<string>([join.table])
+      if (join.alias) joinedTableNames.add(join.alias)
+
       const matchRegex = /(\w+)\.(\w+)/g
       let match: RegExpExecArray | null
       while ((match = matchRegex.exec(join.on)) !== null) {
         const [, tableName, columnName] = match
-        if (tableName === table) {
+        if (joinedTableNames.has(tableName)) {
           if (!joinColumns.includes(columnName)) {
             joinColumns.push(columnName)
           }
