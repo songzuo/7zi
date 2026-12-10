@@ -54,8 +54,14 @@ describe('format', () => {
     })
 
     it('should handle negative numbers', () => {
-      // formatFileSize returns NaN for negative numbers due to Math.log behavior
-      expect(formatFileSize(-1024)).toBe('NaN undefined')
+      // Negative sizes are formatted by absolute value with a '-' prefix
+      // (previously Math.log(negative) produced 'NaN undefined' — a bug).
+      expect(formatFileSize(-1024)).toBe('-1.0 KB')
+      expect(formatFileSize(-512)).toBe('-512.0 B')
+    })
+
+    it('should clamp to PB for sizes beyond petabytes', () => {
+      expect(formatFileSize(1024 ** 6)).toBe('1024.0 PB')
     })
   })
 

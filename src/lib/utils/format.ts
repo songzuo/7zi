@@ -4,6 +4,9 @@
  * @module lib/utils/format
  */
 
+const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const
+const LOG2_BYTES_PER_UNIT = 10 // 1024 = 2^10, so unit index = floor(log2(bytes) / 10)
+
 /**
  * Format file size in human-readable format
  * @param {number} bytes - Size in bytes
@@ -22,14 +25,16 @@ export function formatFileSize(bytes: number, decimals: number = 1): string {
   const isNegative = bytes < 0
   const absBytes = Math.abs(bytes)
 
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
-  const k = 1024
-  const i = Math.floor(Math.log(absBytes) / Math.log(k))
+  // Clamp to the largest unit so values beyond PB don't index past the array.
+  const i = Math.min(
+    Math.floor(Math.log2(absBytes) / LOG2_BYTES_PER_UNIT),
+    FILE_SIZE_UNITS.length - 1
+  )
 
-  const value = absBytes / Math.pow(k, i)
+  const value = absBytes / 1024 ** i
   const formattedValue = value.toFixed(decimals)
 
-  return `${isNegative ? '-' : ''}${formattedValue} ${units[i]}`
+  return `${isNegative ? '-' : ''}${formattedValue} ${FILE_SIZE_UNITS[i]}`
 }
 
 /**
@@ -42,20 +47,19 @@ export function formatFileSize(bytes: number, decimals: number = 1): string {
  * formatNumber(1000000, ".") // "1.000.000"
  */
 export function formatNumber(num: number, separator: string = ','): string {
-  // Handle negative numbers
-  const isNegative = num < 0
-  const absNum = Math.abs(num)
-  
-  // Split into integer and decimal parts
-  const parts = absNum.toString().split('.')
-  const integerPart = parts[0]
-  const decimalPart = parts[1]
-  
-  // Format integer part with thousands separator
-  const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, separator)
-  
-  // Recombine with decimal part if exists
+  const raw = Math.abs(num).toString()
+  // Exponential notation (e.g. 1e+21) has no plain integer part to group;
+  // return it untouched rather than inserting separators into the exponent.
+  if (raw.includes('e')) return num < 0 ? `-${raw}` : raw
+
+  const dotIndex = raw.indexOf('.')
+  const integerPart = dotIndex === -1 ? raw : raw.slice(0, dotIndex)
+  const decimalPart = dotIndex === -1 ? '' : raw.slice(dotIndex + 1)
+
+  // Function replacer so a separator containing '$' patterns is inserted literally.
+  const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, () => separator)
+
   const result = decimalPart ? `${formattedInteger}.${decimalPart}` : formattedInteger
-  
-  return isNegative ? `-${result}` : result
+
+  return num < 0 ? `-${result}` : result
 }
