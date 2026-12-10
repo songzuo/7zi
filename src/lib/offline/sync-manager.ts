@@ -114,8 +114,10 @@ export const useSyncManager = create<SyncManagerState>((set, get) => ({
       },
     }))
 
-    // 保存网络状态（忽略错误，例如 IndexedDB 不可用时）
-    saveNetworkStatus(get().networkStatus).catch(() => {})
+    // 保存网络状态失败不阻塞状态更新，但必须可见（IndexedDB 不可用等情形）
+    saveNetworkStatus(get().networkStatus).catch((error: unknown) => {
+      console.warn('[offline-sync] 网络状态持久化失败', error)
+    })
 
     // 如果从离线恢复到在线，自动开始同步
     if (wasOffline && get().config.offlineEnabled) {
@@ -373,20 +375,24 @@ export function initNetworkListener(): () => void {
   // 初始化网络状态
   useSyncManager.getState().setOnline(navigator.onLine)
 
-  // 恢复网络状态（忽略错误）
+  // 恢复网络状态；失败仅记录日志，不阻断初始化（状态会由后续在线事件/同步周期自愈）
   getNetworkStatus()
     .then(status => {
       if (status) {
         useSyncManager.setState({ networkStatus: status })
       }
     })
-    .catch(() => {})
+    .catch((error: unknown) => {
+      console.warn('[offline-sync] 网络状态恢复失败', error)
+    })
 
-  // 刷新待处理数量（忽略错误）
+  // 刷新待处理数量；失败仅记录日志，后续同步周期会再次刷新
   useSyncManager
     .getState()
     .refreshPendingCount()
-    .catch(() => {})
+    .catch((error: unknown) => {
+      console.warn('[offline-sync] 待处理数量刷新失败', error)
+    })
 
   // 返回清理函数
   return () => {
