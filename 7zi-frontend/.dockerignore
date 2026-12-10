@@ -35,12 +35,16 @@ playwright.config.ts
 # Misc
 .DS_Store
 *.pem
+*.key
+*secrets*.json
+credentials*.json
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.example
+.env.*
+!.env.example
+!.env.*.example
+.env.secrets
+.env.secrets.*
+!.env.secrets.example
 *.log
 
 # Git

@@ -174,7 +174,6 @@ export default function RegisterPage() {
 
     try {
       // TODO: Integrate with backend API
-      console.log('Register submitted:', { email, username, password, plan })
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1000))
       

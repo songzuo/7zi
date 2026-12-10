@@ -46,12 +46,18 @@ test-results/
 Thumbs.db
 *.bak
 
-# Environment (keep .env.example but exclude .env.local)
+# Environment (exclude real env files; keep examples only)
 .env
-.env.local
-.env.development
-.env.test
-.env*.local
+.env.*
+!.env.example
+!.env.*.example
+.env.secrets
+.env.secrets.*
+!.env.secrets.example
+*.pem
+*.key
+*secrets*.json
+credentials*.json
 
 # Logs
 logs/

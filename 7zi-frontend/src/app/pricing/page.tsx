@@ -276,7 +276,6 @@ export default function PricingPage() {
 
     try {
       // TODO: Integrate with backend API
-      console.log('Email submitted:', email)
       setSubmitStatus('success')
       setEmail('')
     } catch (error) {

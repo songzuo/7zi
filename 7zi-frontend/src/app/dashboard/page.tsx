@@ -21,19 +21,12 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const handleOnboardingComplete = (data?: OnboardingData) => {
+  const handleOnboardingComplete = (_data?: OnboardingData) => {
     setOnboardingCompleted(true);
     setShowOnboarding(false);
     
     // Handle onboarding data here (e.g., API call to create room)
-    if (data?.roomName) {
-      console.log('Creating room with name:', data.roomName);
-      // TODO: Call API to create room
-    }
-    if (data?.inviteEmails?.length) {
-      console.log('Inviting emails:', data.inviteEmails);
-      // TODO: Call API to send invitations
-    }
+    // TODO: Call API to create room / send invitations when data is provided.
   };
 
   const handleOnboardingSkip = () => {
