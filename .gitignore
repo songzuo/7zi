@@ -41,6 +41,13 @@ lerna-debug.log*
 # Secret credentials (never commit)
 .env.secrets
 .env.secrets.*
+*secrets*.json
+credentials*.json
+service-account*.json
+.npmrc
+!.npmrc.example
+monitoring/prometheus/secrets/*
+!monitoring/prometheus/secrets/*.example
 
 # IDE
 .vscode/
