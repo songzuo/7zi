@@ -16,6 +16,14 @@ vi.mock('@/lib/db/user-preferences', () => ({
   updateUserPreferences: vi.fn(),
 }))
 
+vi.mock('@/lib/auth/jwt', () => ({
+  // 令牌字符串本身即用户 ID —— 便于与请求里的 user_id 保持一致
+  verify: vi.fn(async (token: string) => ({
+    valid: true,
+    payload: { sub: token, type: 'user', email: `${token}@example.com`, roles: [] },
+  })),
+}))
+
 vi.mock('@/lib/logger', () => ({
   logger: { auth: vi.fn(),
     error: vi.fn(),
@@ -46,6 +54,7 @@ describe('GET /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences?user_id=user-123', {
         method: 'GET',
+        headers: { authorization: `Bearer user-123` },
       })
 
       const response = await GET(request)
@@ -64,6 +73,7 @@ describe('GET /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences?user_id=user-456', {
         method: 'GET',
+        headers: { authorization: `Bearer user-456` },
       })
 
       const response = await GET(request)
@@ -95,6 +105,7 @@ describe('GET /api/user/preferences', () => {
     it('user_id 为空字符串时应该返回 400', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences?user_id=', {
         method: 'GET',
+        headers: { authorization: `Bearer test-user` },
       })
 
       const response = await GET(request)
@@ -111,6 +122,7 @@ describe('GET /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences?user_id=user-123', {
         method: 'GET',
+        headers: { authorization: `Bearer user-123` },
       })
 
       const response = await GET(request)
@@ -126,6 +138,7 @@ describe('GET /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences?user_id=user-123', {
         method: 'GET',
+        headers: { authorization: `Bearer user-123` },
       })
 
       const response = await GET(request)
@@ -145,6 +158,7 @@ describe('GET /api/user/preferences', () => {
         'http://localhost/api/user/preferences?user_id=user%40test.com',
         {
           method: 'GET',
+        headers: { authorization: `Bearer user@test.com` },
         }
       )
 
@@ -162,6 +176,7 @@ describe('GET /api/user/preferences', () => {
         `http://localhost/api/user/preferences?user_id=${longUserId}`,
         {
           method: 'GET',
+          headers: { authorization: `Bearer ${longUserId}` },
         }
       )
 
@@ -201,7 +216,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-new`, 'Content-Type': 'application/json' },
         body: JSON.stringify(newPreferences),
       })
 
@@ -237,7 +252,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-partial`, 'Content-Type': 'application/json' },
         body: JSON.stringify(partialPreferences),
       })
 
@@ -268,7 +283,7 @@ describe('POST /api/user/preferences', () => {
     it('user_id 为空字符串应该返回 400', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: '',
         }),
@@ -321,7 +336,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-existing`, 'Content-Type': 'application/json' },
         body: JSON.stringify(existingPreferences),
       })
 
@@ -341,7 +356,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-new`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-new',
         }),
@@ -360,7 +375,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-new`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-new',
         }),
@@ -396,13 +411,15 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-long`, 'Content-Type': 'application/json' },
         body: JSON.stringify(longData),
       })
 
       const response = await POST(request)
 
-      expect(response.status).toBe(201)
+      // T636 安全加固：theme 不在 light/dark/system 枚举内、locale 超长
+      // 一律 400 拒绝，不再透传落库（旧行为 201 已废止）。
+      expect(response.status).toBe(400)
     })
 
     it('应该处理特殊字符', async () => {
@@ -427,7 +444,7 @@ describe('POST /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-special`, 'Content-Type': 'application/json' },
         body: JSON.stringify(specialData),
       })
 
@@ -472,7 +489,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-123`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-123',
           theme: 'light',
@@ -511,7 +528,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-new-put`, 'Content-Type': 'application/json' },
         body: JSON.stringify(newPreferences),
       })
 
@@ -542,7 +559,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-123`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-123',
           theme: 'light',
@@ -575,7 +592,7 @@ describe('PUT /api/user/preferences', () => {
     it('user_id 为空字符串应该返回 400', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: '',
         }),
@@ -627,7 +644,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-123`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-123',
           theme: 'light',
@@ -647,7 +664,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-123`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-123',
         }),
@@ -679,7 +696,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-123`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: 'user-123',
         }),
@@ -717,7 +734,7 @@ describe('PUT /api/user/preferences', () => {
 
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer user-many`, 'Content-Type': 'application/json' },
         body: JSON.stringify(manyFields),
       })
 
