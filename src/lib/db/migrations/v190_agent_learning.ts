@@ -369,7 +369,7 @@ export async function verify(): Promise<{
 
   // Count indexes
   const indexResult = db.queryRows(
-    "SELECT COUNT(*) as count FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'"
+    "SELECT COUNT(*) as count FROM sqlite_master WHERE type='index' AND name LIKE 'idx\\_%' ESCAPE '\\' AND tbl_name IN ('agent_features','agent_models','task_graphs','a2a_sessions','audit_log_archive','agent_learning_features','workflow_analytics','metrics_time_series')"
   )
   const indexCount = (indexResult[0]?.count as number) || 0
 

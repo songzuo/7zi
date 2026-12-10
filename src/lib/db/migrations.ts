@@ -7,6 +7,7 @@ import { getDatabaseAsync, getDatabaseSize, analyzeDatabase, vacuumDatabase } fr
 import { initializeUserPreferencesTable } from './user-preferences'
 import { initializeAuditLogsTable } from './audit-log'
 import { up as v190Up, down as v190Down } from './migrations/v190_agent_learning'
+import { up as v192Up, down as v192Down } from './migrations/v192_users_orders_payments'
 import { logger } from '../logger'
 
 export interface Migration {
@@ -259,6 +260,28 @@ export const MIGRATIONS: Migration[] = [
       logger.debug('Migration 7 down: Remove Agent Learning System tables', { category: 'db' })
       await v190Down()
       logger.info('Migration 7: Agent Learning System tables removed', { category: 'db' })
+    },
+  },
+  {
+    version: 8,
+    name: 'add_users_orders_payments',
+    up: async () => {
+      logger.info('Migration 8: Adding users / orders / payment_records tables', {
+        category: 'db',
+      })
+      await v192Up()
+      logger.info('Migration 8: Users / Orders / Payment Records tables created', {
+        category: 'db',
+      })
+    },
+    down: async () => {
+      logger.debug('Migration 8 down: Remove users / orders / payment_records tables', {
+        category: 'db',
+      })
+      await v192Down()
+      logger.info('Migration 8: Users / Orders / Payment Records tables removed', {
+        category: 'db',
+      })
     },
   },
 ]
