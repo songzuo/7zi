@@ -6,6 +6,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import { reportGenerator } from '@/lib/ai/reports'
 import { ReportLanguage } from '@/lib/ai/reports/types'
@@ -19,6 +20,8 @@ import {
  * 获取所有报表模板
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get('type')

@@ -7,6 +7,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { 
   IntelligentRCA,
   KnownIssue,
@@ -79,6 +80,8 @@ function initializeKnowledgeBase(rca: IntelligentRCA): void {
 
 // GET - Query knowledge base
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const searchParams = request.nextUrl.searchParams
     const query = searchParams.get('q')
@@ -130,6 +133,8 @@ export async function GET(request: NextRequest) {
 
 // POST - Add knowledge
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     
@@ -176,6 +181,8 @@ export async function POST(request: NextRequest) {
 
 // PUT - Learn from incident resolution
 export async function PUT(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     
@@ -226,6 +233,8 @@ export async function PUT(request: NextRequest) {
 
 // DELETE - Clear knowledge base (for testing)
 export async function DELETE(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const searchParams = request.nextUrl.searchParams
     const issueId = searchParams.get('id')

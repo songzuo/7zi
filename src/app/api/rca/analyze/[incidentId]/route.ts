@@ -6,6 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { 
   IntelligentRCA, 
   Incident, 
@@ -28,6 +29,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ incidentId: string }> }
 ) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { incidentId } = await params
     
@@ -59,6 +62,8 @@ export async function GET(
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     

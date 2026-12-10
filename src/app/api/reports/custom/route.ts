@@ -6,6 +6,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import { reportGenerator } from '@/lib/ai/reports'
 import {
@@ -23,6 +24,8 @@ import {
  * 生成自定义报表
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
 
