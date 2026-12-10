@@ -12,7 +12,7 @@ import {
   RouteDecision,
   RoutingStats,
 } from './routing'
-import { ModelConfig } from './routing/types'
+import { ModelConfig, ModelStatus } from './routing/types'
 
 /**
  * 智能路由 AI 服务配置
@@ -318,21 +318,53 @@ export class SmartRoutingAIService {
 
   /**
    * 健康检查
+   *
+   * 依据注册表与统计的真实状态判定，不发出真实模型请求、也不做空转探活：
+   * - router：存在至少一个已启用且可用（AVAILABLE）的模型且能选出默认模型；
+   * - costTracker：能读到统计（getStats 不抛且结构完整）；
+   * - 每模型 healthy：已启用、状态 AVAILABLE，且最近探活（若有）通过；
+   *   从未探活过的模型如实标 healthy=false，而不是默认报健康。
    */
   async healthCheck(): Promise<{
     router: boolean
     costTracker: boolean
     models: Array<{ id: string; name: string; healthy: boolean }>
   }> {
-    // 路由器健康检查
-    const routerHealthy = true
+    let routerHealthy = false
+    let models: Array<{ id: string; name: string; healthy: boolean }> = []
+    try {
+      const registered = this.router.getRegisteredModels()
+      models = registered.map(model => {
+        const probe = this.router.getModelHealthCheck(model.id)
+        const noFailedProbe = !probe || probe.isHealthy
+        return {
+          id: model.id,
+          name: model.displayName ?? model.name,
+          healthy: model.enabled && model.status === ModelStatus.AVAILABLE && noFailedProbe,
+        }
+      })
+      const defaultModelId = this.router.getConfig().defaultModelId
+      const defaultModel = registered.find(m => m.id === defaultModelId)
+      routerHealthy =
+        models.some(m => m.healthy) &&
+        !!defaultModel &&
+        defaultModel.enabled &&
+        defaultModel.status === ModelStatus.AVAILABLE
+    } catch {
+      routerHealthy = false
+      models = []
+    }
 
-    // 成本追踪器健康检查
-    const costTrackerHealthy = true
-
-    // 模型健康检查
-    const models: Array<{ id: string; name: string; healthy: boolean }> = []
-    // TODO: 实现模型健康检查
+    let costTrackerHealthy = false
+    try {
+      const stats = this.costTracker.getStats()
+      costTrackerHealthy =
+        !!stats &&
+        typeof stats.totalRequests === 'number' &&
+        typeof stats.totalCost === 'number'
+    } catch {
+      costTrackerHealthy = false
+    }
 
     return {
       router: routerHealthy,

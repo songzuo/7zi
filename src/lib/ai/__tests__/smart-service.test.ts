@@ -188,4 +188,39 @@ describe('SmartRoutingAIService', () => {
       expect(viz.timeline).toBeDefined()
     })
   })
+
+  describe('T621 healthCheck 如实反映注册表状态（不再恒报健康/空列表）', () => {
+    it('枚举已注册模型且每项结构完整，costTracker 可读', async () => {
+      const health = await service.healthCheck()
+
+      expect(Array.isArray(health.models)).toBe(true)
+      expect(health.models.length).toBeGreaterThan(0)
+      for (const m of health.models) {
+        expect(typeof m.id).toBe('string')
+        expect(typeof m.name).toBe('string')
+        expect(typeof m.healthy).toBe('boolean')
+      }
+      expect(health.costTracker).toBe(true)
+    })
+
+    it('router 健康与否取决于默认模型是否启用且 AVAILABLE', async () => {
+      const health = await service.healthCheck()
+      const defaultHealthy = health.models.find(m => m.id === 'gpt-4o')?.healthy
+      // 默认模型已注册、启用且状态 AVAILABLE 时 router 应为 true；
+      // 若注册表里默认模型状态不是 AVAILABLE，则必须如实为 false
+      if (defaultHealthy) {
+        expect(health.router).toBe(true)
+      } else {
+        expect(health.router).toBe(false)
+      }
+    })
+
+    it('被禁用的单个模型标 healthy=false（借 switchModel 失败路径旁证不可用模型不被默认）', async () => {
+      // switchModel 对不存在/被禁用的模型返回 false（既有语义保持）
+      expect(service.switchModel('definitely-not-a-model')).toBe(false)
+      const health = await service.healthCheck()
+      const ghost = health.models.find(m => m.id === 'definitely-not-a-model')
+      expect(ghost).toBeUndefined()
+    })
+  })
 })

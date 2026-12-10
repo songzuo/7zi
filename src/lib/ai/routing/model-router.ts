@@ -687,6 +687,20 @@ export class ModelRouter {
   }
 
   /**
+   * 注册中心全部已注册模型（供上层健康检查枚举，无副本修改）
+   */
+  getRegisteredModels(): ModelConfig[] {
+    return this.registry.getAllModels()
+  }
+
+  /**
+   * 模型最近一次健康探活结果（注册表内部维护，未探活过为 undefined）
+   */
+  getModelHealthCheck(modelId: string) {
+    return this.registry.getHealthCheck(modelId)
+  }
+
+  /**
    * 更新配置
    */
   updateConfig(updates: Partial<RouterConfig>): void {
