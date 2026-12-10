@@ -15,6 +15,7 @@ import {
   type NotificationFilter,
   type NotificationSubscription,
 } from '../notification'
+import { Server as MockSocketIOServer } from 'socket.io'
 
 // Mock logger
 vi.mock('@/lib/logger', () => ({
@@ -49,7 +50,11 @@ vi.mock('socket.io', () => {
   }
 
   return {
-    Server: vi.fn(() => mockServer),
+    // Production code constructs the server with `new SocketIOServer(...)`;
+    // an arrow-function mock cannot be used as a constructor.
+    Server: vi.fn(function Server() {
+      return mockServer
+    }),
   }
 })
 
@@ -82,7 +87,7 @@ describe('NotificationService', () => {
 
   describe('Initialization', () => {
     it('should initialize with HTTP server', () => {
-      const { Server } = require('socket.io')
+      const Server = MockSocketIOServer as unknown as ReturnType<typeof vi.fn>
       const mockHttpServer = { test: 'server' }
 
       service.initialize(mockHttpServer)
@@ -103,7 +108,6 @@ describe('NotificationService', () => {
 
     it('should not initialize twice', () => {
       const mockHttpServer = { test: 'server' }
-      const { logger } = require('@/lib/logger')
 
       service.initialize(mockHttpServer)
       service.initialize(mockHttpServer)

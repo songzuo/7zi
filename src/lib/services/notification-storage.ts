@@ -100,10 +100,10 @@ export class NotificationStorage {
         quiet_hours_end TEXT,
         timezone TEXT DEFAULT 'UTC',
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
 
-        INDEX idx_user (user_id)
-      )
+      CREATE INDEX IF NOT EXISTS idx_user_prefs_user_id ON user_notification_preferences(user_id)
     `)
 
     // Notification delivery log table
@@ -117,12 +117,12 @@ export class NotificationStorage {
         error_message TEXT,
         sent_at INTEGER NOT NULL,
         delivery_metadata TEXT,
-
-        INDEX idx_notification (notification_id),
-        INDEX idx_channel (channel),
-        INDEX idx_status (status),
         FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE CASCADE
-      )
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_notification_delivery_notification ON notification_delivery_log(notification_id);
+      CREATE INDEX IF NOT EXISTS idx_notification_delivery_channel ON notification_delivery_log(channel);
+      CREATE INDEX IF NOT EXISTS idx_notification_delivery_status ON notification_delivery_log(status)
     `)
   }
 
@@ -416,7 +416,7 @@ export class NotificationStorage {
     `)
 
     const result = stmt.get(userId)
-    return result as {
+    return (result ?? null) as {
       emailEnabled: number
       emailThreshold: string
       pushEnabled: number
@@ -475,26 +475,26 @@ export class NotificationStorage {
 
     stmt.run(
       userId,
-      preferences.emailEnabled ?? 1,
+      preferences.emailEnabled === undefined ? 1 : preferences.emailEnabled ? 1 : 0,
       preferences.emailThreshold ?? 'high',
-      preferences.pushEnabled ?? 1,
+      preferences.pushEnabled === undefined ? 1 : preferences.pushEnabled ? 1 : 0,
       preferences.pushThreshold ?? 'medium',
-      preferences.digestEnabled ?? 0,
+      preferences.digestEnabled === undefined ? 0 : preferences.digestEnabled ? 1 : 0,
       preferences.digestFrequency ?? 'daily',
       preferences.quietHoursStart ?? null,
       preferences.quietHoursEnd ?? null,
       preferences.timezone ?? 'UTC',
       now,
       now,
-      preferences.emailEnabled,
-      preferences.emailThreshold,
-      preferences.pushEnabled,
-      preferences.pushThreshold,
-      preferences.digestEnabled,
-      preferences.digestFrequency,
-      preferences.quietHoursStart,
-      preferences.quietHoursEnd,
-      preferences.timezone,
+      preferences.emailEnabled === undefined ? null : preferences.emailEnabled ? 1 : 0,
+      preferences.emailThreshold ?? null,
+      preferences.pushEnabled === undefined ? null : preferences.pushEnabled ? 1 : 0,
+      preferences.pushThreshold ?? null,
+      preferences.digestEnabled === undefined ? null : preferences.digestEnabled ? 1 : 0,
+      preferences.digestFrequency ?? null,
+      preferences.quietHoursStart ?? null,
+      preferences.quietHoursEnd ?? null,
+      preferences.timezone ?? null,
       now
     )
   }
