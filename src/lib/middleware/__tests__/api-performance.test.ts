@@ -257,9 +257,13 @@ describe('withApiPerformanceTracking', () => {
       const metrics = getApiMetrics()
       // Should have exactly 1000 metrics (the limit)
       expect(metrics.length).toBe(1000)
-      // The first metric (with firstTimestamp) should be removed since we have 1001 total
+      // The first metric (lonely '/api/test' endpoint, no numeric suffix) should
+      // be removed since we have 1001 total. Use endpoint+timestamp, not the
+      // timestamp alone: under a fast machine all 1001 requests can land in
+      // the same millisecond, making a timestamp-only check a false negative.
       const firstStillPresent = metrics.some(
-        (m: ApiPerformanceData) => m.timestamp === firstTimestamp
+        (m: ApiPerformanceData) =>
+          m.timestamp === firstTimestamp && m.path === '/api/test'
       )
       expect(firstStillPresent).toBe(false)
     })

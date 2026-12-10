@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
+import { getRequestHeader, safeSetHeader } from './internal-compat'
 
 /**
  * CORS configuration
@@ -94,7 +95,7 @@ function getDefaultConfig(): CORSConfig {
 /**
  * Check if origin is allowed
  */
-function isOriginAllowed(origin: string | null, allowedOrigins: string[]): boolean {
+export function isOriginAllowed(origin: string | null, allowedOrigins: string[]): boolean {
   if (!origin) {
     return false
   }
@@ -109,12 +110,14 @@ function isOriginAllowed(origin: string | null, allowedOrigins: string[]): boole
     return true
   }
 
-  // Check for wildcard subdomains (e.g., *.example.com)
+  // Check for wildcard subdomains (e.g., *.example.com). A wildcard
+  // subdomain must match a real subdomain — the bare domain
+  // (https://example.com) does not satisfy *.example.com.
   for (const allowedOrigin of allowedOrigins) {
     if (allowedOrigin.startsWith('*.')) {
       const domain = allowedOrigin.slice(2)
       const originDomain = origin.split('://').pop()
-      if (originDomain?.endsWith(domain)) {
+      if (originDomain && originDomain !== domain && originDomain.endsWith(`.${domain}`)) {
         return true
       }
     }
@@ -135,44 +138,44 @@ export function setCORSHeaders(
     ...getDefaultConfig(),
     ...config,
   }
-  const origin = request.headers.get('origin')
+  const origin = getRequestHeader(request, 'origin')
 
   // Set Access-Control-Allow-Origin
   if (origin && isOriginAllowed(origin, finalConfig.allowedOrigins)) {
-    response.headers.set('Access-Control-Allow-Origin', origin)
+    safeSetHeader(response, 'Access-Control-Allow-Origin', origin)
   } else if (finalConfig.allowedOrigins.includes('*')) {
-    response.headers.set('Access-Control-Allow-Origin', '*')
+    safeSetHeader(response, 'Access-Control-Allow-Origin', '*')
   }
 
   // Set Access-Control-Allow-Credentials
   if (finalConfig.credentials) {
-    response.headers.set('Access-Control-Allow-Credentials', 'true')
+    safeSetHeader(response, 'Access-Control-Allow-Credentials', 'true')
   }
 
   // Set Access-Control-Allow-Methods
-  response.headers.set(
+  safeSetHeader(response, 
     'Access-Control-Allow-Methods',
     finalConfig.allowedMethods?.join(', ') || 'GET, POST, PUT, DELETE, PATCH, OPTIONS'
   )
 
   // Set Access-Control-Allow-Headers
-  response.headers.set(
+  safeSetHeader(response, 
     'Access-Control-Allow-Headers',
     finalConfig.allowedHeaders?.join(', ') || 'Content-Type, Authorization, X-Requested-With'
   )
 
   // Set Access-Control-Expose-Headers
   if (finalConfig.exposedHeaders && finalConfig.exposedHeaders.length > 0) {
-    response.headers.set('Access-Control-Expose-Headers', finalConfig.exposedHeaders.join(', '))
+    safeSetHeader(response, 'Access-Control-Expose-Headers', finalConfig.exposedHeaders.join(', '))
   }
 
   // Set Access-Control-Max-Age
   if (finalConfig.maxAge) {
-    response.headers.set('Access-Control-Max-Age', finalConfig.maxAge.toString())
+    safeSetHeader(response, 'Access-Control-Max-Age', finalConfig.maxAge.toString())
   }
 
   // Set Vary header (important for caching)
-  response.headers.set('Vary', 'Origin')
+  safeSetHeader(response, 'Vary', 'Origin')
 
   return response
 }
@@ -195,7 +198,7 @@ export function handlePreflight(request: NextRequest, config: CORSConfig): NextR
   // Log preflight request
   logger.debug('CORS preflight request handled', {
     method: request.method,
-    origin: request.headers.get('origin'),
+    origin: getRequestHeader(request, 'origin'),
     path: request.nextUrl.pathname,
   })
 
@@ -222,7 +225,7 @@ export function withCORS(
     }
 
     // Check origin for non-preflight requests
-    const origin = request.headers.get('origin')
+    const origin = getRequestHeader(request, 'origin')
     if (origin && !isOriginAllowed(origin, finalConfig.allowedOrigins)) {
       logger.warn('CORS blocked: Origin not allowed', {
         origin,

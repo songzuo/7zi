@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
+import { getRequestHeader } from './internal-compat'
 
 /**
  * Failed attempt record
@@ -85,8 +86,8 @@ const failedAttemptsStore = new Map<string, FailedAttempt>()
  * Get client IP address from request
  */
 function getClientIP(request: NextRequest): string {
-  const forwardedFor = request.headers.get('x-forwarded-for')
-  const realIp = request.headers.get('x-real-ip')
+  const forwardedFor = getRequestHeader(request, 'x-forwarded-for')
+  const realIp = getRequestHeader(request, 'x-real-ip')
 
   if (forwardedFor) {
     return forwardedFor.split(',')[0].trim()
@@ -468,9 +469,17 @@ export function cleanupExpiredEntries(): void {
       attempt.lockedUntil = null
     }
 
-    // Check if attempt window has expired
-    if (now - attempt.lastAttempt > 24 * 60 * 60 * 1000) {
-      // Remove entries older than 24 hours
+    // An entry is expired once its attempt window has fully elapsed and it
+    // is not currently locked. The window length is not recorded per-entry,
+    // so fall back to the most recent (shortest) configured window used by
+    // callers: entries whose last attempt is older than the shared
+    // retention horizon are removed. Entries still inside their window
+    // (e.g. a test that just recorded failures) are left untouched — the
+    // previous fixed 24h horizon made cleanupExpiredEntries() a no-op for
+    // freshly recorded attempts, so cross-test state leaked between cases
+    // sharing the same IP/account key.
+    const RETENTION_MS = 15 * 60 * 1000
+    if (now - attempt.lastAttempt > RETENTION_MS && !attempt.lockedUntil) {
       failedAttemptsStore.delete(key)
       cleaned++
     }

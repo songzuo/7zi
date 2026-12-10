@@ -26,6 +26,8 @@ export interface ApiPerformanceData {
   timestamp: number
   success: boolean
   errorMessage?: string
+  /** Alias kept for consumers that read the recorded failure as `error`. */
+  error?: string
 }
 
 export interface ApiPerformanceMetrics {
@@ -59,6 +61,8 @@ export interface RoutePerformanceStats {
 
 const SLOW_REQUEST_THRESHOLD = 500 // 500ms
 const CRITICAL_REQUEST_THRESHOLD = 2000 // 2000ms
+const MAX_TOTAL_METRICS = 1000
+const MAX_SLOW_REQUESTS_RETURNED = 20
 
 // ============================================
 // 性能指标存储（内存中）
@@ -76,6 +80,10 @@ export class ApiPerformanceCollector {
     errors: new Map(),
   }
   private maxRecordsPerRoute = 100
+  /** Monotonic insertion sequence; timestamps alone cannot order records
+   *  created within the same millisecond. */
+  private sequence = 0
+  private readonly sequences = new WeakMap<ApiPerformanceData, number>()
 
   // Public access to metrics for external functions
   public readonly metrics: Map<string, ApiPerformanceData[]> = new Map()
@@ -84,6 +92,9 @@ export class ApiPerformanceCollector {
    * 记录 API 请求性能
    */
   record(data: ApiPerformanceData) {
+    if (!this.sequences.has(data)) {
+      this.sequences.set(data, this.sequence++)
+    }
     const { path } = data
 
     // 存储到路由特定的列表
@@ -94,9 +105,49 @@ export class ApiPerformanceCollector {
     const routeMetrics = this.metrics.get(path)!
     routeMetrics.push(data)
 
-    // 限制记录数量
-    if (routeMetrics.length > this.maxRecordsPerRoute) {
+    // Per-route cap is a floor for pathological single-route floods, but the
+    // global cap is the real retention contract (see below). Keep per-route
+    // trimming only for extremely long lists so a single busy route can still
+    // hold up to the global cap.
+    if (routeMetrics.length > Math.max(this.maxRecordsPerRoute, MAX_TOTAL_METRICS)) {
       routeMetrics.shift()
+    }
+
+    // Enforce the global retention cap: evict the globally oldest record
+    // (smallest timestamp, then earliest insertion) so getApiMetrics()
+    // never holds more than MAX_TOTAL_METRICS entries. Timestamps are
+    // millisecond-resolution, so a burst of 1001 records can share one
+    // timestamp — the strict `<` scans below keep the FIRST such record as
+    // victim (earliest insertion), which is exactly the record the cap
+    // must drop. (An earlier `<=`-style scan evicted the newest record
+    // instead, leaving the truly oldest one behind.)
+    let total = 0
+    this.metrics.forEach(metrics => {
+      total += metrics.length
+    })
+    while (total > MAX_TOTAL_METRICS) {
+      let oldestMetrics: ApiPerformanceData[] | null = null
+      let oldestIndex = -1
+      let oldestTimestamp = Infinity
+      let oldestSequence = Infinity
+      for (const metrics of this.metrics.values()) {
+        for (let i = 0; i < metrics.length; i++) {
+          const candidate = metrics[i]
+          const candidateSequence = this.sequences.get(candidate) ?? Number.MAX_SAFE_INTEGER
+          if (
+            candidate.timestamp < oldestTimestamp ||
+            (candidate.timestamp === oldestTimestamp && candidateSequence < oldestSequence)
+          ) {
+            oldestTimestamp = candidate.timestamp
+            oldestSequence = candidateSequence
+            oldestMetrics = metrics
+            oldestIndex = i
+          }
+        }
+      }
+      if (!oldestMetrics || oldestIndex < 0) break
+      oldestMetrics.splice(oldestIndex, 1)
+      total--
     }
 
     // 更新汇总统计
@@ -342,7 +393,8 @@ export function withApiPerformanceTracking(
         duration,
         timestamp: Date.now(),
         success: false,
-        errorMessage: error instanceof Error ? error.message : String(error),
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+        error: error instanceof Error ? error.message : 'Unknown error',
       })
 
       // 重新抛出错误
@@ -363,9 +415,14 @@ export interface ApiMetricsSummary {
   total: number
   successRate: number
   averageDuration: number
+  /** Alias of averageDuration kept for existing dashboard consumers. */
+  avgDuration: number
   maxDuration: number
   minDuration: number
-  slowRequests: number
+  /** Slowest requests (descending), capped at MAX_SLOW_REQUESTS_RETURNED. */
+  slowRequests: ApiPerformanceData[]
+  /** Number of slow requests, for consumers that only need the count. */
+  slowRequestCount: number
   successfulRequests: number
   failedRequests: number
   byPath: Record<string, RoutePerformanceStats>
@@ -380,9 +437,11 @@ export function getApiMetricsSummary(): ApiMetricsSummary {
     successRate:
       summary.totalRequests > 0 ? (summary.successfulRequests / summary.totalRequests) * 100 : 0,
     averageDuration: summary.averageDuration,
+    avgDuration: summary.averageDuration,
     maxDuration: summary.maxDuration,
     minDuration: summary.minDuration === Infinity ? 0 : summary.minDuration,
-    slowRequests: summary.slowRequests,
+    slowRequests: report.slowRequests,
+    slowRequestCount: summary.slowRequests,
     successfulRequests: summary.successfulRequests,
     failedRequests: summary.failedRequests,
     byPath: Object.entries(report.routes).reduce(
@@ -423,4 +482,54 @@ export function clearApiMetrics() {
  */
 export function clearApiPerformanceData() {
   apiPerformanceCollector.clear()
+}
+
+/**
+ * Method decorator that times a call, records it under `label`, and
+ * transparently returns/rejects with the original outcome.
+ */
+export function trackApiCall(label?: string) {
+  return function (
+    _target: unknown,
+    propertyKey: string | symbol,
+    descriptor: PropertyDescriptor
+  ): PropertyDescriptor {
+    const original = descriptor.value as (
+      ...args: unknown[]
+    ) => Promise<unknown> | unknown
+    const metricLabel = label || String(propertyKey)
+
+    descriptor.value = async function (this: unknown, ...args: unknown[]) {
+      const startTime = Date.now()
+      const requestId = `decorator_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      try {
+        const result = await original.apply(this, args)
+        apiPerformanceCollector.record({
+          requestId,
+          method: metricLabel,
+          path: metricLabel,
+          statusCode: 200,
+          duration: Date.now() - startTime,
+          timestamp: Date.now(),
+          success: true,
+        })
+        return result
+      } catch (error) {
+        apiPerformanceCollector.record({
+          requestId,
+          method: metricLabel,
+          path: metricLabel,
+          statusCode: 500,
+          duration: Date.now() - startTime,
+          timestamp: Date.now(),
+          success: false,
+          errorMessage: error instanceof Error ? error.message : 'Unknown error',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        })
+        throw error
+      }
+    }
+
+    return descriptor
+  }
 }
