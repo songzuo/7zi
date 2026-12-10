@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowVersionService } from '@/lib/workflow/version-service'
 import {
   createSuccessResponse,
@@ -20,6 +21,8 @@ interface RouteParams {
  * Rollback workflow to a specific version
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId, versionId } = await params
     const body = await request.json().catch(() => ({}))

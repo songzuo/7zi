@@ -6,6 +6,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { realtimeService } from '@/lib/workflow/monitoring/RealtimeService'
 
 export const dynamic = 'force-dynamic'
@@ -27,6 +28,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   const { id: workflowId } = await params
 
   // 创建 TransformStream 用于 SSE。

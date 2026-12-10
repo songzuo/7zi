@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowMonitoring } from '@/lib/workflow/monitoring'
 import { WorkflowExecutionStatus } from '@/lib/workflow/monitoring/types'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
@@ -13,6 +14,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId } = await params
     

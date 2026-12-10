@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowEngine } from '@/lib/workflow/engine'
 import { WorkflowStatus, NodeType, EdgeType, InstanceStatus } from '@/types/workflow'
 import { createSuccessResponse, createErrorResponse, createValidationError } from '@/lib/api/error-handler'
@@ -18,6 +19,8 @@ interface RouteParams {
  * 运行工作流
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
 
@@ -120,6 +123,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
  * 获取工作流运行历史
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
 

@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowVersionService } from '@/lib/workflow/version-service'
 import {
   createSuccessResponse,
@@ -22,6 +23,8 @@ interface RouteParams {
  * Get a specific version
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { versionId } = await params
 
@@ -42,6 +45,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * Delete a specific version (not recommended, use with caution)
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId, versionId } = await params
 

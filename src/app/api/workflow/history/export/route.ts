@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowHistoryService } from '@/lib/workflow/history'
 import {
   createErrorResponse,
@@ -16,6 +17,8 @@ import {
  * Body: { format: 'csv' | 'json', filter: {...} }
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
     const format = body.format || 'json'

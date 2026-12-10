@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { NextRequest } from 'next/server'
 import { GET as getVersions, POST as createVersion } from '../route'
 import { GET as getVersion } from '../[versionId]/route'

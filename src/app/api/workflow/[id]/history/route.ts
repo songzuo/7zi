@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowHistoryService } from '@/lib/workflow/history'
 import type { OperationType } from '@/lib/workflow/history'
 import {
@@ -22,6 +23,8 @@ interface RouteParams {
  * Query params: limit, offset, operation, userId, success, startTime, endTime
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId } = await params
     const { searchParams } = new URL(request.url)

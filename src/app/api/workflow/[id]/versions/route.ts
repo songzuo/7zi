@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowVersionService } from '@/lib/workflow/version-service'
 import {
   createSuccessResponse,
@@ -21,6 +22,8 @@ interface RouteParams {
  * Get version list for a workflow
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId } = await params
     const { searchParams } = new URL(request.url)
@@ -53,6 +56,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * Create a new version snapshot
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id: workflowId } = await params
     const body = await request.json()

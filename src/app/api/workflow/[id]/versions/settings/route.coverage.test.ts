@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { NextRequest } from 'next/server'
 
 const { mockGetVersionSettings, mockUpdateVersionSettings } = vi.hoisted(() => ({
