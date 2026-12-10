@@ -38,27 +38,35 @@ vi.mock('../migrations', () => ({
   }),
 }))
 describe('Database Module', () => {
-  const testDbPath = '/tmp/test-database.sqlite'
+  // 测试库路径隔离：固定的 /tmp/test-database.sqlite 会被多文件/多轮共用，
+  // 上一轮残留的 -wal/-shm sidecar 会让本轮打开即 SQLITE_IOERR_SHORT_READ。
+  // 改成每次运行唯一的临时目录，并在清理时连 sidecar 一起删。
+  const testDbPath = `/tmp/t541-index-${process.pid}-${Date.now()}.sqlite`
 
   beforeEach(async () => {
     vi.clearAllMocks()
     // Close existing database connection BEFORE changing DATABASE_PATH
     // This prevents parallel tests from using stale connections
     closeDatabase()
-    // Clean up test database if exists
-    try {
-      await fs.unlink(testDbPath)
-    } catch (e) {
-      // File doesn't exist, ignore
+    // Clean up test database if exists（主文件 + WAL sidecar 一并清掉，
+    // 否则陈旧 -shm/-wal 会让 sqlite 读不到一致的 WAL 索引）
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        await fs.unlink(testDbPath + suffix)
+      } catch (e) {
+        // File doesn't exist, ignore
+      }
     }
     process.env.DATABASE_PATH = testDbPath
   })
   afterEach(async () => {
     await closeDatabase()
-    try {
-      await fs.unlink(testDbPath)
-    } catch (e) {
-      // File doesn't exist, ignore
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        await fs.unlink(testDbPath + suffix)
+      } catch (e) {
+        // File doesn't exist, ignore
+      }
     }
     delete process.env.DATABASE_PATH
   })
@@ -71,7 +79,9 @@ describe('Database Module', () => {
       expect(db).toHaveProperty('prepare')
     })
     it('should use DATABASE_PATH from environment', () => {
-      const customPath = '/tmp/t231-custom-path.sqlite'
+      // 进程唯一路径：旧固定路径 /tmp/t231-custom-path.sqlite 是全局共享的，
+      // 上一轮残留的 -wal/-shm 会让并行跑的本用例打开即 disk I/O error。
+      const customPath = `/tmp/t541-index-custom-${process.pid}-${Date.now()}.sqlite`
       // 连接实例是模块级单例，切换 DATABASE_PATH 前必须先关掉旧连接，
       // 否则 initializeDatabase() 会直接复用缓存实例，路径不会生效。
       closeDatabase()
@@ -414,6 +424,22 @@ describe('Database Module', () => {
   })
 })
 describe('Helper Functions', () => {
+  const helperDbPath = `/tmp/t541-helper-${process.pid}-${Date.now()}.sqlite`
+  beforeEach(() => {
+    closeDatabase()
+    process.env.DATABASE_PATH = helperDbPath
+  })
+  afterEach(async () => {
+    await closeDatabase()
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        await fs.unlink(helperDbPath + suffix)
+      } catch (e) {
+        // ignore
+      }
+    }
+    delete process.env.DATABASE_PATH
+  })
   describe('query', () => {
     it('should execute query using helper function', () => {
       const result = getDatabase().queryRows('SELECT 1 as value')
