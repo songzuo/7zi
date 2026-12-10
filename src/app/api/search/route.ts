@@ -4,6 +4,7 @@
  */
 
 import { NextRequest } from 'next/server';
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { getGlobalSearchManager } from '@/lib/search/advanced-search';
 import { getGlobalHistoryManager } from '@/lib/search/history-manager';
 import type   { AdvancedSearchQuery } from '@/lib/search/types';
@@ -14,6 +15,8 @@ import { logger } from '@/lib/logger';
  * GET /api/search - Perform a global search
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url);
 

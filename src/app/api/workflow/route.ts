@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { WorkflowEngine } from '@/lib/workflow/engine'
 import { WorkflowStatus } from '@/types/workflow'
 import {
@@ -20,6 +21,8 @@ const workflowEngine = new WorkflowEngine()
  * 创建工作流
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
 
@@ -74,6 +77,8 @@ export async function POST(request: NextRequest) {
  * 获取工作流列表
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')

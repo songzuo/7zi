@@ -6,6 +6,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowEngine } from '@/lib/workflow/engine'
 import type { WorkflowDefinition } from '@/types/workflow'
 import { workflowVersionService } from '@/lib/workflow/version-service'
@@ -54,6 +55,8 @@ interface RouteParams {
  * 获取工作流详情 (with 5-min cache)
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
     const cacheKey = getWorkflowCacheKey(id)
@@ -122,6 +125,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * 更新工作流 (invalidates cache)
  */
 export async function PUT(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
     const body = await request.json()
@@ -206,6 +211,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
  * 删除工作流 (invalidates cache)
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { id } = await params
 

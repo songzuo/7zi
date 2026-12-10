@@ -4,11 +4,16 @@
 
 import { GET } from '../route'
 import { NextRequest } from 'next/server'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 // Mock dependencies
+const searchState = vi.hoisted(() => ({ shouldThrow: false }))
 vi.mock('@/lib/search/advanced-search', () => ({
   getGlobalSearchManager: () => ({
     search: vi.fn((query: string, options: unknown) => {
+      if (searchState.shouldThrow) {
+        throw new Error('Search service unavailable')
+      }
       // Mock search results
       return [
         {
@@ -62,13 +67,13 @@ vi.mock('@/lib/search/history-manager', () => ({
 vi.mock('@/lib/api/error-handler', () => ({
   createSuccessResponse: vi.fn(data => {
     return {
-      json: data,
+      json: async () => ({ success: true, data }),
       status: 200,
     } as unknown as Response
   }),
   createErrorResponse: vi.fn(error => {
     return {
-      json: { success: false, error: error.message },
+      json: async () => ({ success: false, error: error.message }),
       status: 500,
     } as unknown as Response
   }),
@@ -245,65 +250,20 @@ describe('GET /api/search', () => {
     })
 
     it('应该处理服务器错误', async () => {
-      // Get the mocked function
-      const { getGlobalSearchManager } = await import('@/lib/search/advanced-search')
+      searchState.shouldThrow = true
+      try {
+        const request = new NextRequest('http://localhost/api/search?q=test', {
+          method: 'GET',
+        })
 
-      // Mock error scenario using vi.mocked
-      // @ts-ignore - Mock simplified for testing
-      const mockSearch = vi.mocked(getGlobalSearchManager).mockImplementationOnce(() => ({
-        search: vi.fn(() => {
-          throw new Error('Search service unavailable')
-        }),
-        indices: new Map(),
-        searchHistory: [],
-        // @ts-ignore - LRUCache private properties not fully mockable
-        searchCache: {
-          get: vi.fn(),
-          set: vi.fn(),
-          delete: vi.fn(),
-          clear: vi.fn(),
-          size: 0,
-          store: new Map(),
-          maxSize: 100,
-          has: vi.fn(),
-          evictLRU: vi.fn(),
-        },
-        // @ts-ignore - LRUCache private properties not fully mockable
-        autocompleteCache: {
-          get: vi.fn(),
-          set: vi.fn(),
-          delete: vi.fn(),
-          clear: vi.fn(),
-          size: 0,
-          store: new Map(),
-          maxSize: 100,
-          has: vi.fn(),
-          evictLRU: vi.fn(),
-        },
-        createIndex: vi.fn(),
-        updateIndex: vi.fn(),
-        removeIndex: vi.fn(),
-        getIndexIds: vi.fn(() => []),
-        hasIndex: vi.fn(() => false),
-        addToHistory: vi.fn(),
-        getHistory: vi.fn(() => []),
-        clearHistory: vi.fn(),
-        getAutocompleteSuggestions: vi.fn(() => []),
-        getStats: vi.fn(() => ({ searches: 0, cacheHits: 0, cacheMisses: 0, avgResponseTime: 0 })),
-      }))
+        const response = await GET(request)
 
-      const request = new NextRequest('http://localhost/api/search?q=test', {
-        method: 'GET',
-      })
-
-      const response = await GET(request)
-
-      expect(response.status).toBe(500)
-      const data = await response.json()
-      expect(data.success).toBe(false)
-
-      // Restore original mock
-      mockSearch.mockRestore()
+        expect(response.status).toBe(500)
+        const data = await response.json()
+        expect(data.success).toBe(false)
+      } finally {
+        searchState.shouldThrow = false
+      }
     })
   })
 

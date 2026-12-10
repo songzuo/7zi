@@ -6,9 +6,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { broadcastTaskStatusUpdate, broadcastTaskStatusToUser } from '@/lib/websocket/server'
 
 export async function POST(req: NextRequest) {
+  const auth = await requireBearerAuth(req)
+  if (!auth.ok) return auth.response
   try {
     const body = await req.json()
     const { taskId, status, state, userId, projectId, metadata } = body
@@ -57,7 +60,9 @@ export async function POST(req: NextRequest) {
 }
 
 // GET endpoint for testing
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireBearerAuth(req)
+  if (!auth.ok) return auth.response
   return NextResponse.json({
     endpoint: 'Task Status Update Demo API',
     usage: {
