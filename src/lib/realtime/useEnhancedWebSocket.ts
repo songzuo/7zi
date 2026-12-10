@@ -276,7 +276,7 @@ export function useEnhancedWebSocket(config: WebSocketConfig): UseEnhancedWebSoc
       const droppedCount = queue.length - trimmedQueue.length
       offlineQueueRef.current = trimmedQueue
 
-      if (droppedCount > 0 && process.env.NODE_ENV === 'development') {
+      if (droppedCount > 0) {
         logger.info(
           `[WebSocket] Dropped ${droppedCount} low priority messages from offline queue`,
           { category: 'system' }
@@ -291,7 +291,7 @@ export function useEnhancedWebSocket(config: WebSocketConfig): UseEnhancedWebSoc
       const droppedCount = queue.length - targetSize
       offlineQueueRef.current = queue.slice(-targetSize)
 
-      if (droppedCount > 0 && process.env.NODE_ENV === 'development') {
+      if (droppedCount > 0) {
         logger.info(`[WebSocket] Dropped ${droppedCount} old messages from offline queue (FIFO)`, {
           category: 'system',
         })

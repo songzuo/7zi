@@ -74,7 +74,13 @@ export function useSSE<T = unknown>(url: string, options: SSEOptions<T> = {}): S
     let cancelled = false
     queueMicrotask(() => {
       if (cancelled) return
-      setSSEState(prev => ({ ...prev, state: 'connecting', isLoading: true }))
+      // 若同步触发的 onopen/onerror 已把状态推进到终态，微任务不得回刷为 connecting，
+      // 否则短连接/立即错误场景下会把 error 覆盖成 connecting（es.onerror 先于微任务执行）。
+      setSSEState(prev =>
+        prev.state === 'disconnected' || prev.state === 'connecting'
+          ? { ...prev, state: 'connecting', isLoading: true }
+          : prev
+      )
     })
 
     const eventSource = new EventSource(url)

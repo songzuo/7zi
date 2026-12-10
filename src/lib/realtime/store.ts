@@ -112,9 +112,9 @@ function inferCategoryFromType(messageType: string): NotificationCategory {
  * 从 WebSocket 消息创建通知
  */
 export function createNotificationFromMessage(message: unknown): RealtimeNotification {
-  const msg = message as Record<string, unknown>
+  const msg = (message ?? {}) as Record<string, unknown>
   const type = (msg.type as string) || 'system:announcement'
-  const payload = (msg.payload as Record<string, unknown>) || {}
+  const payload = ((msg.payload as Record<string, unknown>) ?? {}) as Record<string, unknown>
 
   return {
     id: (msg.id as string) || `notif-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,

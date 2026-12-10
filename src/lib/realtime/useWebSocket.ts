@@ -17,6 +17,35 @@ import type { WebSocketMessage } from './types'
 
 export type WebSocketStatus = 'connecting' | 'open' | 'closing' | 'closed' | 'error'
 
+/** 默认最大重连延迟（毫秒） */
+export const MAX_RECONNECT_DELAY = 30000
+
+/**
+ * 计算第 attempt 次重连的延迟（毫秒，指数退避）。
+ *
+ * - factor < 1 时按 1 处理（退化为固定间隔）；非有限值回落为 1；
+ * - attempt < 1 时按 1 处理（首次重连即基础间隔）；非有限值回落为 1；
+ * - baseInterval 非有限时回落为 0；delay = baseInterval * factor^(attempt-1)；
+ * - maxDelay 非有限或 <= 0 时回落为 MAX_RECONNECT_DELAY；
+ * - 结果钳制在 [0, maxDelay] 并取整。
+ */
+export function calculateReconnectDelay(
+  attempt: number,
+  baseInterval: number,
+  factor: number = 1,
+  maxDelay: number = MAX_RECONNECT_DELAY
+): number {
+  const safeAttempt =
+    Number.isFinite(attempt) && attempt >= 1 ? Math.floor(attempt) : 1
+  const safeBase = Number.isFinite(baseInterval) ? Math.max(0, baseInterval) : 0
+  const safeFactor = Number.isFinite(factor) && factor >= 1 ? factor : 1
+  const safeMax =
+    Number.isFinite(maxDelay) && maxDelay > 0 ? maxDelay : MAX_RECONNECT_DELAY
+
+  const delay = safeBase * Math.pow(safeFactor, safeAttempt - 1)
+  return Math.min(Math.max(0, Math.round(delay)), safeMax)
+}
+
 export interface SimpleWebSocketConfig {
   url: string
   protocols?: string | string[]
@@ -24,6 +53,8 @@ export interface SimpleWebSocketConfig {
   reconnectOnClose?: boolean
   reconnectInterval?: number
   maxReconnectAttempts?: number
+  /** 指数退避系数（>=1），默认 1 = 固定间隔 */
+  reconnectBackoffFactor?: number
 }
 
 export interface WebSocketOptions {
@@ -72,7 +103,17 @@ export function useWebSocket(
     reconnectOnClose = false,
     reconnectInterval = 3000,
     maxReconnectAttempts = 5,
+    reconnectBackoffFactor = 1,
   } = config || {}
+
+  // options 引用稳定性：options?.onX?.() 都是可选链，解构成 ref 安全。
+  // 内联 options（如 useWebSocket(cfg, { onOpen })）每次渲染都是新对象，
+  // 若把它放进 createConnection 依赖，会导致 effect 无限重连、
+  // 并把 error 状态冲回 open（错误事件丢失）。
+  const optionsRef = useRef(options)
+  useEffect(() => {
+    optionsRef.current = options
+  }, [options])
 
   // 状态
   const [status, setStatus] = useState<WebSocketStatus>('closed')
@@ -87,6 +128,7 @@ export function useWebSocket(
   const eventListenersRef = useRef<Map<string, Set<(data: unknown) => void>>>(new Map())
   const onceListenersRef = useRef<Map<string, Set<(data: unknown) => void>>>(new Map())
   const scheduleReconnectRef = useRef<() => void>(() => {})
+  const intentionalCloseRef = useRef(false)
 
   // 更新连接状态
   const updateStatus = useCallback((newStatus: WebSocketStatus) => {
@@ -108,9 +150,21 @@ export function useWebSocket(
   // 创建 WebSocket 连接
   const createConnection = useCallback(() => {
     if (wsRef.current) {
-      wsRef.current.close()
+      // 旧 socket 被新连接顶替前先摘掉其 handlers，避免旧 socket 的
+      // close 事件在已连接新 socket 后把状态冲回 closed/error
+      const stale = wsRef.current
+      stale.onopen = null
+      stale.onmessage = null
+      stale.onerror = null
+      stale.onclose = null
+      stale.removeEventListener?.('open', () => {})
+      stale.removeEventListener?.('message', () => {})
+      stale.removeEventListener?.('error', () => {})
+      stale.removeEventListener?.('close', () => {})
+      stale.close()
     }
 
+    intentionalCloseRef.current = false
     updateStatus('connecting')
     setError(null)
 
@@ -120,17 +174,19 @@ export function useWebSocket(
 
       // 连接打开
       ws.addEventListener('open', event => {
+        if (wsRef.current !== ws) return
         updateStatus('open')
         reconnectAttemptsRef.current = 0
-        options?.onOpen?.(event)
+        optionsRef.current?.onOpen?.(event)
       })
 
       // 接收消息
       ws.addEventListener('message', event => {
+        if (wsRef.current !== ws) return
         try {
           const data: WebSocketMessage = JSON.parse(event.data)
           setLastMessage(data)
-          options?.onMessage?.(data)
+          optionsRef.current?.onMessage?.(data)
 
           // 触发事件监听器
           const listeners = eventListenersRef.current.get(data.type)
@@ -188,18 +244,22 @@ export function useWebSocket(
 
       // 错误处理
       ws.addEventListener('error', event => {
+        if (wsRef.current !== ws) return
         setError(event)
         updateStatus('error')
-        options?.onError?.(event)
+        optionsRef.current?.onError?.(event)
       })
 
       // 连接关闭
       ws.addEventListener('close', event => {
+        if (wsRef.current !== ws) return
         updateStatus('closed')
-        options?.onClose?.(event)
+        optionsRef.current?.onClose?.(event)
 
-        // 自动重连
-        if (reconnectOnClose && !event.wasClean) {
+        // 自动重连：reconnectOnClose 开启且非主动断开时触发。
+        // wasClean 不作为门控：干净的 close 同样需要按 reconnectOnClose 语义恢复连接
+        // （服务端重启/网络抖动常走干净关闭），主动断开由 intentionalCloseRef 区分。
+        if (reconnectOnClose && !intentionalCloseRef.current) {
           scheduleReconnectRef.current()
         }
       })
@@ -207,9 +267,9 @@ export function useWebSocket(
       const errorEvent = new Event('error')
       setError(errorEvent)
       updateStatus('error')
-      options?.onError?.(errorEvent)
+      optionsRef.current?.onError?.(errorEvent)
     }
-  }, [url, protocols, options, reconnectOnClose, updateStatus])
+  }, [url, protocols, reconnectOnClose, updateStatus])
 
   // 计划重连 - 定义在 createConnection 之后
   const scheduleReconnect = useCallback((): void => {
@@ -226,10 +286,16 @@ export function useWebSocket(
 
     updateStatus('connecting')
 
+    const delay = calculateReconnectDelay(
+      reconnectAttemptsRef.current,
+      reconnectInterval,
+      reconnectBackoffFactor
+    )
+
     reconnectTimeoutRef.current = setTimeout(() => {
       createConnection()
-    }, reconnectInterval)
-  }, [maxReconnectAttempts, reconnectInterval, updateStatus, createConnection])
+    }, delay)
+  }, [maxReconnectAttempts, reconnectInterval, reconnectBackoffFactor, updateStatus, createConnection])
 
   // 设置 scheduleReconnect ref
   useEffect(() => {
@@ -238,6 +304,9 @@ export function useWebSocket(
 
   // 断开连接
   const disconnectConnection = useCallback(() => {
+    // 标记主动断开：close 事件随后到达也不会触发自动重连
+    intentionalCloseRef.current = true
+
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current)
       reconnectTimeoutRef.current = null

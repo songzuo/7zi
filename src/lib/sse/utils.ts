@@ -77,7 +77,7 @@ export function parseSSEMessage(
  */
 export function isValidSSEConnection(request: Request): boolean {
   const accept = request.headers.get('accept')
-  return accept?.includes('text/event-stream') ?? false
+  return accept?.toLowerCase().includes('text/event-stream') ?? false
 }
 
 /**
