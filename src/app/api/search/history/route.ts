@@ -4,18 +4,26 @@
  */
 
 import { NextRequest } from 'next/server';
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { getGlobalHistoryManager } from '@/lib/search/history-manager';
 import type { SearchHistoryEntry } from '@/lib/search/types';
 import { createSuccessResponse, createErrorResponse, createValidationError } from '@/lib/api/error-handler';
 import { logger } from '@/lib/logger';
+import { parseBoundedIntParam, SEARCH_LIST_MAX_LIMIT } from '../params';
 
 /**
  * GET /api/search/history - Get search history
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '20', 10);
+    const limit = parseBoundedIntParam(searchParams.get('limit'), {
+      defaultValue: 20,
+      min: 1,
+      max: SEARCH_LIST_MAX_LIMIT,
+    });
     const type = searchParams.get('type') || 'recent'; // 'recent', 'popular', 'trending'
     const target = searchParams.get('target') as 'all' | 'tasks' | 'projects' | 'members' | 'agents' | null;
 
@@ -72,6 +80,8 @@ export async function GET(request: NextRequest) {
  * POST /api/search/history - Add entry to history
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json();
     const { query, resultCount, target } = body;
@@ -107,6 +117,8 @@ export async function POST(request: NextRequest) {
  * DELETE /api/search/history - Clear search history
  */
 export async function DELETE(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('query');

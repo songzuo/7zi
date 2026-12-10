@@ -4,29 +4,50 @@
  */
 
 import { NextRequest } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { getGlobalUnifiedSearchManager } from '@/lib/search/unified-search'
 import type { UnifiedSearchOptions, SearchEngineType } from '@/lib/search/unified-search'
 import type { SearchFilters, UnifiedEntity } from '@/lib/search/types'
 import { createErrorResponse, createSuccessResponse } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import {
+  parseBoundedFloatParam,
+  parseBoundedIntParam,
+  SEARCH_LIST_MAX_LIMIT,
+  SEARCH_LIST_MAX_OFFSET,
+} from '../params'
 
 /**
  * GET /api/search/v2 - Perform advanced search
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
 
     // Parse query parameters
     const query = searchParams.get('q') || ''
     const targets = searchParams.get('targets')?.split(',') as UnifiedEntity['type'][] | undefined
-    const limit = parseInt(searchParams.get('limit') || '50', 10)
-    const offset = parseInt(searchParams.get('offset') || '0', 10)
+    const limit = parseBoundedIntParam(searchParams.get('limit'), {
+      defaultValue: 50,
+      min: 1,
+      max: SEARCH_LIST_MAX_LIMIT,
+    })
+    const offset = parseBoundedIntParam(searchParams.get('offset'), {
+      defaultValue: 0,
+      min: 0,
+      max: SEARCH_LIST_MAX_OFFSET,
+    })
     const engine = (searchParams.get('engine') || 'fuse') as SearchEngineType
     const sort = searchParams.get('sort') || 'relevance'
     const includeHighlights = searchParams.get('highlights') !== 'false'
     const fuzzySearch = searchParams.get('fuzzy') !== 'false'
-    const fuzzyThreshold = parseFloat(searchParams.get('fuzzyThreshold') || '0.3')
+    const fuzzyThreshold = parseBoundedFloatParam(searchParams.get('fuzzyThreshold'), {
+      defaultValue: 0.3,
+      min: 0,
+      max: 1,
+    })
 
     // Parse filters
     const filters: SearchFilters = {}
@@ -102,6 +123,8 @@ export async function GET(request: NextRequest) {
  * POST /api/search/v2 - Perform advanced search with JSON body
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const body = await request.json()
 
@@ -110,12 +133,26 @@ export async function POST(request: NextRequest) {
     const targets = body.targets as UnifiedEntity['type'][] | undefined
     const filters = body.filters as SearchFilters | undefined
     const sort = body.sort || 'relevance'
-    const limit = body.limit || 50
-    const offset = body.offset || 0
+    // Note: explicit 0 must hit the floor (limit->1, offset->0), not the
+    // default — `body.limit || 50` previously turned limit=0 into 50.
+    const limit = parseBoundedIntParam(body.limit, {
+      defaultValue: 50,
+      min: 1,
+      max: SEARCH_LIST_MAX_LIMIT,
+    })
+    const offset = parseBoundedIntParam(body.offset, {
+      defaultValue: 0,
+      min: 0,
+      max: SEARCH_LIST_MAX_OFFSET,
+    })
     const engine = (body.engine || 'fuse') as SearchEngineType
     const includeHighlights = body.includeHighlights !== false
     const fuzzySearch = body.fuzzySearch !== false
-    const fuzzyThreshold = body.fuzzyThreshold || 0.3
+    const fuzzyThreshold = parseBoundedFloatParam(body.fuzzyThreshold, {
+      defaultValue: 0.3,
+      min: 0,
+      max: 1,
+    })
 
     // Build search options
     const searchOptions: UnifiedSearchOptions = {

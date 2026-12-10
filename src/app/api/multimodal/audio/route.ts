@@ -105,6 +105,7 @@ import {
   ErrorType,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { requireMultimodalAuth } from '../_auth'
 import { createSuccessResponse } from '@/lib/api/utils'
 
 export const runtime = 'nodejs'
@@ -316,7 +317,10 @@ function formatTranscriptionResult(
         'Failed to format transcription result',
         error instanceof Error ? error : new Error(String(error))
       )
-    } catch (_err) {}
+    } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
 
     // Return basic format on error
     return {
@@ -358,6 +362,8 @@ function createServiceUnavailableError(message: string) {
 // ============================================
 
 export async function POST(request: NextRequest) {
+  const authCheck = await requireMultimodalAuth(request, '/api/multimodal/audio')
+  if (!authCheck.ok) return authCheck.response
   const requestId = crypto.randomUUID()
   const startTime = performance.now()
 
@@ -396,7 +402,10 @@ export async function POST(request: NextRequest) {
           requestId,
           error: validation.error,
         })
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
       return createValidationError(validation.error)
     }
 
@@ -415,7 +424,10 @@ export async function POST(request: NextRequest) {
         timestamps,
         speakerDiarization,
       })
-    } catch (_err) {}
+    } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
 
     // Read audio buffer
     let buffer: Buffer
@@ -439,7 +451,10 @@ export async function POST(request: NextRequest) {
           error: contentValidation.error,
           filename: audio.name,
         })
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
 
       return createValidationError(contentValidation.error || 'Audio validation failed', {
         filename: audio.name,
@@ -461,7 +476,10 @@ export async function POST(request: NextRequest) {
             provider,
           }
         )
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
       return createServiceUnavailableError('Audio transcription service temporarily unavailable')
     }
 
@@ -477,7 +495,10 @@ export async function POST(request: NextRequest) {
           timestamps,
           speakerDiarization,
         })
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
 
       const options: AudioTranscriptionOptions = {
         language,
@@ -498,7 +519,10 @@ export async function POST(request: NextRequest) {
           success: result.success,
           duration: result.data?.duration || 0,
         })
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
     } catch (error) {
       logAudioProcessingError('transcription', error, {
         filename: audio.name,
@@ -583,7 +607,9 @@ export async function POST(request: NextRequest) {
 // GET Handler
 // ============================================
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const authCheck = await requireMultimodalAuth(request, '/api/multimodal/audio')
+  if (!authCheck.ok) return authCheck.response
   try {
     const service = getMultimodalService()
     const providers = service.getProviders()
@@ -603,7 +629,10 @@ export async function GET() {
           'Failed to get provider health status',
           error instanceof Error ? error : new Error(String(error))
         )
-      } catch (_err) {}
+      } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
       // Continue with empty health status
       health = {}
     }
@@ -629,7 +658,10 @@ export async function GET() {
         'Audio provider listing error',
         error instanceof Error ? error : new Error(String(error))
       )
-    } catch (_err) {}
+    } catch (_logErr) {
+      // Intentional: logging must never mask the primary error/flow; fall back to stderr.
+      console.warn('[multimodal/audio] logger unavailable', _logErr instanceof Error ? _logErr.message : String(_logErr))
+    }
     return createErrorResponse(
       error instanceof Error ? error : new Error('Failed to list audio transcription providers')
     )

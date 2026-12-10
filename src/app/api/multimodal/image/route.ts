@@ -81,6 +81,7 @@ import {
   ErrorType,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { requireMultimodalAuth } from '../_auth'
 import { createSuccessResponse } from '@/lib/api/utils'
 
 export const runtime = 'nodejs'
@@ -191,6 +192,8 @@ function logImageProcessingError(
 // ============================================
 
 export async function POST(request: NextRequest) {
+  const authCheck = await requireMultimodalAuth(request, '/api/multimodal/image')
+  if (!authCheck.ok) return authCheck.response
   const requestId = crypto.randomUUID()
   const startTime = performance.now()
 
@@ -428,7 +431,9 @@ export async function POST(request: NextRequest) {
 // GET Handler
 // ============================================
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const authCheck = await requireMultimodalAuth(request, '/api/multimodal/image')
+  if (!authCheck.ok) return authCheck.response
   try {
     const service = getMultimodalService()
     const providers = service.getProviders()
