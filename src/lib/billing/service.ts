@@ -178,6 +178,31 @@ const LIMIT_KEY_ALIASES: Record<string, keyof Plan['limits']> = {
   storage_gb: 'storageGB',
 }
 
+/**
+ * SQL 参数归一化
+ *
+ * better-sqlite3 只接受 number / string / bigint / buffer / null，
+ * 直接绑定 boolean / undefined / Date 会抛
+ * `TypeError: SQLite3 can only bind numbers, strings, bigints, buffers, and null`。
+ *
+ * 这里统一在「写库边界」做归一化：
+ *   - boolean  → 1 / 0        （SQLite 的 BOOLEAN 存的就是整数）
+ *   - undefined→ null         （等价于 SQL NULL）
+ *   - Date     → ISO 字符串    （与本模块其它地方的时间存储格式一致）
+ *   - 其余原样透传
+ */
+export function normalizeSqlParam(value: unknown): unknown {
+  if (value === undefined) return null
+  if (typeof value === 'boolean') return value ? 1 : 0
+  if (value instanceof Date) return value.toISOString()
+  return value
+}
+
+export function normalizeSqlParams(params?: unknown[]): unknown[] | undefined {
+  if (!params) return undefined
+  return params.map(normalizeSqlParam)
+}
+
 function normalizeLimits(raw: unknown): Plan['limits'] {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const normalized: Partial<Plan['limits']> = {}
@@ -203,10 +228,74 @@ export class BillingService {
   }
 
   /**
+   * 查询单行（参数归一化后下发）
+   */
+  private async get<T = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[]
+  ): Promise<T | null> {
+    return db.get<T>(sql, normalizeSqlParams(params))
+  }
+
+  /**
+   * 查询多行（参数归一化后下发）
+   */
+  private async queryRows<T = Record<string, unknown>>(
+    sql: string,
+    params?: unknown[]
+  ): Promise<T[]> {
+    return db.queryRows<T>(sql, normalizeSqlParams(params))
+  }
+
+  /**
+   * 写库（参数归一化后下发）
+   */
+  private async exec(
+    sql: string,
+    params?: unknown[]
+  ): Promise<{ changes: number; lastInsertRowid?: number }> {
+    return db.exec(sql, normalizeSqlParams(params))
+  }
+
+  /**
+   * 每租户的串行化闸门（Promise 链实现的互斥锁）。
+   *
+   * subscriptions 表没有 tenant_id 唯一约束，
+   * createOrUpdateSubscription 是「先查后插」的两步操作 ——
+   * 并发调用时多个请求会同时查到「无订阅」，各自 INSERT，
+   * 结果同一租户出现多条订阅行（getSubscription 只能取到最新一条，
+   * 其余成为幽灵行，发票与配额的账目全部对不上）。
+   *
+   * 这里按 tenantId 串行化「查 + 写」这段临界区，
+   * 保证同一租户的并发订阅请求最终只留一条记录。
+   */
+  private readonly subscriptionLocks = new Map<string, Promise<unknown>>()
+
+  private async withSubscriptionLock<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.subscriptionLocks.get(tenantId) ?? Promise.resolve()
+    // 无论前一个链成功还是失败，都继续往下走（不吞掉前一个错误）
+    const current = previous.then(fn, fn)
+    // 链上只保留结果，不传播错误，避免 unhandled rejection
+    const tail = current.then(
+      () => undefined,
+      () => undefined
+    )
+    this.subscriptionLocks.set(tenantId, tail)
+    try {
+      return await current
+    } finally {
+      // 队列排空后清理，避免 Map 无限增长
+      if (this.subscriptionLocks.get(tenantId) === tail) {
+        this.subscriptionLocks.delete(tenantId)
+      }
+    }
+  }
+
+  /**
    * 获取计划
    */
   async getPlan(planId: string): Promise<Plan | null> {
-    const row = await db.get<{
+    const row = await this.get<{
       id: string
       name: string
       type: string
@@ -233,7 +322,7 @@ export class BillingService {
    * 列出所有计划
    */
   async listPlans(): Promise<Plan[]> {
-    const rows = await db.queryRows<{
+    const rows = await this.queryRows<{
       id: string
       name: string
       type: string
@@ -258,7 +347,7 @@ export class BillingService {
    * 获取订阅
    */
   async getSubscription(tenantId: string): Promise<Subscription | null> {
-    const row = await db.get<{
+    const row = await this.get<{
       id: string
       tenant_id: string
       plan_id: string
@@ -282,7 +371,8 @@ export class BillingService {
       status: row.status as SubscriptionStatus,
       currentPeriodStart: new Date(row.current_period_start),
       currentPeriodEnd: new Date(row.current_period_end),
-      cancelAtPeriodEnd: row.cancel_at_period_end,
+      // SQLite 的 BOOLEAN 存的是 0/1 整数，接口契约要求 boolean → 显式归一
+      cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
     }
@@ -298,20 +388,22 @@ export class BillingService {
   ): Promise<Subscription> {
     const plan = await this.getPlan(planId)
     if (!plan) throw new Error('Plan not found')
-    
-    const existing = await this.getSubscription(tenantId)
-    const now = new Date()
-    const periodEnd = new Date(now)
-    
-    if (billingCycle === 'yearly') {
-      periodEnd.setFullYear(periodEnd.getFullYear() + 1)
-    } else {
-      periodEnd.setMonth(periodEnd.getMonth() + 1)
-    }
-    
-    if (existing) {
-      // 更新订阅
-      await db.exec(`
+
+    // 同一租户的并发订阅请求串行化，避免产生重复订阅行
+    return this.withSubscriptionLock(tenantId, async () => {
+      const existing = await this.getSubscription(tenantId)
+      const now = new Date()
+      const periodEnd = new Date(now)
+
+      if (billingCycle === 'yearly') {
+        periodEnd.setFullYear(periodEnd.getFullYear() + 1)
+      } else {
+        periodEnd.setMonth(periodEnd.getMonth() + 1)
+      }
+
+      if (existing) {
+        // 更新订阅
+        await this.exec(`
         UPDATE subscriptions
         SET plan_id = ?, status = ?, current_period_start = ?,
             current_period_end = ?, updated_at = ?
@@ -324,15 +416,13 @@ export class BillingService {
         now.toISOString(),
         existing.id,
       ])
-      
-      logger.info('Subscription updated', { tenantId, planId, billingCycle })
-      
-      return this.getSubscription(tenantId) as Promise<Subscription>
-    } else {
-      // 创建新订阅
-      const id = generateId('sub')
-      
-      await db.exec(`
+
+        logger.info('Subscription updated', { tenantId, planId, billingCycle })
+      } else {
+        // 创建新订阅
+        const id = generateId('sub')
+
+        await this.exec(`
         INSERT INTO subscriptions (
           id, tenant_id, plan_id, status,
           current_period_start, current_period_end
@@ -345,11 +435,12 @@ export class BillingService {
         now.toISOString(),
         periodEnd.toISOString(),
       ])
-      
-      logger.info('Subscription created', { tenantId, planId, billingCycle })
-      
+
+        logger.info('Subscription created', { tenantId, planId, billingCycle })
+      }
+
       return this.getSubscription(tenantId) as Promise<Subscription>
-    }
+    })
   }
 
   /**
@@ -363,12 +454,12 @@ export class BillingService {
     if (!subscription) throw new Error('Subscription not found')
     
     if (immediately) {
-      await db.exec(
+      await this.exec(
         'UPDATE subscriptions SET status = ?, updated_at = ? WHERE id = ?',
         [SubscriptionStatus.CANCELLED, new Date().toISOString(), subscription.id]
       )
     } else {
-      await db.exec(
+      await this.exec(
         'UPDATE subscriptions SET cancel_at_period_end = ?, updated_at = ? WHERE id = ?',
         [true, new Date().toISOString(), subscription.id]
       )
@@ -385,11 +476,20 @@ export class BillingService {
     resourceType: 'ai_calls' | 'workflow_runs' | 'storage',
     quantity: number
   ): Promise<void> {
+    // 负数量会产生负成本，直接冲抵发票金额（刷单漏洞）；
+    // NaN / Infinity 同样会让账目不可计算。
+    // 0 是合法语义（记录一条 0 成本用量），因此只拒绝负数与非有限数。
+    if (!Number.isFinite(quantity) || quantity < 0) {
+      throw new Error(
+        `Invalid usage quantity: ${quantity} (must be a non-negative finite number)`
+      )
+    }
+
     const unitCost = this.unitCosts[resourceType] || 0
     const totalCost = quantity * unitCost
     const id = generateId('usage')
     
-    await db.exec(`
+    await this.exec(`
       INSERT INTO usage_records (
         id, tenant_id, resource_type, quantity, unit_cost, total_cost
       ) VALUES (?, ?, ?, ?, ?, ?)
@@ -414,7 +514,7 @@ export class BillingService {
     const monthStart = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1)
     const monthEnd = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0, 23, 59, 59)
     
-    const rows = await db.queryRows<{
+    const rows = await this.queryRows<{
       resource_type: string
       total_quantity: number
       unit_cost: number
@@ -475,7 +575,7 @@ export class BillingService {
     const dueDate = new Date()
     dueDate.setDate(dueDate.getDate() + 7) // 7天后到期
     
-    await db.exec(`
+    await this.exec(`
       INSERT INTO invoices (
         id, tenant_id, subscription_id, status, amount, currency, due_date, items
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -499,7 +599,7 @@ export class BillingService {
    * 获取发票
    */
   async getInvoice(invoiceId: string): Promise<Invoice | null> {
-    const row = await db.get<{
+    const row = await this.get<{
       id: string
       tenant_id: string
       subscription_id: string | null
@@ -536,7 +636,7 @@ export class BillingService {
     limit: number = 10,
     offset: number = 0
   ): Promise<Invoice[]> {
-    const rows = await db.queryRows<{
+    const rows = await this.queryRows<{
       id: string
       tenant_id: string
       subscription_id: string | null
@@ -587,7 +687,7 @@ export class BillingService {
     const transactionId = `txn_${Date.now()}`
     
     // 创建支付记录
-    await db.exec(`
+    await this.exec(`
       INSERT INTO payments (
         id, tenant_id, invoice_id, amount, currency, method, status, transaction_id
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -603,7 +703,7 @@ export class BillingService {
     ])
     
     // 更新发票状态
-    await db.exec(
+    await this.exec(
       'UPDATE invoices SET status = ?, paid_at = ? WHERE id = ?',
       [InvoiceStatus.PAID, new Date().toISOString(), invoiceId]
     )
