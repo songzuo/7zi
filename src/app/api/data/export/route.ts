@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 /**
  * API Route for Data Export
  * Supports CSV and JSON export from database tables
@@ -38,7 +39,9 @@ const exportRequestSchema = z.object({
 /**
  * GET /api/data/export - Show supported tables and export options
  */
-export async function GET(_request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const supportedTables = getSupportedTables()
 
@@ -76,6 +79,9 @@ export async function GET(_request: NextRequest) {
  * POST /api/data/export - Export data
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
+
   try {
     const body = await request.json()
 

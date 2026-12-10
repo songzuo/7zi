@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 /**
  * API Route for Data Import
  * Supports CSV and JSON import to database tables
@@ -55,7 +56,10 @@ const importRequestSchema = z.object({
 /**
  * GET /api/data/import - Show import options and usage
  */
-export async function GET(_request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
+
   try {
     return NextResponse.json({
       success: true,
@@ -129,6 +133,9 @@ export async function GET(_request: NextRequest) {
  * POST /api/data/import - Import data
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
+
   let backupName: string | undefined
 
   try {

@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
 import type { ImportFormat } from '@/lib/import/types'
 
@@ -12,6 +13,8 @@ import type { ImportFormat } from '@/lib/import/types'
  * POST /api/import/preview - 预览文件
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const formData = await request.formData()
     const file = formData.get('file') as File

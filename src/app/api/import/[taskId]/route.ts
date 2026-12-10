@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
 
 /**
@@ -14,6 +15,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { taskId: string } }
 ) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const task = dataImportService.getTask(params.taskId)
 
@@ -44,6 +47,8 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { taskId: string } }
 ) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const cancelled = dataImportService.cancelTask(params.taskId)
 

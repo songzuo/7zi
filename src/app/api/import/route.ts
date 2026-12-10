@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
 import type  { ImportOptions } from '@/lib/import/types'
 
@@ -12,6 +13,8 @@ import type  { ImportOptions } from '@/lib/import/types'
  * POST /api/import - 创建导入任务
  */
 export async function POST(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const formData = await request.formData()
     const file = formData.get('file') as File
@@ -57,6 +60,8 @@ export async function POST(request: NextRequest) {
  * GET /api/import - 获取任务列表
  */
 export async function GET(request: NextRequest) {
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) return auth.response
   try {
     const { searchParams } = new URL(request.url)
     const taskId = searchParams.get('taskId')
