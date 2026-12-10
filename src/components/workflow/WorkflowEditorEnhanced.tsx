@@ -396,11 +396,69 @@ export function WorkflowEditorEnhanced({
     URL.revokeObjectURL(url)
   }, [createWorkflowDefinition])
 
-  // 导入模板
+  // 导入模板（工作流 JSON）：与 plain 版 WorkflowEditor 同一文件契约
   const handleImportTemplate = useCallback(() => {
-    // TODO: 实现模板导入
-    console.log('Import template')
-  }, [])
+    if (readOnly) return
+
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.json,application/json'
+    input.onchange = async e => {
+      const file = (e.target as HTMLInputElement).files?.[0]
+      if (!file) return
+
+      try {
+        const text = await file.text()
+        const workflow = JSON.parse(text) as WorkflowDefinition
+
+        if (!Array.isArray(workflow.nodes) || !Array.isArray(workflow.edges)) {
+          alert('无效的工作流文件')
+          return
+        }
+
+        const imported: EditorState = {
+          workflowId: workflow.id || generateId('workflow'),
+          workflowName: workflow.name || '导入的工作流',
+          workflowDescription: workflow.description || '',
+          nodes: workflow.nodes,
+          edges: workflow.edges,
+          selectedNodeId: undefined,
+          isEditing: false,
+        }
+
+        // 不能用 updateWorkflow：它基于旧 editorState 拼 definition，只覆盖 nodes/edges，
+        // 导入的 id/name/description 会丢失。直接按导入后的完整状态切换并通知。
+        setEditorState(imported)
+        onChange?.({
+          ...createWorkflowDefinition(),
+          id: imported.workflowId,
+          name: imported.workflowName,
+          description: imported.workflowDescription,
+          nodes: imported.nodes,
+          edges: imported.edges,
+        })
+        addToHistory({
+          id: imported.workflowId,
+          name: imported.workflowName,
+          description: imported.workflowDescription,
+          version: 1,
+          status: WorkflowStatus.DRAFT,
+          nodes: imported.nodes,
+          edges: imported.edges,
+          config: { variables: {} },
+          metadata: {
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            createdBy: 'system',
+            updatedBy: 'system',
+          },
+        })
+      } catch {
+        alert('解析工作流文件失败')
+      }
+    }
+    input.click()
+  }, [readOnly, addToHistory, createWorkflowDefinition, onChange])
 
   // 全屏
   const handleFullscreen = useCallback(() => {
