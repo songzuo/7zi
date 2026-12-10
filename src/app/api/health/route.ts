@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCacheManager } from '@/lib/cache/CacheManager'
 import { createErrorResponse } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { withPublicSecurity } from '@/lib/middleware/security'
 
 /**
  * Health check data structure
@@ -86,36 +87,38 @@ function collectHealthMetrics(): HealthCheckData {
  * GET /api/health
  * Basic health check endpoint
  */
-export async function GET(_request: NextRequest) {
-  try {
-    const cacheManager = getCacheManager()
+export async function GET(request: NextRequest) {
+  return withPublicSecurity(async (req) => {
+    try {
+      const cacheManager = getCacheManager()
 
-    // Use cache with 30 second TTL to avoid frequent health checks
-    const cacheKey = `health:status:${process.pid}`
+      // Use cache with 30 second TTL to avoid frequent health checks
+      const cacheKey = `health:status:${process.pid}`
 
-    const healthData = await cacheManager.getOrSet<HealthCheckData>(
-      cacheKey,
-      async () => collectHealthMetrics(),
-      30000 // 30 seconds
-    )
+      const healthData = await cacheManager.getOrSet<HealthCheckData>(
+        cacheKey,
+        async () => collectHealthMetrics(),
+        30000 // 30 seconds
+      )
 
-    // Wrap response in API format expected by tests
-    const response: ApiResponse<HealthCheckData> = {
-      success: true,
-      data: healthData,
+      // Wrap response in API format expected by tests
+      const response: ApiResponse<HealthCheckData> = {
+        success: true,
+        data: healthData,
+      }
+
+      return NextResponse.json(response, {
+        status: healthData.status === 'unhealthy' ? 503 : 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+      })
+    } catch (err) {
+      logger.error('Health check failed', err as Error)
+      return createErrorResponse(err as Error, 503)
     }
-
-    return NextResponse.json(response, {
-      status: healthData.status === 'unhealthy' ? 503 : 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-cache',
-      },
-    })
-  } catch (err) {
-    logger.error('Health check failed', err as Error)
-    return createErrorResponse(err as Error, 503)
-  }
+  })(request)
 }
 
 /**

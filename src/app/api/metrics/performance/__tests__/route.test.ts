@@ -5,8 +5,20 @@ import { NextRequest, NextResponse } from 'next/server'
  */
 
 import { GET } from '@/app/api/metrics/performance/route'
-import { getApiPerformanceReport, clearApiPerformanceData } from '@/lib/middleware/api-performance'
 import { getRateLimitStats, clearAllRateLimits } from '@/lib/middleware/rate-limit'
+
+// Mock the external dependency the route calls (根因模式 2：不要在用例中途
+// vi.mocked(被测模块自有导出)，同模块自调用不生效；须在文件顶部声明 mock
+// 并保留其余真实导出，避免清零/统计等真实状态被抹掉)。
+vi.mock('@/lib/middleware/api-performance', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/middleware/api-performance')>()
+  return {
+    ...actual,
+    getApiPerformanceReport: vi.fn(actual.getApiPerformanceReport),
+  }
+})
+
+import { getApiPerformanceReport, clearApiPerformanceData } from '@/lib/middleware/api-performance'
 // Mock dependencies
 vi.mock('@/lib/logger', () => ({
   logger: { auth: vi.fn(),
@@ -27,6 +39,9 @@ describe('GET /api/metrics/performance', () => {
     vi.clearAllMocks()
 
     mockRequest = {
+      // route.ts 对 request.url 做 new URL(...) 解析类别参数；
+      // 旧 mock 未提供 url 字段 → 恒抛 TypeError 走 500 分支（16 例假阴性根因）。
+      url: 'http://localhost:3000/api/metrics/performance',
       nextUrl: {
         pathname: '/api/metrics/performance',
         origin: 'http://localhost:3000',

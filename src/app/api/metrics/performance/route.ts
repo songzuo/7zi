@@ -45,6 +45,24 @@ interface PerformanceMetricsResponse {
 }
 
 /**
+ * 该端点暴露内部路由清单、速率限制统计与系统内存/版本，属于运维侦察面，
+ * 必须鉴权。方式与 metrics/prometheus 及 7zi-frontend 的 /api/metrics 一致：
+ * 共享密钥 METRICS_TOKEN（Authorization: Bearer）；未配置时非生产放行、
+ * 生产 fail-closed 返回 401。运维须在 .env.production 双写 METRICS_TOKEN。
+ */
+function isAuthorized(request: NextRequest): boolean {
+  const token = process.env.METRICS_TOKEN
+  if (!token) {
+    return process.env.NODE_ENV !== 'production'
+  }
+  const auth = request.headers.get('authorization') || ''
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+  return bearer === token
+}
+
+const VALID_CATEGORIES = new Set(['all', 'api', 'ratelimit', 'system'])
+
+/**
  * GET /api/metrics/performance
  * 获取综合性能指标（包括API性能、速率限制、系统指标）
  *
@@ -53,9 +71,14 @@ interface PerformanceMetricsResponse {
  * - period: "1h" | "24h" | "7d" | "30d" - Time period for historical data (default: "24h")
  */
 export async function GET(request: NextRequest) {
+  if (!isAuthorized(request)) {
+    return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 })
+  }
+
   try {
     const { searchParams } = new URL(request.url)
-    const category = searchParams.get('category') || 'all'
+    const categoryParam = searchParams.get('category') || 'all'
+    const category = VALID_CATEGORIES.has(categoryParam) ? categoryParam : 'all'
 
     const response: PerformanceMetricsResponse = {
       success: true,
