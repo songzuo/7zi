@@ -266,8 +266,15 @@ export function requireTenantPermission(
     const permission = `perm_${resource}_${action}`
     
     // 检查权限
-    if (!context.permissions.includes(permission) && 
-        !context.permissions.includes(`perm_${resource}_write`) &&
+    // `perm_${resource}_write` 只在 action 本身是写操作时兜底（与同文件
+    // checkUserPermission 口径一致）；无条件放行会让持有写权限的用户
+    // 获得 delete/execute 等更高危操作（T552 授权弱化修复）。perm_*_* 通配不变。
+    const WRITE_ACTIONS = new Set(['create', 'update', 'write', 'edit'])
+    const writeFallback = WRITE_ACTIONS.has(action)
+      ? context.permissions.includes(`perm_${resource}_write`)
+      : false
+    if (!context.permissions.includes(permission) &&
+        !writeFallback &&
         !context.permissions.includes(`perm_*_*`)) {
       
       logger.warn('Permission denied', {

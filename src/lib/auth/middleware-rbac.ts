@@ -126,7 +126,10 @@ export function withPermissions(...requiredPermissions: string[]) {
         Object.values(Permission).includes(p as Permission)
       )
 
-      if (!hasAllPermissions(context.permissionContext, permissionEnums)) {
+      // hasAllPermissions returns a PermissionCheckResult ({ allowed, ... }),
+      // not a boolean — negating the object itself is always false and would
+      // let every authenticated user through (T552 auth bypass).
+      if (!hasAllPermissions(context.permissionContext, permissionEnums).allowed) {
         return createErrorResponse(
           'Insufficient permissions',
           'FORBIDDEN',

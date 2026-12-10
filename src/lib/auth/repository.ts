@@ -59,9 +59,26 @@ function generateSecureToken(): string {
 }
 
 /**
- * Initialize user tables
+ * Initialize user tables（进程内一次性：约 15 条 DDL 只跑一次）
+ *
+ * T631 性能修复：此前每个鉴权函数调用都会重跑全部 DDL（IF NOT EXISTS，
+ * 语义幂等但每次付出解析/执行开销）。用模块级 initPromise 去重：
+ * - 首次调用触发初始化并缓存 Promise，后续调用直接复用；
+ * - 初始化失败时清除标记，允许下次调用重试（不把失败标记为已完成）。
  */
-export async function initializeUserTables(): Promise<void> {
+let userTablesInitPromise: Promise<void> | null = null
+
+export function initializeUserTables(): Promise<void> {
+  if (!userTablesInitPromise) {
+    userTablesInitPromise = runInitializeUserTables().catch(error => {
+      userTablesInitPromise = null
+      throw error
+    })
+  }
+  return userTablesInitPromise
+}
+
+async function runInitializeUserTables(): Promise<void> {
   const db = await getDatabaseAsync()
 
   const statements = [

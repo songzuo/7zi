@@ -15,9 +15,25 @@ import {
 import { getRoleDefinition, getPermissionsForRoles } from './rbac'
 
 /**
- * Initialize RBAC tables
+ * Initialize RBAC tables（进程内一次性：约 8 条 DDL 只跑一次）
+ *
+ * T631 性能修复：此前每个权限查询都会重跑全部 DDL。用模块级 initPromise
+ * 去重：首次调用触发初始化，后续复用同一 Promise；失败时清除标记，
+ * 允许下次调用重试（不把失败标记为已完成）。
  */
-export async function initializeRbacTables(): Promise<void> {
+let rbacTablesInitPromise: Promise<void> | null = null
+
+export function initializeRbacTables(): Promise<void> {
+  if (!rbacTablesInitPromise) {
+    rbacTablesInitPromise = runInitializeRbacTables().catch(error => {
+      rbacTablesInitPromise = null
+      throw error
+    })
+  }
+  return rbacTablesInitPromise
+}
+
+async function runInitializeRbacTables(): Promise<void> {
   const db = await getDatabaseAsync()
 
   const statements = [
@@ -74,14 +90,39 @@ export async function initializeRbacTables(): Promise<void> {
 }
 
 /**
+ * 分页参数（T633）：可选，向后兼容——不传时用默认上限，避免全量无分页读入内存。
+ * 默认 1000 / 上限 1000：角色量级天然小（种子仅 5 个默认角色），默认取上限值
+ * 以保证现有调用方（seed.needsSeeding 等按 length 判断）行为不变；
+ * mapping 类查询默认 1000 与 auth/repository.ts getAllUsersPaginated 上限一致。
+ */
+export interface ListPaginationOptions {
+  limit?: number
+  offset?: number
+}
+
+export const LIST_DEFAULT_LIMIT = 1000
+export const LIST_MAX_LIMIT = 1000
+
+function resolveListLimitOffset(options?: ListPaginationOptions): { limit: number; offset: number } {
+  const rawLimit = options?.limit ?? LIST_DEFAULT_LIMIT
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(LIST_MAX_LIMIT, Math.max(1, Math.floor(rawLimit)))
+    : LIST_DEFAULT_LIMIT
+  const rawOffset = options?.offset ?? 0
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0
+  return { limit, offset }
+}
+
+/**
  * Get all roles
  */
-export async function getAllRoles(): Promise<RoleDefinition[]> {
+export async function getAllRoles(options?: ListPaginationOptions): Promise<RoleDefinition[]> {
   const db = await getDatabaseAsync()
   await initializeRbacTables()
 
-  const stmt = db.prepare('SELECT * FROM roles ORDER BY name ASC')
-  const rows = stmt.all() as Array<Record<string, unknown>>
+  const { limit, offset } = resolveListLimitOffset(options)
+  const stmt = db.prepare('SELECT * FROM roles ORDER BY name ASC LIMIT ? OFFSET ?')
+  const rows = stmt.all(limit, offset) as Array<Record<string, unknown>>
 
   return rows.map(row => ({
     id: row.id as string,
@@ -95,10 +136,13 @@ export async function getAllRoles(): Promise<RoleDefinition[]> {
 /**
  * Get all roles with user count
  */
-export async function getAllRolesWithCount(): Promise<RoleDefinitionWithCount[]> {
+export async function getAllRolesWithCount(
+  options?: ListPaginationOptions
+): Promise<RoleDefinitionWithCount[]> {
   const db = await getDatabaseAsync()
   await initializeRbacTables()
 
+  const { limit, offset } = resolveListLimitOffset(options)
   const stmt = db.prepare(`
     SELECT
       r.*,
@@ -107,9 +151,10 @@ export async function getAllRolesWithCount(): Promise<RoleDefinitionWithCount[]>
     LEFT JOIN user_roles ur ON r.id = ur.role
     GROUP BY r.id
     ORDER BY r.name ASC
+    LIMIT ? OFFSET ?
   `)
 
-  const rows = stmt.all() as Array<Record<string, unknown>>
+  const rows = stmt.all(limit, offset) as Array<Record<string, unknown>>
 
   return rows.map(row => ({
     id: row.id as string,
@@ -143,16 +188,23 @@ export async function getRoleById(id: string): Promise<RoleDefinition | null> {
 }
 
 /**
- * Get all permissions
+ * Get all permissions（T640：与同文件四函数一致的可选分页参数，向后兼容）
+ *
+ * 调用方核查结论：route.ts 仅用返回值分组/计数、seed.ts getSeedingStats 仅读
+ * length —— 均不依赖「真全量」，且权限枚举量级远小于默认 1000，故默认设上限
+ * 1000 与 resolveListLimitOffset 口径同族，仅建护栏、无可见截断。
  */
-export async function getAllPermissions(): Promise<Permission[]> {
+export async function getAllPermissions(
+  options?: ListPaginationOptions
+): Promise<Permission[]> {
   const db = await getDatabaseAsync()
   await initializeRbacTables()
 
+  const { limit, offset } = resolveListLimitOffset(options)
   const stmt = db.prepare(
-    'SELECT DISTINCT permission FROM role_permissions ORDER BY permission ASC'
+    'SELECT DISTINCT permission FROM role_permissions ORDER BY permission ASC LIMIT ? OFFSET ?'
   )
-  const rows = stmt.all() as Array<{ permission: Permission }>
+  const rows = stmt.all(limit, offset) as Array<{ permission: Permission }>
 
   return rows.map(row => row.permission)
 }
@@ -376,17 +428,21 @@ async function getEffectivePermissionsForRoles(roles: Role[]): Promise<Permissio
   return Array.from(merged)
 }
 
-export async function getAllUserRoleMappings(): Promise<UserRoleMapping[]> {
+export async function getAllUserRoleMappings(
+  options?: ListPaginationOptions
+): Promise<UserRoleMapping[]> {
   const db = await getDatabaseAsync()
   await initializeRbacTables()
 
+  const { limit, offset } = resolveListLimitOffset(options)
   const stmt = db.prepare(`
     SELECT user_id, role, assigned_at, assigned_by
     FROM user_roles
     ORDER BY user_id, assigned_at ASC
+    LIMIT ? OFFSET ?
   `)
 
-  const rows = stmt.all() as Array<Record<string, unknown>>
+  const rows = stmt.all(limit, offset) as Array<Record<string, unknown>>
 
   return rows.map(row => ({
     userId: row.user_id as string,
@@ -400,17 +456,21 @@ export async function getAllUserRoleMappings(): Promise<UserRoleMapping[]> {
 /**
  * Get all role-permission mappings
  */
-export async function getAllRolePermissionMappings(): Promise<RolePermissionMapping[]> {
+export async function getAllRolePermissionMappings(
+  options?: ListPaginationOptions
+): Promise<RolePermissionMapping[]> {
   const db = await getDatabaseAsync()
   await initializeRbacTables()
 
+  const { limit, offset } = resolveListLimitOffset(options)
   const stmt = db.prepare(`
     SELECT role, permission, created_at
     FROM role_permissions
     ORDER BY role, permission ASC
+    LIMIT ? OFFSET ?
   `)
 
-  const rows = stmt.all() as Array<Record<string, unknown>>
+  const rows = stmt.all(limit, offset) as Array<Record<string, unknown>>
 
   return rows.map(row => ({
     roleId: row.role as string,

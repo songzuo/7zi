@@ -9,7 +9,12 @@ import { SignJWT, jwtVerify, decodeJwt, type JWTPayload } from 'jose'
 // import { logger } from '../logger/index';
 
 function logError(message: string, error: unknown, options?: { category?: string }): void {
-  console.error(`[${options?.category || 'auth'}] ${message}`, error)
+  // 只记录错误类型/消息，避免把含凭证的原始错误对象（含 stack 上下文）直打日志；
+  // 且生产环境默认静默（与统一 logger 的 minLevel=info 约定一致），
+  // 排查时通过上层 logger.error(msg, err) 统一脱敏后落盘。
+  if (process.env.NODE_ENV === 'production') return
+  const errMsg = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+  console.error(`[${options?.category || 'auth'}] ${message}: ${errMsg}`)
 }
 
 // ============================================================================

@@ -105,7 +105,9 @@ export async function withPermissionContext(
   try {
     const context = await getPermissionContextFromRequest(request)
 
-    return handler(request, context)
+    // 必须 await：裸 `return handler(...)` 时 handler 的 rejected promise
+    // 不会进入这个 try/catch，错误会直接逃逸给调用方而不是转成 500 响应。
+    return await handler(request, context)
   } catch (error) {
     logger.error('Permission context error:', { error })
     return createErrorResponse(

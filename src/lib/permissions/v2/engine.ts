@@ -88,8 +88,9 @@ export class PermissionEngine {
       const cached = this.cache.get(cacheKey)
       if (cached && cached.expiresAt > Date.now()) {
         this.metrics.cacheHits++
-        const result = cached.data
-        result.cacheHit = true
+        // 返回副本而非缓存对象本身：否则第二次调用把 cacheHit 写回缓存，
+        // 第一次调用方持有的同一对象也会被污染（cacheHit 由 false 变 true）。
+        const result = { ...cached.data, cacheHit: true }
         this.updateMetrics(startTime)
         return result
       }
@@ -153,10 +154,9 @@ export class PermissionEngine {
         user.permissions.includes(p.id)
     )
 
-    console.log('DBG_DIRECT_CANDIDATES:', directPermissions.length, JSON.stringify(directPermissions.map(p=>p.id)))
     for (const perm of directPermissions) {
       const m = await this.matchesPermission(perm, request)
-      console.log('DBG_MATCHES:', perm.id, m)
+
       if (m) {
         return {
           allowed: true,
@@ -167,29 +167,14 @@ export class PermissionEngine {
       }
     }
 
-    // 3. 检查继承权限
-    const inheritedPermissions = permissions.filter(
-      p =>
-        p.resourceType === resource.resourceType &&
-        p.action === action &&
-        p.isDeny !== true &&
-        !user.permissions.includes(p.id)
-    )
-
-    for (const perm of inheritedPermissions) {
-      if (await this.matchesPermission(perm, request)) {
-        return {
-          allowed: true,
-          source: 'inherited',
-          matchedPermissionId: perm.id,
-          evaluationTimeMs: 0,
-        }
-      }
-    }
-
-    // 4. 检查自定义权限
-    if (user.customPermissions) {
+    // 3. 检查自定义权限（须在继承兜底之前：否则 customPermissions 命中的权限
+    //    会被下一步“未显式持有即继承”吞掉，custom 分支永远不可达，
+    //    且 source 会误报为 inherited）
+    if (user.customPermissions && user.customPermissions.length > 0) {
       for (const customPerm of user.customPermissions) {
+        if (user.permissions.includes(customPerm)) {
+          continue // 已在 direct 分支处理过
+        }
         const perm = permissions.find(p => p.id === customPerm)
         if (
           perm &&
@@ -205,6 +190,27 @@ export class PermissionEngine {
               evaluationTimeMs: 0,
             }
           }
+        }
+      }
+    }
+
+    // 4. 检查继承权限
+    const inheritedPermissions = permissions.filter(
+      p =>
+        p.resourceType === resource.resourceType &&
+        p.action === action &&
+        p.isDeny !== true &&
+        !user.permissions.includes(p.id) &&
+        !(user.customPermissions ?? []).includes(p.id)
+    )
+
+    for (const perm of inheritedPermissions) {
+      if (await this.matchesPermission(perm, request)) {
+        return {
+          allowed: true,
+          source: 'inherited',
+          matchedPermissionId: perm.id,
+          evaluationTimeMs: 0,
         }
       }
     }
@@ -312,7 +318,6 @@ export class PermissionEngine {
 
     // 获取字段值
     const fieldValue = this.getFieldValue(condition.field, user, resource)
-    console.log('DBG_COND:', condition.field, '=', JSON.stringify(fieldValue), 'op:', condition.operator, 'val:', JSON.stringify(condition.value))
 
     // 条件的**右值**也可能是一个字段引用（跨对象比较），例如
     //   { field: 'resource.ownerId', operator: EQUALS, value: 'user.userId' }
@@ -334,10 +339,10 @@ export class PermissionEngine {
         return !this.compareEquals(fieldValue, expected, condition.caseSensitive)
 
       case ConditionOperator.IN:
-        return Array.isArray(condition.value) && condition.value.includes(fieldValue)
+        return Array.isArray(expected) && expected.includes(fieldValue)
 
       case ConditionOperator.NOT_IN:
-        return Array.isArray(condition.value) && !condition.value.includes(fieldValue)
+        return Array.isArray(expected) && !expected.includes(fieldValue)
 
       case ConditionOperator.CONTAINS:
         return this.compareContains(fieldValue, expected, condition.caseSensitive)
@@ -349,22 +354,22 @@ export class PermissionEngine {
         return this.compareEndsWith(fieldValue, expected, condition.caseSensitive)
 
       case ConditionOperator.GREATER_THAN:
-        return this.compareNumeric(fieldValue, condition.value, (a, b) => a > b)
+        return this.compareNumeric(fieldValue, expected, (a, b) => a > b)
 
       case ConditionOperator.LESS_THAN:
-        return this.compareNumeric(fieldValue, condition.value, (a, b) => a < b)
+        return this.compareNumeric(fieldValue, expected, (a, b) => a < b)
 
       case ConditionOperator.GREATER_THAN_OR_EQUAL:
-        return this.compareNumeric(fieldValue, condition.value, (a, b) => a >= b)
+        return this.compareNumeric(fieldValue, expected, (a, b) => a >= b)
 
       case ConditionOperator.LESS_THAN_OR_EQUAL:
-        return this.compareNumeric(fieldValue, condition.value, (a, b) => a <= b)
+        return this.compareNumeric(fieldValue, expected, (a, b) => a <= b)
 
       case ConditionOperator.EXISTS:
         return fieldValue !== undefined && fieldValue !== null
 
       case ConditionOperator.REGEX:
-        return this.compareRegex(fieldValue, condition.value, condition.caseSensitive)
+        return this.compareRegex(fieldValue, expected, condition.caseSensitive)
 
       default:
         return false
@@ -381,7 +386,11 @@ export class PermissionEngine {
   ): unknown {
     // 支持前缀: user., resource.
     if (field.startsWith('user.')) {
-      return this.getNestedValue(field.substring(5), user)
+      const path = field.substring(5)
+      const direct = this.getNestedValue(path, user)
+      if (direct !== undefined) return direct
+      // user.* 未命中用户直属字段时回落到 user.attributes，和 resource.* 的回落口径一致。
+      return this.getNestedValue(path, user.attributes)
     } else if (field.startsWith('resource.')) {
       // 先在 resource 自身属性上找（resourceId / resourceType / ownerId / teamId …），
       // 找不到再回落到 resource.attributes（status / priority / title / code …）。
@@ -551,7 +560,11 @@ export class PermissionEngine {
     //    属性变了结果就变（原键不含属性 → 'active' 的 allowed 会被 'done' 复用）
     // 少了任何一项都是「拿旧的权限判定结果回答新的问题」。
     const permKey = (permissions ?? [])
-      .map(p => p.id)
+      .map(
+        p =>
+          `${p.id}|${p.resourceType}|${p.action}|${p.isDeny === true ? 'deny' : 'allow'}|` +
+          `${JSON.stringify(p.scope ?? null)}|${JSON.stringify(p.conditions ?? null)}`
+      )
       .sort()
       .join(',')
     const userPermKey = [...(user.permissions ?? []), ...(user.customPermissions ?? [])]

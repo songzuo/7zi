@@ -217,7 +217,8 @@ export class CrossTenantAccessControl {
 
       return { success: true }
     } catch (error) {
-      logger.error('Failed to accept tenant invite', { userId, token, error })
+      // 不记录 invite token 明文（敏感凭证），仅记录 userId + 错误对象
+      logger.error('Failed to accept tenant invite', error, { userId })
       return {
         success: false,
         error: 'Failed to accept invite',

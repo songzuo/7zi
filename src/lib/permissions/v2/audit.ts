@@ -140,8 +140,8 @@ export class AuditLogManager {
       operatorRole: request.user.roles[0] || 'unknown',
       targetType: 'user',
       targetId: request.user.userId,
-      beforeValue: JSON.stringify({ resource: request.resource, action: request.action }),
-      afterValue: JSON.stringify({ allowed: result.allowed, source: result.source }),
+      beforeValue: { resource: request.resource, action: request.action },
+      afterValue: { allowed: result.allowed, source: result.source },
       metadata: {
         check: true,
         matchedPermissionId: result.matchedPermissionId,
@@ -542,9 +542,9 @@ export class AuditLogManager {
       reason: row.reason as string | undefined,
       permissionIds: row.permission_ids ? (row.permission_ids as string).split(',') : undefined,
       roleIds: row.role_ids ? (row.role_ids as string).split(',') : undefined,
-      tenantId: row.tenantId as string | undefined,
+      tenantId: row.tenant_id as string | undefined,
       ipAddress: row.ip_address as string | undefined,
-      userAgent: row.userAgent as string | undefined,
+      userAgent: row.user_agent as string | undefined,
       timestamp: new Date(row.created_at as string),
       metadata: row.metadata ? JSON.parse(row.metadata as string) : undefined,
     }
