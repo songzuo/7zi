@@ -1,0 +1,3 @@
+# Playwright 登录态文件：含 auth_token cookie 与 localStorage 会话，等价于凭据，禁止入库。
+# 本地生成：运行 e2e 前按 e2e 文档重新生成 storageState（勿手工提交真实会话）。
+.auth/

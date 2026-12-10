@@ -288,16 +288,12 @@ const PINYIN_MAP: Record<string, string[]> = {
   性: ['xing'],
   问: ['wen'],
   题: ['ti'],
-  登: ['deng'],
-  录: ['lu'],
   陆: ['lu'],
   系: ['xi'],
   统: ['tong'],
   无: ['wu'],
   法: ['fa'],
   的: ['de'],
-  问: ['wen'],
-  题: ['ti'],
   // 可以根据需要添加更多汉字
 }
 

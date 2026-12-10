@@ -17,9 +17,42 @@ import { logger } from '@/lib/logger'
 import { validateCsrfToken as validateToken } from '@/lib/csrf'
 import { SignJWT, jwtVerify } from 'jose'
 
-const SECRET_KEY = new TextEncoder().encode(
-  process.env.CSRF_SECRET_KEY || 'change-this-secret-key-in-production'
-)
+// CSRF 签名密钥：懒加载解析（模块导入期不抛错，避免构建期集合模块时炸）。
+// - 生产环境 CSRF_SECRET_KEY 缺失或过短（<32）→ 抛错fail-closed，禁止硬编码回退
+//   （旧实现用公开字面量兜底，知道默认值即可伪造签名 token）。
+// - 非生产缺失 → 一次性告警并使用明确的开发专用键（与 jwt-secret.js 的 dev fallback 模式一致）。
+const CSRF_MIN_SECRET_LENGTH = 32
+const CSRF_DEV_FALLBACK_SECRET = 'dev-only-csrf-secret-do-not-use-in-production'
+let csrfSecretKey: Uint8Array | null = null
+
+function getCsrfSecretKey(): Uint8Array {
+  if (csrfSecretKey) return csrfSecretKey
+  const secret = process.env.CSRF_SECRET_KEY
+  const isProduction = process.env.NODE_ENV === 'production'
+  if (!secret) {
+    if (isProduction) {
+      throw new Error(
+        '[FATAL] CSRF_SECRET_KEY environment variable is required in production. ' +
+          "Generate one: openssl rand -hex 32"
+      )
+    }
+    console.warn('[WARN] CSRF_SECRET_KEY not set. Using insecure development key. DO NOT use in production!')
+    csrfSecretKey = new TextEncoder().encode(CSRF_DEV_FALLBACK_SECRET)
+    return csrfSecretKey
+  }
+  if (isProduction && secret.length < CSRF_MIN_SECRET_LENGTH) {
+    throw new Error(
+      `[FATAL] CSRF_SECRET_KEY is too short (${secret.length} chars). Minimum ${CSRF_MIN_SECRET_LENGTH} chars required in production.`
+    )
+  }
+  if (!isProduction && secret.length < CSRF_MIN_SECRET_LENGTH) {
+    console.warn(
+      `[WARN] CSRF_SECRET_KEY is too short (${secret.length} chars). Minimum ${CSRF_MIN_SECRET_LENGTH} recommended.`
+    )
+  }
+  csrfSecretKey = new TextEncoder().encode(secret)
+  return csrfSecretKey
+}
 
 export interface CsrfProtectionConfig {
   /**
@@ -96,7 +129,7 @@ async function generateSignedToken(): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('1h')
-    .sign(SECRET_KEY)
+    .sign(getCsrfSecretKey())
 
   return token
 }
@@ -106,7 +139,7 @@ async function generateSignedToken(): Promise<string> {
  */
 async function verifySignedToken(token: string): Promise<boolean> {
   try {
-    await jwtVerify(token, SECRET_KEY)
+    await jwtVerify(token, getCsrfSecretKey())
     return true
   } catch (_error) {
     return false
