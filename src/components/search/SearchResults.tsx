@@ -107,7 +107,31 @@ export function SearchResults({
   // Calculate pagination
   const totalPages = total ? Math.ceil(total / pageSize) : Math.ceil(filteredTotal / pageSize)
 
-  // Render search highlights
+  // Render search highlights。
+  // API 返回的 highlight.text 是来自索引内容的纯文本（含可能的 `<mark>`
+  // 标记）；改为按标记拆分、纯文本以 React 节点渲染（自动转义），
+  // 仅 `<mark>` 成为真实元素，彻底消除 dangerouslySetInnerHTML 注入面。
+  const renderHighlightText = (text: string) => {
+    const nodes: React.ReactNode[] = []
+    const markRe = /<mark(?:\s[^>]*)?>([\s\S]*?)<\/mark>/gi
+    let lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = markRe.exec(text)) !== null) {
+      if (m.index > lastIndex) nodes.push(text.slice(lastIndex, m.index))
+      nodes.push(
+        <mark
+          key={m.index}
+          className="bg-yellow-200 dark:bg-yellow-700 px-0.5 rounded"
+        >
+          {m[1]}
+        </mark>
+      )
+      lastIndex = m.index + m[0].length
+    }
+    if (lastIndex < text.length) nodes.push(text.slice(lastIndex))
+    return nodes.length > 0 ? nodes : text
+  }
+
   const renderHighlights = (result: SearchResult<UnifiedEntity>) => {
     if (!result.highlights || result.highlights.length === 0) {
       return null
@@ -122,14 +146,7 @@ export function SearchResults({
               <span className="font-medium text-zinc-500 dark:text-zinc-500">
                 {highlight.field}:
               </span>{' '}
-              <span
-                dangerouslySetInnerHTML={{
-                  __html: highlight.text.replace(
-                    /<mark[^>]*>([^<]*)<\/mark>/gi,
-                    '<mark class="bg-yellow-200 dark:bg-yellow-700 px-0.5 rounded">$1</mark>'
-                  ),
-                }}
-              />
+              <span>{renderHighlightText(highlight.text)}</span>
             </p>
           ))}
       </div>

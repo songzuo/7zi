@@ -167,8 +167,9 @@ const TaskCardBase: React.FC<TaskCardProps> = ({ issue, searchQuery }) => {
 
   const config = stateConfig[issue.state]
 
-  // 高亮标题中的搜索关键词
-  const highlightedTitle = searchQuery ? highlightSearchTerm(issue.title, searchQuery) : issue.title
+  // 高亮标题中的搜索关键词（无查询时也走 highlightSearchTerm 以获得实体转义—
+  // issue.title 来自 GitHub API、不可信，禁止原文直注 dangerouslySetInnerHTML）
+  const highlightedTitle = highlightSearchTerm(issue.title, searchQuery || '')
 
   return (
     <div className="group border-l-2 border-transparent px-6 py-4 transition-all duration-200 hover:translate-x-1 hover:border-cyan-500 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">

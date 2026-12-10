@@ -555,19 +555,33 @@ export function searchItems<T extends object>(
 }
 
 /**
+ * 转义高亮文本片段：返回结果 intended 作为 HTML 渲染时，
+ * 仅我们自身生成的 <mark> 标记是有效 HTML，用户/外部文本一律实体转义，
+ * 防止标题等不可信内容中的标签/事件属性被注入执行（XSS）。
+ */
+function escapeHighlightText(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/**
  * 高亮搜索关键词（支持模糊匹配和拼音）
  * @param text 原始文本
  * @param query 搜索关键词
  * @param config 搜索配置
- * @returns 包含高亮标记的 HTML 字符串
+ * @returns 包含高亮标记的 HTML 字符串（文本片段已实体转义）
  */
 export function highlightSearchTerm(
   text: string,
   query: string,
   config: Partial<SearchConfig> = {}
 ): string {
-  // 早期退出
-  if (!query.trim()) return text
+  // 早期退出（仍须转义：调用方可能把返回值当 HTML 渲染）
+  if (!query.trim()) return escapeHighlightText(text)
 
   const caseSensitive = config.caseSensitive || false
   const enableFuzzyMatch = config.fuzzyMatch || false
@@ -583,7 +597,7 @@ export function highlightSearchTerm(
     const before = text.substring(0, index)
     const match = text.substring(index, index + query.length)
     const after = text.substring(index + query.length)
-    return `${before}<mark class="bg-yellow-200 dark:bg-yellow-700 px-0.5 rounded">${match}</mark>${after}`
+    return `${escapeHighlightText(before)}<mark class="bg-yellow-200 dark:bg-yellow-700 px-0.5 rounded">${escapeHighlightText(match)}</mark>${escapeHighlightText(after)}`
   }
 
   // 2. 尝试模糊匹配
@@ -596,7 +610,7 @@ export function highlightSearchTerm(
       const before = text.substring(0, start)
       const match = text.substring(start, end)
       const after = text.substring(end)
-      return `${before}<mark class="bg-orange-200 dark:bg-orange-700 px-0.5 rounded">${match}</mark>${after}`
+      return `${escapeHighlightText(before)}<mark class="bg-orange-200 dark:bg-orange-700 px-0.5 rounded">${escapeHighlightText(match)}</mark>${escapeHighlightText(after)}`
     }
   }
 
@@ -612,12 +626,12 @@ export function highlightSearchTerm(
       const before = text.substring(0, estimatedStart)
       const match = text.substring(estimatedStart, estimatedEnd)
       const after = text.substring(estimatedEnd)
-      return `${before}<mark class="bg-blue-200 dark:bg-blue-700 px-0.5 rounded">${match}</mark>${after}`
+      return `${escapeHighlightText(before)}<mark class="bg-blue-200 dark:bg-blue-700 px-0.5 rounded">${escapeHighlightText(match)}</mark>${escapeHighlightText(after)}`
     }
   }
 
-  // 没有匹配，返回原始文本
-  return text
+  // 没有匹配，返回转义后的文本
+  return escapeHighlightText(text)
 }
 
 // ============================================================================
