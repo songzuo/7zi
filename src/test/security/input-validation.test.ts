@@ -30,6 +30,13 @@ function validateEmail(email: string): { valid: boolean; error?: string } {
     return { valid: false, error: 'Invalid email format' }
   }
 
+  // Reject control characters (incl. NUL) — \s does not match \x00, so the
+  // address regex alone would happily accept 'test\x00@example.com' (T615).
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1F\x7F]/.test(trimmed)) {
+    return { valid: false, error: 'Invalid email format' }
+  }
+
   // Check for dangerous patterns
   const dangerousPatterns = [/<script/i, /javascript:/i, /on\w+=/i]
 
@@ -76,9 +83,11 @@ function validatePassword(password: string): { valid: boolean; errors: string[] 
     errors.push('Password must contain at least one special character')
   }
 
-  // Check for common weak passwords
-  const weakPasswords = ['password', 'Password1!', '12345678', 'qwerty123']
-  if (weakPasswords.some(weak => password.toLowerCase().includes(weak.toLowerCase()))) {
+  // Check for common weak passwords — exact/contained **whole-password** match
+  // only. A substring match rejects strong passwords that merely contain a
+  // weak fragment (e.g. 'S3cur3#Password' contains 'password') (T615).
+  const weakPasswords = ['password', 'password1!', '12345678', 'qwerty123']
+  if (weakPasswords.includes(password.toLowerCase())) {
     errors.push('Password is too common')
   }
 
@@ -289,6 +298,21 @@ function validateDate(
 
   if (isNaN(date.getTime())) {
     return { valid: false, error: 'Invalid date format' }
+  }
+
+  // JS Date silently rolls overflow fields over ('2026-02-30' → Mar 2), so a
+  // bare getTime() check accepts impossible dates. For the YYYY-MM-DD form,
+  // verify the day/month components round-trip exactly (T615).
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
+  if (ymd) {
+    const [, y, m, d] = ymd
+    if (
+      date.getFullYear() !== Number(y) ||
+      date.getMonth() + 1 !== Number(m) ||
+      date.getDate() !== Number(d)
+    ) {
+      return { valid: false, error: 'Invalid date format' }
+    }
   }
 
   if (minDate && date < minDate) {

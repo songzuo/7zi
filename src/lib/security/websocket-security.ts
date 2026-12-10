@@ -229,10 +229,12 @@ class WSSecurityManager {
       }
     }
 
-    // Reset message count if window has passed
+    // Reset message count if window has passed. Note: do NOT stamp
+    // lastMessageTime here — that field tracks the last *sent* message
+    // (set by recordMessage); stamping it to `now` on a fresh IP made the
+    // per-second check below see a 0ms gap and reject the very first message.
     if (now - metrics.lastMessageTime > this.config.rateLimitWindowMs) {
       metrics.messageCount = 0
-      metrics.lastMessageTime = now
     }
 
     // Check per-second limit
@@ -315,6 +317,10 @@ class WSSecurityManager {
     }
 
     for (const pattern of this.config.suspiciousPatterns) {
+      // Patterns carry the /g flag, so RegExp.test() is stateful via
+      // lastIndex: consecutive checks of the same payload alternated
+      // true/false, silently breaking the warning -> auto-ban escalation.
+      pattern.lastIndex = 0
       if (pattern.test(message)) {
         logger.warn(`Malicious pattern detected`, {
           pattern: pattern.source,
@@ -481,7 +487,8 @@ export function createSecurityError(
  */
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB']
-  const size = Math.floor(Math.log(bytes) / Math.log(1024))
+  // log(0) is -Infinity -> size would be NaN/-Infinity for empty sizes
+  const size = bytes > 0 ? Math.floor(Math.log(bytes) / Math.log(1024)) : 0
   const value = bytes / Math.pow(1024, size)
   return `${value.toFixed(2)} ${units[size]}`
 }

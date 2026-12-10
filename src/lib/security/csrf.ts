@@ -96,8 +96,16 @@ export function validateCSRFToken(token: string, secret: string, salt?: string):
     // Recompute HMAC
     const expectedSignature = createHMAC(randomToken, secret, salt)
 
+    // Length guard: timingSafeEqual throws on mismatched lengths (e.g. a
+    // non-hex signature decodes to a short/empty buffer) — reject explicitly.
+    const signatureBuf = Buffer.from(signature, 'hex')
+    const expectedBuf = Buffer.from(expectedSignature, 'hex')
+    if (signatureBuf.length !== expectedBuf.length) {
+      return false
+    }
+
     // Use timing-safe comparison to prevent timing attacks
-    return timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSignature, 'hex'))
+    return timingSafeEqual(signatureBuf, expectedBuf)
   } catch {
     return false
   }
@@ -156,21 +164,36 @@ export function validateSessionCSRFToken(
   secret: string
 ): boolean {
   try {
-    const [data, signature] = token.split('.')
+    // generateSessionCSRFToken emits `${sessionId}.${nonce}.${signature}`:
+    // the signature is the LAST segment and the signed payload is everything
+    // before it. (Previous destructuring took data=sessionId / signature=nonce,
+    // so no legitimately generated token could ever validate.)
+    const parts = token.split('.')
 
-    if (!data || !signature) {
+    if (parts.length !== 3) {
       return false
     }
 
-    const [expectedSessionId] = data.split('.')
+    const [expectedSessionId, nonce, signature] = parts
+
+    if (!expectedSessionId || !nonce || !signature) {
+      return false
+    }
 
     if (expectedSessionId !== sessionId) {
       return false
     }
 
+    const data = `${expectedSessionId}.${nonce}`
     const expectedSignature = createHMAC(data, secret)
 
-    return timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(expectedSignature, 'hex'))
+    const signatureBuf = Buffer.from(signature, 'hex')
+    const expectedBuf = Buffer.from(expectedSignature, 'hex')
+    if (signatureBuf.length !== expectedBuf.length) {
+      return false
+    }
+
+    return timingSafeEqual(signatureBuf, expectedBuf)
   } catch {
     return false
   }

@@ -76,7 +76,14 @@ function stripDangerousAttributes(input: string): string {
 function isSafeUrl(url: string): boolean {
   if (!url) return false
   const dangerousProtocols = ['javascript:', 'data:', 'vbscript:', 'file:']
-  const normalizedUrl = url.toLowerCase().trim()
+  // Browsers strip ASCII whitespace/control chars inside the scheme, so
+  // 'java script:' / 'jav&#x09;ascript:' still execute. Normalize by removing
+  // all whitespace/control characters (and entity-decoding numeric refs)
+  // before the prefix check — otherwise the spaced variant slips through (T615).
+  const decoded = url
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
+  const normalizedUrl = decoded.toLowerCase().replace(/[\s\x00-\x1F\x7F]/g, '')
   return !dangerousProtocols.some(protocol => normalizedUrl.startsWith(protocol))
 }
 
@@ -362,9 +369,13 @@ describe('XSS Protection Tests', () => {
       const userInput = '<img src=x onerror=alert(1)>'
       const escaped = escapeHtml(userInput)
 
-      // escaped content should be safe for innerHTML
+      // escaped content should be safe for innerHTML: no live tag can form
+      // because '<'/'=' are entity-encoded. The inert *text* 'onerror' remains
+      // visible in the escaped string — asserting its absence conflates text
+      // with markup, so check for the dangerous *pattern* instead (T615).
       expect(escaped).not.toContain('<img')
-      expect(escaped).not.toContain('onerror')
+      expect(escaped).not.toMatch(/on\w+\s*=/)
+      expect(escaped).not.toMatch(/<[^>]*\son\w+\s*=/i)
     })
 
     it('should use textContent instead of innerHTML for user content', () => {
