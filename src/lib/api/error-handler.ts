@@ -164,7 +164,17 @@ export async function createErrorResponse(
     category: 'api',
   })
 
-  const status = statusCode ?? 500
+  // Backward-compatible: honor an explicit numeric `statusCode` carried
+  // by a plain Error (e.g. rbac/roles duplicate-ID sets 409 on purpose).
+  // Previously only ApiError instances contributed their status, silently
+  // downgrading such intentional statuses to 500. Explicit statusCode
+  // parameter still wins over the error-carried one.
+  const carried = (error as Error & { statusCode?: unknown })?.statusCode
+  const status =
+    statusCode ??
+    (typeof carried === 'number' && Number.isInteger(carried) && carried >= 400 && carried <= 599
+      ? carried
+      : 500)
   const errorData = await buildErrorResponse(
     ErrorType.INTERNAL,
     error.message || 'An internal error occurred',

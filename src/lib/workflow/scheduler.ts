@@ -190,7 +190,7 @@ export class WorkflowScheduler {
     this.taskQueue.push(task)
     this.tasks.set(task.id, task)
 
-    // 尝试执行任务
+    // 尝试执行任务（同步拾取：有空闲并发槽位则立即 RUNNING，本宏任务内完成）
     this.processQueue()
 
     return task
@@ -238,6 +238,10 @@ export class WorkflowScheduler {
     if (task.status === ScheduleTaskStatus.RUNNING && task.instanceId) {
       this.executor.cancelInstance(task.instanceId)
     }
+
+    // 移除待执行任务，避免取消后被重新调度执行
+    const qi = this.taskQueue.indexOf(task)
+    if (qi >= 0) this.taskQueue.splice(qi, 1)
 
     // 更新任务状态
     task.status = ScheduleTaskStatus.CANCELLED
@@ -431,10 +435,19 @@ export class WorkflowScheduler {
         timeoutPromise,
       ])
 
-      // 任务成功完成
-      task.status = ScheduleTaskStatus.COMPLETED
+      // 任务成功完成（已被取消则保持 CANCELLED，不覆写）
+      // cancelTask 可能在 await 期间经同一 task 引用改状态，须以展开后的联合类型重读，
+      // 避免 TS 把 task.status 窄化为 RUNNING 后拒绝与 CANCELLED 比较。
+      const readStatus = (): ScheduleTaskStatus => task.status
+      if (readStatus() !== ScheduleTaskStatus.CANCELLED) {
+        task.status = ScheduleTaskStatus.COMPLETED
+      }
     } catch (error) {
-      // 任务执行失败
+      // 任务执行失败（已被取消则保持 CANCELLED）
+      const readStatusOnError = (): ScheduleTaskStatus => task.status
+      if (readStatusOnError() === ScheduleTaskStatus.CANCELLED) {
+        return
+      }
       task.status = ScheduleTaskStatus.FAILED
       task.metadata.error = error instanceof Error ? error.message : '未知错误'
 

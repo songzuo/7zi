@@ -331,18 +331,18 @@ export function extractSignatureData(
 /**
  * Validate Next.js request
  */
-export function validateNextRequest(
+export async function validateNextRequest(
   request: Request,
   secret: string,
   config?: Partial<SignatureConfig>
-): { valid: boolean; reason?: string } {
+): Promise<{ valid: boolean; reason?: string }> {
   const method = request.method
   const url = new URL(request.url)
   const path = url.pathname + url.search
 
   let body: unknown
   try {
-    body = request.method !== 'GET' && request.method !== 'HEAD' ? request.json() : undefined
+    body = request.method !== 'GET' && request.method !== 'HEAD' ? await request.json() : undefined
   } catch {
     // Failed to parse body, use undefined
   }
