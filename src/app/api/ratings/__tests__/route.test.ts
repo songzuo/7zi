@@ -79,6 +79,21 @@ vi.mock('@/lib/db/query-optimizations', () => ({
   ),
 }))
 
+vi.mock('@/lib/auth/jwt', () => ({
+  verify: vi.fn(async (token: string) => {
+    if (token === 'user1-token') {
+      return { valid: true, payload: { sub: 'user1', role: 'user', roles: [] } }
+    }
+    if (token === 'admin-token') {
+      return { valid: true, payload: { sub: 'admin-user', role: 'admin', roles: ['admin'] } }
+    }
+    if (token === 'user2-token') {
+      return { valid: true, payload: { sub: 'user2', role: 'user', roles: [] } }
+    }
+    return { valid: false, error: 'Invalid token' }
+  }),
+}))
+
 const mockDb = {
   query: vi.fn(),
   queryRows: vi.fn(),
@@ -391,7 +406,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
     })
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
-      headers: { 'x-user-id': 'user1' },
+      headers: { authorization: 'Bearer user1-token' },
     })
 
     const response = await DELETE_RATING(request, { params: Promise.resolve({ id: '1' }) })
@@ -408,7 +423,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
     })
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
-      headers: { 'x-user-id': 'admin' },
+      headers: { authorization: 'Bearer admin-token' },
     })
 
     const response = await DELETE_RATING(request, { params: Promise.resolve({ id: '1' }) })
@@ -424,7 +439,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
     })
 
     const request = new NextRequest('http://localhost/api/ratings/1', {
-      headers: { 'x-user-id': 'user2' },
+      headers: { authorization: 'Bearer user2-token' },
     })
 
     const response = await DELETE_RATING(request, { params: Promise.resolve({ id: '1' }) })
@@ -436,12 +451,25 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
     mockDb.queryRows.mockReturnValueOnce(undefined)
 
     const request = new NextRequest('http://localhost/api/ratings/999', {
-      headers: { 'x-user-id': 'user1' },
+      headers: { authorization: 'Bearer user1-token' },
     })
 
     const response = await DELETE_RATING(request, { params: Promise.resolve({ id: '999' }) })
 
     expect(response.status).toBe(404)
+  })
+
+  it('should ignore forged x-user-id admin header', async () => {
+    mockDb.queryRows.mockReturnValueOnce([{id:'1',user_id:'user1',rating:5}])
+
+    const request = new NextRequest('http://localhost/api/ratings/1', {
+      headers: { 'x-user-id': 'admin' },
+    })
+
+    const response = await DELETE_RATING(request, { params: Promise.resolve({ id: '1' }) })
+
+    expect(response.status).toBe(403)
+    expect(mockDb.exec).not.toHaveBeenCalledWith('DELETE FROM ratings WHERE id = ?', ['1'])
   })
 })
 
@@ -460,7 +488,7 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
       body: JSON.stringify({ is_helpful: true }),
-      headers: { 'x-user-id': 'user1' },
+      headers: { authorization: 'Bearer user1-token' },
     })
 
     const response = await POST_HELPFUL(request, { params: Promise.resolve({ id: '1' }) })
@@ -477,7 +505,7 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
       body: JSON.stringify({ is_helpful: false }),
-      headers: { 'x-user-id': 'user1' },
+      headers: { authorization: 'Bearer user1-token' },
     })
 
     const response = await POST_HELPFUL(request, { params: Promise.resolve({ id: '1' }) })
@@ -494,7 +522,7 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
     const request = new NextRequest('http://localhost/api/ratings/1/helpful', {
       method: 'POST',
       body: JSON.stringify({ is_helpful: false }),
-      headers: { 'x-user-id': 'user1' },
+      headers: { authorization: 'Bearer user1-token' },
     })
 
     const response = await POST_HELPFUL(request, { params: Promise.resolve({ id: '1' }) })

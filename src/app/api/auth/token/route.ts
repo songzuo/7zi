@@ -181,8 +181,8 @@ export async function POST(request: NextRequest) {
         scope: scope,
       })
     } else if (grant_type === 'client_credentials') {
-      // Client credentials flow (for service-to-service auth)
-      // This is a placeholder - implement based on your needs
+      // client_credentials（服务间认证）本端点暂不开放：
+      // 明确以 unsupported_grant_type 返回 400，不签发任何 token。
       return NextResponse.json<TokenErrorResponse>(
         {
           error: 'unsupported_grant_type',

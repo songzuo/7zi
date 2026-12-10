@@ -93,10 +93,9 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Helper function to fetch incident (placeholder)
+// 按 id 取 incident：目前仅 sample/test 返回示例 incident，其余返回 null（上层 404）。
+// 这是显式的演示路径，不是数据库读取；接入真实数据源前不要把 null 以外的 id 当作已实现。
 async function fetchIncident(id: string): Promise<Incident | null> {
-  // In production, this would query a database
-  // For now, return a sample incident for testing
   if (id === 'sample' || id === 'test') {
     return createSampleIncident(id)
   }
