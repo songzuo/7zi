@@ -4,6 +4,7 @@
  */
 
 import { WorkflowDefinition } from '@/types/workflow'
+import { logger } from '@/lib/logger'
 import { enhancedWorkflowExecutor } from './executor'
 import { TriggerManager, TriggerDefinition, TriggerStatus } from './triggers'
 
@@ -319,7 +320,17 @@ export class WorkflowScheduler {
 
     // 取消所有运行中的任务
     const runningTaskIds = Array.from(this.runningTasks)
-    await Promise.all(runningTaskIds.map(id => this.cancelTask(id).catch(() => {})))
+    await Promise.all(
+      runningTaskIds.map(id =>
+        // 取消失败必须可见：静默吞错会让运行中的任务继续跑且无人察觉
+        this.cancelTask(id).catch((error: unknown) => {
+          logger.warn('[WorkflowScheduler] 停止时取消运行中任务失败', {
+            taskId: id,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        })
+      )
+    )
 
     // 清空队列
     this.taskQueue = []

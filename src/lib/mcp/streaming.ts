@@ -456,7 +456,14 @@ export class MCPStreamServer extends EventEmitter {
           this.sendEvent(streamId, {
             event: 'ping',
             data: { timestamp: new Date().toISOString() },
-          }).catch(() => {})
+          })
+            .catch((error: unknown) => {
+              // ping 发送失败不能静默：否则流已死却仍在心跳，监控看不到
+              console.warn('[MCPStreamServer] ping 事件发送失败', {
+                streamId,
+                error: error instanceof Error ? error.message : String(error),
+              })
+            })
         }
       }
 
