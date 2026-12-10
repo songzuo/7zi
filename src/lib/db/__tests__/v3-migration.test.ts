@@ -16,7 +16,7 @@ vi.unmock('../index')
 vi.unmock('../connection')
 
 import { MIGRATIONS, getCurrentVersion } from '../migrations'
-import { getDatabaseAsync } from '../index'
+import { getDatabaseAsync, closeDatabase } from '../index'
 
 /**
  * better-sqlite3 的 `exec()` **只接受单条语句** —— 传多条会抛
@@ -38,6 +38,9 @@ const v3Migration = MIGRATIONS.find((m) => m.version === 3)
 describe('v3 Migration - Critical Indexes', () => {
   beforeEach(async () => {
     // Use in-memory database for tests
+    // 先关掉模块级单例再切到 :memory: —— 旧实现改路径不换连接，
+    // 会复用导入时打开的默认文件库（即已损坏的 /tmp/7zi-database.sqlite）。
+    closeDatabase()
     process.env.DATABASE_PATH = ':memory:'
 
     // :memory: 库在**同一个连接**上跨用例共享，上一个用例插的
@@ -58,6 +61,7 @@ describe('v3 Migration - Critical Indexes', () => {
 
   afterEach(async () => {
     // Clean up environment
+    closeDatabase()
     delete process.env.DATABASE_PATH
   })
 

@@ -31,6 +31,35 @@ import { UnifiedAppError } from '../errors/unified-error'
 let dbInstance: Database.Database | null = null
 let connectionCount = 0
 
+/**
+ * Prepared statement 缓存（T631 性能修复）
+ *
+ * 此前每次调用都调 db.prepare(sql)，重复解析成本很高。按「连接实例」维度
+ * WeakMap 缓存（不同连接绝不混用），连接关闭后条目随 WeakMap 自动失效；
+ * 单连接上限 512 条，超出 FIFO 淘汰最旧条目，防止无界增长。
+ * 注意：仅缓存 prepare 的结果，不缓存执行结果；语句执行失败不影响缓存
+ * （缓存的是已编译 stmt，run/get/all 的错误仍在调用点按原逻辑处理）。
+ */
+const statementCache = new WeakMap<Database.Database, Map<string, Database.Statement>>()
+const STATEMENT_CACHE_MAX = 512
+
+function prepareCached(db: Database.Database, sql: string): Database.Statement {
+  let cache = statementCache.get(db)
+  if (!cache) {
+    cache = new Map()
+    statementCache.set(db, cache)
+  }
+  const cached = cache.get(sql)
+  if (cached) return cached
+  const stmt = db.prepare(sql)
+  cache.set(sql, stmt)
+  if (cache.size > STATEMENT_CACHE_MAX) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+  return stmt
+}
+
 export interface DatabaseResult {
   changes: number
   lastInsertRowid?: number
@@ -116,11 +145,11 @@ export function getDatabase(): DatabaseConnection {
     query: (sql: string, params?: unknown[]) => {
       try {
         if (sql.trim().toLowerCase().startsWith('select')) {
-          const stmt = db.prepare(sql)
+          const stmt = prepareCached(db, sql)
           const result = params ? stmt.all(...params) : stmt.all()
           return Array.isArray(result) ? result : []
         } else {
-          const stmt = db.prepare(sql)
+          const stmt = prepareCached(db, sql)
           const result = stmt.run(...(params || []))
           return {
             changes: result?.changes ?? 0,
@@ -157,7 +186,7 @@ export function getDatabase(): DatabaseConnection {
 
     queryRows: (sql: string, params?: unknown[]) => {
       try {
-        const stmt = db.prepare(sql)
+        const stmt = prepareCached(db, sql)
         const result = params ? stmt.all(...params) : stmt.all()
         return Array.isArray(result) ? (result as Record<string, unknown>[]) : []
       } catch (error) {
@@ -184,7 +213,7 @@ export function getDatabase(): DatabaseConnection {
 
     exec: (sql: string, params?: unknown[]) => {
       try {
-        const stmt = db.prepare(sql)
+        const stmt = prepareCached(db, sql)
         const result = stmt.run(...(params || []))
         return {
           changes: result?.changes ?? 0,
@@ -214,7 +243,7 @@ export function getDatabase(): DatabaseConnection {
     },
 
     prepare: (sql: string) => {
-      const stmt = db.prepare(sql)
+      const stmt = prepareCached(db, sql)
       return {
         run: (...params: unknown[]) => {
           try {
@@ -318,7 +347,7 @@ export function getDatabase(): DatabaseConnection {
         const results: DatabaseResult[] = []
         const transaction = db.transaction(() => {
           for (const { sql, params } of statements) {
-            const stmt = db.prepare(sql)
+            const stmt = prepareCached(db, sql)
             const result = stmt.run(...(params || []))
             results.push({
               changes: result?.changes ?? 0,

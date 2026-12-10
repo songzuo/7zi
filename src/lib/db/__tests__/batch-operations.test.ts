@@ -2,7 +2,10 @@
  * Batch Operations Unit Tests
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {
   batchInsert,
   batchUpdate,
@@ -12,6 +15,13 @@ import {
   analyzeBatchPerformance,
 } from '../batch-operations'
 import { getDatabase } from '../index'
+import { closeDatabase } from '../connection'
+
+// 测试库路径隔离：本文件独占一个临时文件，绝不共用默认 DATABASE_PATH。
+// 旧写法直接 getDatabase() → 落到默认 /tmp/7zi-database.sqlite（WAL），
+// 与其它用例/进程共用同一文件，sidecar 残留就会触发 SQLITE_IOERR_SHORT_READ。
+const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 't541-batch-'))
+const testDbPath = path.join(testDbDir, 'batch.sqlite')
 
 // 本文件测试的是 **真实 better-sqlite3 实现**（真实表、真实事务、真实 changes）。
 // 全局 setup（src/test/vi-mocks.ts）把 '@/lib/db/index' 与 '@/lib/db/connection'
@@ -25,6 +35,17 @@ vi.unmock('../connection')
 
 describe('Batch Operations', () => {
   let db: ReturnType<typeof getDatabase>
+
+  beforeAll(() => {
+    closeDatabase()
+    process.env.DATABASE_PATH = testDbPath
+  })
+
+  afterAll(() => {
+    closeDatabase()
+    delete process.env.DATABASE_PATH
+    fs.rmSync(testDbDir, { recursive: true, force: true })
+  })
 
   beforeEach(() => {
     db = getDatabase()
