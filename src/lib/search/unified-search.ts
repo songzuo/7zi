@@ -77,7 +77,6 @@ export class UnifiedSearchManager {
   private indexManager: SearchIndexManager
   private ftsManager: SQLiteFTSManager | null = null
   private defaultEngine: SearchEngineType = 'fuse'
-  private statsCache: Map<string, SearchStatistics> = new Map()
 
   constructor(options: {
     enableFTS?: boolean
@@ -176,21 +175,36 @@ export class UnifiedSearchManager {
       ? createFiltersFromSearchFilters(options.filters)
       : []
 
-    // Perform search using selected engine
+    // Perform search using selected engine.
+    // Fuse 对空串不做匹配（底层对空 query 直接返回 []），而统一层语义是
+    // 「空 query = 列出（经筛选/排序的）全部实体」：筛选、分页、排序都只在
+    // 此层发生，下层返回空会让所有筛选/分页用例恒为空。query 为空时直接
+    // 由 searchMemory 的全量分支产出未过滤集合，交给下方统一过滤处理。
     let rawResults: SearchResult<UnifiedEntity>[] = []
+    let cacheHit = false
 
-    switch (engine) {
-      case 'memory':
-        rawResults = await this.searchMemory(query, targets, options)
-        break
-      case 'fuse':
-        rawResults = await this.searchFuse(query, targets, options)
-        break
-      case 'sqlite-fts':
-        rawResults = await this.searchFTS(query, targets, options)
-        break
-      default:
-        rawResults = await this.searchFuse(query, targets, options)
+    if (!query.trim()) {
+      rawResults = this.listAllEntities(targets)
+    } else if (engine === 'fuse' || engine === 'memory') {
+      const hitsBefore = engine === 'fuse' ? this.fuseManager.getCacheStats().searchCache.hits : 0
+      switch (engine) {
+        case 'memory':
+          rawResults = await this.searchMemory(query, targets, options)
+          break
+        case 'fuse':
+          rawResults = await this.searchFuse(query, targets, options)
+          break
+      }
+      // 仅 fuse 引擎走 LRU；命中计数单调递增，以增量判断本次是否命中
+      cacheHit = engine === 'fuse' && this.fuseManager.getCacheStats().searchCache.hits > hitsBefore
+    } else {
+      switch (engine) {
+        case 'sqlite-fts':
+          rawResults = await this.searchFTS(query, targets, options)
+          break
+        default:
+          rawResults = await this.searchFuse(query, targets, options)
+      }
     }
 
     // Apply filters
@@ -209,9 +223,10 @@ export class UnifiedSearchManager {
       totalResults: filteredResults.length,
       executionTime,
       engine,
-      cacheHit: false, // TODO: Implement cache tracking
+      cacheHit,
       filtersApplied: filters.length,
-      resultsByType: this.groupResultsByType(paginatedResults.results),
+      // 按过滤后全集统计，而非分页后的切片 —— 否则 limit=2 时其余类型恒为 undefined
+      resultsByType: this.groupResultsByType(filteredResults),
     }
 
     return {
@@ -219,6 +234,19 @@ export class UnifiedSearchManager {
       pagination: paginatedResults,
       statistics,
     }
+  }
+
+  /**
+   * 列出目标类型下的全部实体（空 query 的「全量」结果）。
+   * 数据取自 indexManager 镜像，与 searchMemory 同源。
+   */
+  private listAllEntities(
+    targets: UnifiedEntity['type'][]
+  ): SearchResult<UnifiedEntity>[] {
+    return this.indexManager
+      .getAllItems()
+      .filter(item => targets.includes(item.type))
+      .map(item => ({ item, matchedFields: [], highlights: [], score: 0 }))
   }
 
   /**
@@ -418,18 +446,48 @@ export class UnifiedSearchManager {
 
   /**
    * Remove entities from all indices
+   * @returns 三层存储实际删除的条数（同一实体至多计一次删除动作）
    */
-  async removeEntities(entityIds: string[]): Promise<void> {
-    // Remove from Fuse.js (requires full rebuild)
-    // TODO: Implement efficient removal
-
-    // Remove from FTS
-    if (this.ftsManager) {
-      this.ftsManager.removeItems('all', entityIds)
+  async removeEntities(entityIds: string[]): Promise<number> {
+    if (entityIds.length === 0) {
+      return 0
     }
 
-    // Remove from index manager
-    // TODO: Implement efficient removal
+    // 先从 indexManager 镜像定位实体所在索引，再逐个删除（其 removeItem
+    // 会同步镜像与 Fuse 集合）；此前两处 TODO 什么都不做，删除后仍能搜到，
+    // 且 FTS 侧传的 'all' 与实际索引 id（tasks/projects/...）对不上，同样删不掉。
+    const locations = new Map<string, string>()
+    for (const item of this.indexManager.getAllItems()) {
+      if (entityIds.includes(item.id)) {
+        locations.set(item.id, `${item.type}s`)
+      }
+    }
+
+    let removed = 0
+    for (const [entityId, indexId] of locations) {
+      if (this.indexManager.removeItem(indexId, entityId)) {
+        removed++
+      }
+    }
+
+    // Fuse 层：按索引批量过滤（其内部同样镜像了 items 数组）
+    for (const indexId of new Set(locations.values())) {
+      this.fuseManager.removeItems(indexId, entityIds)
+    }
+
+    // FTS 层：removeItems 按索引 id 删除，未在任一索引定位到的 id 也尝试
+    // 在已知索引中删除（镜像与 FTS 可能不一致时兜底）
+    if (this.ftsManager) {
+      const indexIds =
+        locations.size > 0
+          ? Array.from(new Set(locations.values()))
+          : ['tasks', 'projects', 'members', 'agents']
+      for (const indexId of indexIds) {
+        this.ftsManager.removeItems(indexId, entityIds)
+      }
+    }
+
+    return removed
   }
 
   /**
@@ -453,7 +511,6 @@ export class UnifiedSearchManager {
   clearCaches(): void {
     this.fuseManager.clearCaches()
     this.ftsManager?.clearCache()
-    this.statsCache.clear()
   }
 
   /**

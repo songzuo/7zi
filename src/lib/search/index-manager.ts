@@ -22,6 +22,13 @@ export class SearchIndexManager {
   private indices: Map<string, Fuse<UnifiedEntity>> = new Map()
   private indexMetadata: Map<string, SearchIndexMetadata> = new Map()
   private indexConfigs: Map<string, SearchIndexConfig> = new Map()
+  /**
+   * Fuse.js 不暴露当前集合（只能 setCollection 整体替换），故这里按索引
+   * 镜像一份 id -> item 的有序表，供 upsert/remove 在单项增删时使用。
+   * 此前 upsertItem/removeItem 操作的是恒空的临时数组：upsert 会把整个
+   * 索引清空成只剩传入一项，remove 则清空整個索引。
+   */
+  private indexItems: Map<string, Map<string, UnifiedEntity>> = new Map()
 
   /**
    * Initialize all search indices
@@ -77,6 +84,7 @@ export class SearchIndexManager {
     const fuse = new Fuse<UnifiedEntity>([], defaultOptions)
 
     this.indices.set(id, fuse)
+    this.indexItems.set(id, new Map())
     this.indexConfigs.set(id, config)
     this.indexMetadata.set(id, {
       id,
@@ -94,13 +102,20 @@ export class SearchIndexManager {
   updateIndex(id: string, items: UnifiedEntity[]): void {
     const index = this.indices.get(id)
     const metadata = this.indexMetadata.get(id)
+    const stored = this.indexItems.get(id)
 
-    if (!index || !metadata) {
+    if (!index || !metadata || !stored) {
       throw new Error(`Index '${id}' not found`)
     }
 
-    index.setCollection(items)
-    metadata.itemCount = items.length
+    // 重复 id 后者覆盖前者，与 setCollection 的最终生效项保持一致
+    stored.clear()
+    for (const item of items) {
+      stored.set(item.id, item)
+    }
+
+    index.setCollection(Array.from(stored.values()))
+    metadata.itemCount = stored.size
     metadata.lastUpdated = Date.now()
   }
 
@@ -110,48 +125,41 @@ export class SearchIndexManager {
   upsertItem(id: string, item: UnifiedEntity): void {
     const index = this.indices.get(id)
     const metadata = this.indexMetadata.get(id)
+    const stored = this.indexItems.get(id)
 
-    if (!index || !metadata) {
+    if (!index || !metadata || !stored) {
       throw new Error(`Index '${id}' not found`)
     }
 
-    // This is a limitation - we should track items in a separate map
-    const currentItems: UnifiedEntity[] = []
+    stored.set(item.id, item)
 
-    // Check if item exists
-    const existingIndex = currentItems.findIndex(doc => doc.id === item.id)
-
-    if (existingIndex >= 0) {
-      // Update existing item
-      currentItems[existingIndex] = item
-    } else {
-      // Add new item
-      currentItems.push(item)
-    }
-
-    // Update index
-    index.setCollection(currentItems)
-    metadata.itemCount = currentItems.length
+    index.setCollection(Array.from(stored.values()))
+    metadata.itemCount = stored.size
     metadata.lastUpdated = Date.now()
   }
 
   /**
-   * Remove an item from an index
+   * Remove an item from an index.
+   * @returns 是否实际删除了该项（索引不存在时抛错，与 updateIndex 一致）
    */
-  removeItem(id: string, itemId: string): void {
+  removeItem(id: string, itemId: string): boolean {
     const index = this.indices.get(id)
     const metadata = this.indexMetadata.get(id)
+    const stored = this.indexItems.get(id)
 
-    if (!index || !metadata) {
+    if (!index || !metadata || !stored) {
       throw new Error(`Index '${id}' not found`)
     }
 
-    const currentItems: UnifiedEntity[] = []
-    const filteredItems = currentItems.filter(doc => doc.id !== itemId)
+    const removed = stored.delete(itemId)
+    if (!removed) {
+      return false
+    }
 
-    index.setCollection(filteredItems)
-    metadata.itemCount = filteredItems.length
+    index.setCollection(Array.from(stored.values()))
+    metadata.itemCount = stored.size
     metadata.lastUpdated = Date.now()
+    return true
   }
 
   /**
@@ -161,6 +169,17 @@ export class SearchIndexManager {
     this.indices.delete(id)
     this.indexMetadata.delete(id)
     this.indexConfigs.delete(id)
+    this.indexItems.delete(id)
+  }
+
+  /**
+   * 当前索引中保存的全部实体（按写入顺序）。
+   * 供上层按 id 批量删除时定位实体所在索引，避免只能整表重建。
+   */
+  getAllItems(): UnifiedEntity[] {
+    return Array.from(this.indexItems.values()).flatMap(stored =>
+      Array.from(stored.values())
+    )
   }
 
   /**
@@ -232,6 +251,7 @@ export class SearchIndexManager {
   clearAll(): void {
     for (const [id, index] of this.indices) {
       index.setCollection([])
+      this.indexItems.get(id)?.clear()
       const metadata = this.indexMetadata.get(id)
       if (metadata) {
         metadata.itemCount = 0

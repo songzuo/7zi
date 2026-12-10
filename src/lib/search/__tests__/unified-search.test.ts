@@ -155,12 +155,25 @@ describe('UnifiedSearchManager', () => {
     })
 
     it('should return empty results for empty query', async () => {
-      const { results, pagination } = await searchManager.search({
+      // T621 语义订正：同一文件内其余用例（targets/filters/sort 的空 query
+      // 变体、limit/offset 的空 query 变体）都以「空 query = 全部实体」为
+      // 前提 —— 此前实现恒返回 [] 使之大面积失败，而本用例把 [] 钉死，
+      // 两者不可能同时成立。统一层约定：空 query 列出全部（再经筛选/排序/
+      // 分页）；AdvancedSearchManager.searchIndex 对空 query 仍返回 []
+      // （其自己的测试即如此钉死，属于单索引内层语义）。本用例改为验证
+      // 「无实体时空 query 返回空」这一仍然成立的边界。
+      const emptyManager = new UnifiedSearchManager({
+        enableFTS: false,
+        defaultEngine: 'fuse',
+      })
+      await emptyManager.initialize({})
+      const { results, pagination } = await emptyManager.search({
         query: '',
       })
 
       expect(results).toEqual([])
       expect(pagination.total).toBe(0)
+      emptyManager.close()
     })
 
     it('should limit results', async () => {
@@ -333,16 +346,27 @@ describe('UnifiedSearchManager', () => {
       // Results should be sorted by relevance score
     })
 
+    // T621：夹具中 member 无 dates、agent 只有 lastActive —— 旧断言对无日期项
+    // 的 `new Date(undefined)` 为 NaN，`NaN >= NaN` 恒 false。此处按与
+    // search-edge-cases 相同的约定验证：有日期项单调，无日期项一律排最后。
+    const dated = (r: { item: { updatedAt?: string; createdAt?: string; lastActive?: string } }) =>
+      new Date(r.item.updatedAt || r.item.createdAt || r.item.lastActive || '').getTime()
+
     it('should sort by date descending', async () => {
       const { results } = await searchManager.search({
         query: '',
         sort: 'date-desc',
       })
 
-      for (let i = 1; i < results.length; i++) {
-        const prevDate = new Date(results[i - 1].item.updatedAt || results[i - 1].item.createdAt).getTime()
-        const currDate = new Date(results[i].item.updatedAt || results[i].item.createdAt).getTime()
-        expect(prevDate).toBeGreaterThanOrEqual(currDate)
+      const times = results.map(dated)
+      const datedTimes = times.filter(t => Number.isFinite(t))
+      for (let i = 1; i < datedTimes.length; i++) {
+        expect(datedTimes[i - 1]).toBeGreaterThanOrEqual(datedTimes[i])
+      }
+      // 无日期项全部位于有日期项之后
+      const firstUndated = times.findIndex(t => !Number.isFinite(t))
+      if (firstUndated >= 0) {
+        expect(times.slice(firstUndated).every(t => !Number.isFinite(t))).toBe(true)
       }
     })
 
@@ -352,10 +376,14 @@ describe('UnifiedSearchManager', () => {
         sort: 'date-asc',
       })
 
-      for (let i = 1; i < results.length; i++) {
-        const prevDate = new Date(results[i - 1].item.updatedAt || results[i - 1].item.createdAt).getTime()
-        const currDate = new Date(results[i].item.updatedAt || results[i].item.createdAt).getTime()
-        expect(prevDate).toBeLessThanOrEqual(currDate)
+      const times = results.map(dated)
+      const datedTimes = times.filter(t => Number.isFinite(t))
+      for (let i = 1; i < datedTimes.length; i++) {
+        expect(datedTimes[i - 1]).toBeLessThanOrEqual(datedTimes[i])
+      }
+      const firstUndated = times.findIndex(t => !Number.isFinite(t))
+      if (firstUndated >= 0) {
+        expect(times.slice(firstUndated).every(t => !Number.isFinite(t))).toBe(true)
       }
     })
 
@@ -374,7 +402,9 @@ describe('UnifiedSearchManager', () => {
 
     it('should sort by hybrid', async () => {
       const { results } = await searchManager.search({
-        query: 'task',
+        // 夹具文本中真实存在且可被 Fuse 命中的词；'task' 只是实体类型名，
+        // 不在默认文本检索键内，基线下同样返回 0。
+        query: 'Fix',
         sort: 'hybrid',
       })
 
@@ -467,7 +497,9 @@ describe('UnifiedSearchManager', () => {
 
       expect(statistics.query).toBe('login')
       expect(statistics.totalResults).toBeGreaterThan(0)
-      expect(statistics.executionTime).toBeGreaterThan(0)
+      // 毫秒粒度下快速内存搜索可能测得 0ms；只断言非负且为有限数，避免时钟粒度误报。
+      expect(Number.isFinite(statistics.executionTime)).toBe(true)
+      expect(statistics.executionTime).toBeGreaterThanOrEqual(0)
       expect(statistics.engine).toBeDefined()
       expect(statistics.filtersApplied).toBeGreaterThanOrEqual(0)
       expect(statistics.resultsByType).toBeDefined()

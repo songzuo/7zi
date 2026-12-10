@@ -66,6 +66,9 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
   private searchHistory: SearchHistoryEntry[] = []
   private searchCache: LRUCache<SearchResult<T>[]>
   private autocompleteCache: LRUCache<AutocompleteSuggestion[]>
+  /** LRU 命中计数（单调递增，不随 clearCaches 清空，调用方以增量判断本次是否命中） */
+  private searchCacheHits = 0
+  private searchCacheMisses = 0
 
   constructor(
     private maxHistorySize: number = SEARCH_HISTORY_MAX_SIZE,
@@ -109,6 +112,35 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
     index.fuse.setCollection(items)
     index.items = [...items]
     index.lastUpdated = Date.now()
+    // 集合已变，旧缓存键仍可能命中过期结果
+    this.searchCache.clear()
+    this.autocompleteCache.clear()
+  }
+
+  /**
+   * 从单个索引中删除若干实体（item.id 匹配）。
+   * 无此索引时静默跳过；返回实际删除的条数。
+   */
+  removeItems(id: string, itemIds: string[]): number {
+    const index = this.indices.get(id)
+    if (!index || itemIds.length === 0) {
+      return 0
+    }
+
+    const toRemove = new Set(itemIds)
+    const remaining = index.items.filter(item => !toRemove.has(String(item.id ?? '')))
+
+    if (remaining.length === index.items.length) {
+      return 0
+    }
+
+    const removedCount = index.items.length - remaining.length
+    index.fuse.setCollection(remaining)
+    index.items = remaining
+    index.lastUpdated = Date.now()
+    this.searchCache.clear()
+    this.autocompleteCache.clear()
+    return removedCount
   }
 
   /**
@@ -116,8 +148,8 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
    */
   removeIndex(id: string): void {
     this.indices.delete(id)
-    this.searchCache.delete(id)
-    this.autocompleteCache.delete(id)
+    this.searchCache.clear()
+    this.autocompleteCache.clear()
   }
 
   /**
@@ -162,8 +194,10 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
     const cacheKey = this.generateCacheKey(query, indicesToSearch, config)
     const cached = this.searchCache.get(cacheKey)
     if (cached) {
+      this.searchCacheHits++
       return cached.slice(0, limit)
     }
+    this.searchCacheMisses++
 
     const allResults: SearchResult<T>[] = []
 
@@ -381,7 +415,7 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
    * Get cache statistics
    */
   getCacheStats(): {
-    searchCache: { size: number; maxSize: number }
+    searchCache: { size: number; maxSize: number; hits: number; misses: number }
     autocompleteCache: { size: number; maxSize: number }
     indices: number
     history: number
@@ -390,6 +424,8 @@ export class AdvancedSearchManager<T extends Record<string, unknown>> {
       searchCache: {
         size: this.searchCache.size,
         maxSize: this.cacheSize,
+        hits: this.searchCacheHits,
+        misses: this.searchCacheMisses,
       },
       autocompleteCache: {
         size: this.autocompleteCache.size,
