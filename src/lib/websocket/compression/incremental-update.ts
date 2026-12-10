@@ -239,9 +239,13 @@ export class IncrementalUpdateManager<T = unknown> {
       return {
         type: 'full',
         data: newData,
+        // Even when falling back to a full update, keep the computed diff so
+        // the receiver can still apply/inspect the granular changes.
+        diff,
         originalHash: previousState.hash,
         newHash,
         changeRatio,
+        changedFields: this.getChangedFields(diff),
         timestamp: now
       }
     }
@@ -298,6 +302,22 @@ export class IncrementalUpdateManager<T = unknown> {
         data: newData
       }
     } else {
+      // Full update: verify the baseline hash when the update carries one.
+      // A full update generated against a previous state records that
+      // state's hash in originalHash ('' means "no baseline" for the very
+      // first update). If a non-empty originalHash does not match the
+      // receiver's current state, the full payload was produced against a
+      // different baseline (stale or tampered) and must be rejected —
+      // previously only newHash was checked, so a tampered originalHash
+      // slipped through silently.
+      if (update.originalHash && currentHash !== update.originalHash) {
+        return {
+          success: false,
+          data: currentData,
+          error: 'Hash mismatch: current state differs from expected base state'
+        }
+      }
+
       // Full update, just verify new hash if data provided
       if (update.data) {
         const newHash = this.calculateHash(update.data)
@@ -626,18 +646,50 @@ export class IncrementalUpdateManager<T = unknown> {
     return data
   }
 
+  /**
+   * Change ratio = changed leaves / total leaves.
+   *
+   * Semantics: 1 changed field out of 10 → 0.1 (not 0.85).
+   * A leaf is a primitive value (object property / array element); nested
+   * structures contribute one leaf per primitive they contain.
+   */
   private calculateChangeRatio(oldData: T, newData: T, diff: DiffOperation<T>[]): number {
     if (diff.length === 0) {
       return 0
     }
-    
-    const _oldSize = JSON.stringify(oldData).length
-    const newSize = JSON.stringify(newData).length
-    const diffSize = JSON.stringify(diff).length
-    
-    // Change ratio = 1 - (diff size / new data size)
-    // Higher ratio means more savings from using diff
-    return Math.max(0, 1 - diffSize / newSize)
+
+    const oldLeaves = this.countLeaves(oldData)
+    const newLeaves = this.countLeaves(newData)
+    const totalLeaves = Math.max(oldLeaves, newLeaves)
+
+    if (totalLeaves === 0) {
+      // Nothing to compare (e.g. empty object → empty object) but a diff
+      // exists: treat the whole payload as changed.
+      return 1
+    }
+
+    const changedLeaves = Math.min(diff.length, totalLeaves)
+    return Math.min(1, Math.max(0, changedLeaves / totalLeaves))
+  }
+
+  /**
+   * Count primitive leaves (object properties / array elements) of a value.
+   */
+  private countLeaves(value: unknown): number {
+    if (value === null || value === undefined) {
+      return 1
+    }
+
+    if (Array.isArray(value)) {
+      return value.reduce((sum, item) => sum + this.countLeaves(item), 0)
+    }
+
+    if (typeof value === 'object') {
+      const values = Object.values(value as Record<string, unknown>)
+      return values.reduce((sum, item) => sum + this.countLeaves(item), 0)
+    }
+
+    return 1
   }
 
   private calculateSavedBytes(oldData: T, diff: DiffOperation<T>[]): number {

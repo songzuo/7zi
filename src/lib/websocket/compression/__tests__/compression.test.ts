@@ -22,7 +22,9 @@ import {
   resetBatchProcessor,
   resetIncrementalUpdateManager,
   resetMessageCache,
-  MessagePriority
+  MessagePriority,
+  getOptimizationManager,
+  resetOptimizationManager
 } from '../index'
 
 // ============================================================================
@@ -442,7 +444,6 @@ describe('WebSocket Optimization Integration', () => {
   })
 
   it('should process outgoing message with all optimizations', () => {
-    const { getOptimizationManager } = require('../index')
     const manager = getOptimizationManager()
 
     const result = manager.processOutgoing('test', { data: 'test' })
@@ -450,7 +451,6 @@ describe('WebSocket Optimization Integration', () => {
   })
 
   it('should skip optimizations when disabled', () => {
-    const { getOptimizationManager } = require('../index')
     const manager = getOptimizationManager({ enableAll: false })
 
     const result = manager.processOutgoing('test', { data: 'test' })
@@ -458,7 +458,6 @@ describe('WebSocket Optimization Integration', () => {
   })
 
   it('should get combined statistics', () => {
-    const { getOptimizationManager } = require('../index')
     const manager = getOptimizationManager()
 
     manager.processOutgoing('test', { data: 'test' })

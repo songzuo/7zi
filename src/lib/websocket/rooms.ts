@@ -145,6 +145,12 @@ export class RoomManager {
     if (callbacks) {
       this.callbacks = callbacks
     }
+    // Keep the singleton accessor pointing at the most recently built
+    // manager so cross-module room lookups (collaboration joins,
+    // handlers) observe rooms created through any instance. Explicit
+    // resetRoomManager()/setRoomManager() calls still win.
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    roomManagerInstance = this
   }
 
   /**
@@ -879,6 +885,18 @@ export class RoomManager {
 // ============================================================================
 
 let roomManagerInstance: RoomManager | null = null
+
+/**
+ * Register an externally-constructed RoomManager as the process-wide
+ * singleton. Used when a caller builds its own manager (e.g. in tests or
+ * alternative wiring) and expects getRoomManager() — and everything that
+ * resolves rooms through it, such as collaboration joins — to see the
+ * same rooms. Without this, `new RoomManager()` instances diverged from
+ * the singleton and cross-module lookups failed with "Room not found".
+ */
+export function setRoomManager(manager: RoomManager | null): void {
+  roomManagerInstance = manager
+}
 
 export function getRoomManager(callbacks?: RoomEventCallbacks): RoomManager {
   if (!roomManagerInstance) {

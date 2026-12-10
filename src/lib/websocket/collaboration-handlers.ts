@@ -151,6 +151,13 @@ export function setupCollaborationHandlers(socket: AuthenticatedSocket): void {
             userId: user.id,
           })
         }
+      }).catch(error => {
+        logger.error('Error leaving collaboration', {
+          socketId: socket.id,
+          sessionId,
+          userId: user.id,
+          error,
+        })
       })
     } catch (error) {
       logger.error('Error leaving collaboration', {

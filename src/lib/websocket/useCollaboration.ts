@@ -337,6 +337,8 @@ export function useCollaboration(
         logger.info('Reconnect disabled for this reason', { reason })
         updateReconnectionState('idle')
         updateState('error')
+        // Settle the in-progress flag so a later manual reconnect() can schedule again.
+        isReconnectingRef.current = false
         return
       }
 
@@ -645,6 +647,10 @@ export function useCollaboration(
         // If connection failed during reconnection, schedule another attempt
         if (reconnectionStateRef.current === 'attempting') {
           isReconnectingRef.current = false
+          // The attempt has concluded (with failure). Reset the ref first, otherwise
+          // scheduleReconnect's `state === 'attempting'` guard rejects every later
+          // attempt forever (the ref is only cleared again on a successful connect).
+          reconnectionStateRef.current = 'idle'
           if (autoReconnect) {
             scheduleReconnectRef.current?.('network_error')
           }

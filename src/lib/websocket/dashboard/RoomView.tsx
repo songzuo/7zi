@@ -219,6 +219,8 @@ function MessageInput({ disabled, replyingTo, onCancelReply, onSendMessage }: Me
             </span>
           </div>
           <button
+            type="button"
+            aria-label="取消回复 / Cancel reply"
             onClick={onCancelReply}
             className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
           >

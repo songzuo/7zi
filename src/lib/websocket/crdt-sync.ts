@@ -224,6 +224,10 @@ export class CRDTDocumentManager {
       node.set('updatedAt', Date.now())
       node.set('updatedBy', this.userId)
     })
+    // The nodes observer only fires on top-level key add/delete; field
+    // updates inside a node Y.Map never bump the version, so report the
+    // mutation explicitly or getVersion()/document state stays stale.
+    this.version++
 
     return true
   }
@@ -257,6 +261,9 @@ export class CRDTDocumentManager {
       node.set('updatedAt', Date.now())
       node.set('updatedBy', this.userId)
     })
+    // See updateNode: inner-map mutations do not fire the top-level
+    // observer, so bump the version explicitly.
+    this.version++
 
     return true
   }

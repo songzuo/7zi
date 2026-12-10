@@ -130,7 +130,12 @@ export function renewLock(
     return false
   }
 
-  lock.expiresAt = Date.now() + lockTimeout
+  // Renewal must strictly extend the lease. When renew happens within
+  // the same millisecond the lock was acquired, `Date.now() + timeout`
+  // equals the old expiresAt and the renewal is a no-op — clients then
+  // observe the lock expiring at the original instant despite having
+  // renewed it. Guarantee monotonic extension.
+  lock.expiresAt = Math.max(Date.now() + lockTimeout, lock.expiresAt + 1)
 
   logger.debug('Lock renewed', {
     nodeId,

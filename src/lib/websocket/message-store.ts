@@ -90,6 +90,10 @@ export class MessageStore {
   private messages: Map<string, Map<string, StoredMessage>> = new Map() // roomId -> messageId -> message
   private offlineQueue: Map<string, OfflineMessage[]> = new Map() // userId -> messages
   private messageIndex: Map<string, Set<string>> = new Map() // userId -> Set of messageIds
+  // Monotonic insertion sequence per stored message, used to break
+  // same-timestamp ties deterministically in history ordering.
+  private insertionSeq = new WeakMap<StoredMessage, number>()
+  private seqCounter = 0
 
   // Configuration
   private maxHistorySize: number
@@ -139,6 +143,7 @@ export class MessageStore {
 
     // Store message
     roomMessages.set(id, storedMessage)
+    this.insertionSeq.set(storedMessage, ++this.seqCounter)
 
     // Update user index
     if (!this.messageIndex.has(storedMessage.userId)) {
@@ -387,7 +392,15 @@ export class MessageStore {
 
         return true
       })
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      // Newest-first is the established contract (see message-store.test.ts
+      // "Newest first"). Ties (same-millisecond inserts) are broken by
+      // insertion order so pagination via offset/limit is deterministic
+      // instead of depending on engine sort stability / clock jitter.
+      .sort((a, b) => {
+        const dt = b.timestamp.getTime() - a.timestamp.getTime()
+        if (dt !== 0) return dt
+        return (this.insertionSeq.get(b) ?? 0) - (this.insertionSeq.get(a) ?? 0)
+      })
 
     // Apply offset and limit
     messages = messages.slice(offset, offset + limit)
@@ -474,9 +487,15 @@ export class MessageStore {
       return []
     }
 
-    // Filter out expired and delivered messages
+    // Filter out expired messages only.
+    // Delivered messages must stay visible here: callers (and the
+    // markOfflineMessageDelivered flow) rely on reading back
+    // delivered/deliveredAt after marking; delivered ones are removed
+    // by clearOfflineMessages / cleanupExpiredOfflineMessages instead.
+    // Filtering them out here made a delivered message vanish before
+    // anyone could observe the delivery receipt.
     const now = new Date()
-    const validMessages = queue.filter(msg => msg.expiresAt > now && !msg.delivered)
+    const validMessages = queue.filter(msg => msg.expiresAt > now)
 
     // Update queue
     this.offlineQueue.set(userId, validMessages)

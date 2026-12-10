@@ -142,14 +142,14 @@ export class CompressionManager {
    * Compress message data
    */
   public compress(
-    data: string | Buffer,
+    data: unknown,
     method?: 'gzip' | 'brotli',
     clientCaps?: ClientCapabilities
   ): CompressedMessage | Buffer {
     const startTime = Date.now()
     
-    // Convert to buffer if needed
-    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data)
+    // Convert to buffer (string / Buffer / Uint8Array / object → JSON, cyclic → String())
+    const buffer = this.toBuffer(data)
     const originalSize = buffer.length
     
     // Update stats
@@ -186,9 +186,13 @@ export class CompressionManager {
     }
     
     // Check cache
+    // NOTE: the cache key MUST include the compression method — the same payload
+    // compressed with gzip and with brotli yields different bytes, so a
+    // payload-only key would let gzip entries satisfy brotli requests.
     if (this.config.enableCache) {
       const hash = this.calculateHash(buffer)
-      const cached = this.cache.get(hash)
+      const cacheKey = this.getCacheKey(compressionMethod, hash)
+      const cached = this.cache.get(cacheKey)
       
       if (cached && Date.now() - cached.timestamp < this.config.cacheTTL) {
         // Cache hit
@@ -210,7 +214,7 @@ export class CompressionManager {
         }
       } else if (cached) {
         // Cache expired, remove it
-        this.cache.delete(hash)
+        this.cache.delete(cacheKey)
       }
       
       if (this.statsEnabled) {
@@ -394,13 +398,70 @@ export class CompressionManager {
     return createHash('sha256').update(data).digest('hex')
   }
 
+  /**
+   * Cache key: method + payload hash.
+   * The compression method must be part of the key, otherwise a gzip entry
+   * would be returned for a brotli request on the same payload.
+   */
+  private getCacheKey(method: 'gzip' | 'brotli', hash: string): string {
+    return `${method}:${hash}`
+  }
+
+  /**
+   * Normalize arbitrary input into a Buffer.
+   *
+   * - string → utf8 bytes
+   * - Buffer → as-is
+   * - Uint8Array / ArrayBuffer → bytes
+   * - plain object / array → JSON serialization
+   * - circular structures (JSON.stringify throws) → degrade to String(data)
+   *   instead of propagating the exception to the caller
+   */
+  private toBuffer(data: unknown): Buffer {
+    if (Buffer.isBuffer(data)) {
+      return data
+    }
+
+    if (typeof data === 'string') {
+      return Buffer.from(data, 'utf8')
+    }
+
+    if (data instanceof Uint8Array) {
+      return Buffer.from(data)
+    }
+
+    if (data instanceof ArrayBuffer) {
+      return Buffer.from(new Uint8Array(data))
+    }
+
+    if (data !== null && typeof data === 'object') {
+      try {
+        return Buffer.from(JSON.stringify(data), 'utf8')
+      } catch (error) {
+        // Circular reference or otherwise non-serializable → degrade gracefully
+        console.warn('[CompressionManager] Failed to serialize input, falling back to String()', error)
+        try {
+          return Buffer.from(String(data), 'utf8')
+        } catch {
+          return Buffer.alloc(0)
+        }
+      }
+    }
+
+    if (data === null || data === undefined) {
+      return Buffer.alloc(0)
+    }
+
+    return Buffer.from(String(data), 'utf8')
+  }
+
   private cacheResult(result: CompressedMessage): void {
     // Clean old entries if cache is full
     if (this.cache.size >= this.config.maxCacheSize) {
       this.cleanOldCacheEntries()
     }
     
-    this.cache.set(result.hash, {
+    this.cache.set(this.getCacheKey(result.method, result.hash), {
       compressed: result.compressed,
       method: result.method,
       compressedSize: result.compressedSize,

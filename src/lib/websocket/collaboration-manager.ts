@@ -12,7 +12,7 @@
  */
 
 import { logger } from '@/lib/logger'
-import { getRoomManager } from './rooms'
+import { getRoomManager, type RoomManager } from './rooms'
 
 // Import types
 import type {
@@ -75,8 +75,8 @@ export class CollaborationManager {
     new Map()
   private config: Required<CollaborationConfig>
 
-  constructor(config?: CollaborationConfig) {
-    this.roomManager = getRoomManager()
+  constructor(config?: CollaborationConfig, roomManager?: RoomManager) {
+    this.roomManager = roomManager ?? getRoomManager()
     this.config = {
       lockTimeout: config?.lockTimeout ?? 30000, // 30秒
       cursorThrottle: config?.cursorThrottle ?? 16, // 16ms (~60fps)
@@ -146,8 +146,12 @@ export class CollaborationManager {
       return { success: true, session, participant: existing }
     }
 
-    // 获取房间参与者信息
-    const { room, participant: roomParticipant } = getRoomParticipantInfo(session.roomId, userId)
+    // 获取房间参与者信息（使用本管理器持有的 RoomManager，避免单例不一致）
+    const { room, participant: roomParticipant } = getRoomParticipantInfo(
+      session.roomId,
+      userId,
+      this.roomManager
+    )
     if (!room) {
       return { success: false, error: 'Room not found' }
     }

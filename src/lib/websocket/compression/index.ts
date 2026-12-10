@@ -323,6 +323,12 @@ let optimizationManagerInstance: WebSocketOptimizationManager | null = null
 export function getOptimizationManager(config?: OptimizationConfig): WebSocketOptimizationManager {
   if (!optimizationManagerInstance) {
     optimizationManagerInstance = new WebSocketOptimizationManager(config)
+  } else if (config?.enableAll !== undefined) {
+    // A later call explicitly toggling enableAll must take effect on the
+    // existing singleton (e.g. getOptimizationManager({enableAll:false})
+    // after a previous default call). Previously the config was silently
+    // dropped and the manager kept processing despite being "disabled".
+    optimizationManagerInstance.setEnabled(config.enableAll)
   }
   return optimizationManagerInstance
 }

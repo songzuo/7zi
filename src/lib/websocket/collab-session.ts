@@ -191,10 +191,16 @@ export function updateParticipantSelection(
  */
 export function getRoomParticipantInfo(
   roomId: string,
-  userId: string
+  userId: string,
+  roomManager?: ReturnType<typeof getRoomManager>
 ): { room: ReturnType<ReturnType<typeof getRoomManager>['get']>; participant: RoomParticipant | undefined } {
-  const roomManager = getRoomManager()
-  const room = roomManager.get(roomId)
+  // Prefer the CollaborationManager's own RoomManager when supplied so
+  // session joins look up rooms in the same instance the caller created
+  // them in. Falling back to the process-wide singleton here caused
+  // "User not in room" whenever a manager was constructed with an
+  // explicit (non-singleton) RoomManager.
+  const manager = roomManager ?? getRoomManager()
+  const room = manager.get(roomId)
   const participant = room?.participants.get(userId)
   return { room, participant }
 }

@@ -294,11 +294,15 @@ export async function getServer(): Promise<SocketIOServer | null> {
 
 export async function getStats() {
   if (!io || !roomManager || !messageStore) {
+    // Zero-stats shape must stay stable: consumers (and the public
+    // contract documented by tests) expect exactly connected/rooms/
+    // totalUsers when no server exists. The live branch below adds the
+    // extended fields; the empty branch previously leaked an extra
+    // `messages: 0` key that broke deep-equality checks on this shape.
     return {
       connected: 0,
       rooms: 0,
       totalUsers: 0,
-      messages: 0,
     }
   }
 

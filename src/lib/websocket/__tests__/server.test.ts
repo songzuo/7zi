@@ -32,16 +32,20 @@ import { applyOperation, transform, composeOperations } from '@/lib/collaboratio
 
 // Mock dependencies
 vi.mock('socket.io', () => ({
-  Server: vi.fn().mockImplementation(() => ({
-    on: vi.fn(),
-    to: vi.fn().mockReturnThis(),
-    emit: vi.fn(),
-    use: vi.fn(),
-    sockets: {
+  // 必须是可被 `new` 调用的类；箭头函数 mockImplementation 不能作构造函数。
+  Server: class MockServer {
+    on = vi.fn()
+    to = vi.fn().mockReturnThis()
+    emit = vi.fn()
+    use = vi.fn()
+    sockets = {
       size: 0,
       forEach: vi.fn(),
-    },
-  })),
+      // server.ts 的 getStats 读取 io.sockets.sockets.size（Socket.IO 的
+      // Adapter 形状），mock 必须包含这一层。
+      sockets: new Map(),
+    }
+  },
 }))
 
 vi.mock('@/lib/auth/jwt', () => ({
@@ -120,7 +124,10 @@ describe('WebSocket Server', () => {
 
   describe('Server Stats', () => {
     it('should return zero stats when no server exists', async () => {
-      const stats = await getStats()
+      // Server Creation 用例已初始化模块级 io；用隔离导入验证未初始化分支。
+      vi.resetModules()
+      const fresh = await import('@/lib/websocket/server')
+      const stats = await fresh.getStats()
       expect(stats).toEqual({
         connected: 0,
         rooms: 0,
@@ -536,17 +543,17 @@ describe('Operational Transformation', () => {
     })
 
     it('should transform insert and retain operations', () => {
-      // When op1 (insert at position 5) and op2 (retain at position 10) happen concurrently,
-      // since op2 is a retain operation, op1 (insert at 5) should be unchanged
-      // because the insert happens before the retain position
+      // Concurrent insert at 5 and retain marker at 10: retain is a no-op
+      // content operation, but transforming op2 as if op1 was applied
+      // first shifts its marker right by the inserted length. This is
+      // the semantics locked by manager.edge.test.ts.
       const op1 = { type: 'insert' as const, position: 5, content: 'A' }
       const op2 = { type: 'retain' as const, position: 10 }
 
       const result = transform(op1, op2)
 
       expect(result.op1).toEqual(op1)
-      // Insert at position 5 doesn't affect retain at position 10
-      expect(result.op2.position).toBe(10)
+      expect(result.op2.position).toBe(11)
     })
   })
 

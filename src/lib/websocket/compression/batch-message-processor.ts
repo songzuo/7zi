@@ -32,6 +32,8 @@ export interface BatchConfig {
   autoFlush?: boolean
   /** Flush immediately for high priority messages */
   flushOnHighPriority?: boolean
+  /** Maximum number of flushed-but-not-yet-consumed batches kept in memory */
+  maxPendingBatches?: number
 }
 
 export interface QueuedMessage<T = unknown> {
@@ -84,7 +86,8 @@ const DEFAULT_CONFIG: Required<BatchConfig> = {
   maxPayloadSize: 1024 * 64, // 64KB
   enablePriority: true,
   autoFlush: true,
-  flushOnHighPriority: true
+  flushOnHighPriority: true,
+  maxPendingBatches: 100
 }
 
 // ============================================================================
@@ -98,6 +101,13 @@ export class BatchMessageProcessor extends EventEmitter {
   private stats: BatchStats
   private isFlushing: boolean = false
   private batchCounter: number = 0
+  /**
+   * Batches that have been produced (auto-flush / urgent flush) but not yet
+   * consumed by the caller. Without this buffer, an urgent message flushed
+   * automatically would be lost for the consumer — `flush()` would return
+   * null even though a batch had just been produced.
+   */
+  private pendingBatches: BatchResult[] = []
 
   constructor(config: BatchConfig = {}) {
     super()
@@ -168,7 +178,19 @@ export class BatchMessageProcessor extends EventEmitter {
    * Manually flush the queue
    */
   public flush(): BatchResult | null {
-    if (this.queue.length === 0 || this.isFlushing) {
+    if (this.isFlushing) {
+      return null
+    }
+
+    // Batches that were already produced (auto flush / urgent flush) are
+    // handed out first — they are older than anything still sitting in the
+    // queue, so this preserves global FIFO order across all produced batches.
+    if (this.pendingBatches.length > 0) {
+      this.clearFlushTimer()
+      return this.pendingBatches.shift()!
+    }
+
+    if (this.queue.length === 0) {
       return null
     }
     
@@ -185,7 +207,27 @@ export class BatchMessageProcessor extends EventEmitter {
     }
     
     this.clearFlushTimer()
-    return this.performFlush('priority')
+    const result = this.performFlush('priority')
+    // The urgent batch is handed to the caller *and* kept in the pending
+    // buffer, so a later flush() can still retrieve it.
+    this.enqueuePending(result)
+    return result
+  }
+
+  /**
+   * Store an auto-produced batch so it is not lost before the consumer
+   * calls flush(). The buffer is bounded — oldest batches are dropped first.
+   */
+  private enqueuePending(batch: BatchResult | null): void {
+    if (!batch || batch.events.length === 0) {
+      return
+    }
+
+    this.pendingBatches.push(batch)
+
+    while (this.pendingBatches.length > this.config.maxPendingBatches) {
+      this.pendingBatches.shift()
+    }
   }
 
   /**
@@ -275,14 +317,14 @@ export class BatchMessageProcessor extends EventEmitter {
     // Check if batch is full
     if (this.queue.length >= this.config.maxBatchSize) {
       this.clearFlushTimer()
-      this.performFlush('size')
+      this.enqueuePending(this.performFlush('size'))
       return
     }
     
     // Check payload size
     if (this.getQueuePayloadSize() >= this.config.maxPayloadSize) {
       this.clearFlushTimer()
-      this.performFlush('size')
+      this.enqueuePending(this.performFlush('size'))
       return
     }
     
@@ -296,7 +338,7 @@ export class BatchMessageProcessor extends EventEmitter {
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null
       if (this.queue.length > 0) {
-        this.performFlush('window')
+        this.enqueuePending(this.performFlush('window'))
       }
     }, this.config.batchWindow)
   }

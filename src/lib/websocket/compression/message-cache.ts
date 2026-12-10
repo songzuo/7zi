@@ -174,7 +174,11 @@ export class MessageCache<T = unknown> {
     // Check if data already exists with same hash
     const existingByHash = this.findByHash(hash)
     if (existingByHash && existingByHash.key !== key) {
-      // Same data exists, just create alias
+      // Same data exists, just create alias.
+      // Aliases still occupy a slot in the cache, so they must take part in
+      // capacity enforcement and LRU bookkeeping as well — otherwise the
+      // cache grows without bound when the same payload is stored under
+      // many different keys.
       const entry = {
         ...existingByHash,
         key,
@@ -182,8 +186,18 @@ export class MessageCache<T = unknown> {
         lastAccess: Date.now()
       }
 // @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+      this.ensureCapacity(entry.size)
+// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       this.cache.set(key, entry)
 // @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+      this.updateAccessOrder(key)
+
+      if (this.statsEnabled) {
+        this.stats.totalEntries = this.cache.size
+        this.stats.totalSize += entry.size
+        this.stats.averageEntrySize = this.stats.totalSize / this.stats.totalEntries
+      }
+
       return entry
     }
 
@@ -296,6 +310,23 @@ export class MessageCache<T = unknown> {
       total += entry.size
     }
     return total
+  }
+
+  /**
+   * Update the cache configuration at runtime.
+   *
+   * Used by the singleton accessor: `getMessageCache()` always hands back the
+   * same instance, so a later call carrying a different config must be
+   * applied to that instance instead of being silently dropped.
+   */
+  public updateConfig(config: CacheConfig): void {
+    const { enableStats, ...rest } = config
+    this.config = { ...this.config, ...rest }
+    if (enableStats !== undefined) {
+      this.statsEnabled = enableStats
+    }
+    // Enforce the new limits right away (e.g. maxSize was lowered)
+    this.ensureCapacity(0)
   }
 
   /**
@@ -454,16 +485,16 @@ export class MessageCache<T = unknown> {
   }
 
   private ensureCapacity(newEntrySize: number): void {
-    const currentSize = this.memoryUsage()
-    const currentCount = this.cache.size
-
-    // Evict by count
-    while (currentCount >= this.config.maxSize && this.accessOrder.length > 0) {
+    // Evict by count.
+    // NOTE: the counters must be re-read on every iteration — reading them
+    // once before the loop keeps the condition true forever and evicts the
+    // whole cache instead of the few entries that exceed the limit.
+    while (this.cache.size >= this.config.maxSize && this.accessOrder.length > 0) {
       this.evictLRU()
     }
 
     // Evict by memory
-    while (currentSize + newEntrySize > this.config.maxMemory && this.accessOrder.length > 0) {
+    while (this.memoryUsage() + newEntrySize > this.config.maxMemory && this.accessOrder.length > 0) {
       this.evictLRU()
     }
   }
@@ -506,6 +537,11 @@ let messageCacheInstance: MessageCache | null = null
 export function getMessageCache(config?: CacheConfig): MessageCache {
   if (!messageCacheInstance) {
     messageCacheInstance = new MessageCache(config)
+  } else if (config) {
+    // The singleton is reused across calls — a later call with a different
+    // config must be applied to the existing instance, otherwise the new
+    // limits (maxSize / maxMemory / ttl) would be silently ignored.
+    messageCacheInstance.updateConfig(config)
   }
   return messageCacheInstance
 }
