@@ -138,6 +138,7 @@ class ConnectionPoolManager {
         db.pragma('cache_size = -64000')
         db.pragma('temp_store = MEMORY')
         db.pragma('mmap_size = 30000000000')
+        db.pragma('foreign_keys = ON')
 
         // Set connection timeout
         db.pragma(`busy_timeout = ${this.config.connectionTimeout}`)
@@ -521,6 +522,7 @@ class ConnectionPoolManager {
       db.pragma('cache_size = -64000')
       db.pragma('temp_store = MEMORY')
       db.pragma('mmap_size = 30000000000')
+      db.pragma('foreign_keys = ON')
 
       // Set connection timeout
       db.pragma(`busy_timeout = ${this.config.connectionTimeout}`)
