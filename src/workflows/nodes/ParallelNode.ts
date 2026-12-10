@@ -5,6 +5,7 @@
 
 import { NodeExecutor, ExecutionContext, ExecutionResult, addLog } from '../../lib/workflow/types'
 import { NodeType, NodeStatus, WorkflowNode } from '@/types/workflow'
+import { evaluateSafeBooleanExpression, isSafeExpression } from '../../lib/workflow/safe-expression'
 
 /**
  * 失败策略
@@ -116,6 +117,9 @@ export class ParallelNodeExecutor implements NodeExecutor {
 
         if (!branch.name) {
           errors.push(`分支 ${index + 1} 缺少名称`)
+        }
+        if (branch.condition && !isSafeExpression(branch.condition)) {
+          errors.push(`分支 ${index + 1} 的condition表达式包含不安全的内容`)
         }
       })
     }
@@ -519,14 +523,9 @@ export class ParallelNodeExecutor implements NodeExecutor {
   }
 
   /**
-   * 评估条件
+   * 评估条件（受限求值）
    */
   private evaluateCondition(condition: string, context: Record<string, unknown>): boolean {
-    try {
-      const fn = new Function('context', `with(context) { return ${condition}; }`)
-      return Boolean(fn(context))
-    } catch {
-      return false
-    }
+    return evaluateSafeBooleanExpression(condition, context)
   }
 }

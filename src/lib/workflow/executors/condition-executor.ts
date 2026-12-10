@@ -5,6 +5,7 @@
 
 import { NodeExecutor, ExecutionContext, ExecutionResult, addLog } from '../types'
 import { NodeType, NodeStatus, WorkflowNode } from '@/types/workflow'
+import { evaluateSafeBooleanExpression, isSafeExpression } from '../safe-expression'
 
 export class ConditionNodeExecutor implements NodeExecutor {
   canHandle(nodeType: NodeType): boolean {
@@ -105,70 +106,22 @@ export class ConditionNodeExecutor implements NodeExecutor {
 
   /**
    * 安全执行条件表达式
-   * 支持 {{variable}} 模板变量语法
-   * 表达式错误时返回 false 而不是抛出异常
+   * 支持 {{variable}} 模板变量语法；模板值只作为数据读取，
+   * 不拼回源码、不进入代码生成路径。
    */
   private evaluateExpressionSafe(
     expression: string,
     inputs: Record<string, unknown>,
     variables: Record<string, unknown>
   ): boolean {
-    try {
-      // 创建安全的执行环境
-      const context = {
-        inputs,
-        variables,
-        data: { ...inputs, ...variables },
-      }
-
-      // 预处理模板变量 {{variable}}
-      let evalExpression = expression
-      const allVars = { ...inputs, ...variables, ...context.data }
-      for (const key of Object.keys(allVars)) {
-        const value = allVars[key]
-        const placeholder = `{{${key}}}`
-        if (evalExpression.includes(placeholder)) {
-          // 替换为对应的值（如果是字符串则加上引号）
-          const replacement = typeof value === 'string' ? `'${value}'` : String(value)
-          evalExpression = evalExpression.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), replacement)
-        }
-      }
-
-      // 处理未匹配的模板变量（替换为 undefined）
-      evalExpression = evalExpression.replace(/\{\{[^}]+\}\}/g, 'undefined')
-
-      // 使用 Function 构造器安全执行
-      const fn = new Function('context', `with(context) { return ${evalExpression}; }`)
-
-      const result = fn(context)
-
-      // 转换为布尔值
-      return Boolean(result)
-    } catch (_error) {
-      // 返回 false 而不是抛出异常，让工作流继续执行
-      return false
-    }
+    const context: Record<string, unknown> = { ...inputs, ...variables, inputs, variables, data: { ...inputs, ...variables } }
+    return evaluateSafeBooleanExpression(expression, context)
   }
 
   /**
-   * 检查表达式是否安全
+   * 检查表达式是否安全（白名单解析验证，不再使用危险字符串黑名单）
    */
   private isSafeExpression(expression: string): boolean {
-    // 禁止危险操作
-    const dangerousPatterns = [
-      /eval\s*\(/i,
-      /Function\s*\(/i,
-      /require\s*\(/i,
-      /import\s+/i,
-      /process\./i,
-      /global\./i,
-      /window\./i,
-      /document\./i,
-      /fetch\s*\(/i,
-      /http:/i,
-      /https:/i,
-    ]
-
-    return !dangerousPatterns.some(pattern => pattern.test(expression))
+    return isSafeExpression(expression)
   }
 }

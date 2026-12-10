@@ -6,42 +6,9 @@
 import { INodeExecutor, IExecutionContext } from './WorkflowEngine';
 import { IWorkflowNode, NodeType, INodeConfig } from '../types/workflow.types';
 import axios from 'axios';
+import { evaluateSafeBooleanExpression, evaluateSafeExpression } from '../safe-expression';
 
-// ============================================================================
-// 性能优化：函数缓存
-// ============================================================================
-
-// 动态函数缓存 - 避免重复编译相同的表达式
-const functionCache = new Map<string, Function>();
-const MAX_CACHE_SIZE = 100;
-
-/**
- * 获取或创建缓存的函数
- */
-function getOrCreateFunction(key: string, factory: () => Function): Function {
-  if (functionCache.has(key)) {
-    return functionCache.get(key)!;
-  }
-
-  // 如果缓存已满，清理最旧的条目
-  if (functionCache.size >= MAX_CACHE_SIZE) {
-    const firstKey = functionCache.keys().next().value;
-    if (firstKey) {
-      functionCache.delete(firstKey);
-    }
-  }
-
-  const fn = factory();
-  functionCache.set(key, fn);
-  return fn;
-}
-
-/**
- * 清除函数缓存
- */
-function clearFunctionCache(): void {
-  functionCache.clear();
-}
+// 表达式求值统一走 ../safe-expression 的受限解析器（禁止 new Function/with）。
 
 // ============================================================================
 // Trigger Executors
@@ -249,16 +216,26 @@ export class TransformActionExecutor implements INodeExecutor {
     return value;
   }
 
-  // 优化：使用缓存避免重复创建函数
+  private safeContext(item: any, index: number, array: any[]): Record<string, any> {
+    const base: Record<string, any> =
+      Array.isArray(item) || (item && typeof item === 'object')
+        ? { ...(item as Record<string, any>) }
+        : {};
+    return {
+      ...base,
+      item,
+      index,
+      array,
+      value: item,
+      input: item,
+      data: item,
+    };
+  }
+
   private map(array: any[], expression: string): any[] {
-    const cacheKey = `map:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('item', 'index', 'array', `return ${expression}`)
-    );
-    
     return array.map((item, index) => {
       try {
-        return fn(item, index, array);
+        return evaluateSafeExpression(expression, this.safeContext(item, index, array));
       } catch (error) {
         return item;
       }
@@ -266,14 +243,9 @@ export class TransformActionExecutor implements INodeExecutor {
   }
 
   private filter(array: any[], expression: string): any[] {
-    const cacheKey = `filter:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('item', 'index', 'array', `return ${expression}`)
-    );
-    
     return array.filter((item, index) => {
       try {
-        return fn(item, index, array);
+        return evaluateSafeBooleanExpression(expression, this.safeContext(item, index, array));
       } catch (error) {
         return false;
       }
@@ -281,26 +253,27 @@ export class TransformActionExecutor implements INodeExecutor {
   }
 
   private reduce(array: any[], expression: string): any {
-    const cacheKey = `reduce:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('acc', 'item', 'index', 'array', `return ${expression}`)
-    );
-    
     try {
-      return array.reduce((acc, item, index) => fn(acc, item, index, array), {});
+      return array.reduce((acc, item, index) => {
+        const context = {
+          ...this.safeContext(item, index, array),
+          acc,
+          accumulator: acc,
+        };
+        return evaluateSafeExpression(expression, context);
+      }, {});
     } catch (error) {
       return array;
     }
   }
 
   private customTransform(input: any, expression: string): any {
-    const cacheKey = `transform:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('input', `return ${expression}`)
-    );
-    
     try {
-      return fn(input);
+      const context: Record<string, any> =
+        Array.isArray(input) || (input && typeof input === 'object')
+          ? { ...(input as Record<string, any>), input, value: input, data: input }
+          : { input, value: input, data: input };
+      return evaluateSafeExpression(expression, context);
     } catch (error) {
       return input;
     }
@@ -312,7 +285,7 @@ export class TransformActionExecutor implements INodeExecutor {
 // ============================================================================
 
 /**
- * Condition Logic 执行器 - 优化：缓存条件函数
+ * Condition Logic 执行器
  */
 export class ConditionLogicExecutor implements INodeExecutor {
   type = NodeType.LOGIC_CONDITION;
@@ -332,20 +305,7 @@ export class ConditionLogicExecutor implements INodeExecutor {
   }
 
   private evaluateExpression(expression: string, variables: Record<string, any>): boolean {
-    const cacheKey = `condition:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('vars', `
-        with (vars) {
-          return ${expression};
-        }
-      `)
-    );
-    
-    try {
-      return fn(variables);
-    } catch (error) {
-      return false;
-    }
+    return evaluateSafeBooleanExpression(expression, variables ?? {});
   }
 }
 
@@ -373,17 +333,8 @@ export class SwitchLogicExecutor implements INodeExecutor {
   }
 
   private evaluateExpression(expression: string, variables: Record<string, any>): any {
-    const cacheKey = `switch:${expression}`;
-    const fn = getOrCreateFunction(cacheKey, () => 
-      new Function('vars', `
-        with (vars) {
-          return ${expression};
-        }
-      `)
-    );
-    
     try {
-      return fn(variables);
+      return evaluateSafeExpression(expression, variables ?? {});
     } catch (error) {
       return undefined;
     }
@@ -591,5 +542,3 @@ export const allExecutors: INodeExecutor[] = [
   new CustomIntegrationExecutor()
 ];
 
-// 导出缓存清理函数
-export { clearFunctionCache };

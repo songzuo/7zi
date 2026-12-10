@@ -5,6 +5,7 @@
 
 import { NodeExecutor, ExecutionContext, ExecutionResult, addLog } from '../../lib/workflow/types'
 import { NodeStatus, WorkflowNode } from '@/types/workflow'
+import { evaluateSafeBooleanExpression, isSafeExpression } from '../../lib/workflow/safe-expression'
 
 /**
  * 循环类型
@@ -102,6 +103,9 @@ export class LoopNodeExecutor implements NodeExecutor {
         case LoopType.FOR_EACH:
           if (!config.collection) {
             errors.push('迭代循环必须指定集合变量名')
+          }
+          if (config.collection && !this.isSafeExpression(config.collection)) {
+            errors.push('集合表达式包含不安全的内容')
           }
           if (!config.itemVariable) {
             errors.push('迭代循环必须指定迭代变量名')
@@ -474,35 +478,19 @@ export class LoopNodeExecutor implements NodeExecutor {
   }
 
   /**
-   * 安全执行表达式
+   * 安全执行表达式（受限求值）
    */
   private evaluateExpression(
     expression: string,
     context: Record<string, unknown>
   ): boolean {
-    try {
-      const fn = new Function('context', `with(context) { return ${expression}; }`)
-      return Boolean(fn(context))
-    } catch {
-      return false
-    }
+    return evaluateSafeBooleanExpression(expression, context)
   }
 
   /**
-   * 检查表达式是否安全
+   * 检查表达式是否安全（白名单解析验证）
    */
   private isSafeExpression(expression: string): boolean {
-    const dangerousPatterns = [
-      /eval\s*\(/i,
-      /Function\s*\(/i,
-      /require\s*\(/i,
-      /import\s+/i,
-      /process\./i,
-      /global\./i,
-      /window\./i,
-      /document\./i,
-      /fetch\s*\(/i,
-    ]
-    return !dangerousPatterns.some(pattern => pattern.test(expression))
+    return isSafeExpression(expression)
   }
 }

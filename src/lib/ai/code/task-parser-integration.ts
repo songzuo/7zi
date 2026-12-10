@@ -233,7 +233,7 @@ class ConditionNode {
   
   evaluate(input: unknown): { result: boolean; nextNode: string } {
     try {
-      const result = eval(this.expression);
+      const result = this.expression === 'true'; // Generated code must not eval user expressions; production execution uses the safe-expression evaluator.
       return {
         result: !!result,
         nextNode: result ? this.trueLabel : this.falseLabel,

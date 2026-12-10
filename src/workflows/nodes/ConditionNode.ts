@@ -5,6 +5,7 @@
 
 import { NodeExecutor, ExecutionContext, ExecutionResult, addLog } from '../../lib/workflow/types'
 import { NodeType, NodeStatus, WorkflowNode } from '@/types/workflow'
+import { evaluateSafeBooleanExpression, isSafeExpression } from '../../lib/workflow/safe-expression'
 
 /**
  * 条件分支配置
@@ -223,86 +224,21 @@ export class AdvancedConditionNodeExecutor implements NodeExecutor {
   }
 
   /**
-   * 安全执行条件表达式
+   * 安全执行条件表达式（受限求值；helper 仅限 safe-expression 白名单）
    */
   private evaluateExpression(
     expression: string,
     inputs: Record<string, unknown>,
     variables: Record<string, unknown>
   ): boolean {
-    try {
-      // 创建安全的执行环境
-      const context = {
-        inputs,
-        variables,
-        data: { ...inputs, ...variables },
-        // 提供常用工具函数
-        eq: (a: unknown, b: unknown) => a === b,
-        ne: (a: unknown, b: unknown) => a !== b,
-        gt: (a: number, b: number) => a > b,
-        gte: (a: number, b: number) => a >= b,
-        lt: (a: number, b: number) => a < b,
-        lte: (a: number, b: number) => a <= b,
-        contains: (arr: unknown[], item: unknown) => Array.isArray(arr) && arr.includes(item),
-        isEmpty: (val: unknown) => val === null || val === undefined || val === '' || (Array.isArray(val) && val.length === 0),
-        isNotEmpty: (val: unknown) => val !== null && val !== undefined && val !== '' && !(Array.isArray(val) && val.length === 0),
-        matches: (str: string, pattern: string) => {
-          try {
-            const regex = new RegExp(pattern)
-            return regex.test(str)
-          } catch {
-            return false
-          }
-        },
-        in: (val: unknown, arr: unknown[]) => Array.isArray(arr) && arr.includes(val),
-        notIn: (val: unknown, arr: unknown[]) => Array.isArray(arr) && !arr.includes(val),
-        length: (val: unknown) => {
-          if (Array.isArray(val)) return val.length
-          if (typeof val === 'string') return val.length
-          return 0
-        },
-        now: () => new Date().toISOString(),
-        parseInt: (val: string) => Number.parseInt(val, 10),
-        parseFloat: (val: string) => Number.parseFloat(val),
-        toString: (val: unknown) => String(val),
-        toNumber: (val: unknown) => Number(val),
-        toBoolean: (val: unknown) => Boolean(val),
-      }
-
-      // 使用 Function 构造器安全执行
-      const fn = new Function('context', `with(context) { return ${expression}; }`)
-
-      const result = fn(context)
-
-      // 转换为布尔值
-      return Boolean(result)
-    } catch (error) {
-      throw new Error(`条件表达式执行错误: ${error instanceof Error ? error.message : '未知错误'}`)
-    }
+    const context: Record<string, unknown> = { ...inputs, ...variables, inputs, variables, data: { ...inputs, ...variables } }
+    return evaluateSafeBooleanExpression(expression, context)
   }
 
   /**
-   * 检查表达式是否安全
+   * 检查表达式是否安全（白名单解析验证）
    */
   private isSafeExpression(expression: string): boolean {
-    // 禁止危险操作
-    const dangerousPatterns = [
-      /eval\s*\(/i,
-      /Function\s*\(/i,
-      /require\s*\(/i,
-      /import\s+/i,
-      /process\./i,
-      /global\./i,
-      /window\./i,
-      /document\./i,
-      /fetch\s*\(/i,
-      /http:/i,
-      /https:/i,
-      /\.\.\//i, // 路径遍历
-      /__proto__/i,
-      /constructor/i,
-    ]
-
-    return !dangerousPatterns.some(pattern => pattern.test(expression))
+    return isSafeExpression(expression)
   }
 }

@@ -5,8 +5,37 @@
 
 import { NodeExecutor, ExecutionContext, ExecutionResult, addLog } from '../types'
 import { NodeType, NodeStatus, WorkflowNode } from '@/types/workflow'
+import { evaluateSafeBooleanExpression, evaluateSafeExpression, isSafeExpression } from '../safe-expression'
 
-export type LoopType = 'while' | 'doWhile' | 'for' | 'foreach'
+export type LoopType = 'while' | 'doWhile' | 'for' | 'foreach' | 'conditional' | 'fixed'
+
+/**
+ * 归一化历史/共享类型词汇。
+ *
+ * `src/types/workflow.ts`（SSOT）里 LoopConfig.loopType 的取值为
+ * 'fixed' | 'conditional' | 'foreach'，而执行器内部规范名为
+ * 'while' | 'doWhile' | 'for' | 'foreach'。生产工作流（DSL/UI）走 SSOT 词汇，
+ * 此前执行器直接拒绝 'conditional'/'fixed' —— 这是真实 bug。
+ *
+ * 映射约定：
+ * - 'conditional' → 'while'（条件循环）
+ * - 'fixed'       → 'for'（带 forConfig 的固定步长循环）
+ * - 其余透传。
+ */
+export function normalizeLoopType(raw: string | undefined): LoopType {
+  switch (raw) {
+    case 'conditional':
+      return 'while'
+    case 'fixed':
+      return 'for'
+    case undefined:
+    case null:
+    case '':
+      return 'while'
+    default:
+      return raw as LoopType
+  }
+}
 
 export interface LoopConfig {
   loopType: LoopType
@@ -83,18 +112,28 @@ export class LoopNodeExecutor implements NodeExecutor {
       return { valid: false, errors }
     }
 
-    // 验证循环类型
-    const validLoopTypes: LoopType[] = ['while', 'doWhile', 'for', 'foreach']
+    // 验证循环类型（同时接受 SSOT 词汇 'conditional'/'fixed'，见 normalizeLoopType）
+    const validLoopTypes: LoopType[] = [
+      'while',
+      'doWhile',
+      'for',
+      'foreach',
+      'conditional',
+      'fixed',
+    ]
     if (!validLoopTypes.includes(config.loopType)) {
       errors.push(`loopType 必须是 ${validLoopTypes.join(', ')} 之一`)
     }
 
+    // 归一化后再按规范类型分支校验，报错文案使用规范名（while/doWhile/for/foreach）
+    const canonicalType = normalizeLoopType(config.loopType)
+
     // 根据类型验证配置
-    switch (config.loopType) {
+    switch (canonicalType) {
       case 'while':
       case 'doWhile':
         if (!config.condition) {
-          errors.push(`${config.loopType} 循环必须配置 condition`)
+          errors.push(`${canonicalType} 循环必须配置 condition`)
         } else if (!this.isSafeExpression(config.condition)) {
           errors.push('condition 表达式包含不安全的内容')
         }
@@ -122,6 +161,8 @@ export class LoopNodeExecutor implements NodeExecutor {
         } else {
           if (!config.forEachConfig.array) {
             errors.push('forEachConfig.array 必须指定')
+          } else if (!this.isSafeExpression(config.forEachConfig.array)) {
+            errors.push('forEachConfig.array 表达式包含不安全的内容')
           }
           if (!config.forEachConfig.variableName) {
             errors.push('forEachConfig.variableName 必须指定')
@@ -551,30 +592,25 @@ export class LoopNodeExecutor implements NodeExecutor {
   }
 
   /**
-   * 评估条件表达式
+   * 评估条件表达式（受限求值：只读白名单语法，不执行任意代码）
    */
   private evaluateCondition(
     expression: string,
     inputs: Record<string, unknown>,
     variables: Record<string, unknown>
   ): boolean {
-    try {
-      const context = {
-        inputs,
-        variables,
-        data: { ...inputs, ...variables },
-      }
-
-      const fn = new Function('context', `with(context) { return ${expression}; }`)
-      const result = fn(context)
-      return Boolean(result)
-    } catch (error) {
-      throw new Error(`条件表达式执行错误: ${error instanceof Error ? error.message : '未知错误'}`)
+    const context: Record<string, unknown> = {
+      ...inputs,
+      ...variables,
+      inputs,
+      variables,
+      data: { ...inputs, ...variables },
     }
+    return evaluateSafeBooleanExpression(expression, context)
   }
 
   /**
-   * 获取数组
+   * 获取数组（受限求值；结果非数组时按既有语义返回空数组）
    */
   private getArray(
     arrayExpression: string,
@@ -582,15 +618,14 @@ export class LoopNodeExecutor implements NodeExecutor {
     variables: Record<string, unknown>
   ): unknown[] {
     try {
-      const context = {
+      const context: Record<string, unknown> = {
+        ...inputs,
+        ...variables,
         inputs,
         variables,
         data: { ...inputs, ...variables },
       }
-
-      const fn = new Function('context', `with(context) { return ${arrayExpression}; }`)
-      const result = fn(context)
-
+      const result = evaluateSafeExpression(arrayExpression, context)
       return Array.isArray(result) ? result : []
     } catch {
       return []
@@ -598,22 +633,10 @@ export class LoopNodeExecutor implements NodeExecutor {
   }
 
   /**
-   * 检查表达式是否安全
+   * 检查表达式是否安全（白名单解析验证）
    */
   private isSafeExpression(expression: string): boolean {
-    const dangerousPatterns = [
-      /eval\s*\(/i,
-      /Function\s*\(/i,
-      /require\s*\(/i,
-      /import\s+/i,
-      /process\./i,
-      /global\./i,
-      /window\./i,
-      /document\./i,
-      /fetch\s*\(/i,
-    ]
-
-    return !dangerousPatterns.some(pattern => pattern.test(expression))
+    return isSafeExpression(expression)
   }
 
   /**

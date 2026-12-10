@@ -23,6 +23,7 @@ import {
 } from '@/types/workflow'
 import { ExecutionContext, createExecutionContext } from './types'
 import { nodeExecutorRegistry } from './executors/registry'
+import { evaluateSafeBooleanExpression } from './safe-expression'
 
 /**
  * 节点状态
@@ -252,31 +253,17 @@ export class VisualWorkflowOrchestrator {
   }
 
   /**
-   * 评估条件
+   * 评估条件（受限求值；{{variable}} 仅作数据路径读取，不拼回源码）
    */
   private evaluateCondition(condition: string, context: ExecutionContext): boolean {
-    try {
-      // 简单的条件评估（实际应该使用安全的表达式解析器）
-      // 支持变量引用: {{variable_name}}
-      let evalCondition = condition
-
-      // 替换变量
-      Object.keys(context.variables).forEach(key => {
-        evalCondition = evalCondition.replace(
-          new RegExp(`{{${key}}}`, 'g'),
-          String(context.variables[key])
-        )
-      })
-
-      // 处理简单条件
-      if (evalCondition === 'true') return true
-      if (evalCondition === 'false') return false
-
-      // 尝试求值
-      return new Function(`return ${evalCondition}`)()
-    } catch (_error) {
-      return false
+    const scope: Record<string, unknown> = {
+      ...(context.inputs ?? {}),
+      ...context.variables,
+      inputs: context.inputs ?? {},
+      variables: context.variables,
+      data: { ...(context.inputs ?? {}), ...context.variables },
     }
+    return evaluateSafeBooleanExpression(condition, scope)
   }
 
   /**
