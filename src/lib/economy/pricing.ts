@@ -308,16 +308,11 @@ export class PricingService {
       breakdown.couponDiscount = couponDiscount
     }
 
-    // 会员折扣逻辑（基于用户等级）
-    // TODO: 集成真实会员系统后，从用户档案获取会员等级
-    const mockMemberLevel = customerId ? await this.getMemberLevel(customerId) : null
-    if (mockMemberLevel) {
-      const membershipDiscountRate = this.getMembershipDiscountRate(mockMemberLevel)
-      // 金额单位为「分」，必须是整数 —— 向下取整避免产生小数分
-      breakdown.membershipDiscount = Math.floor(
-        (originalPrice - breakdown.quantityDiscount) * membershipDiscountRate
-      )
-    }
+    // 会员折扣：此前按 customerId 字符和取模伪造等级（同一客户每次都拿到
+    // 同一折扣、真实会员也无从下调），等于凭空发折扣。真实会员系统未接入前
+    // 一律不打会员折扣；接入后应由调用方传入经校验的等级/折扣率，而不是
+    // 在定价层按 id 猜测。breakdown.membershipDiscount 保留字段以兼容结果结构。
+    breakdown.membershipDiscount = 0
 
     const totalDiscount =
       breakdown.quantityDiscount + breakdown.couponDiscount + breakdown.membershipDiscount
@@ -559,30 +554,9 @@ export class PricingService {
     return `usage_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`
   }
 
-  /**
-   * 获取用户会员等级（临时模拟实现）
-   * TODO: 集成真实会员系统后替换为实际API调用
-   */
-  private async getMemberLevel(customerId: string): Promise<string | null> {
-    // 模拟：根据客户ID生成会员等级
-    // 实际应从会员系统API获取
-    const hash = customerId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    const levels = [null, 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
-    return levels[hash % levels.length]
-  }
-
-  /**
-   * 获取会员等级对应的折扣率
-   */
-  private getMembershipDiscountRate(level: string): number {
-    const rates: Record<string, number> = {
-      BRONZE: 0.05, // 5% 折扣
-      SILVER: 0.1, // 10% 折扣
-      GOLD: 0.15, // 15% 折扣
-      PLATINUM: 0.2, // 20% 折扣
-    }
-    return rates[level] || 0
-  }
+  // 注：原 getMemberLevel/getMembershipDiscountRate 按 customerId 哈希伪造
+  // 会员等级与折扣率，已删除（见 calculatePrice 处说明）。真实会员折扣接入
+  // 会员系统后，再在此处按经校验的等级映射折扣率。
 }
 
 // ==================== 导出 ====================

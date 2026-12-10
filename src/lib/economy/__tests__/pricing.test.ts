@@ -273,6 +273,27 @@ describe('PricingService', () => {
 
       expect(result.originalPrice - result.discount).toBe(result.finalPrice)
     })
+
+    it('T621：带 customerId 不再凭空产生会员折扣（伪造等级已下线）', async () => {
+      const pricing = await makePricing()
+      // 旧实现按 customerId 字符和取模伪造 BRONZE/SILVER/... 并打 5%~20% 折扣：
+      // 同一单价下不同 customerId 甚至会得到不同 finalPrice。真实会员系统
+      // 未接入前，任何 customerId（含哈希曾命中各等级的 id）都不应有折扣。
+      const probeIds = ['a', 'b', 'c', 'd', 'customer-1', 'vip-user']
+      for (const customerId of probeIds) {
+        const result = await service.calculatePrice({ pricing, quantity: 1, customerId })
+        expect(result.breakdown.membershipDiscount).toBe(0)
+        expect(result.finalPrice).toBe(result.originalPrice)
+      }
+      // 且数量折扣场景只扣数量折扣，不再叠加伪造成员折扣
+      const withQty = await service.calculatePrice({
+        pricing,
+        quantity: 10,
+        customerId: 'd',
+      })
+      expect(withQty.breakdown.membershipDiscount).toBe(0)
+      expect(withQty.finalPrice).toBe(withQty.originalPrice - withQty.breakdown.quantityDiscount)
+    })
   })
 
   describe('createCoupon — 创建优惠券', () => {
