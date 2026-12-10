@@ -21,6 +21,7 @@ import {
   WorkflowCanvas,
   WorkflowCanvasRef,
   NodeContextMenu,
+  NodeEditorPanel,
   useNodeContextMenu,
 } from './index'
 
@@ -289,15 +290,37 @@ export function WorkflowEditorEnhanced({
     })
   }, [readOnly, editorState.nodes, editorState.edges, updateWorkflow, addToHistory, createWorkflowDefinition])
 
-  // 双击节点
+  // 双击节点：选中并打开节点编辑面板（与 plain 版同一 NodeEditorPanel 契约）
   const handleNodeDoubleClick = useCallback((nodeId: string) => {
     const node = editorState.nodes.find(n => n.id === nodeId)
     if (!node) return
 
-    // 打开配置对话框
-    console.log('Open config for node:', node)
-    // TODO: 实现配置对话框
+    setEditorState(prev => ({ ...prev, selectedNodeId: nodeId, isEditing: true }))
   }, [editorState.nodes])
+
+  const handleCloseEditor = useCallback(() => {
+    setEditorState(prev => ({ ...prev, isEditing: false }))
+  }, [])
+
+  // 节点编辑面板保存：整节点替换，并与其它节点操作一样进入历史与 onChange
+  const handleNodeUpdate = useCallback(
+    (nodeId: string, updates: Partial<WorkflowNode>) => {
+      if (readOnly) return
+
+      const updatedNodes = editorState.nodes.map(node =>
+        node.id === nodeId ? { ...node, ...updates, id: node.id } : node
+      )
+      if (!editorState.nodes.some(node => node.id === nodeId)) return
+
+      updateWorkflow({ nodes: updatedNodes, selectedNodeId: nodeId })
+      addToHistory({
+        ...createWorkflowDefinition(),
+        nodes: updatedNodes,
+        edges: editorState.edges,
+      })
+    },
+    [readOnly, editorState.nodes, editorState.edges, updateWorkflow, addToHistory, createWorkflowDefinition]
+  )
 
   // 添加边
   const handleEdgeAdd = useCallback(
@@ -573,10 +596,16 @@ export function WorkflowEditorEnhanced({
         )}
       </div>
 
-      {/* 右侧属性面板（可选） */}
-      {/* <div className="w-80 shrink-0 border-l border-gray-200 bg-white p-4">
-        <PropertyPanel selectedNode={selectedNode} />
-      </div> */}
+      {/* 节点编辑面板：双击节点打开 */}
+      <NodeEditorPanel
+        node={editorState.selectedNodeId
+          ? editorState.nodes.find(n => n.id === editorState.selectedNodeId) || null
+          : null}
+        isOpen={editorState.isEditing && !!editorState.selectedNodeId}
+        onClose={handleCloseEditor}
+        onUpdate={handleNodeUpdate}
+        onDelete={readOnly ? undefined : handleNodeDelete}
+      />
     </div>
   )
 }
