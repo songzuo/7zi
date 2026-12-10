@@ -90,6 +90,13 @@ export async function resizeImage(
   maxHeight?: number,
   fit: 'cover' | 'contain' | 'fill' | 'inside' | 'outside' = 'inside'
 ): Promise<Buffer> {
+  if (
+    (maxWidth !== undefined && maxWidth <= 0) ||
+    (maxHeight !== undefined && maxHeight <= 0)
+  ) {
+    throw new Error('Image dimensions must be positive')
+  }
+
   const metadata = await sharp(buffer).metadata()
   const currentWidth = metadata.width || 0
   const currentHeight = metadata.height || 0
@@ -173,4 +180,87 @@ export async function getImageMetadata(buffer: Buffer) {
     hasAlpha: metadata.hasAlpha,
     orientation: metadata.orientation,
   }
+}
+
+/**
+ * Lightweight local analysis of an image buffer.
+ * aspectRatio = width / height (>1 landscape, <1 portrait).
+ */
+export async function analyzeImage(buffer: Buffer): Promise<ImageAnalysisResult> {
+  const metadata = await sharp(buffer).metadata()
+  const width = metadata.width || 0
+  const height = metadata.height || 0
+  const aspectRatio = height > 0 ? width / height : 0
+  const orientation = aspectRatio > 1 ? 'landscape' : aspectRatio < 1 ? 'portrait' : 'square'
+
+  const tags: string[] = [orientation]
+  if (metadata.hasAlpha) tags.push('alpha')
+  if (metadata.format) tags.push(metadata.format)
+
+  return {
+    width,
+    height,
+    format: metadata.format || 'unknown',
+    aspectRatio,
+    orientation: orientation as ImageAnalysisResult['orientation'],
+    tags,
+  }
+}
+
+/** Image formats this module can emit via sharp. */
+export const SUPPORTED_IMAGE_FORMATS = ['jpeg', 'png', 'webp', 'gif', 'avif', 'tiff'] as const
+export type SupportedImageFormat = (typeof SUPPORTED_IMAGE_FORMATS)[number]
+
+/**
+ * Convert an image buffer to another format.
+ * Throws on unsupported target formats (sharp cannot emit e.g. 'bmp').
+ */
+export async function convertFormat(
+  buffer: Buffer,
+  targetFormat: SupportedImageFormat | string
+): Promise<Buffer> {
+  if (!(SUPPORTED_IMAGE_FORMATS as readonly string[]).includes(targetFormat)) {
+    throw new Error(
+      `Unsupported image format: ${targetFormat}. Supported: ${SUPPORTED_IMAGE_FORMATS.join(', ')}`
+    )
+  }
+
+  let pipeline = sharp(buffer).rotate()
+  switch (targetFormat as SupportedImageFormat) {
+    case 'jpeg':
+      pipeline = pipeline.jpeg()
+      break
+    case 'png':
+      pipeline = pipeline.png()
+      break
+    case 'webp':
+      pipeline = pipeline.webp()
+      break
+    case 'gif':
+      pipeline = pipeline.gif()
+      break
+    case 'avif':
+      pipeline = pipeline.avif()
+      break
+    case 'tiff':
+      pipeline = pipeline.tiff()
+      break
+  }
+  return pipeline.toBuffer()
+}
+
+/**
+ * Namespace facade (matches the call style used by callers/tests that
+ * expect `ImageUtils.xxx`).
+ */
+export const ImageUtils = {
+  validateImage,
+  compressImage,
+  resizeImage,
+  getImageDimensions,
+  imageToBuffer,
+  generateThumbnail,
+  getImageMetadata,
+  analyzeImage,
+  convertFormat,
 }

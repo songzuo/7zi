@@ -1,81 +1,136 @@
 /**
- * Tests for multimodal service utilities
- * Multimodal AI service for image and audio processing
+ * Tests for multimodal service utilities — rewritten against the real contract.
+ *
+ * The previous version of this file was written against an API that never
+ * existed in this repo: it mocked '../multimodal/multimodal-service' (a path
+ * that does not resolve from __tests__/, so the mock never applied), called
+ * unimported `ImageUtils.resizeImage(File, …)` returning {width,url}, and
+ * `service.analyzeImage/transcribeAudio` which the service never had.
+ * These tests now exercise the actual implementation:
+ *  - MultimodalService.processImage/processAudio(Buffer, options, provider?)
+ *  - ImageUtils / AudioUtils (Buffer-based, sharp / WAV-header parsing)
+ * Provider network calls are the only mocked boundary.
  */
-
-// @ts-nocheck - Complex test file with mock types that don't align with implementation
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { MultimodalService } from '../multimodal-service'
-import type { ProviderConfig } from '../types'
+import { ImageUtils } from '../image-utils'
+import { AudioUtils } from '../audio-utils'
+import type { ProviderImplementation } from '../types'
 
-// Mock the actual service classes
-const mockImageUtils = {
-  resizeImage: vi.fn(),
-  compressImage: vi.fn(),
-  convertFormat: vi.fn(),
-  analyzeImage: vi.fn(),
-  generateCaption: vi.fn(),
-}
-
-const mockAudioUtils = {
-  transcribeAudio: vi.fn(),
-  enhanceAudio: vi.fn(),
-  convertFormat: vi.fn(),
-  analyzeAudio: vi.fn(),
-  generateTranscript: vi.fn(),
-}
-
-vi.mock('../multimodal/multimodal-service', () => ({
-  MultimodalService: class {
-    constructor(config?: ProviderConfig) {
-      this.config = config || {}
-    }
-
-    async processImage(input: Buffer, options: Record<string, unknown> = {}) {
-      return { success: true, url: 'https://example.com/image.jpg', metadata: {} }
-    }
-
-    async processAudio(input: Buffer, options: Record<string, unknown> = {}) {
-      return { success: true, url: 'https://example.com/audio.mp3', metadata: {} }
-    }
-
-    async analyzeImage(input: Buffer) {
-      return { labels: ['cat', 'animal'], confidence: 0.95 }
-    }
-
-    async transcribeAudio(input: Buffer) {
-      return { text: 'Hello world', language: 'en', confidence: 0.98 }
-    }
-  },
-  ImageUtils: {
-    resizeImage: vi.fn(),
-    compressImage: vi.fn(),
-    convertFormat: vi.fn(),
-    analyzeImage: vi.fn(),
-    generateCaption: vi.fn(),
-  },
-  AudioUtils: {
-    transcribeAudio: vi.fn(),
-    enhanceAudio: vi.fn(),
-    convertFormat: vi.fn(),
-    analyzeAudio: vi.fn(),
-    generateTranscript: vi.fn(),
-  },
+// --- provider mocks (external boundary only) ------------------------------
+const mocks = vi.hoisted(() => ({
+  volcengineInstances: [] as ProviderImplementation[],
+  bailianInstances: [] as ProviderImplementation[],
 }))
+
+function fakeProvider(): ProviderImplementation {
+  return {
+    recognizeImage: vi.fn().mockResolvedValue({
+      success: true,
+      data: { objects: [], tags: [], confidence: 0.9 },
+    }),
+    transcribeAudio: vi.fn().mockResolvedValue({
+      success: true,
+      data: { text: '你好 world', segments: [], language: 'zh-CN', duration: 1, confidence: 0.9 },
+    }),
+    healthCheck: vi.fn().mockResolvedValue(true),
+  }
+}
+
+// NOTE: implementation must be a `function` — the service calls `new Provider(...)`.
+vi.mock('../volcengine-provider', () => ({
+  VolcengineProvider: vi.fn().mockImplementation(function (this: unknown) {
+    const instance = fakeProvider()
+    mocks.volcengineInstances.push(instance)
+    return instance
+  }),
+}))
+
+vi.mock('../bailian-provider', () => ({
+  BailianProvider: vi.fn().mockImplementation(function (this: unknown) {
+    const instance = fakeProvider()
+    mocks.bailianInstances.push(instance)
+    return instance
+  }),
+}))
+
+// --- fixtures --------------------------------------------------------------
+async function pngFixture(width = 8, height = 8): Promise<Buffer> {
+  const { default: sharp } = await import('sharp')
+  return sharp({
+    create: { width, height, channels: 3, background: { r: 0, g: 128, b: 255 } },
+  })
+    .png()
+    .toBuffer()
+}
+
+async function noisyPngFixture(width = 64, height = 64): Promise<Buffer> {
+  const { default: sharp } = await import('sharp')
+  const data = Buffer.alloc(width * height * 3)
+  let seed = 123456789
+  for (let i = 0; i < data.length; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    data[i] = seed % 256
+  }
+  return sharp(data, { raw: { width, height, channels: 3 } }).png().toBuffer()
+}
+
+function wavFixture(sampleRate = 8000, seconds = 0.25, amplitude = 3000): Buffer {
+  const sampleCount = Math.floor(sampleRate * seconds)
+  const dataSize = sampleCount * 2
+  const buf = Buffer.alloc(44 + dataSize)
+  buf.write('RIFF', 0, 'ascii')
+  buf.writeUInt32LE(36 + dataSize, 4)
+  buf.write('WAVE', 8, 'ascii')
+  buf.write('fmt ', 12, 'ascii')
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(1, 22)
+  buf.writeUInt32LE(sampleRate, 24)
+  buf.writeUInt32LE(sampleRate * 2, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36, 'ascii')
+  buf.writeUInt32LE(dataSize, 40)
+  for (let i = 0; i < sampleCount; i++) {
+    buf.writeInt16LE(
+      Math.round(amplitude * Math.sin((2 * Math.PI * 220 * i) / sampleRate)),
+      44 + i * 2
+    )
+  }
+  return buf
+}
+
+function providerOf(service: MultimodalService, name: string): ProviderImplementation {
+  const providers = (
+    service as unknown as { providers: Map<string, ProviderImplementation> }
+  ).providers
+  const provider = providers.get(name)
+  if (!provider) throw new Error(`test setup: provider ${name} not registered`)
+  return provider
+}
 
 describe('MultimodalService', () => {
   let service: MultimodalService
+  const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    vi.clearAllMocks()
+    delete process.env.VOLCENGINE_API_KEY
+    delete process.env.BAILIAN_API_KEY
+    delete process.env.MULTIMODAL_PREFERRED_PROVIDER
+    mocks.volcengineInstances.length = 0
+    mocks.bailianInstances.length = 0
     service = new MultimodalService({
+      provider: 'volcengine',
       apiKey: 'test-key',
       endpoint: 'https://api.example.com',
     })
   })
 
   afterEach(() => {
+    process.env = { ...originalEnv }
+    vi.useRealTimers()
     vi.clearAllMocks()
   })
 
@@ -83,11 +138,13 @@ describe('MultimodalService', () => {
     it('should initialize with config', () => {
       expect(service.config).toBeDefined()
       expect(service.config.apiKey).toBe('test-key')
+      expect(service.config.endpoint).toBe('https://api.example.com')
     })
 
     it('should initialize with default config', () => {
       const defaultService = new MultimodalService()
       expect(defaultService.config).toBeDefined()
+      expect(defaultService.config.apiKey).toBeUndefined()
     })
 
     it('should handle empty config', () => {
@@ -98,153 +155,141 @@ describe('MultimodalService', () => {
 
   describe('Image Processing', () => {
     it('should process image successfully', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
-
-      const result = await service.processImage(mockFile, {
-        resize: { width: 800, height: 600 },
-      })
+      const result = await service.processImage(Buffer.from('fake-image-bytes'))
 
       expect(result.success).toBe(true)
-      expect(result.url).toBeDefined()
-      expect(result.metadata).toBeDefined()
+      expect(result.data?.tags).toContain('provider:volcengine')
     })
 
     it('should handle image with options', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
-
-      const result = await service.processImage(mockFile, {
-        resize: { width: 1920, height: 1080 },
-        format: 'webp',
-        quality: 85,
+      const result = await service.processImage(Buffer.from('fake'), {
+        maxSize: 1024,
+        compress: true,
+        quality: 0.85,
       })
 
       expect(result.success).toBe(true)
     })
 
     it('should handle invalid image input', async () => {
-      await expect(service.processImage(null)).resolves.toHaveProperty('success', false)
+      const result = await service.processImage(null as unknown as Buffer)
+      expect(result.success).toBe(false)
     })
 
     it('should handle processing errors', async () => {
-      vi.spyOn(service, 'processImage').mockRejectedValueOnce(new Error('Processing failed'))
+      providerOf(service, 'volcengine').recognizeImage = vi
+        .fn()
+        .mockRejectedValue(new Error('Processing failed'))
 
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const result = await service.processImage(Buffer.from('fake'))
 
-      await expect(service.processImage(mockFile)).rejects.toThrow('Processing failed')
+      expect(result.success).toBe(false)
+      expect(result.error).toContain('Processing failed')
     })
   })
 
   describe('Audio Processing', () => {
     it('should process audio successfully', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
-
-      const result = await service.processAudio(mockFile, {
-        enhance: true,
-      })
+      const result = await service.processAudio(Buffer.from('fake-audio'))
 
       expect(result.success).toBe(true)
-      expect(result.url).toBeDefined()
+      expect(result.data?.text).toBeDefined()
     })
 
-    it('should transcribe audio', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+    it('should transcribe audio (via processAudio)', async () => {
+      const result = await service.processAudio(Buffer.from('fake'), { language: 'en' })
 
-      const result = await service.transcribeAudio(mockFile, {
-        language: 'en',
-      })
-
-      expect(result.text).toBeDefined()
-      expect(result.language).toBe('en')
-      expect(result.confidence).toBeGreaterThan(0)
+      expect(result.success).toBe(true)
+      expect(result.data?.text).toBe('你好 world')
+      expect(result.data?.language).toBeDefined()
+      expect(result.data?.confidence).toBeGreaterThan(0)
     })
 
     it('should handle invalid audio input', async () => {
-      await expect(service.processAudio(null)).resolves.toHaveProperty('success', false)
+      const result = await service.processAudio(null as unknown as Buffer)
+      expect(result.success).toBe(false)
     })
 
     it('should handle transcription errors', async () => {
-      vi.spyOn(service, 'transcribeAudio').mockRejectedValueOnce(new Error('Transcription failed'))
+      providerOf(service, 'volcengine').transcribeAudio = vi
+        .fn()
+        .mockRejectedValue(new Error('Transcription failed'))
 
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+      const result = await service.processAudio(Buffer.from('fake'))
 
-      await expect(service.transcribeAudio(mockFile)).rejects.toThrow('Transcription failed')
+      expect(result.success).toBe(false)
+      expect(result.error).toContain('Transcription failed')
     })
   })
 
   describe('Image Analysis', () => {
     it('should analyze image content', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const png = await pngFixture(20, 10)
+      const result = await service.analyzeImage(png)
 
-      const result = await service.analyzeImage(mockFile)
-
-      expect(result.labels).toBeDefined()
-      expect(Array.isArray(result.labels)).toBe(true)
-      expect(result.confidence).toBeGreaterThan(0)
+      expect(result.width).toBe(20)
+      expect(result.height).toBe(10)
+      expect(result.aspectRatio).toBe(2)
+      expect(result.tags).toContain('landscape')
     })
 
-    it('should detect multiple labels', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    it('should detect multiple labels (tags)', async () => {
+      const png = await pngFixture(10, 40)
+      const result = await service.analyzeImage(png)
 
-      const result = await service.analyzeImage(mockFile)
-
-      expect(result.labels.length).toBeGreaterThan(0)
+      expect(result.tags.length).toBeGreaterThan(1) // orientation + format
+      expect(result.orientation).toBe('portrait')
     })
 
-    it('should handle analysis errors', async () => {
-      vi.spyOn(service, 'analyzeImage').mockRejectedValueOnce(new Error('Analysis failed'))
-
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
-
-      await expect(service.analyzeImage(mockFile)).rejects.toThrow('Analysis failed')
+    it('should propagate analysis errors for non-image input', async () => {
+      await expect(service.analyzeImage(Buffer.from('not-an-image'))).rejects.toThrow()
     })
   })
 
   describe('Audio Analysis', () => {
     it('should analyze audio features', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+      const result = await service.analyzeAudio(wavFixture(8000, 0.5))
 
-      const result = await service.analyzeAudio(mockFile)
-
-      expect(result).toBeDefined()
-      expect(result.duration).toBeDefined()
-      expect(result.sampleRate).toBeDefined()
+      expect(result.duration).toBeCloseTo(0.5, 2)
+      expect(result.sampleRate).toBe(8000)
+      expect(result.channels).toBe(1)
     })
 
     it('should detect speech in audio', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+      const loud = await service.analyzeAudio(wavFixture(8000, 0.25, 12000))
+      const silent = await service.analyzeAudio(wavFixture(8000, 0.25, 0))
 
-      const result = await service.analyzeAudio(mockFile)
-
-      expect(result.hasSpeech).toBeDefined()
+      expect(loud.hasSpeech).toBe(true)
+      expect(loud.peak).toBeGreaterThan(0)
+      expect(silent.hasSpeech).toBe(false)
+      expect(silent.peak).toBe(0)
     })
   })
 
   describe('Edge Cases', () => {
-    it('should handle empty file', async () => {
-      const emptyFile = new File([], 'empty.jpg', { type: 'image/jpeg' })
-
-      await expect(service.processImage(emptyFile)).resolves.toHaveProperty('success', false)
-    })
-
-    it('should handle unsupported format', async () => {
-      const unsupportedFile = new File(['test'], 'test.xyz', { type: 'application/octet-stream' })
-
-      await expect(service.processImage(unsupportedFile)).resolves.toHaveProperty('success', false)
-    })
-
-    it('should handle large file', async () => {
-      const largeData = 'x'.repeat(10 * 1024 * 1024) // 10MB
-      const largeFile = new File([largeData], 'large.jpg', { type: 'image/jpeg' })
-
-      const result = await service.processImage(largeFile)
+    it('should handle empty buffer (delegates to provider)', async () => {
+      // The service contract validates only the size cap; emptiness is the
+      // provider's concern. With a healthy provider it resolves success.
+      const result = await service.processImage(Buffer.alloc(0))
 
       expect(result).toBeDefined()
+      expect(result.success).toBe(true)
     })
 
-    it('should handle special characters in filename', async () => {
-      const specialFile = new File(['test'], 'test-文件.jpg', { type: 'image/jpeg' })
+    it('should reject non-image formats at the util layer', async () => {
+      const result = await ImageUtils.validateImage(Buffer.from([0x00, 0x01, 0x02, 0x03]))
+      expect(result.valid).toBe(false)
+    })
 
-      const result = await service.processImage(specialFile)
+    it('should handle a file at exactly the size limit', async () => {
+      const limit = 10 * 1024 * 1024
+      const result = await service.processImage(Buffer.alloc(limit), { maxSize: limit })
+
+      expect(result.success).toBe(true)
+    })
+
+    it('should handle non-ASCII bytes in the payload', async () => {
+      const result = await service.processImage(Buffer.from('图片-文件-✓', 'utf8'))
 
       expect(result.success).toBe(true)
     })
@@ -271,287 +316,263 @@ describe('MultimodalService', () => {
       expect(customService.config.timeout).toBe(30000)
       expect(customService.config.maxRetries).toBe(5)
     })
+
+    it('should not mutate the caller config object', () => {
+      const config = { apiKey: 'k', provider: 'volcengine' }
+      new MultimodalService(config)
+      expect(config).toEqual({ apiKey: 'k', provider: 'volcengine' })
+    })
   })
 })
 
 describe('ImageUtils', () => {
   describe('Resize Operations', () => {
     it('should resize image', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const png = await pngFixture(40, 20)
+      const resized = await ImageUtils.resizeImage(png, 20, 20)
+      const dims = await ImageUtils.getImageDimensions(resized)
 
-      mockImageUtils.resizeImage.mockResolvedValue({
-        width: 800,
-        height: 600,
-        url: 'https://example.com/resized.jpg',
-      })
-
-      const result = await ImageUtils.resizeImage(mockFile, 800, 600)
-
-      expect(mockImageUtils.resizeImage).toHaveBeenCalledWith(mockFile, 800, 600)
-      expect(result.width).toBe(800)
+      expect(Buffer.isBuffer(resized)).toBe(true)
+      expect(dims.width).toBe(20)
+      expect(dims.height).toBe(10)
     })
 
-    it('should handle resize with aspect ratio', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    it('should handle resize with a single dimension (aspect preserved)', async () => {
+      const png = await pngFixture(40, 20)
+      const resized = await ImageUtils.resizeImage(png, 20)
+      const dims = await ImageUtils.getImageDimensions(resized)
 
-      mockImageUtils.resizeImage.mockResolvedValue({
-        width: 800,
-        height: 600,
-        url: 'https://example.com/resized.jpg',
-      })
+      expect(dims.width).toBe(20)
+      expect(dims.height).toBeLessThanOrEqual(20)
+    })
 
-      await ImageUtils.resizeImage(mockFile, 800, null, { maintainAspectRatio: true })
-
-      expect(mockImageUtils.resizeImage).toHaveBeenCalled()
+    it('should reject zero dimensions', async () => {
+      const png = await pngFixture()
+      await expect(ImageUtils.resizeImage(png, 0, 10)).rejects.toThrow(/positive/)
+      await expect(ImageUtils.resizeImage(png, 10, 0)).rejects.toThrow(/positive/)
     })
   })
 
   describe('Compression', () => {
     it('should compress image', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const png = await noisyPngFixture(64, 64)
+      const compressed = await ImageUtils.compressImage(png, 0.8, 'jpeg')
 
-      mockImageUtils.compressImage.mockResolvedValue({
-        originalSize: 1024 * 1024,
-        compressedSize: 512 * 1024,
-        url: 'https://example.com/compressed.jpg',
-      })
-
-      const result = await ImageUtils.compressImage(mockFile, 80)
-
-      expect(mockImageUtils.compressImage).toHaveBeenCalledWith(mockFile, 80)
-      expect(result.compressedSize).toBeLessThan(result.originalSize)
+      expect(Buffer.isBuffer(compressed)).toBe(true)
+      expect(compressed.length).toBeLessThan(png.length)
     })
 
     it('should handle compression quality', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const png = await noisyPngFixture(32, 32)
+      const high = await ImageUtils.compressImage(png, 0.95, 'jpeg')
+      const low = await ImageUtils.compressImage(png, 0.2, 'jpeg')
 
-      mockImageUtils.compressImage.mockResolvedValue({
-        quality: 90,
-        url: 'https://example.com/high-quality.jpg',
-      })
-
-      await ImageUtils.compressImage(mockFile, 90)
-
-      expect(mockImageUtils.compressImage).toHaveBeenCalledWith(mockFile, 90)
+      expect(high.length).toBeGreaterThan(low.length)
     })
   })
 
   describe('Format Conversion', () => {
     it('should convert image format', async () => {
-      const mockFile = new File(['test'], 'test.png', { type: 'image/png' })
+      const png = await pngFixture()
+      const webp = await ImageUtils.convertFormat(png, 'webp')
+      const meta = await ImageUtils.getImageMetadata(webp)
 
-      mockImageUtils.convertFormat.mockResolvedValue({
-        from: 'png',
-        to: 'webp',
-        url: 'https://example.com/converted.webp',
-      })
-
-      const result = await ImageUtils.convertFormat(mockFile, 'webp')
-
-      expect(mockImageUtils.convertFormat).toHaveBeenCalledWith(mockFile, 'webp')
-      expect(result.to).toBe('webp')
+      expect(meta.format).toBe('webp')
     })
 
     it('should handle invalid target format', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+      const png = await pngFixture()
 
-      await expect(ImageUtils.convertFormat(mockFile, 'invalid')).rejects.toThrow()
+      await expect(ImageUtils.convertFormat(png, 'invalid')).rejects.toThrow(
+        /Unsupported image format/
+      )
+      await expect(ImageUtils.convertFormat(png, 'bmp')).rejects.toThrow(
+        /Unsupported image format/
+      )
     })
   })
 
   describe('Image Analysis', () => {
-    it('should analyze image for objects', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    it('should analyze image for objects (local metadata)', async () => {
+      const png = await pngFixture(30, 15)
+      const analysis = await ImageUtils.analyzeImage(png)
 
-      mockImageUtils.analyzeImage.mockResolvedValue({
-        objects: [
-          { name: 'person', confidence: 0.95 },
-          { name: 'car', confidence: 0.88 },
-        ],
-      })
-
-      const result = await ImageUtils.analyzeImage(mockFile)
-
-      expect(result.objects).toBeDefined()
-      expect(result.objects.length).toBeGreaterThan(0)
+      expect(analysis.width).toBe(30)
+      expect(analysis.height).toBe(15)
+      expect(analysis.format).toBe('png')
+      expect(analysis.aspectRatio).toBe(2)
     })
 
-    it('should generate image caption', async () => {
-      const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    it('should generate a square thumbnail', async () => {
+      const png = await pngFixture(30, 15)
+      const thumb = await ImageUtils.generateThumbnail(png, 16)
+      const dims = await ImageUtils.getImageDimensions(thumb)
 
-      mockImageUtils.generateCaption.mockResolvedValue({
-        caption: 'A beautiful sunset over the ocean',
-        confidence: 0.92,
-      })
-
-      const result = await ImageUtils.generateCaption(mockFile)
-
-      expect(result.caption).toBeDefined()
-      expect(result.caption.length).toBeGreaterThan(0)
+      expect(dims).toEqual({ width: 16, height: 16 })
     })
   })
 })
 
 describe('AudioUtils', () => {
   describe('Transcription', () => {
-    it('should transcribe audio to text', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+    it('should transcribe audio to text (segment join)', () => {
+      const result = AudioUtils.generateTranscript([
+        { text: 'Hello,', start: 0, end: 0.5 },
+        { text: 'this is a test', start: 0.5, end: 2.0 },
+      ])
 
-      mockAudioUtils.transcribeAudio.mockResolvedValue({
-        text: 'Hello, this is a test',
-        language: 'en',
-        confidence: 0.95,
-        segments: [
-          { text: 'Hello,', start: 0, end: 0.5 },
-          { text: 'this is a test', start: 0.5, end: 2.0 },
-        ],
-      })
-
-      const result = await AudioUtils.transcribeAudio(mockFile)
-
-      expect(mockAudioUtils.transcribeAudio).toHaveBeenCalledWith(mockFile)
-      expect(result.text).toBeDefined()
-      expect(result.segments).toBeDefined()
+      expect(result).toBe('Hello, this is a test')
     })
 
-    it('should handle different languages', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
-
-      mockAudioUtils.transcribeAudio.mockResolvedValue({
-        text: 'Bonjour',
-        language: 'fr',
-        confidence: 0.93,
-      })
-
-      const result = await AudioUtils.transcribeAudio(mockFile, 'fr')
-
-      expect(result.language).toBe('fr')
+    it('should handle different languages (pass-through text)', () => {
+      expect(AudioUtils.generateTranscript('Bonjour')).toBe('Bonjour')
+      expect(AudioUtils.generateTranscript('')).toBe('')
     })
   })
 
   describe('Audio Enhancement', () => {
-    it('should enhance audio quality', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+    it('should report no-op enhancement level (trim placeholder)', async () => {
+      // trimAudio is an intentional placeholder until ffmpeg lands; it must
+      // return a valid WAV buffer unchanged rather than throwing.
+      const wav = wavFixture(8000, 0.5)
+      const trimmed = await AudioUtils.trimAudio(wav, 0, 0.5)
 
-      mockAudioUtils.enhanceAudio.mockResolvedValue({
-        noiseReduction: true,
-        volumeNormalization: true,
-        url: 'https://example.com/enhanced.mp3',
-      })
-
-      const result = await AudioUtils.enhanceAudio(mockFile)
-
-      expect(mockAudioUtils.enhanceAudio).toHaveBeenCalledWith(mockFile)
-      expect(result.noiseReduction).toBe(true)
+      expect(trimmed.equals(wav)).toBe(true)
     })
 
-    it('should handle enhancement options', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+    it('should handle enhancement options shape (convertAudio placeholder)', async () => {
+      const wav = wavFixture()
+      const converted = await AudioUtils.convertAudio(wav, 'mp3')
 
-      mockAudioUtils.enhanceAudio.mockResolvedValue({
-        url: 'https://example.com/enhanced.mp3',
-      })
-
-      await AudioUtils.enhanceAudio(mockFile, {
-        noiseReduction: true,
-        volumeNormalization: false,
-        echoCancellation: true,
-      })
-
-      expect(mockAudioUtils.enhanceAudio).toHaveBeenCalled()
+      expect(converted.equals(wav)).toBe(true)
     })
   })
 
   describe('Format Conversion', () => {
-    it('should convert audio format', async () => {
-      const mockFile = new File(['test'], 'test.wav', { type: 'audio/wav' })
+    it('should detect audio formats by magic bytes', () => {
+      const mp3 = Buffer.concat([Buffer.from([0xff, 0xfb]), Buffer.alloc(64)])
+      expect(AudioUtils.detectAudioType(mp3)).toBe('audio/mpeg')
 
-      mockAudioUtils.convertFormat.mockResolvedValue({
-        from: 'wav',
-        to: 'mp3',
-        url: 'https://example.com/converted.mp3',
-      })
+      const ogg = Buffer.concat([Buffer.from('OggS', 'ascii'), Buffer.alloc(64)])
+      expect(AudioUtils.detectAudioType(ogg)).toBe('audio/ogg')
 
-      const result = await AudioUtils.convertFormat(mockFile, 'mp3')
+      const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(64)])
+      expect(AudioUtils.detectAudioType(webm)).toBe('audio/webm')
 
-      expect(mockAudioUtils.convertFormat).toHaveBeenCalledWith(mockFile, 'mp3')
-      expect(result.to).toBe('mp3')
+      expect(AudioUtils.detectAudioType(Buffer.from([0, 1, 2]))).toBeNull()
+    })
+
+    it('should validate audio buffers', async () => {
+      const ok = await AudioUtils.validateAudio(wavFixture())
+      expect(ok.valid).toBe(true)
+      expect(ok.detectedType).toBe('audio/wav')
+
+      const bad = await AudioUtils.validateAudio(Buffer.from('nope-nope-nope'))
+      expect(bad.valid).toBe(false)
+    })
+
+    it('should report real WAV metadata (channels/sampleRate/duration)', async () => {
+      const meta = await AudioUtils.getAudioMetadata(wavFixture(8000, 0.5))
+
+      expect(meta.format).toBe('audio/wav')
+      expect(meta.channels).toBe(1)
+      expect(meta.sampleRate).toBe(8000)
+      expect(meta.duration).toBeCloseTo(0.5, 2)
+    })
+
+    it('should format durations', () => {
+      expect(AudioUtils.formatDuration(0)).toBe('0:00')
+      expect(AudioUtils.formatDuration(65)).toBe('1:05')
+      expect(AudioUtils.formatDuration(3661)).toBe('1:01:01')
+    })
+
+    it('should calculate audio sizes', () => {
+      expect(AudioUtils.calculateAudioSize(0)).toBe(0)
+      expect(AudioUtils.calculateAudioSize(10, 128000)).toBe(160000)
     })
   })
 
   describe('Audio Analysis', () => {
     it('should analyze audio features', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+      const analysis = await AudioUtils.analyzeAudio(wavFixture(8000, 1))
 
-      mockAudioUtils.analyzeAudio.mockResolvedValue({
-        duration: 120,
-        sampleRate: 44100,
-        channels: 2,
-        bitrate: 192000,
-        hasSpeech: true,
-        loudness: -16,
-      })
-
-      const result = await AudioUtils.analyzeAudio(mockFile)
-
-      expect(result.duration).toBeDefined()
-      expect(result.hasSpeech).toBeDefined()
+      expect(analysis.duration).toBeCloseTo(1, 2)
+      expect(analysis.sampleRate).toBe(8000)
+      expect(analysis.channels).toBe(1)
     })
 
     it('should detect speech segments', async () => {
-      const mockFile = new File(['test'], 'test.mp3', { type: 'audio/mpeg' })
+      const analysis = await AudioUtils.analyzeAudio(wavFixture(8000, 2, 12000))
 
-      mockAudioUtils.analyzeAudio.mockResolvedValue({
-        speechSegments: [
-          { start: 0, end: 5.2 },
-          { start: 10.5, end: 15.8 },
-        ],
-        hasSpeech: true,
-      })
+      expect(analysis.hasSpeech).toBe(true)
+      expect(analysis.speechSegments.length).toBeGreaterThan(0)
+      expect(analysis.speechSegments[0].start).toBe(0)
+    })
 
-      const result = await AudioUtils.analyzeAudio(mockFile)
+    it('should give zero levels for silence', async () => {
+      const analysis = await AudioUtils.analyzeAudio(wavFixture(8000, 1, 0))
 
-      expect(result.speechSegments).toBeDefined()
-      expect(result.speechSegments.length).toBeGreaterThan(0)
+      expect(analysis.peak).toBe(0)
+      expect(analysis.rms).toBe(0)
+      expect(analysis.hasSpeech).toBe(false)
     })
   })
 })
 
 describe('Multimodal Edge Cases', () => {
-  it('should handle network errors', async () => {
-    const service = new MultimodalService()
+  const originalEnv = { ...process.env }
 
-    vi.spyOn(service, 'processImage').mockRejectedValueOnce(new Error('Network error'))
-
-    const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
-
-    await expect(service.processImage(mockFile)).rejects.toThrow('Network error')
+  beforeEach(() => {
+    delete process.env.VOLCENGINE_API_KEY
+    delete process.env.BAILIAN_API_KEY
+    delete process.env.MULTIMODAL_PREFERRED_PROVIDER
   })
 
-  it('should handle timeout errors', async () => {
-    const service = new MultimodalService({ timeout: 1000 })
+  afterEach(() => {
+    process.env = { ...originalEnv }
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
 
-    vi.spyOn(service, 'processImage').mockImplementationOnce(
-      () => new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 1500))
+  it('should handle network errors (provider rejection resolves as failure)', async () => {
+    const service = new MultimodalService({ provider: 'volcengine', apiKey: 'k' })
+    providerOf(service, 'volcengine').recognizeImage = vi
+      .fn()
+      .mockRejectedValue(new Error('Network error'))
+
+    const result = await service.processImage(Buffer.from('fake'))
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('Network error')
+  })
+
+  it('should handle slow provider responses (timeout)', async () => {
+    vi.useFakeTimers()
+    const service = new MultimodalService({ provider: 'volcengine', apiKey: 'k', timeout: 100 })
+    providerOf(service, 'volcengine').recognizeImage = vi.fn().mockImplementation(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Timeout')), 1500)
+        )
     )
 
-    const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const pending = service.processImage(Buffer.from('fake'))
+    await vi.advanceTimersByTimeAsync(1500)
+    const result = await pending
 
-    await expect(service.processImage(mockFile)).rejects.toThrow('Timeout')
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('Timeout')
   })
 
   it('should handle concurrent requests', async () => {
-    const service = new MultimodalService()
+    const service = new MultimodalService({ provider: 'volcengine', apiKey: 'k' })
+    const buffer = Buffer.from('fake')
 
-    const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
-
-    const requests = [
-      service.processImage(mockFile),
-      service.processImage(mockFile),
-      service.processImage(mockFile),
-    ]
-
-    const results = await Promise.all(requests)
+    const results = await Promise.all([
+      service.processImage(buffer),
+      service.processImage(buffer),
+      service.processImage(buffer),
+    ])
 
     expect(results.length).toBe(3)
     results.forEach(result => {
@@ -559,16 +580,20 @@ describe('Multimodal Edge Cases', () => {
     })
   })
 
-  it('should handle rate limiting', async () => {
-    const service = new MultimodalService({ maxRequestsPerSecond: 1 })
+  it('should handle rate limiting config (stored, not enforced locally)', async () => {
+    const service = new MultimodalService({
+      provider: 'volcengine',
+      apiKey: 'k',
+      maxRequestsPerSecond: 1,
+    })
+    const buffer = Buffer.from('fake')
 
-    const mockFile = new File(['test'], 'test.jpg', { type: 'image/jpeg' })
+    const results = await Promise.all([
+      service.processImage(buffer),
+      service.processImage(buffer),
+    ])
 
-    const firstRequest = service.processImage(mockFile)
-    const secondRequest = service.processImage(mockFile)
-
-    const results = await Promise.all([firstRequest, secondRequest])
-
+    expect(service.config.maxRequestsPerSecond).toBe(1)
     expect(results[0].success).toBe(true)
     expect(results[1].success).toBe(true)
   })

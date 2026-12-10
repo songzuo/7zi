@@ -101,6 +101,31 @@ export interface ProviderConfig {
   options?: Record<string, unknown>
 }
 
+/**
+ * Constructor options for MultimodalService.
+ * Explicit values take precedence over environment variables
+ * (VOLCENGINE_API_KEY / BAILIAN_API_KEY / MULTIMODAL_PREFERRED_PROVIDER).
+ * Naming a provider registers ONLY that provider (with apiKey fallback to
+ * its env var); omitting it registers every env-backed provider.
+ * The service never mutates the caller's object.
+ */
+export interface MultimodalServiceConfig extends ProviderConfig {
+  provider?: string
+  timeout?: number
+  maxRetries?: number
+  maxRequestsPerSecond?: number
+}
+
+/** Lightweight local analysis of an image buffer (no provider call). */
+export interface ImageAnalysisResult {
+  width: number
+  height: number
+  format: string
+  aspectRatio: number
+  orientation: 'landscape' | 'portrait' | 'square'
+  tags: string[]
+}
+
 export interface ImageProcessingProgress {
   stage: 'uploading' | 'processing' | 'analyzing' | 'completed' | 'error'
   progress: number // 0-100

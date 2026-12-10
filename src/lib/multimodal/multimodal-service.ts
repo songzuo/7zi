@@ -6,6 +6,8 @@
 import { logger } from '../logger'
 import { VolcengineProvider } from './volcengine-provider'
 import { BailianProvider } from './bailian-provider'
+import { ImageUtils } from './image-utils'
+import { AudioUtils } from './audio-utils'
 import type {
   ImageUploadOptions,
   ImageRecognitionResult,
@@ -14,45 +16,57 @@ import type {
   MultimodalProvider,
   ProviderImplementation,
   TranscriptionData,
+  MultimodalServiceConfig,
 } from './types'
 
 export class MultimodalService {
+  readonly config: MultimodalServiceConfig
   private providers: Map<string, ProviderImplementation> = new Map()
   private defaultProvider: string
 
-  constructor() {
-    // Initialize providers from environment variables
-    this.initializeProviders()
-    this.defaultProvider = this.getPreferredProvider()
+  constructor(config: MultimodalServiceConfig = {}) {
+    // Copy — never mutate the caller's object. Explicit values win over env.
+    this.config = { ...config }
+    this.initializeProviders(config)
+    this.defaultProvider = this.getPreferredProvider(config)
   }
 
-  private initializeProviders(): void {
-    // Volcengine
-    const volcengineKey = process.env.VOLCENGINE_API_KEY
-    if (volcengineKey) {
-      this.providers.set(
-        'volcengine',
-        new VolcengineProvider({
-          apiKey: volcengineKey,
-          region: process.env.VOLCENGINE_REGION || 'cn-north-1',
-        })
-      )
+  private initializeProviders(config: MultimodalServiceConfig): void {
+    // Naming a provider registers ONLY that provider; its apiKey falls back
+    // to the matching env var. No name → register all env-backed providers.
+    const only = config.provider
+
+    if (!only || only === 'volcengine') {
+      const volcengineKey = config.apiKey || process.env.VOLCENGINE_API_KEY
+      if (volcengineKey) {
+        this.providers.set(
+          'volcengine',
+          new VolcengineProvider({
+            apiKey: volcengineKey,
+            region: process.env.VOLCENGINE_REGION || 'cn-north-1',
+          })
+        )
+      }
     }
 
-    // Bailian
-    const bailianKey = process.env.BAILIAN_API_KEY
-    if (bailianKey) {
-      this.providers.set(
-        'bailian',
-        new BailianProvider({
-          apiKey: bailianKey,
-          endpoint: process.env.BAILIAN_ENDPOINT,
-        })
-      )
+    if (!only || only === 'bailian') {
+      const bailianKey = config.apiKey || process.env.BAILIAN_API_KEY
+      if (bailianKey) {
+        this.providers.set(
+          'bailian',
+          new BailianProvider({
+            apiKey: bailianKey,
+            endpoint: process.env.BAILIAN_ENDPOINT,
+          })
+        )
+      }
     }
   }
 
-  private getPreferredProvider(): string {
+  private getPreferredProvider(config: MultimodalServiceConfig): string {
+    if (config.provider && this.providers.has(config.provider)) {
+      return config.provider
+    }
     const preferred = process.env.MULTIMODAL_PREFERRED_PROVIDER
     if (preferred && this.providers.has(preferred)) {
       return preferred
@@ -153,6 +167,21 @@ export class MultimodalService {
         error: error instanceof Error ? error.message : 'Unknown error',
       }
     }
+  }
+
+  /**
+   * Local image analysis (dimensions/orientation). No provider call.
+   */
+  async analyzeImage(imageBuffer: Buffer) {
+    return ImageUtils.analyzeImage(imageBuffer)
+  }
+
+  /**
+   * Local audio analysis (duration/peak/RMS, optional speech segments).
+   * No provider call.
+   */
+  async analyzeAudio(audioBuffer: Buffer) {
+    return AudioUtils.analyzeAudio(audioBuffer)
   }
 
   /**

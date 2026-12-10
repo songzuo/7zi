@@ -3,35 +3,69 @@
  * Multimodal Service Tests
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { MultimodalService } from '../multimodal-service'
 import type { ImageUploadOptions, AudioTranscriptionOptions } from '../types'
 
-// Mock providers
-vi.mock('../volcengine-provider', vi => ({
-  VolcengineProvider: vi.fn().mockImplementation(() => ({
-    recognizeImage: vi.fn(),
-    transcribeAudio: vi.fn(),
-    healthCheck: vi.fn(),
-  })),
+// Mock provider constructors (external boundary: network providers are not
+// exercised here; provider behavior is covered in providers-contract.test.ts).
+// NOTE: vi.mock factories are hoisted — vi.fn must come from vi.hoisted, and
+// the module path must match the import in multimodal-service.ts.
+const mocks = vi.hoisted(() => ({
+  volcengineInstances: [] as Array<{
+    recognizeImage: ReturnType<typeof vi.fn>
+    transcribeAudio: ReturnType<typeof vi.fn>
+    healthCheck: ReturnType<typeof vi.fn>
+  }>,
+  bailianInstances: [] as Array<{
+    recognizeImage: ReturnType<typeof vi.fn>
+    transcribeAudio: ReturnType<typeof vi.fn>
+    healthCheck: ReturnType<typeof vi.fn>
+  }>,
 }))
 
-vi.mock('../bailian-provider', vi => ({
-  BailianProvider: vi.fn().mockImplementation(() => ({
-    recognizeImage: vi.fn(),
-    transcribeAudio: vi.fn(),
-    healthCheck: vi.fn(),
-  })),
+// NOTE: implementation must be a `function` — the service calls `new Provider(...)`.
+vi.mock('../volcengine-provider', () => ({
+  VolcengineProvider: vi.fn().mockImplementation(function (this: unknown) {
+    const instance = {
+      recognizeImage: vi.fn().mockResolvedValue({ success: true, data: {} }),
+      transcribeAudio: vi.fn().mockResolvedValue({ success: true, data: {} }),
+      healthCheck: vi.fn().mockResolvedValue(true),
+    }
+    mocks.volcengineInstances.push(instance)
+    return instance
+  }),
+}))
+
+vi.mock('../bailian-provider', () => ({
+  BailianProvider: vi.fn().mockImplementation(function (this: unknown) {
+    const instance = {
+      recognizeImage: vi.fn().mockResolvedValue({ success: true, data: {} }),
+      transcribeAudio: vi.fn().mockResolvedValue({ success: true, data: {} }),
+      healthCheck: vi.fn().mockResolvedValue(true),
+    }
+    mocks.bailianInstances.push(instance)
+    return instance
+  }),
 }))
 
 describe('MultimodalService', () => {
   let service: MultimodalService
+  const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    service = new MultimodalService()
-    // Clear env vars
+    // Clear env BEFORE constructing — the service snapshots env in its ctor.
     delete process.env.VOLCENGINE_API_KEY
     delete process.env.BAILIAN_API_KEY
+    delete process.env.MULTIMODAL_PREFERRED_PROVIDER
+    mocks.volcengineInstances.length = 0
+    mocks.bailianInstances.length = 0
+    service = new MultimodalService()
+  })
+
+  afterEach(() => {
+    process.env = { ...originalEnv }
+    vi.clearAllMocks()
   })
 
   describe('Provider Initialization', () => {
@@ -69,11 +103,13 @@ describe('MultimodalService', () => {
       expect(result.error).toContain('exceeds')
     })
 
-    it('should throw error when provider not available', async () => {
+    it('should report failure (not throw) when the named provider is unavailable', async () => {
+      // Production contract: processImage/processAudio always resolve with
+      // {success:false, error} — the API routes branch on result.success.
       const buffer = Buffer.alloc(1000)
-      await expect(service.processImage(buffer, {}, 'nonexistent')).rejects.toThrow(
-        "Provider 'nonexistent' not available"
-      )
+      const result = await service.processImage(buffer, {}, 'nonexistent')
+      expect(result.success).toBe(false)
+      expect(result.error).toContain("Provider 'nonexistent' not available")
     })
   })
 
@@ -91,11 +127,11 @@ describe('MultimodalService', () => {
       expect(result.error).toContain('exceeds')
     })
 
-    it('should throw error when provider not available', async () => {
+    it('should report failure (not throw) when the named provider is unavailable', async () => {
       const buffer = Buffer.alloc(1000)
-      await expect(service.processAudio(buffer, {}, 'nonexistent')).rejects.toThrow(
-        "Provider 'nonexistent' not available"
-      )
+      const result = await service.processAudio(buffer, {}, 'nonexistent')
+      expect(result.success).toBe(false)
+      expect(result.error).toContain("Provider 'nonexistent' not available")
     })
   })
 
@@ -106,8 +142,8 @@ describe('MultimodalService', () => {
       const newService = new MultimodalService()
 
       const health = await newService.healthCheck()
-      expect(health).toHaveProperty('volcengine')
-      expect(health).toHaveProperty('bailian')
+      expect(health).toHaveProperty('volcengine', true)
+      expect(health).toHaveProperty('bailian', true)
     })
 
     it('should return empty object when no providers', async () => {
