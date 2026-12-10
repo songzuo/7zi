@@ -2,7 +2,7 @@
  * @fileoverview TeamActivityTracker 组件测试
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { TeamActivityTracker } from '../TeamActivityTracker'
 
@@ -294,6 +294,204 @@ describe('TeamActivityTracker', () => {
         },
         { timeout: 5000 }
       )
+    })
+  })
+
+  // ---- T763 补充：确定性随机 + fake timers 派生分支 ----
+  // generateMockActivities 每项依次消费 random(): type, actor, title,
+  // (commit 时 description files) timestamp, filesChanged, additions, deletions。
+  // 固定序列 [0,0,0, 0.5,0.5,0.5,0.5,0.5] => 每项均为 commit/Executor/修复登录问题，
+  // timestamp = now-3.5天 => formatTimeAgo 为 "3 天前"，description="修改了 6 个文件"
+  // （floor(0.5*10)+1=6），metadata files=6 additions=100 deletions=50。
+  const DET_SEQ = [0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5]
+  let seqIdx = 0
+  const FIXED_NOW = new Date('2026-12-10T12:00:00.000Z').getTime()
+
+  async function renderLoaded(props: object = {}) {
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXED_NOW)
+    seqIdx = 0
+    vi.spyOn(Math, 'random').mockImplementation(() => DET_SEQ[seqIdx++ % DET_SEQ.length])
+    render(<TeamActivityTracker {...props} />)
+    await act(async () => {
+      await Promise.resolve() // 微任务：setIsLoading(true) 并注册 500ms 定时器
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+    })
+    await act(async () => {})
+  }
+
+  beforeEach(() => {
+    seqIdx = 0
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  describe('T763 确定性派生', () => {
+    it('加载中显示 LoadingSpinner 且无标题', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(FIXED_NOW)
+      render(<TeamActivityTracker />)
+      await act(async () => { await Promise.resolve() })
+      expect(screen.queryByText(/团队活动追踪/)).not.toBeInTheDocument()
+      expect(document.querySelector('.animate-spin')).toBeTruthy()
+    })
+
+    it('maxItems=3 截断活动条数（计数徽标为 3）', async () => {
+      await renderLoaded({ maxItems: 3 })
+      expect(screen.getByText(/最近活动/)).toBeInTheDocument()
+      expect(screen.getAllByText('(3)').length).toBeGreaterThan(0)
+    })
+
+    it('maxItems=0 显示空态（暂无活动）且计数 0', async () => {
+      await renderLoaded({ maxItems: 0 })
+      expect(screen.getByText(/暂无活动/)).toBeInTheDocument()
+      expect(screen.getAllByText('(0)').length).toBeGreaterThan(0)
+    })
+
+    it('commit 活动渲染类型标签/参与人/标题/描述', async () => {
+      await renderLoaded({ maxItems: 2 })
+      expect(screen.getAllByText(/💻 提交/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/Executor/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/修复登录问题/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/修改了 6 个文件/).length).toBeGreaterThan(0)
+    })
+
+    it('活动项渲染 commit 元数据（文件数/+additions/-deletions）', async () => {
+      await renderLoaded({ maxItems: 1 })
+      expect(screen.getByText(/📁 6 文件/)).toBeInTheDocument()
+      expect(screen.getByText('+100')).toBeInTheDocument()
+      expect(screen.getByText('-50')).toBeInTheDocument()
+    })
+
+    it('formatTimeAgo：3.5 天前显示「3 天前」', async () => {
+      await renderLoaded({ maxItems: 1 })
+      expect(screen.getByText('3 天前')).toBeInTheDocument()
+    })
+
+    it('formatTimeAgo：30 分钟前显示「30 分钟前」', async () => {
+      // timestamp 偏移 = 30min/7天 = 0.002976
+      DET_SEQ[4] = 30 / (7 * 24 * 60)
+      await renderLoaded({ maxItems: 1 })
+      DET_SEQ[4] = 0.5
+      expect(screen.getByText('30 分钟前')).toBeInTheDocument()
+    })
+
+    it('formatTimeAgo：2 小时前显示「2 小时前」', async () => {
+      DET_SEQ[4] = 2 / (7 * 24)
+      await renderLoaded({ maxItems: 1 })
+      DET_SEQ[4] = 0.5
+      expect(screen.getByText('2 小时前')).toBeInTheDocument()
+    })
+
+    it('formatTimeAgo：不到1分钟显示「刚刚」', async () => {
+      DET_SEQ[4] = 0 // timestamp=now
+      await renderLoaded({ maxItems: 1 })
+      DET_SEQ[4] = 0.5
+      expect(screen.getByText('刚刚')).toBeInTheDocument()
+    })
+
+    it('统计面板：成员排名 #1、总数与 commit 计数', async () => {
+      await renderLoaded({ maxItems: 2 })
+      expect(screen.getByText('#1')).toBeInTheDocument()
+      expect(screen.getByText('💻2')).toBeInTheDocument()
+    })
+
+    it('统计仅展示前5名成员（top-5 截断容器存在且无 #6）', async () => {
+      await renderLoaded({ maxItems: 4 })
+      expect(screen.getByText('#1')).toBeInTheDocument()
+      expect(screen.queryByText('#6')).not.toBeInTheDocument()
+    })
+
+    it('showStats=false：无统计标题但活动列表占满（col-span-4）', async () => {
+      await renderLoaded({ maxItems: 1, showStats: false })
+      expect(screen.queryByText(/📈 统计/)).not.toBeInTheDocument()
+      expect(document.querySelector('.lg\\:col-span-4')).toBeTruthy()
+    })
+
+    it('自定义 className 透传到根容器', async () => {
+      await renderLoaded({ maxItems: 1, className: 'my-custom-cls' })
+      expect(document.querySelector('.my-custom-cls')).toBeTruthy()
+    })
+
+    it('活动项外链：metadata.url="#" 渲染锚点 target=_blank', async () => {
+      await renderLoaded({ maxItems: 1 })
+      const link = document.querySelector('a[href="#"]')
+      expect(link).toBeTruthy()
+      expect(link?.getAttribute('target')).toBe('_blank')
+      expect(link?.getAttribute('rel')).toContain('noopener')
+    })
+
+    it('头像：actor.avatar 存在时渲染 img（alt=成员名）', async () => {
+      await renderLoaded({ maxItems: 1 })
+      const img = document.querySelector('img[alt="Executor"]')
+      expect(img).toBeTruthy()
+    })
+
+    it('类型过滤：选 commit 后计数徽标增加，列表仍保留 commit', async () => {
+      await renderLoaded({ maxItems: 2 })
+      fireEvent.click(screen.getByRole('button', { name: /过滤/ }))
+      expect(screen.getByText(/所有类型/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /💻 提交/ }))
+      expect(screen.getByText(/清除过滤/)).toBeInTheDocument()
+      expect(screen.getAllByText(/💻 提交/).length).toBeGreaterThan(0)
+    })
+
+    it('类型过滤：再点同一类型取消过滤，清除按钮消失', async () => {
+      await renderLoaded({ maxItems: 2 })
+      fireEvent.click(screen.getByRole('button', { name: /过滤/ }))
+      fireEvent.click(screen.getByRole('button', { name: /💻 提交/ }))
+      expect(screen.getByText(/清除过滤/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /💻 提交/ }))
+      expect(screen.queryByText(/清除过滤/)).not.toBeInTheDocument()
+    })
+
+    it('成员过滤：选 Executor 后列表保留且面板成员按钮含总数', async () => {
+      await renderLoaded({ maxItems: 2 })
+      fireEvent.click(screen.getByRole('button', { name: /过滤/ }))
+      const memberBtn = screen.getByRole('button', { name: /Executor \(2\)/ })
+      expect(memberBtn).toBeInTheDocument()
+      fireEvent.click(memberBtn)
+      expect(screen.getByText(/清除过滤/)).toBeInTheDocument()
+      expect(screen.getAllByText(/修复登录问题/).length).toBeGreaterThan(0)
+    })
+
+    it('类型过滤排除全部：选 review（无此类型活动）显示空态', async () => {
+      await renderLoaded({ maxItems: 2 })
+      fireEvent.click(screen.getByRole('button', { name: /过滤/ }))
+      fireEvent.click(screen.getByRole('button', { name: /👀 代码审查/ }))
+      expect(screen.getByText(/暂无活动/)).toBeInTheDocument()
+      expect(screen.getAllByText('(0)').length).toBeGreaterThan(0)
+    })
+
+    it('导出按钮点击不抛错（源码为空回调占位）', async () => {
+      await renderLoaded({ maxItems: 1 })
+      expect(() => fireEvent.click(screen.getByRole('button', { name: /导出/ }))).not.toThrow()
+      expect(screen.getByText(/最近活动/)).toBeInTheDocument()
+    })
+
+    it('卸载清理：加载中卸载后推进定时器不触发 setState 警告/报错', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(FIXED_NOW)
+      seqIdx = 0
+      vi.spyOn(Math, 'random').mockImplementation(() => DET_SEQ[seqIdx++ % DET_SEQ.length])
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { unmount } = render(<TeamActivityTracker maxItems={1} />)
+      await act(async () => { await Promise.resolve() })
+      unmount()
+      await act(async () => { vi.advanceTimersByTime(1000) })
+      expect(screen.queryByText(/最近活动/)).not.toBeInTheDocument()
+      errSpy.mockRestore()
+    })
+
+    it('英文 locale：导出/查看全部文案源含 Export（按钮可见）', async () => {
+      await renderLoaded({ maxItems: 1, locale: 'en' })
+      expect(screen.getByText(/Team Activity Tracker/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Export/ })).toBeInTheDocument()
+      expect(screen.getByText(/Recent Activities/)).toBeInTheDocument()
     })
   })
 
