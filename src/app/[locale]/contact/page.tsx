@@ -101,6 +101,11 @@ const contactInfo = [
   { emoji: '🤝', key: 'careers' },
 ]
 
+// JSON-LD 安全序列化：内联 script 时将 `<` 转义为 \u003c，阻断 `</script>` 标签逃逸（JSON 语义等价）。
+function jsonForScriptLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 export default async function ContactPage({ params }: { params: Params }) {
   const { locale } = await params
 
@@ -400,7 +405,7 @@ export default async function ContactPage({ params }: { params: Params }) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: jsonForScriptLd({
             '@context': 'https://schema.org',
 
             '@type': 'ContactPage',
