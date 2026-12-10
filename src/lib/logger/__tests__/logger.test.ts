@@ -325,6 +325,45 @@ describe('数据脱敏功能', () => {
     }).not.toThrow()
   })
 
+  // 注：tests/setup.ts 全局 vi.mock('@/lib/logger') 会把本文件 import 的 logger
+  // 替换成 vi.fn() 存根（同路径 ../index 亦被替换），故真实行为必须经
+  // vi.importActual 加载真实实现断言（T626）。
+  it('T626: logger.error(msg, {error, token}) 历史形态 - 数据应经脱敏后保留，token 不落盘', async () => {
+    const actual = await vi.importActual<typeof import('../index')>('../index')
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      actual.logger.updateConfig({ enableConsole: true, minLevel: 'debug', enableSentry: false })
+      // 历史调用形态：第二参为普通对象（修复前会被静默丢弃）
+      ;(actual.logger.error as (...args: unknown[]) => void)('Failed to accept tenant invite', {
+        userId: 'u-1',
+        token: 'super-secret-invite-token',
+        error: new Error('db boom'),
+      })
+      const serialized = JSON.stringify(errorSpy.mock.calls)
+      expect(serialized).not.toContain('super-secret-invite-token')
+      expect(serialized).toContain('[REDACTED]')
+      expect(serialized).toContain('u-1')
+    } finally {
+      actual.logger.updateConfig({ enableConsole: false })
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('T626: logger.error(msg, err, data) 标准形态仍正常工作且 data 脱敏', async () => {
+    const actual = await vi.importActual<typeof import('../index')>('../index')
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      actual.logger.updateConfig({ enableConsole: true, minLevel: 'debug', enableSentry: false })
+      actual.logger.error('Standard error', new Error('boom'), { apiKey: 'sk-should-not-appear' })
+      const serialized = JSON.stringify(errorSpy.mock.calls)
+      expect(serialized).not.toContain('sk-should-not-appear')
+      expect(serialized).toContain('[REDACTED]')
+    } finally {
+      actual.logger.updateConfig({ enableConsole: false })
+      errorSpy.mockRestore()
+    }
+  })
+
   it('应该脱敏 SHA-1 hash（验证不抛错）', () => {
     expect(() => {
       const sha1 = 'a94a8fe5ccb19ba61c4c0873d391e987982fbbd3'

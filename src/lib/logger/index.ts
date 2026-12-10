@@ -183,11 +183,45 @@ class Logger {
   }
 
   error(message: string, error?: Error | unknown, data?: Record<string, unknown>): void {
-    this.log('error', 'app', message, data, error instanceof Error ? error : undefined)
+    const { err, mergedData } = this.splitErrorAndData(error, data)
+    this.log('error', 'app', message, mergedData, err)
   }
 
   fatal(message: string, error?: Error | unknown, data?: Record<string, unknown>): void {
-    this.log('fatal', 'app', message, data, error instanceof Error ? error : undefined)
+    const { err, mergedData } = this.splitErrorAndData(error, data)
+    this.log('fatal', 'app', message, mergedData, err)
+  }
+
+  /**
+   * 兼容历史上 `logger.error(msg, { error, ... })` 的调用形态：
+   * 第二参若是普通对象且第三参为空，把对象当作 data 合并（经 sanitize 脱敏），
+   * 并剥离其中的 error 字段转为真正的 error，避免数据被静默丢弃。
+   */
+  private splitErrorAndData(
+    error?: Error | unknown,
+    data?: Record<string, unknown>
+  ): { err?: Error; mergedData?: Record<string, unknown> } {
+    if (error instanceof Error) {
+      return { err: error, mergedData: data }
+    }
+    if (error && typeof error === 'object' && !Array.isArray(error)) {
+      const { error: nestedError, ...rest } = error as Record<string, unknown>
+      const merged: Record<string, unknown> = {
+        ...rest,
+        ...(data ?? {}),
+      }
+      return {
+        err: nestedError instanceof Error ? nestedError : undefined,
+        mergedData: Object.keys(merged).length > 0 ? merged : data,
+      }
+    }
+    if (typeof error === 'string' && error) {
+      return {
+        err: new Error(error),
+        mergedData: data,
+      }
+    }
+    return { mergedData: data }
   }
 
   // ============================================
