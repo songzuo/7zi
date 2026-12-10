@@ -11,6 +11,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { useShallow } from 'zustand/react/shallow'
 import { Permission, Role } from '@/lib/permissions/types'
 import type { PermissionContext } from '@/lib/permissions/types'
 
@@ -330,28 +331,32 @@ export const useIsMemberOrHigher = () => usePermissionStore(state => state.isMem
 export const useIsGuest = () => usePermissionStore(state => state.isGuest())
 
 // Action selectors
+// 注意：selector 每次返回新对象，React 19 的 useSyncExternalStore 会因引用变化
+// 判定为「快照已变」而无限重渲染。必须用 useShallow 做浅比较，保持引用稳定。
 export const usePermissionActions = () =>
-  usePermissionStore(state => ({
-    setPermissions: state.setPermissions,
-    addPermission: state.addPermission,
-    removePermission: state.removePermission,
-    clearPermissions: state.clearPermissions,
-    setRoles: state.setRoles,
-    addRole: state.addRole,
-    removeRole: state.removeRole,
-    clearRoles: state.clearRoles,
-    initializeFromAuth: state.initializeFromAuth,
-    initializeFromAuthData: state.initializeFromAuthData,
-    setLoading: state.setLoading,
-    setError: state.setError,
-    clearError: state.clearError,
-    reset: state.reset,
-  }))
+  usePermissionStore(
+    useShallow(state => ({
+      setPermissions: state.setPermissions,
+      addPermission: state.addPermission,
+      removePermission: state.removePermission,
+      clearPermissions: state.clearPermissions,
+      setRoles: state.setRoles,
+      addRole: state.addRole,
+      removeRole: state.removeRole,
+      clearRoles: state.clearRoles,
+      initializeFromAuth: state.initializeFromAuth,
+      initializeFromAuthData: state.initializeFromAuthData,
+      setLoading: state.setLoading,
+      setError: state.setError,
+      clearError: state.clearError,
+      reset: state.reset,
+    }))
+  )
 
 // Helper function selectors - use shallow comparison to prevent infinite loops
 export const usePermissionHelpers = () =>
   usePermissionStore(
-    state => ({
+    useShallow(state => ({
       hasPermission: state.hasPermission,
       hasAnyPermission: state.hasAnyPermission,
       hasAllPermissions: state.hasAllPermissions,
@@ -363,5 +368,5 @@ export const usePermissionHelpers = () =>
       isMemberOrHigher: state.isMemberOrHigher,
       isGuest: state.isGuest,
       getContext: state.getContext,
-    })
+    }))
   )
