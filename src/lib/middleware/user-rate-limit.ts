@@ -26,6 +26,7 @@ export interface UserRateLimitConfig {
 export interface UserRateLimitEntry {
   count: number
   windowStart: number
+  windowMs?: number
   role?: string
   userId: string
 }
@@ -34,15 +35,16 @@ export interface UserRateLimitEntry {
 // Constants
 // ============================================
 
-// Role-based rate limits
+// Role-based rate limits. Each entry carries its own role so callers can
+// echo the effective role back without re-deriving it from the request.
 const ROLE_BASED_LIMITS: Record<string, UserRateLimitConfig> = {
-  admin: { windowMs: 60 * 1000, maxRequests: 1000 },
-  moderator: { windowMs: 60 * 1000, maxRequests: 500 },
-  user: { windowMs: 60 * 1000, maxRequests: 60 },
-  guest: { windowMs: 60 * 1000, maxRequests: 30 },
-  agent: { windowMs: 60 * 1000, maxRequests: 200 },
-  worker: { windowMs: 60 * 1000, maxRequests: 100 },
-  executor: { windowMs: 60 * 1000, maxRequests: 80 },
+  admin: { windowMs: 60 * 1000, maxRequests: 1000, role: 'admin' },
+  moderator: { windowMs: 60 * 1000, maxRequests: 500, role: 'moderator' },
+  user: { windowMs: 60 * 1000, maxRequests: 60, role: 'user' },
+  guest: { windowMs: 60 * 1000, maxRequests: 30, role: 'guest' },
+  agent: { windowMs: 60 * 1000, maxRequests: 200, role: 'agent' },
+  worker: { windowMs: 60 * 1000, maxRequests: 100, role: 'worker' },
+  executor: { windowMs: 60 * 1000, maxRequests: 80, role: 'executor' },
 }
 
 // In-memory store for user-based rate limiting
@@ -59,11 +61,22 @@ export async function getUserIdFromToken(
   token: string
 ): Promise<{ userId: string; role?: string } | null> {
   try {
-    const secret = new TextEncoder().encode(
-      process.env.JWT_SECRET || process.env.AGENT_ENCRYPTION_SECRET || 'fallback-secret'
-    )
+    // T620: 与 src/lib/auth/jwt.ts 对齐——无密钥时拒绝验签（返回 null 走匿名限流），
+    // 禁止用硬编码 'fallback-secret' 兜底（否则攻击者可用公开密钥伪造 token 冒充任意 userId）。
+    const rawSecret = process.env.JWT_SECRET || process.env.AGENT_ENCRYPTION_SECRET
+    if (!rawSecret) {
+      logger.warn('JWT_SECRET/AGENT_ENCRYPTION_SECRET not configured; cannot verify token')
+      return null
+    }
+    const secret = new TextEncoder().encode(rawSecret)
 
-    const { payload } = await jwtVerify(token, secret)
+    const { payload } = await jwtVerify(token, secret, {
+      issuer: process.env.JWT_ISSUER || '7zi-api',
+      // 对齐 src/lib/auth/jwt.ts verify() 的 audience 校验：只验 issuer
+      // 不验 audience 时，为其他系统签发、aud 不符的同密钥 token 也能
+      // 在这里拿到 userId 身份（跨服务复用绕过）。
+      audience: process.env.JWT_AUDIENCE || '7zi-users',
+    })
 
     // Try different payload structures
     const userId = (payload.userId || payload.sub || payload.id) as string | undefined
@@ -74,7 +87,7 @@ export async function getUserIdFromToken(
       return null
     }
 
-    return { userId, role: ((role as string | undefined) || '') as string }
+    return { userId, role: (role as string | undefined) || undefined }
   } catch (error) {
     logger.debug('Failed to verify JWT token', { error })
     return null
@@ -85,14 +98,9 @@ export async function getUserIdFromToken(
  * Extract user ID from API key header
  */
 export function getUserIdFromApiKey(request: NextRequest): string | null {
-  const authHeader = request.headers.get('authorization')
-
-  if (!authHeader) {
-    return null
-  }
-
   // Check for Bearer token
-  if (authHeader.startsWith('Bearer ')) {
+  const authHeader = request.headers.get('authorization')
+  if (authHeader?.startsWith('Bearer ')) {
     const token = authHeader.substring(7)
 
     // Check if it's an API key format
@@ -102,13 +110,16 @@ export function getUserIdFromApiKey(request: NextRequest): string | null {
       return token.substring(9) // Extract unique part for now
     }
 
-    return null // It's a JWT, handled separately
+    // It's a JWT, handled separately — fall through to the X-API-Key
+    // check below instead of returning null here. 旧实现在此早返回 null，
+    // 导致请求同时带 Bearer JWT 与 X-API-Key 时后者永远读不到，
+    // getUserIdentifier 在 JWT 验签失败后也无法回退到 API Key 身份。
   }
 
-  // Check for X-API-Key header
+  // Check for X-API-Key header (must be reachable even without Authorization)
   const apiKey = request.headers.get('x-api-key')
-  if (apiKey && apiKey.startsWith('sk_agent_')) {
-    return apiKey.substring(9)
+  if (apiKey) {
+    return apiKey.startsWith('sk_agent_') ? apiKey.substring(9) : apiKey
   }
 
   return null
@@ -165,11 +176,12 @@ export async function getUserIdentifier(request: NextRequest): Promise<{
  */
 export function getUserRateLimitConfig(role?: string): UserRateLimitConfig {
   if (role && ROLE_BASED_LIMITS[role]) {
-    return ROLE_BASED_LIMITS[role]
+    return { ...ROLE_BASED_LIMITS[role] }
   }
 
-  // Default to 'user' role limits
-  return ROLE_BASED_LIMITS.user
+  // Unknown/no role falls back to the plain user quota without claiming a role.
+  const fallback = ROLE_BASED_LIMITS.user
+  return { windowMs: fallback.windowMs, maxRequests: fallback.maxRequests }
 }
 
 /**
@@ -189,6 +201,18 @@ export function checkUserRateLimit(
     ? { ...getUserRateLimitConfig(role), ...customConfig }
     : getUserRateLimitConfig(role)
   const now = Date.now()
+
+  // maxRequests<=0 表示不放行任何请求：首个请求也必须拒绝，且不建计数条目
+  // （建了 count=1 的条目会被状态查询误报为「已有 1 次请求」）。
+  if (config.maxRequests <= 0) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetTime: now + config.windowMs,
+      limit: config.maxRequests,
+    }
+  }
+
   const entry = userRateLimitStore.get(userId)
 
   if (!entry) {
@@ -196,6 +220,7 @@ export function checkUserRateLimit(
     const newEntry: UserRateLimitEntry = {
       count: 1,
       windowStart: now,
+      windowMs: config.windowMs,
       role,
       userId,
     }
@@ -214,6 +239,7 @@ export function checkUserRateLimit(
     // Reset window
     entry.count = 1
     entry.windowStart = now
+    entry.windowMs = config.windowMs
     entry.role = role
 
     return {
@@ -263,9 +289,12 @@ export function getUserRateLimitStatus(userId: string): {
   const now = Date.now()
   const elapsed = now - entry.windowStart
 
-  // Check if window has expired
+  // Expiry must use the window the entry was actually created with — a
+  // custom short window (e.g. 50ms) must not be judged against the 60s
+  // role default, otherwise expired entries are reported as active.
   const config = getUserRateLimitConfig(entry.role)
-  if (elapsed >= config.windowMs) {
+  const effectiveWindowMs = entry.windowMs ?? config.windowMs
+  if (elapsed >= effectiveWindowMs) {
     userRateLimitStore.delete(userId)
     return null
   }
@@ -273,7 +302,7 @@ export function getUserRateLimitStatus(userId: string): {
   return {
     count: entry.count,
     remaining: Math.max(0, config.maxRequests - entry.count),
-    resetTime: entry.windowStart + config.windowMs,
+    resetTime: entry.windowStart + effectiveWindowMs,
     role: entry.role,
   }
 }
@@ -330,7 +359,8 @@ export function cleanupUserRateLimits(): void {
 
   for (const [userId, entry] of userRateLimitStore.entries()) {
     const config = getUserRateLimitConfig(entry.role)
-    if (now - entry.windowStart > config.windowMs) {
+    const effectiveWindowMs = entry.windowMs ?? config.windowMs
+    if (now - entry.windowStart >= effectiveWindowMs) {
       keysToDelete.push(userId)
     }
   }

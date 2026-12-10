@@ -17,6 +17,16 @@ import {
   cleanupUserRateLimits,
 } from '../user-rate-limit'
 
+// Mock jose（必须在模块 import 前声明：vi.mock 会被提升到顶部生效一次；
+// 用例中途 vi.doMock 对已 import 的模块无效 —— 真实 jwtVerify 会拒绝假 token，
+// 导致 getUserIdFromToken 永远返回 null）
+vi.mock('jose', () => ({
+  jwtVerify: vi.fn(),
+}))
+
+import { jwtVerify } from 'jose'
+const mockJwtVerify = vi.mocked(jwtVerify)
+
 // Mock logger
 vi.mock('../../logger', () => ({
   logger: {
@@ -52,10 +62,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { userId: 'user123', role: 'admin' }
 
-      // Mock jwtVerify
-      vi.doMock('jose', () => ({
-        jwtVerify: vi.fn().mockResolvedValue({ payload: mockPayload }),
-      }))
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -66,9 +73,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { sub: 'user456' }
 
-      vi.doMock('jose', () => ({
-        jwtVerify: vi.fn().mockResolvedValue({ payload: mockPayload }),
-      }))
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -78,9 +83,7 @@ describe('User-Based Rate Limiting', () => {
     it('should return null for invalid token', async () => {
       const mockToken = 'invalid.jwt.token'
 
-      vi.doMock('jose', () => ({
-        jwtVerify: vi.fn().mockRejectedValue(new Error('Invalid token')),
-      }))
+      mockJwtVerify.mockRejectedValue(new Error('Invalid token'))
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -91,9 +94,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { some: 'data', without: 'userId' }
 
-      vi.doMock('jose', () => ({
-        jwtVerify: vi.fn().mockResolvedValue({ payload: mockPayload }),
-      }))
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -137,16 +138,9 @@ describe('User-Based Rate Limiting', () => {
     it('should extract from JWT token', async () => {
       mockRequest.headers.set('authorization', 'Bearer regular.jwt.token')
 
-      vi.doMock('@/lib/middleware/user-rate-limit', async () => {
-        const actual = await vi.importActual('@/lib/middleware/user-rate-limit')
-        return {
-          ...actual,
-          getUserIdFromToken: vi.fn().mockResolvedValue({
-            userId: 'user123',
-            role: 'admin',
-          }),
-        }
-      })
+      mockJwtVerify.mockResolvedValue({
+        payload: { userId: 'user123', role: 'admin' },
+      } as any)
 
       const result = await getUserIdentifier(mockRequest)
 
@@ -475,6 +469,136 @@ describe('User-Based Rate Limiting', () => {
       // Verify that cleanup was logged (only if there were expired entries to clean)
       // Note: If there were no expired entries, logger may not be called
       // This is acceptable behavior
+    })
+  })
+
+  // ====================================================================
+  // T617 回归补测：身份提取绕过防护 / 计数边界 / 角色判定
+  // ====================================================================
+  describe('T617 regression: identity extraction anti-bypass', () => {
+    it('getUserIdFromToken: payload.id 兜底提取', async () => {
+      mockJwtVerify.mockResolvedValue({ payload: { id: 'user-id-777' } } as any)
+      const result = await getUserIdFromToken('valid.jwt.token')
+      expect(result).toEqual({ userId: 'user-id-777', role: undefined })
+    })
+
+    it('getUserIdFromToken: nested user.role 提取', async () => {
+      mockJwtVerify.mockResolvedValue({
+        payload: { userId: 'u-nested', user: { role: 'moderator' } },
+      } as any)
+      const result = await getUserIdFromToken('valid.jwt.token')
+      expect(result).toEqual({ userId: 'u-nested', role: 'moderator' })
+    })
+
+    it('getUserIdFromApiKey: X-API-Key 非 sk_agent_ 前缀时原样返回整个 key', () => {
+      mockRequest.headers.set('x-api-key', 'plain-api-key-123')
+      expect(getUserIdFromApiKey(mockRequest)).toBe('plain-api-key-123')
+    })
+
+    it('getUserIdFromApiKey: Authorization 优先于 X-API-Key', () => {
+      mockRequest.headers.set('authorization', 'Bearer sk_agent_from-auth')
+      mockRequest.headers.set('x-api-key', 'sk_agent_from-header')
+      expect(getUserIdFromApiKey(mockRequest)).toBe('from-auth')
+    })
+
+    it('getUserIdFromApiKey: 空 sk_agent_ 前缀返回空串而非伪造默认身份', () => {
+      mockRequest.headers.set('authorization', 'Bearer sk_agent_')
+      expect(getUserIdFromApiKey(mockRequest)).toBe('')
+    })
+
+    it('getUserIdentifier: 非 sk_agent_ 的 X-API-Key 不得作为身份放行', async () => {
+      mockRequest.headers.set('x-api-key', 'plain-api-key-123')
+      const result = await getUserIdentifier(mockRequest)
+      expect(result).toEqual({ userId: null, source: 'none' })
+    })
+
+    it('getUserIdentifier: JWT 验签失败后回退到独立的 X-API-Key 身份（既定契约）', async () => {
+      // 实现契约（源码核对 getUserIdentifier + getUserIdFromApiKey）：
+      // Bearer 是普通 JWT 且验签失败 → 继续尝试 X-API-Key 头；
+      // getUserIdFromApiKey 优先读 Authorization，但非 sk_agent_ 前缀的
+      // Bearer 返回 null，随后读 X-API-Key 并剥掉 sk_agent_ 前缀。
+      // 安全要点：回退身份只能来自独立 API Key 头，伪造 JWT 本身
+      // （forged.jwt.token）绝不能被当作 userId 放行。
+      mockRequest.headers.set('authorization', 'Bearer forged.jwt.token')
+      mockRequest.headers.set('x-api-key', 'sk_agent_fallback-key')
+      mockJwtVerify.mockRejectedValue(new Error('signature verification failed'))
+      const result = await getUserIdentifier(mockRequest)
+      expect(result.userId).toBe('fallback-key')
+      expect(result.userId).not.toBe('forged.jwt.token')
+      expect(result.source).toBe('apikey')
+    })
+  })
+
+  describe('T617 regression: counting boundaries', () => {
+    it('remaining 精确递减至 0；超限后 check 不再增长计数', () => {
+      const cfg = { windowMs: 60000, maxRequests: 3 }
+      expect(checkUserRateLimit('u-count', 'user', cfg)).toMatchObject({
+        allowed: true,
+        remaining: 2,
+      })
+      expect(checkUserRateLimit('u-count', 'user', cfg)).toMatchObject({
+        allowed: true,
+        remaining: 1,
+      })
+      expect(checkUserRateLimit('u-count', 'user', cfg)).toMatchObject({
+        allowed: true,
+        remaining: 0,
+      })
+      expect(checkUserRateLimit('u-count', 'user', cfg)).toMatchObject({
+        allowed: false,
+        remaining: 0,
+      })
+      expect(checkUserRateLimit('u-count', 'user', cfg).allowed).toBe(false)
+      expect(getUserRateLimitStatus('u-count')!.count).toBe(3)
+    })
+
+    it('maxRequests=0 时首个请求即被拒绝且不计入', () => {
+      const result = checkUserRateLimit('u-zero', 'user', { windowMs: 60000, maxRequests: 0 })
+      expect(result.allowed).toBe(false)
+      expect(result.remaining).toBe(0)
+      expect(result.limit).toBe(0)
+    })
+
+    it('窗口过期后重新计数且 remaining 回到上限-1', async () => {
+      const cfg = { windowMs: 60, maxRequests: 2 }
+      checkUserRateLimit('u-window', 'user', cfg)
+      checkUserRateLimit('u-window', 'user', cfg)
+      expect(checkUserRateLimit('u-window', 'user', cfg).allowed).toBe(false)
+
+      await new Promise(resolve => setTimeout(resolve, 110))
+      const after = checkUserRateLimit('u-window', 'user', cfg)
+      expect(after.allowed).toBe(true)
+      expect(after.remaining).toBe(1)
+      expect(after.resetTime).toBeGreaterThan(Date.now())
+    })
+
+    it('角色限额表：moderator/guest/agent/worker/executor 与未知角色回退', () => {
+      expect(getUserRateLimitConfig('moderator')).toMatchObject({ maxRequests: 500 })
+      expect(getUserRateLimitConfig('guest')).toMatchObject({ maxRequests: 30 })
+      expect(getUserRateLimitConfig('agent')).toMatchObject({ maxRequests: 200 })
+      expect(getUserRateLimitConfig('worker')).toMatchObject({ maxRequests: 100 })
+      expect(getUserRateLimitConfig('executor')).toMatchObject({ maxRequests: 80 })
+      // 未知角色回退到 user 配额（60）且不谎报 role
+      expect(getUserRateLimitConfig('superuser')).toEqual({
+        windowMs: 60 * 1000,
+        maxRequests: 60,
+      })
+    })
+
+    it('角色名大小写敏感：Admin 不得命中 admin 的 1000 配额', () => {
+      const config = getUserRateLimitConfig('Admin')
+      expect(config.maxRequests).toBe(60)
+    })
+
+    it('自定义 windowMs 的条目在 cleanupUserRateLimits 中按真实窗口清理', async () => {
+      checkUserRateLimit('u-clean', 'user', { windowMs: 50, maxRequests: 5 })
+      checkUserRateLimit('u-keep', 'user', { windowMs: 60000, maxRequests: 5 })
+
+      await new Promise(resolve => setTimeout(resolve, 110))
+      cleanupUserRateLimits()
+
+      expect(getUserRateLimitStatus('u-clean')).toBeNull()
+      expect(getUserRateLimitStatus('u-keep')).not.toBeNull()
     })
   })
 

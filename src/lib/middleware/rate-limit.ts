@@ -12,6 +12,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
+import { getRequestHeader, safeSetHeader } from './internal-compat'
 
 /**
  * Simple LRU Cache implementation
@@ -78,6 +79,7 @@ class LRUCache<K, V> {
 export interface RateLimitEntry {
   count: number
   windowStart: number
+  windowMs?: number
 }
 
 export interface RateLimitConfig {
@@ -152,8 +154,8 @@ function generateRateLimitKey(request: NextRequest, identifier?: string): string
  */
 function getClientIP(request: NextRequest): string {
   // Try various headers for the real IP
-  const forwardedFor = request.headers.get('x-forwarded-for')
-  const realIp = request.headers.get('x-real-ip')
+  const forwardedFor = getRequestHeader(request, 'x-forwarded-for')
+  const realIp = getRequestHeader(request, 'x-real-ip')
 
   if (forwardedFor) {
     // Get the first IP in the chain
@@ -183,11 +185,22 @@ function checkRateLimit(
     cleanupExpiredEntries(now)
   }
 
+  // maxRequests<=0 表示该窗口不放行任何请求：首个请求也必须拒绝，
+  // 且不得建计数条目（否则后续 check 会误判窗口与配额）。
+  if (config.maxRequests <= 0) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetTime: now + config.windowMs,
+    }
+  }
+
   if (!entry) {
     // First request in window
     const newEntry: RateLimitEntry = {
       count: 1,
       windowStart: now,
+      windowMs: config.windowMs,
     }
     rateLimitStore.set(key, newEntry)
 
@@ -203,6 +216,7 @@ function checkRateLimit(
     // Reset window
     entry.count = 1
     entry.windowStart = now
+    entry.windowMs = config.windowMs
 
     return {
       allowed: true,
@@ -262,14 +276,14 @@ function setRateLimitHeaders(
   resetTime: number,
   limit: number
 ): void {
-  response.headers.set('X-RateLimit-Limit', limit.toString())
-  response.headers.set('X-RateLimit-Remaining', remaining.toString())
-  response.headers.set('X-RateLimit-Reset', new Date(resetTime).toISOString())
+  safeSetHeader(response, 'X-RateLimit-Limit', limit.toString())
+  safeSetHeader(response, 'X-RateLimit-Remaining', remaining.toString())
+  safeSetHeader(response, 'X-RateLimit-Reset', new Date(resetTime).toISOString())
 
   // Add Retry-After header if rate limited
   if (remaining === 0) {
     const retryAfter = Math.ceil((resetTime - Date.now()) / 1000)
-    response.headers.set('Retry-After', retryAfter.toString())
+    safeSetHeader(response, 'Retry-After', retryAfter.toString())
   }
 }
 
@@ -301,10 +315,6 @@ export function withRateLimit(
     const key = generateRateLimitKey(req, identifier)
     const { allowed, remaining, resetTime } = checkRateLimit(key, finalConfig)
 
-    // Set rate limit headers
-    const response = await handler(req)
-    setRateLimitHeaders(response, remaining, resetTime, finalConfig.maxRequests)
-
     // Log rate limit hits
     if (!allowed) {
       logger.warn(`Rate limit exceeded for ${path}`, {
@@ -314,9 +324,11 @@ export function withRateLimit(
       })
     }
 
-    // If not allowed, return 429 error
+    // If not allowed, return 429 error WITHOUT executing the handler.
+    // 旧实现是先 await handler(req) 再判断 allowed，超限请求已经产生了
+    // 业务副作用（写库/发通知等）才被替换成 429，限流形同虚设。
     if (!allowed) {
-      return NextResponse.json(
+      const limited = NextResponse.json(
         {
           success: false,
           error: {
@@ -331,7 +343,13 @@ export function withRateLimit(
         },
         { status: 429 }
       )
+      setRateLimitHeaders(limited, remaining, resetTime, finalConfig.maxRequests)
+      return limited
     }
+
+    // Allowed: execute handler and stamp rate-limit headers on its response
+    const response = await handler(req)
+    setRateLimitHeaders(response, remaining, resetTime, finalConfig.maxRequests)
 
     return response
   }
@@ -368,7 +386,44 @@ export function withSmartRateLimit(
     }
 
     const key = generateRateLimitKey(req, identifier)
-    const { allowed, remaining, resetTime } = checkRateLimit(key, finalConfig)
+
+    // Peek without counting: whether this request is counted can only be
+    // decided after the handler outcome is known (skipSuccessfulRequests /
+    // skipFailedRequests). The previous implementation counted first via
+    // checkRateLimit() and then merely skipped setting headers — so skipped
+    // requests still exhausted the quota, which is the opposite of the
+    // documented option semantics.
+    const now = Date.now()
+    const existing = rateLimitStore.get(key)
+    const windowActive =
+      existing !== undefined && now - existing.windowStart < finalConfig.windowMs
+    const alreadyCounted = windowActive ? existing.count : 0
+
+    if (alreadyCounted >= finalConfig.maxRequests) {
+      logger.warn(`Rate limit exceeded for ${path}`, {
+        ip: getClientIP(req),
+        limit: finalConfig.maxRequests,
+        window: finalConfig.windowMs,
+      })
+      const resetTime = (existing?.windowStart ?? now) + finalConfig.windowMs
+      const limited = NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: 'RATE_LIMIT_EXCEEDED' as const,
+            message: 'Too many requests. Please try again later.',
+            details: {
+              limit: finalConfig.maxRequests,
+              windowMs: finalConfig.windowMs,
+              resetAt: new Date(resetTime).toISOString(),
+            },
+          },
+        },
+        { status: 429 }
+      )
+      setRateLimitHeaders(limited, 0, resetTime, finalConfig.maxRequests)
+      return limited
+    }
 
     // Execute handler
     let response: NextResponse
@@ -391,41 +446,27 @@ export function withSmartRateLimit(
       )
     }
 
-    // Skip counting based on config
-    if (isSuccess && finalConfig.skipSuccessfulRequests) {
-      // Don't decrement remaining counter for successful requests
-      // This is handled by not updating the store entry
-    } else if (!isSuccess && finalConfig.skipFailedRequests) {
-      // Don't decrement remaining counter for failed requests
+    const shouldCount = !(
+      (isSuccess && finalConfig.skipSuccessfulRequests) ||
+      (!isSuccess && finalConfig.skipFailedRequests)
+    )
+
+    let counted = alreadyCounted
+    let resetTime: number
+    if (shouldCount) {
+      const result = checkRateLimit(key, finalConfig)
+      counted = finalConfig.maxRequests - result.remaining
+      resetTime = result.resetTime
     } else {
-      // Normal behavior: set headers
-      setRateLimitHeaders(response, remaining, resetTime, finalConfig.maxRequests)
+      resetTime = (existing?.windowStart ?? now) + finalConfig.windowMs
     }
 
-    // Handle rate limit exceeded
-    if (!allowed) {
-      logger.warn(`Rate limit exceeded for ${path}`, {
-        ip: getClientIP(req),
-        limit: finalConfig.maxRequests,
-        window: finalConfig.windowMs,
-      })
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: {
-            type: 'RATE_LIMIT_EXCEEDED' as const,
-            message: 'Too many requests. Please try again later.',
-            details: {
-              limit: finalConfig.maxRequests,
-              windowMs: finalConfig.windowMs,
-              resetAt: new Date(resetTime).toISOString(),
-            },
-          },
-        },
-        { status: 429 }
-      )
-    }
+    setRateLimitHeaders(
+      response,
+      Math.max(0, finalConfig.maxRequests - counted),
+      resetTime,
+      finalConfig.maxRequests
+    )
 
     return response
   }
@@ -452,8 +493,15 @@ export function getRateLimitStatus(key: string): {
   const now = Date.now()
   const elapsed = now - entry.windowStart
 
-  // Check if window has expired
-  if (elapsed >= 60 * 1000) {
+  // Find the limit for this key
+  const path = key.split(':')[0]
+  const config = DEFAULT_LIMITS[path] || { maxRequests: 60, windowMs: 60 * 1000 }
+  // 过期判定必须用条目实际的窗口，而非硬编码 60s：自定义短窗口（如 50ms）
+  // 在 60s 判定下会假活 60s；自定义长窗口（120s）又会被提前误判过期，
+  // 与 user-rate-limit 的同类修复保持一致。
+  const effectiveWindowMs = entry.windowMs ?? config.windowMs
+
+  if (elapsed >= effectiveWindowMs) {
     rateLimitStore.delete(key)
     return {
       count: 0,
@@ -462,14 +510,10 @@ export function getRateLimitStatus(key: string): {
     }
   }
 
-  // Find the limit for this key
-  const path = key.split(':')[0]
-  const config = DEFAULT_LIMITS[path] || { maxRequests: 60, windowMs: 60 * 1000 }
-
   return {
     count: entry.count,
     remaining: Math.max(0, config.maxRequests - entry.count),
-    resetTime: entry.windowStart + config.windowMs,
+    resetTime: entry.windowStart + effectiveWindowMs,
   }
 }
 
