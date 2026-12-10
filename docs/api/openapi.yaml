@@ -1,0 +1,816 @@
+openapi: 3.0.3
+info:
+  title: 7zi API
+  version: 1.14.2
+  description: |
+    7zi 平台核心 REST API 规范（T608）。
+
+    本文件是 `docs/api/` 下的现行入口规范，与工作区真实路由对齐：
+    - 已验证：`src/app/api/health/**`、`src/app/api/auth/**`、
+      `src/app/api/user/preferences`、`src/app/api/tasks`（GET/POST）、
+      `src/app/api/status`。
+    - 桩实现：`src/app/api/projects/route.ts` 存在但 GET/POST 为空壳响应，
+      见 `x-implementation-status: stub`。
+    - 规划中：订单 `/orders` 与支付 `/payments` 在 `src/app/api/` 下
+      **尚无真实 route.ts**，本规范仅给出目标契约，见
+      `x-implementation-status: planned`。不得视为已上线接口。
+
+    更完整的历史规范见仓库根 `docs/v150-openapi.yaml`（35 个路径，
+    本文件未全量复制，避免双源漂移）；接口逐项说明见 `docs/api/README.md`、
+    根 `API.md` 与 `docs/api/API-DOCUMENTATION.md`。
+
+    ## 认证（Bearer）
+    受保护接口需在请求头携带 JWT：
+    `Authorization: Bearer <access_token>`
+    令牌由 `POST /api/auth/login` 或 OAuth2 风格的 `POST /api/auth/token`
+    签发；浏览器端同时可能下发 HttpOnly Cookie，服务端以 Bearer 为准。
+    `GET /api/auth/me`、`POST /api/auth/logout` 等经 `withUserAuth` 校验。
+    健康检查 `/api/health*` 与公开状态 `/api/status` 无需鉴权。
+
+    ## 统一响应与错误
+    成功：`{ success: true, data: ... }`（个别接口如 `/auth/verify`、
+    `/auth/token` 返回自身结构，已在对应 schema 注明）。
+    错误：`{ success: false, error: { code, message, ... } }`，
+    错误码对齐 `src/lib/errors/unified-types.ts`。
+  contact:
+    name: 7zi API Support
+    email: api@7zi.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: https://7zi.com/api
+    description: 生产环境
+  - url: http://localhost:3000/api
+    description: 开发环境（Next.js 默认端口）
+tags:
+  - name: Health
+    description: 健康检查与就绪探针（无需鉴权）
+  - name: Auth
+    description: 登录、注册、令牌与当前用户
+  - name: Users
+    description: 用户资料与偏好设置
+  - name: Tasks
+    description: 任务管理（受保护）
+  - name: Projects
+    description: 项目管理（当前为桩实现）
+  - name: Status
+    description: 公开状态页数据（无需鉴权）
+  - name: Orders
+    description: 订单（规划中，尚未实现）
+  - name: Payments
+    description: 支付（规划中，尚未实现）
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        JWT 访问令牌。通过 POST /api/auth/login（email+password）或
+        POST /api/auth/token（grant_type=password/api_key/client_credentials）
+        获取。请求头：Authorization: Bearer <token>。
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+      description: 页码（从 1 开始）
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      description: 每页数量
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: 对齐 src/lib/errors/unified-types.ts 的 ErrorCodes
+              enum: [VALIDATION_ERROR, UNAUTHORIZED, AUTH_FAILED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMIT, RATE_LIMIT_EXCEEDED, INTERNAL_ERROR]
+              example: VALIDATION_ERROR
+            message: { type: string, example: "Email and password are required" }
+            details:
+              type: object
+              additionalProperties: true
+        requestId: { type: string, description: 请求追踪 ID（可选） }
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean, example: true }
+        data: { description: 接口业务数据 }
+        timestamp: { type: string, format: date-time }
+        requestId: { type: string }
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id: { type: string, example: user_123 }
+        email: { type: string, format: email, example: user@example.com }
+        name: { type: string, example: John Doe }
+        role: { type: string, example: user }
+        status: { type: string, example: active }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, example: user@example.com }
+        password: { type: string, format: password, example: SecurePass123 }
+        rememberMe: { type: boolean, default: false }
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email: { type: string, format: email, example: newuser@example.com }
+        password:
+          type: string
+          format: password
+          description: 至少 8 位，含大小写字母与数字（register 注释声明，强度以服务端 validatePasswordStrength 为准）
+          example: SecurePass123
+        name: { type: string, example: John Doe }
+    AuthSessionResponse:
+      type: object
+      required: [success, user, token]
+      properties:
+        success: { type: boolean, example: true }
+        user: { $ref: '#/components/schemas/User' }
+        token: { type: string, description: JWT 访问令牌 }
+        refreshToken: { type: string, description: 刷新令牌（可选，rememberMe 时签发） }
+        expiresAt: { type: string, format: date-time }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... }
+    TokenRequest:
+      type: object
+      required: [grant_type]
+      properties:
+        grant_type: { type: string, enum: [password, api_key, client_credentials] }
+        username: { type: string, format: email, description: grant_type=password 时必填 }
+        password: { type: string, format: password }
+        api_key: { type: string }
+        agent_id: { type: string }
+        scope: { type: string }
+    TokenResponse:
+      type: object
+      description: OAuth2 风格令牌响应（/api/auth/token 自身结构，非统一包裹）
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, example: 3600 }
+        refresh_token: { type: string }
+        scope: { type: string }
+    VerifyResponse:
+      type: object
+      description: RFC 7662 风格内省响应（/api/auth/verify 自身结构）
+      required: [active]
+      properties:
+        active: { type: boolean, example: true }
+        sub: { type: string }
+        email: { type: string, format: email }
+        role: { type: string }
+        roles: { type: array, items: { type: string } }
+        permissions: { type: array, items: { type: string } }
+        type: { type: string, enum: [user, agent] }
+        exp: { type: integer, format: int64 }
+        iat: { type: integer, format: int64 }
+        error: { type: string, description: active=false 时的错误说明 }
+    UserPreferences:
+      type: object
+      description: 对齐 src/app/api/user/preferences/route.ts（当前以 user_id 入参，未强制 Bearer）
+      required: [user_id]
+      properties:
+        user_id: { type: string, example: user_123 }
+        locale: { type: string, example: zh }
+        theme: { type: string, enum: [system, light, dark], example: system }
+        timezone: { type: string, example: Asia/Shanghai }
+        notifications_enabled: { type: boolean, default: true }
+        email_notifications: { type: boolean, default: true }
+        sound_enabled: { type: boolean, default: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Task:
+      type: object
+      required: [id, title, priority, status, createdBy, createdAt, updatedAt]
+      properties:
+        id: { type: string, example: task-001 }
+        title: { type: string, example: 编写发布说明 }
+        description: { type: string }
+        priority: { type: string, enum: [low, medium, high, urgent], default: medium }
+        status: { type: string, enum: [pending, in_progress, completed, cancelled], default: pending }
+        dueDate: { type: string, format: date-time }
+        createdBy: { type: string }
+        assignedTo: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateTaskRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, example: 编写发布说明 }
+        description: { type: string }
+        priority: { type: string, enum: [low, medium, high, urgent] }
+        status: { type: string, enum: [pending, in_progress, completed, cancelled] }
+        dueDate: { type: string, format: date-time }
+        assignedTo: { type: string }
+    PaginatedTasks:
+      type: object
+      required: [items, total, page, limit, totalPages]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+        totalPages: { type: integer }
+        hasNextPage: { type: boolean }
+        hasPreviousPage: { type: boolean }
+    HealthData:
+      type: object
+      required: [status, timestamp, uptime, version, checks]
+      properties:
+        status: { type: string, enum: [healthy, unhealthy] }
+        timestamp: { type: string, format: date-time }
+        uptime: { type: number, description: 进程运行时长（秒） }
+        version: { type: string, example: 1.14.2 }
+        checks:
+          type: object
+          properties:
+            memory:
+              type: object
+              properties:
+                status: { type: string, enum: [ok, warning] }
+                used: { type: integer, description: 已用堆内存 MB }
+                limit: { type: integer, description: 内存上限 MB }
+            node:
+              type: object
+              properties:
+                status: { type: string, enum: [ok] }
+                version: { type: string, example: v22.22.1 }
+    Order:
+      type: object
+      description: 规划中对象，尚无服务端实现
+      required: [id, userId, status, totalAmount, currency, createdAt]
+      properties:
+        id: { type: string, example: ord_123 }
+        userId: { type: string }
+        status: { type: string, enum: [pending, paid, cancelled, refunded], default: pending }
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku, quantity, unitPrice]
+            properties:
+              sku: { type: string }
+              quantity: { type: integer, minimum: 1 }
+              unitPrice: { type: number, format: double }
+        totalAmount: { type: number, format: double }
+        currency: { type: string, example: CNY }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateOrderRequest:
+      type: object
+      required: [items, currency]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [sku, quantity]
+            properties:
+              sku: { type: string }
+              quantity: { type: integer, minimum: 1 }
+        currency: { type: string, example: CNY }
+    Payment:
+      type: object
+      description: 规划中对象，尚无服务端实现；仅保存支付网关流水号，不落卡号
+      required: [id, orderId, status, amount, currency, createdAt]
+      properties:
+        id: { type: string, example: pay_123 }
+        orderId: { type: string }
+        status: { type: string, enum: [pending, succeeded, failed, refunded] }
+        amount: { type: number, format: double }
+        currency: { type: string, example: CNY }
+        provider: { type: string, example: stripe }
+        providerPaymentId: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreatePaymentRequest:
+      type: object
+      required: [orderId, amount, currency]
+      properties:
+        orderId: { type: string }
+        amount: { type: number, format: double, minimum: 0 }
+        currency: { type: string, example: CNY }
+        provider: { type: string, example: stripe }
+  responses:
+    BadRequest:
+      description: 请求参数不合法
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: VALIDATION_ERROR, message: Email and password are required } }
+    Unauthorized:
+      description: 未认证或令牌失效
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: UNAUTHORIZED, message: Unauthorized } }
+    Forbidden:
+      description: 无权限
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: FORBIDDEN, message: Forbidden } }
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: NOT_FOUND, message: Not found } }
+    Conflict:
+      description: 资源冲突（如重复创建）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: CONFLICT, message: User preferences already exist. Use PUT to update. } }
+    RateLimited:
+      description: 请求过于频繁
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: RATE_LIMIT_EXCEEDED, message: Too many requests } }
+    InternalError:
+      description: 服务器内部错误
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { success: false, error: { code: INTERNAL_ERROR, message: Internal server error } }
+    ServiceUnavailable:
+      description: 服务不可用（健康检查失败时为 503）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: 基础健康检查
+      operationId: getHealth
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/health/route.ts
+      responses:
+        '200':
+          description: 健康（含缓存 30s）；内存超阈值时 status=unhealthy 并返回 503
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/HealthData' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /health/live:
+    get:
+      tags: [Health]
+      summary: 存活探针（K8s liveness）
+      operationId: getHealthLive
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/health/live/route.ts（probes.liveness）
+      responses:
+        '200': { description: 进程存活即 200 }
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: 就绪探针（K8s readiness）
+      operationId: getHealthReady
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/health/ready/route.ts（probes.readiness）
+      responses:
+        '200': { description: 依赖就绪 }
+        '503': { description: 依赖未就绪 }
+  /health/detailed:
+    get:
+      tags: [Health]
+      summary: 详细健康检查
+      operationId: getHealthDetailed
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/health/detailed/route.ts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: object, additionalProperties: true, description: 详细检查项，以实现为准 }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: 用户登录
+      operationId: loginUser
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/auth/login/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: 登录成功，返回 token（JWT）并可能下发 Cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSessionResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: 凭据错误
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example: { success: false, error: { code: AUTH_FAILED, message: Invalid email or password } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: 用户注册
+      operationId: registerUser
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/auth/register/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '200':
+          description: 注册成功（与登录一致的会话结构）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSessionResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: 邮箱已存在（以实现 message/code 为准）, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: 刷新访问令牌
+      operationId: refreshToken
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/auth/refresh/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: 返回新 token/refreshToken/expiresAt 并更新 Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      refreshToken: { type: string }
+                      expiresAt: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /auth/token:
+    post:
+      tags: [Auth]
+      summary: OAuth2 风格令牌端点（用户/Agent）
+      operationId: createToken
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/auth/token/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400':
+          description: invalid_request / invalid_grant（OAuth2 风格错误体，非统一格式）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string, example: invalid_request }
+                  error_description: { type: string }
+        '401': { description: 凭据错误（OAuth2 风格错误体） }
+  /auth/verify:
+    get:
+      tags: [Auth]
+      summary: 校验令牌有效性（RFC 7662 内省）
+      operationId: verifyToken
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/auth/verify/route.ts
+      parameters:
+        - name: token
+          in: query
+          required: false
+          description: "令牌；也可改用 Authorization: Bearer 头（优先头）"
+          schema: { type: string }
+      responses:
+        '200':
+          description: 令牌有效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyResponse' }
+        '401':
+          description: "无令牌/已吊销/校验失败（active=false, error 字段）"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyResponse' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: 获取当前登录用户
+      operationId: getCurrentUser
+      x-implementation-status: verified
+      x-source: src/app/api/auth/me/route.ts（withUserAuth）
+      responses:
+        '200':
+          description: OK（不含 password 字段）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: 登出并吊销当前令牌
+      operationId: logoutUser
+      x-implementation-status: verified
+      x-source: src/app/api/auth/logout/route.ts（withUserAuth 读取 Bearer 并吊销）
+      responses:
+        '200': { description: 已登出并清理 Cookie，响应为统一成功格式 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /user/preferences:
+    get:
+      tags: [Users]
+      summary: 获取用户偏好（缺失时返回默认值）
+      operationId: getUserPreferences
+      security: []
+      x-implementation-status: verified
+      x-note: 当前实现以 ?user_id= 入参，未强制 Bearer，后续应改为从令牌取 userId 并鉴权
+      x-source: src/app/api/user/preferences/route.ts
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/UserPreferences' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Users]
+      summary: 创建用户偏好（已存在返回 409）
+      operationId: createUserPreferences
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/user/preferences/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPreferences' }
+      responses:
+        '201': { description: 已创建 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Users]
+      summary: 更新用户偏好（不存在时新建并返回 201）
+      operationId: updateUserPreferences
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/user/preferences/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPreferences' }
+      responses:
+        '200': { description: 已更新 }
+        '201': { description: 不存在故新建 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: 任务列表（分页/筛选/搜索/排序）
+      operationId: listTasks
+      x-implementation-status: verified
+      x-source: src/app/api/tasks/route.ts（GET/POST，withAuth；仅此两方法已核实，单任务 CRUD 未在该文件中核实）
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - { name: status, in: query, schema: { type: string, enum: [pending, in_progress, completed, cancelled] } }
+        - { name: priority, in: query, schema: { type: string, enum: [low, medium, high, urgent] } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string, enum: [createdAt, updatedAt, dueDate, priority, title] } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [asc, desc] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PaginatedTasks' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Tasks]
+      summary: 创建任务
+      operationId: createTask
+      x-implementation-status: verified
+      x-source: src/app/api/tasks/route.ts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskRequest' }
+      responses:
+        '201': { description: 已创建，返回 Task }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /projects:
+    get:
+      tags: [Projects]
+      summary: 项目列表
+      operationId: listProjects
+      x-implementation-status: stub
+      x-source: src/app/api/projects/route.ts（当前返回空数组桩响应）
+      responses:
+        '200': { description: OK（桩：空列表） }
+    post:
+      tags: [Projects]
+      summary: 创建项目
+      operationId: createProject
+      x-implementation-status: stub
+      x-source: src/app/api/projects/route.ts（当前返回空对象桩响应，未核实请求字段）
+      responses:
+        '201': { description: 已创建（桩） }
+  /status:
+    get:
+      tags: [Status]
+      summary: 公开状态页数据
+      operationId: getStatus
+      security: []
+      x-implementation-status: verified
+      x-source: src/app/api/status/route.ts（部分指标为演示数据，见实现注释）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, enum: [operational, degraded, outage] }
+                      lastUpdated: { type: string, format: date-time }
+                      services: { type: array, items: { type: object, additionalProperties: true } }
+                      metrics: { type: object, additionalProperties: true }
+                      incidents: { type: array, items: { type: object, additionalProperties: true } }
+                      maintenance: { type: array, items: { type: object, additionalProperties: true } }
+                  timestamp: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /orders:
+    get:
+      tags: [Orders]
+      summary: 订单列表
+      operationId: listOrders
+      x-implementation-status: planned
+      x-note: src/app/api/ 下尚无 orders route.ts，本节为目标契约
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SuccessResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '501': { description: Not Implemented（实现前） }
+    post:
+      tags: [Orders]
+      summary: 创建订单
+      operationId: createOrder
+      x-implementation-status: planned
+      x-note: 尚无实现；金额由服务端按 sku 价格计算，不信任客户端总价
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+      responses:
+        '201': { description: 已创建, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '501': { description: Not Implemented（实现前） }
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: 订单详情
+      operationId: getOrder
+      x-implementation-status: planned
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { description: Not Implemented（实现前） }
+  /payments:
+    post:
+      tags: [Payments]
+      summary: 发起支付
+      operationId: createPayment
+      x-implementation-status: planned
+      x-note: 尚无实现；幂等键经 Idempotency-Key 头，回调以网关 webhook 为准
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
+      responses:
+        '201': { description: 已受理, content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '501': { description: Not Implemented（实现前） }
+  /payments/{paymentId}:
+    get:
+      tags: [Payments]
+      summary: 查询支付状态
+      operationId: getPayment
+      x-implementation-status: planned
+      parameters:
+        - { name: paymentId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '501': { description: Not Implemented（实现前） }

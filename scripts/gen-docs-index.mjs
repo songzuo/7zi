@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+/**
+ * gen-docs-index.mjs — 自动生成 docs/ 目录清单（防止 INDEX 漂移）
+ *
+ * 用法：
+ *   node scripts/gen-docs-index.mjs            # 生成到 stdout（预览）
+ *   node scripts/gen-docs-index.mjs --write    # 写入 docs/INDEX.md 的自动区块
+ *   node scripts/gen-docs-index.mjs --check    # CI 校验：自动区块与磁盘现状是否一致（不一致 exit 1）
+ *   node scripts/gen-docs-index.mjs --json     # 输出 JSON 清单（便于其他工具消费）
+ *
+ * 设计要点：
+ * - 只读磁盘 + git ls-files，**不修改任何业务源码**。
+ * - 自动区块用 HTML 注释标记包裹：
+ *     <!-- AUTO-DOCS-INDEX:START --> ... <!-- AUTO-DOCS-INDEX:END -->
+ *   手工维护的正文（导航、快速开始等）不会被脚本覆盖。
+ * - 收录规则（有意不硬塞全部文档，见 docs/INDEX.md「文档收录规则」）：
+ *   1. docs/ 下的 *.md 与 *.yaml 全部进入清单，但按目录分组；
+ *   2. 「报告类/过程类」目录（reports/、process/）只列目录条目与数量，不逐文件展开；
+ *   3. docs/ 根目录的散落 .md 全部列出（这是最需要索引的部分）。
+ *
+ * 铁律提醒：同步只快进、未提交改动不丢、不 commit / push / reset / clean。
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(__dirname, '..')
+const DOCS = path.join(ROOT, 'docs')
+const INDEX_MD = path.join(DOCS, 'INDEX.md')
+const START = '<!-- AUTO-DOCS-INDEX:START -->'
+const END = '<!-- AUTO-DOCS-INDEX:END -->'
+
+/** 只展开到目录摘要、不逐文件罗列的目录（过程/报告流水账） */
+const COLLAPSE_DIRS = new Set(['process', 'reports'])
+
+/** 目录 → 一句话说明（缺省则用 '目录文档'） */
+const DIR_NOTES = {
+  adr: '架构决策记录',
+  'agents-scheduler': '🤖 Agents-Scheduler 域',
+  api: 'API 契约与说明',
+  backup: '💾 Backup 域',
+  components: '组件库相关文档',
+  dev: '开发过程记录',
+  'dev-tasks': '开发任务拆解',
+  developer: '开发者指南',
+  lib: '库级设计说明',
+  performance: '性能与缓存设计',
+  process: '流水线过程记录（逐任务流水账，按目录索引）',
+  'realtime-collab': '实时协作域',
+  releases: '版本发布说明',
+  reports: '审查/审计报告归档',
+  'seo-examples': 'SEO 示例',
+  search: '🔍 Search 域',
+  'v1.7.0': 'v1.7.0 版本文档',
+  'v1.8.0': 'v1.8.0 版本文档',
+  workflow: '⚙️ Workflow 域',
+}
+
+function gitTracked(rel) {
+  try {
+    execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', '--error-unmatch', '--', rel], {
+      cwd: ROOT,
+      stdio: 'ignore',
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+function gitTrackedSet() {
+  try {
+    const out = execFileSync('git', ['-c', 'core.quotepath=false', 'ls-files', 'docs'], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).toString()
+    // git 返回 "docs/xxx"，而本脚本内部使用相对 docs/ 的路径，故去掉前缀
+    return new Set(
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map((p) => (p.startsWith('docs/') ? p.slice('docs/'.length) : p)),
+    )
+  } catch {
+    return new Set()
+  }
+}
+
+function walk(dir, base = '') {
+  const out = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const rel = base ? `${base}/${entry.name}` : entry.name
+    const abs = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...walk(abs, rel))
+    } else if (/\.(md|yaml|yml)$/i.test(entry.name)) {
+      out.push(rel)
+    }
+  }
+  return out
+}
+
+function collect() {
+  if (!fs.existsSync(DOCS)) throw new Error('docs/ 目录不存在')
+  const tracked = gitTrackedSet()
+  const all = walk(DOCS).sort()
+  const rootFiles = all.filter((f) => !f.includes('/'))
+  const dirs = [...new Set(all.filter((f) => f.includes('/')).map((f) => f.split('/')[0]))].sort()
+  const byDir = {}
+  for (const d of dirs) {
+    const files = all.filter((f) => f.startsWith(`${d}/`))
+    byDir[d] = {
+      files,
+      md: files.filter((f) => f.endsWith('.md')),
+      untracked: files.filter((f) => !tracked.has(f)),
+    }
+  }
+  return {
+    all,
+    rootFiles,
+    rootUntracked: rootFiles.filter((f) => !tracked.has(f)),
+    dirs,
+    byDir,
+    total: all.length,
+    totalUntracked: all.filter((f) => !tracked.has(f)),
+  }
+}
+
+function renderBlock(data) {
+  const L = []
+  L.push('<!-- 本区块由 `node scripts/gen-docs-index.mjs --write` 自动生成，请勿手工编辑。 -->')
+  L.push('<!-- 校验：`node scripts/gen-docs-index.mjs --check` -->')
+  L.push('')
+  L.push('### 🗂️ docs/ 目录自动清单')
+  L.push('')
+  L.push(
+    `> 统计：**${data.total}** 个文档文件（.md/.yaml）；其中 **${data.totalUntracked.length}** 个尚未纳入 git 跟踪。`,
+  )
+  L.push('> 生成日期：' + new Date().toISOString().slice(0, 10))
+  L.push('')
+  L.push('#### 根目录文档（docs/*.md）')
+  L.push('')
+  for (const f of data.rootFiles) {
+    const mark = data.rootUntracked.includes(f) ? ' ⚠️未跟踪' : ''
+    L.push(`- \`${f}\`${mark}`)
+  }
+  L.push('')
+  L.push('#### 子目录')
+  L.push('')
+  for (const d of data.dirs) {
+    const info = data.byDir[d]
+    const note = DIR_NOTES[d] ? ` — ${DIR_NOTES[d]}` : ''
+    const untracked = info.untracked.length
+    const badge = untracked ? `（${untracked} 个未跟踪）` : ''
+    L.push(`- **\`${d}/\`**${note} — ${info.md.length} 篇${badge}`)
+    if (COLLAPSE_DIRS.has(d)) {
+      L.push(`  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 ${info.files.length} 个文件）`)
+    } else {
+      for (const f of info.files) {
+        const mark = untracked && info.untracked.includes(f) ? ' ⚠️未跟踪' : ''
+        L.push(`  - \`${f}\`${mark}`)
+      }
+    }
+  }
+  L.push('')
+  return L.join('\n')
+}
+
+function main() {
+  const args = process.argv.slice(2)
+  const data = collect()
+
+  if (args.includes('--json')) {
+    console.log(JSON.stringify(data, null, 2))
+    return
+  }
+
+  const block = renderBlock(data)
+
+  if (args.includes('--check')) {
+    if (!fs.existsSync(INDEX_MD)) {
+      console.error('✗ docs/INDEX.md 不存在')
+      process.exit(1)
+    }
+    const cur = fs.readFileSync(INDEX_MD, 'utf8')
+    const s = cur.indexOf(START)
+    const e = cur.indexOf(END)
+    if (s === -1 || e === -1) {
+      console.error('✗ docs/INDEX.md 缺少 AUTO-DOCS-INDEX 标记区块')
+      process.exit(1)
+    }
+    const existing = cur.slice(s + START.length, e).trim()
+    // 比较时忽略生成日期这一行（每天都会变）
+    const norm = (t) => t.replace(/^> 生成日期：.*$/m, '').replace(/\s+$/gm, '').trim()
+    if (norm(existing) === norm(block)) {
+      console.log('✓ docs/INDEX.md 自动区块与磁盘现状一致')
+      return
+    }
+    console.error('✗ docs/INDEX.md 自动区块已漂移，请运行：node scripts/gen-docs-index.mjs --write')
+    process.exit(1)
+  }
+
+  if (args.includes('--write')) {
+    let cur = fs.readFileSync(INDEX_MD, 'utf8')
+    const s = cur.indexOf(START)
+    const e = cur.indexOf(END)
+    if (s === -1 || e === -1) {
+      console.error('✗ docs/INDEX.md 缺少 AUTO-DOCS-INDEX 标记区块，无法写入')
+      process.exit(1)
+    }
+    const next = cur.slice(0, s + START.length) + '\n' + block + '\n' + cur.slice(e)
+    fs.writeFileSync(INDEX_MD, next)
+    console.log(`✓ 已更新 ${path.relative(ROOT, INDEX_MD)}（${data.total} 个文件）`)
+    return
+  }
+
+  console.log(block)
+}
+
+main()

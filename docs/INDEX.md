@@ -1,7 +1,9 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-05-10（核心域文档补充：2026-11-01）
+**最后更新**: 2026-12-10（断链修复 + 索引结构校正 + 自动清单脚本接入）
 **版本**: v1.14.3 ✅ 已发布 (2026-05-10) | v1.15.0 📋 规划中
+**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-10
+**自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
 
 ---
 
@@ -39,10 +41,8 @@
 - **[CHANGELOG.md](../CHANGELOG.md)** - 版本变更日志
 - **[v1.14.0 多模型路由指南](../src/lib/ai/MULTIMODEL_GUIDE.md)** - 多模型智能路由使用指南 ⭐ 新增
 - **[v1.14.0 实现总结](../src/lib/ai/MULTIMODEL_IMPLEMENTATION_SUMMARY.md)** - 多模型路由实现总结 ⭐ 新增
-- **[v1.10.0 实现报告](../V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)** - AI 代码智能系统实现报告 ⭐
 - **[v1.10.0 AI 增强路线图](../v110_AI_ENHANCEMENT_ROADMAP.md)** - AI 增强功能路线图 ⭐
 - **[v1.11.0 路线图](../v111_ROADMAP.md)** - 智能协作与体验升级规划 ⭐
-- **[v1.12.0 路线图](../v120_ROADMAP.md)** - 多模型智能路由路线图 ⭐ 新增
 - **[多租户架构设计](./MULTI_TENANT_ARCHITECTURE_v110.md)** - 多租户系统架构文档 ⭐
 - **[WHATS_NEW_v1.4.0.md](./WHATS_NEW_v1.4.0.md)** - v1.4.0 功能展示
 - **[PROMOTION_MATERIALS_v140.md](./PROMOTION_MATERIALS_v140.md)** - v1.4.0 推广素材
@@ -124,12 +124,10 @@
 
 #### 其他 API 文档
 
-- **[API-REFERENCE.md](./API-REFERENCE.md)** - API 参考手册
+- **[API 文档总览](./api/API-DOCUMENTATION.md)** - API 参考手册（原 API-REFERENCE.md 已合并至此）
 - **[REST-API.md](./REST-API.md)** - REST API 规范
 - **[API-ENDPOINTS.md](./API-ENDPOINTS.md)** - API 端点列表
-- **[API-COMPLETE-REFERENCE.md](./API-COMPLETE-REFERENCE.md)** - API 完整参考
-- **[API-DOCUMENTATION.md](./API-DOCUMENTATION.md)** - API 文档
-- **[API-MAIN.md](./API-MAIN.md)** - API 主要文档
+- **[API 文档](./api/API-DOCUMENTATION.md)** - API 文档
 
 ### 🧩 组件文档
 
@@ -178,8 +176,7 @@
 - [ERROR_HANDLING.md](./ERROR_HANDLING.md) - 错误处理指南
 - [ERROR_HANDLING_GUIDE.md](./ERROR_HANDLING_GUIDE.md) - 错误处理完整指南
 - [E2E_TESTING_STRATEGY.md](./E2E_TESTING_STRATEGY.md) - E2E 测试策略
-- [TEST_ANALYSIS_REPORT.md](../TEST_ANALYSIS_REPORT.md) - 测试分析报告
-- [TEST_COVERAGE_REPORT.md](../TEST_COVERAGE_REPORT.md) - 测试覆盖率报告
+- [TEST_COVERAGE_REPORT.md](../tests/api-integration/TEST_COVERAGE_REPORT.md) - 测试覆盖率报告
 
 ### 🔒 安全与运维
 
@@ -195,7 +192,7 @@
 
 ### 📦 部署与 CI/CD
 
-- **[FINAL-DEPLOYMENT-GUIDE.md](./FINAL-DEPLOYMENT-GUIDE.md)** - 最终部署指南（现行，生产蓝绿仍有阻塞项）
+- **[FINAL-DEPLOYMENT-GUIDE.md](./FINAL-DEPLOYMENT-GUIDE.md)** - 最终部署指南（现行；三个 compose 已落盘，生产蓝绿仍须完整演练、CI 回退仍缺失）
 - **[DEPLOYMENT-GUIDE.md](./DEPLOYMENT-GUIDE.md)** - 部署指南（早期版本）
 - **[CI-CD-SETUP.md](./CI-CD-SETUP.md)** - CI/CD 配置
 - **[CI_CD_MIGRATION_GUIDE.md](./CI_CD_MIGRATION_GUIDE.md)** - CI/CD 迁移指南
@@ -229,7 +226,6 @@
 - **[MOBILE-RESPONSIVE-AUDIT.md](./MOBILE-RESPONSIVE-AUDIT.md)** - 移动端响应式审计
 - **[UI_REVIEW.md](./UI_REVIEW.md)** - UI 审查
 - **[UX-ANALYSIS.md](./ux-analysis.md)** - UX 分析
-- **[UI_IMPROVEMENT_PROPOSAL.md](../UI_IMPROVEMENT_PROPOSAL.md)** - UI 改进提案
 
 ### 📊 数据库优化
 
@@ -274,7 +270,7 @@
 
 - **[EXAMPLES.md](./EXAMPLES.md)** - 使用示例
 - **[FEATURES.md](../FEATURES.md)** - 功能列表
-- **[SCRIPTS.md](../SCRIPTS.md)** - 脚本文档
+- **[scripts/README.md](../scripts/README.md)** - 脚本文档
 
 ### 🌐 其他
 
@@ -334,7 +330,7 @@
 ### 后端开发
 
 1. [API.md](./API.md) - API 概览
-2. [API-REFERENCE.md](./API-REFERENCE.md) - API 参考
+2. [API 文档](./api/API-DOCUMENTATION.md) - API 参考
 3. [ARCHITECTURE.md](./ARCHITECTURE.md) - 架构理解
 4. [DEPLOYMENT.md](./DEPLOYMENT.md) - 部署配置
 
@@ -355,6 +351,11 @@
 
 ## 📂 文档结构
 
+> 说明：下方为**人工维护的结构概览**；完整文件清单由脚本自动生成，见本节末尾的
+> 「🗂️ docs/ 目录自动清单」区块（`node scripts/gen-docs-index.mjs --write` 维护）。
+> 2026-12-10 审查：已删除磁盘上不存在的条目（`ARCHITECTURE_REVIEW.md`、`archive/`），
+> 并补入实际存在的全部子目录。
+
 ```
 docs/
 ├── README.md                    # 项目介绍和快速开始 ⭐
@@ -365,7 +366,7 @@ docs/
 ├── DEPLOYMENT.md                # 部署指南
 ├── CHANGELOG.md                 # 版本变更日志
 ├── ARCHITECTURE_DIAGRAMS.md     # 架构图解
-├── ARCHITECTURE_REVIEW.md       # 架构审查
+├── ci-cd.md                     # CI/CD 流水线现状说明（以仓库 YAML 为准）
 ├── microservice-design.md       # 微服务设计
 ├── mcp-server-architecture.md   # MCP 服务器架构
 ├── adr/                         # 架构决策记录 ⭐ (v1.4.0 新增)
@@ -379,46 +380,19 @@ docs/
 │   ├── 0007-performance-monitoring-architecture.md
 │   ├── 0008-websocket-room-system-design.md
 │   └── 0009-react-compiler-adoption-strategy.md
-├── API-REFERENCE.md             # API 参考
-├── API-ENDPOINTS.md             # API 端点列表
-├── REST-API.md                  # REST API 规范
-├── COMPONENTS.md                # React 组件库
-├── HOOKS.md                     # 自定义 Hooks
-├── PAGE-STRUCTURE.md            # 页面结构
-├── DESIGN_OPTIMIZATION.md       # 设计优化
-├── PERFORMANCE.md               # 性能指标
-├── PERFORMANCE_OPTIMIZATION.md  # 性能优化
-├── WEBSOCKET.md                 # WebSocket 文档
-├── LOADING-SYSTEM.md            # 加载系统
-├── GITHUB-INTEGRATION.md        # GitHub 集成
-├── GMAIL-INTEGRATION.md         # Gmail 集成
-├── TELEGRAM-BOT.md              # Telegram 机器人
-├── DIRECTOR.md                  # AI 主管
-├── SUBAGENTS.md                 # 子代理团队
-├── TEAM-MEETING.md              # 团队会议
-├── TESTING.md                   # 测试策略
-├── DEVELOPMENT.md               # 开发指南
-├── CODE_STYLE.md                # 代码风格
-├── ERROR-HANDLING.md            # 错误处理
-├── SECURITY-AUDIT-REPORT.md     # 安全审计
-├── MONITORING.md                # 监控系统
-├── MONITORING_DESIGN.md         # 监控设计
-├── MONITORING_SUMMARY.md        # 监控总结
-├── OPERATIONS_MANUAL.md         # 运维手册
-├── PERMISSIONS.md               # 权限管理
-├── RBAC_IMPLEMENTATION.md       # RBAC 实现
-├── RBAC_QUICK_REFERENCE.md      # RBAC 快速参考
-├── CI-CD-SETUP.md               # CI/CD 配置
-├── ENVIRONMENT.md               # 环境配置
-├── ENVIRONMENT-VARIABLES.md     # 环境变量文档
-├── BACKUP-POLICY.md             # 备份策略
-├── I18N.md                      # 国际化指南
-├── I18N_ARCHITECTURE.md         # 国际化架构
-├── ROADMAP.md                   # 功能路线图
-├── feature-roadmap.md           # 功能规划
-├── future-roadmap.md            # 未来规划
-├── tech-evolution.md            # 技术演进
-├── EXAMPLES.md                  # 使用示例
+├── api/                         # API 契约与说明
+│   ├── README.md                # API 文档索引与调用速查
+│   └── openapi.yaml             # OpenAPI 3.0.3 规范（现行入口）
+├── components/                  # 组件库相关文档
+├── developer/                   # 开发者指南
+├── lib/                         # 库级设计说明
+├── performance/                 # 性能与缓存设计
+│   └── caching-design.md        # Redis 缓存与性能优化设计
+├── realtime-collab/             # 实时协作域
+├── releases/                    # 版本发布说明
+├── seo-examples/                # SEO 示例
+├── v1.7.0/                      # v1.7.0 版本文档
+├── v1.8.0/                      # v1.8.0 版本文档
 ├── search/                      # 🔍 Search 域文档（T319）
 │   └── README.md
 ├── workflow/                    # ⚙️ Workflow 域文档（T319）
@@ -427,9 +401,425 @@ docs/
 │   └── README.md
 ├── agents-scheduler/            # 🤖 Agents-Scheduler 域文档（T319）
 │   └── README.md
-└── archive/                     # 归档报告
-    ├── A2A_*.md                 # A2A 协议相关
-    └── ...其他归档文档
+├── dev/                         # 开发过程记录
+├── dev-tasks/                   # 开发任务拆解
+├── process/                     # 流水线过程记录（逐任务流水账，按目录索引）
+└── reports/                     # 审查 / 审计 / 巡检报告归档
+```
+
+### 📏 文档收录规则（避免索引再次漂移）
+
+| 层级 | 规则 | 维护方式 |
+|---|---|---|
+| **L1 入口文档** | 根目录 `README.md` / `INDEX.md` / `QUICKSTART.md` / `ARCHITECTURE.md` / `API.md` / `DEPLOYMENT.md` / `CHANGELOG.md` | 手工维护，任何时候必须存在且被跟踪 |
+| **L2 核心域文档** | `adr/`、`api/`、`search/`、`workflow/`、`backup/`、`agents-scheduler/`、`developer/`、`lib/`、`performance/`、`realtime-collab/`、`components/` | 手工维护，逐文件列出 |
+| **L3 报告 / 过程流水账** | `reports/`、`process/`、`dev/`、`dev-tasks/` | **只列目录条目 + 数量，不逐文件硬塞**；单篇文档按 `T<编号>-<主题>-<日期>.md` 命名自解释 |
+| **L4 根目录散落文档** | `docs/*.md` 其余全部 | 自动清单区块覆盖（`scripts/gen-docs-index.mjs`），保证「可查到」但不要求「每篇都写摘要」 |
+| **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
+
+> **为什么不全量硬塞 712 篇**：docs/ 下 700+ 篇里有近半是任务流水账（`T###_报告.md`），
+> 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
+> 规则是：**核心域逐文件列出 + 流水账按目录索引 + 根目录散落文档由脚本自动兜底**。
+
+<!-- AUTO-DOCS-INDEX:START -->
+<!-- 本区块由 `node scripts/gen-docs-index.mjs --write` 自动生成，请勿手工编辑。 -->
+<!-- 校验：`node scripts/gen-docs-index.mjs --check` -->
+
+### 🗂️ docs/ 目录自动清单
+
+> 统计：**716** 个文档文件（.md/.yaml）；其中 **231** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-10
+
+#### 根目录文档（docs/*.md）
+
+- `AGENT_LEARNING_IMPLEMENTATION_REPORT.md`
+- `AGENT_LEARNING_OPTIMIZATION.md`
+- `AGENT_WORLD_STRATEGY_v180.md`
+- `AGENT_WORLD_STRATEGY_v180_COMPLETE.md`
+- `AGENT_WORLD_STRATEGY_v180_PART2.md`
+- `AGENT_WORLD_STRATEGY_v180_PART3.md`
+- `AGENT_WORLD_STRATEGY_v180_SUMMARY.md`
+- `AGENT_WORLD_V200_IMPLEMENTATION_PLAN.md`
+- `AI-AGENT-INTEGRATION.md`
+- `ALERT_RULES.yaml`
+- `ANALYTICS_DASHBOARD.md`
+- `ANIMATED_PROGRESS_BAR.md`
+- `API-ENDPOINTS.md`
+- `API-UPDATES-NEEDED.md`
+- `API.md`
+- `API_REFACTORING.md`
+- `API_REFACTORING_SUMMARY.md`
+- `ARCHITECTURE-v190.md`
+- `ARCHITECTURE.md`
+- `ARCHITECTURE_DIAGRAMS.md`
+- `ARCHITECTURE_SUMMARY.md`
+- `BACKEND_TESTING_GUIDE.md`
+- `BACKUP-POLICY.md`
+- `BUILD_FIX_PLAN.md`
+- `CACHE_CONFIG.md`
+- `CHANGELOG.md`
+- `CI-CD-SETUP.md`
+- `CICD-IMPLEMENTATION.md`
+- `CICD-OPTIMIZATION.md`
+- `CI_CD_IMPROVEMENT_PLAN.md`
+- `CI_CD_MIGRATION_GUIDE.md`
+- `CI_CD_REPORT.md`
+- `CI_CD_SUMMARY.md`
+- `CLAW-MESH-HANDOVER.md`
+- `CODE_STYLE.md`
+- `COMPETITION_ANALYSIS.md`
+- `COMPETITIVE_ANALYSIS_v180.md`
+- `COMPETITOR_ANALYSIS.md`
+- `COMPONENTS-MAIN-UPDATED.md`
+- `COMPONENTS-MAIN.md`
+- `COMPONENTS-USAGE-GUIDE.md`
+- `COMPONENTS.md`
+- `COMPONENT_GUIDE.md`
+- `COST_BENEFIT_ANALYSIS_v180.md`
+- `CSP_CONFIGURATION_GUIDE.md`
+- `CSP_IMPLEMENTATION_REPORT.md`
+- `DASHBOARD_DARKMODE_IMPROVEMENT_20260331.md`
+- `DATABASE_OPTIMIZATIONS.md`
+- `DATABASE_OPTIMIZATION_IMPLEMENTATION_GUIDE.md`
+- `DEPLOYMENT-CHECKLIST.md`
+- `DEPLOYMENT-CLUSTER.md`
+- `DEPLOYMENT-GUIDE-v2.md`
+- `DEPLOYMENT-GUIDE.md`
+- `DEPLOYMENT-SUMMARY.md`
+- `DEPLOYMENT.md`
+- `DESIGN-v190.md`
+- `DESIGN_OPTIMIZATION.md`
+- `DEVELOPER_GUIDE.md`
+- `DEVELOPMENT.md`
+- `DEV_QUICK_START.md`
+- `DEV_TASK_INDEX.md` ⚠️未跟踪
+- `DIRECTOR.md`
+- `DOCKER_DEPLOYMENT.md`
+- `DOCUMENTATION-AUDIT.md`
+- `DOCUMENTATION_TASK_COMPLETION_REPORT.md`
+- `E2E_TESTING_STRATEGY.md`
+- `ENVIRONMENT-VARIABLES.md`
+- `ENVIRONMENT.md`
+- `ERROR-HANDLING.md`
+- `ERROR-IMPLEMENTATION-SUMMARY.md`
+- `ERROR_HANDLING.md`
+- `ERROR_HANDLING_GUIDE.md`
+- `ERROR_HANDLING_GUIDE_COMPLETION_REPORT.md`
+- `ERROR_HANDLING_REVIEW.md`
+- `EVOMAP-INTEGRATION.md`
+- `EXAMPLES.md`
+- `FEATURES.md`
+- `FINAL-DEPLOYMENT-GUIDE.md`
+- `GITHUB-INTEGRATION.md`
+- `GMAIL-INTEGRATION.md`
+- `HOOKS.md`
+- `I18N.md`
+- `I18N_ARCHITECTURE.md`
+- `INDEX.md`
+- `LOADING-SYSTEM.md`
+- `MIGRATION_v190_NEW_TABLES.md`
+- `MIGRATION_v190_QUICKREF.md`
+- `MOBILE-RESPONSIVE-AUDIT.md`
+- `MOBILE_RESPONSIVE_AUDIT.md`
+- `MOBILE_TESTING_GUIDE.md`
+- `MONITORING.md`
+- `MONITORING_DESIGN.md`
+- `MONITORING_SUMMARY.md`
+- `MULTI_TENANT_ARCHITECTURE_v110.md`
+- `NOTIFICATION_PERSISTENCE.md`
+- `NOTIFICATION_PERSISTENCE_IMPLEMENTATION_SUMMARY.md`
+- `NOTIFICATION_SYSTEM.md`
+- `OPERATIONS_MANUAL.md`
+- `OPTIMIZATION_REPORT.md`
+- `PAGE-STRUCTURE.md`
+- `PERFORMANCE-OPTIMIZATION-REPORT.md`
+- `PERFORMANCE.md`
+- `PERFORMANCE_AUDIT.md`
+- `PERFORMANCE_BUDGET_v180.md`
+- `PERFORMANCE_MONITORING.md`
+- `PERFORMANCE_MONITORING_IMPROVEMENT_v180.md`
+- `PERFORMANCE_MONITORING_STRATEGY_v180.md`
+- `PERFORMANCE_OPTIMIZATION.md`
+- `PERFORMANCE_REPORT.md`
+- `PERMISSIONS.md`
+- `PERMISSION_MIGRATION_GUIDE.md`
+- `PORTFOLIO_OPTIMIZATION_REPORT.md`
+- `PROJECT_SUMMARY.md`
+- `PROMOTION_MATERIALS_v140.md`
+- `PWA_ISSUES_20260408.md`
+- `QUICKSTART.md`
+- `QUICKSTART_V150.md`
+- `R132-OPS-QUICKREF-20261210.md`
+- `RBAC_CHANGELOG.md`
+- `RBAC_IMPLEMENTATION.md`
+- `RBAC_QUICK_REFERENCE.md`
+- `RCA_ARCHITECTURE.md`
+- `REACT_COMPILER_BEST_PRACTICES.md`
+- `REACT_COMPILER_FEASIBILITY_ANALYSIS.md`
+- `REACT_COMPILER_IMPLEMENTATION_PLAN.md`
+- `REACT_COMPILER_INTEGRATION.md`
+- `README.md`
+- `REDIS_CLIENT.md`
+- `RELEASE_NOTES_v1.0.9.md`
+- `RELEASE_NOTES_v1.1.0.md`
+- `RESPONSIVE_IMPLEMENTATION_GUIDE.md`
+- `RESPONSIVE_OPTIMIZATION_REPORT.md`
+- `RESPONSIVE_OPTIMIZATION_REPORT_DRAFT.md`
+- `REST-API.md`
+- `ROADMAP.md`
+- `ROADMAP_v191.md`
+- `ROLLBACK_v190_NEW_TABLES.md`
+- `SEARCH-ENHANCEMENT.md`
+- `SECURITY-AUDIT-REPORT.md`
+- `SECURITY-FIX.md`
+- `SECURITY_AUDIT_REPORT.md`
+- `SECURITY_AUDIT_v180.md`
+- `SEO-OPTIMIZATION.md`
+- `SERVERS.md`
+- `SIDEBAR.md`
+- `SSH-SETUP.md`
+- `SSH-TROUBLESHOOTING.md`
+- `STATE_MANAGEMENT_ANALYSIS-summary.md`
+- `STATE_MANAGEMENT_MIGRATION.md`
+- `SUBAGENTS.md`
+- `TASK_SUMMARY_DB_OPTIMIZATION.md`
+- `TEAM-MEETING.md`
+- `TECH-DEBT-ASSESSMENT.md`
+- `TECH_DEBT.md`
+- `TECH_DEBT_ASSESSMENT_v180.md`
+- `TECH_DEBT_v191.md`
+- `TELEGRAM-BOT.md`
+- `TESTING.md`
+- `TESTING_COMMANDS.md`
+- `TEST_ANALYSIS_REPORT.md`
+- `TEST_COVERAGE_REPORT.md`
+- `TEST_STRATEGY.md`
+- `THEME_PERSISTENCE_IMPLEMENTATION.md`
+- `TODO-REFACTORING.md`
+- `TURBOPACK_DEPLOYMENT.md`
+- `TURBOPACK_PRODUCTION_ASSESSMENT.md`
+- `TURBOPACK_PRODUCTION_DEPLOYMENT.md`
+- `TYPE_ERROR_REMEDIATION_PLAYBOOK.md`
+- `TYPE_SCRIPT_ISSUES.md`
+- `UI-REVIEW-2026-03-07.md`
+- `UI_AUDIT_SUMMARY_v150.md`
+- `UI_CONSISTENCY_GUIDE.md`
+- `UI_CONSISTENCY_OPTIMIZATION_v150.md`
+- `UI_CONSISTENCY_QUICKREF.md`
+- `UI_MEMO_FIX_20260329.md`
+- `UI_QUALITY_AUDIT_v140.md`
+- `UI_REVIEW.md`
+- `UI_UX_EVALUATION_REPORT.md`
+- `USER_GUIDE.md`
+- `UTILS_API.md`
+- `V140_RELEASE_UPDATE_SUMMARY.md`
+- `VERIFICATION_REPORT.md`
+- `VISUAL_WORKFLOW_IMPLEMENTATION_ROADMAP.md`
+- `WEBSOCKET.md`
+- `WEBSOCKET_MONITOR_TEST_REPORT.md`
+- `WEBSOCKET_TESTING_GUIDE.md`
+- `WEBSOCKET_UI_INTEGRATION.md`
+- `WEB_VITALS_IMPLEMENTATION_SUMMARY.md`
+- `WEB_VITALS_OPTIMIZATION.md`
+- `WHATS_NEW_v1.4.0.md`
+- `XLSX_VULNERABILITY_ASSESSMENT.md`
+- `agent-market-analysis.md`
+- `ai-agent-report-2026.md`
+- `ai-agent-strategy.md`
+- `api-optimization-analysis.md`
+- `api-optimization-final-report.md`
+- `api-optimization-summary.md`
+- `api-validation.md`
+- `architecture-fix-plan.md`
+- `architecture-phase1-progress.md`
+- `architecture-review.md`
+- `audit-T642-workspace-health.md`
+- `audit-T643-test-gaps.md`
+- `audit-api-openapi-diff-20261210.md` ⚠️未跟踪
+- `backup-dr-plan.md`
+- `ci-cd.md`
+- `cicd-optimization.md`
+- `cicd-pipeline.md`
+- `cloudflare-setup.md`
+- `code-quality-analysis.md`
+- `collaboration-graph-design.md`
+- `content-publishing-workflow.md`
+- `content-strategy.md`
+- `cost-analysis.md`
+- `cost-optimization-implementation.md`
+- `demo-pages-copywriting.md`
+- `dependency-audit.md`
+- `deployment.md`
+- `deps-upgrade-plan-2026-05-08.md`
+- `design-system.md`
+- `dev-task-20261209-bugs-docs.md` ⚠️未跟踪
+- `dev-task-20261209-opt.md` ⚠️未跟踪
+- `dev-task-20261209-tests.md` ⚠️未跟踪
+- `development-priority-matrix.md`
+- `disaster-recovery-plan.md`
+- `dockerfile-check-0512.md`
+- `e2e-test-plan.md`
+- `enterprise-reporting-design.md`
+- `feature-roadmap.md`
+- `future-roadmap.md`
+- `git-workflow-2026-05-08.md`
+- `i18n-fix-report-final.md`
+- `i18n-fix-report.md`
+- `i18n-implementation-plan.md`
+- `lib-cleanup-execution-report.md`
+- `lib-refactoring-plan.md`
+- `mcp-server-architecture.md`
+- `microservice-design.md`
+- `middleware-migration.md`
+- `mobile-responsive-spec.md`
+- `monitoring-plan.md`
+- `multi-agent-collab-improvement.md`
+- `performance-analysis-0512.md`
+- `performance-analysis-2026-05-08.md`
+- `performance-analysis.md`
+- `performance-optimization.md`
+- `permission-context-migration-report.md`
+- `permission-context-migration.md`
+- `phase2-part1-completion-report.md`
+- `phase2-part1-final-summary.md`
+- `portfolio-architecture.md`
+- `rate-limiting-completion-report.md`
+- `rate-limiting-implementation-report.md`
+- `redis-cache-plan.md`
+- `root-cause-analysis-test-design.md`
+- `sales-analysis-2026-q2.md`
+- `security-audit-0512.md`
+- `security-audit-2026-05-08.md`
+- `security-audit.md`
+- `seo-audit-0512.md`
+- `seo-marketing-strategy.md`
+- `social-media-accounts.md`
+- `social-media-posts-v140.md`
+- `state-management-analysis-detailed.md`
+- `tech-debt-assessment.md`
+- `tech-debt-cleanup-report.md`
+- `tech-evolution.md`
+- `test-coverage-analysis-2026-05-08.md`
+- `trace-manager-design.md`
+- `turbopack-deployment.md`
+- `typescript-strict-mode-report.md`
+- `ui-components.md`
+- `unified-error-handling-guide.md`
+- `ux-analysis.md`
+- `v1.3.0-PLAN.md`
+- `v1.3.0-PLANNING.md`
+- `v1.5.0-ARCHITECTURE.md`
+- `v1.5.0-technical-feasibility-report.md`
+- `v110_AI_ENHANCEMENT_SUMMARY.md`
+- `v110_QUICK_REFERENCE.md`
+- `v120_ROADMAP.md`
+- `v150-budget-analysis.md`
+- `v150-openapi.yaml`
+- `v150-testing-strategy.md`
+- `v170_IMPLEMENTATION_PLAN.md`
+- `v170_api_docs_plan.md`
+- `v170_architecture.md`
+- `v170_deployment_plan.md`
+- `v170_implementation_plan.md`
+- `v170_market_analysis.md`
+- `v170_ui_consistency_plan.md`
+- `v181_PLAN.md`
+- `visual-workflow-orchestrator-design.md`
+- `voice-meeting-spec.md`
+- `websocket-implementation-summary.md`
+- `websocket-integration.md`
+- `websocket-status.md`
+- `workflow-advanced-nodes-implementation-summary.md`
+- `workflow-advanced-nodes.md`
+- `zustand-migration-phase2-plan.md`
+- `zustand-stores-usage.md`
+- `技术栈升级建议报告.md`
+
+#### 子目录
+
+- **`adr/`** — 架构决策记录 — 10 篇
+  - `adr/0001-use-zustand-for-state-management.md`
+  - `adr/0002-use-socket.io-for-websocket.md`
+  - `adr/0003-use-redis-for-caching.md`
+  - `adr/0004-use-typescript-strict-mode.md`
+  - `adr/0005-use-vitest-for-testing.md`
+  - `adr/0006-agent-scheduler-architecture.md`
+  - `adr/0007-performance-monitoring-architecture.md`
+  - `adr/0008-websocket-room-system-design.md`
+  - `adr/0009-react-compiler-adoption-strategy.md`
+  - `adr/README.md`
+- **`agents-scheduler/`** — 🤖 Agents-Scheduler 域 — 1 篇
+  - `agents-scheduler/README.md`
+- **`api/`** — API 契约与说明 — 7 篇
+  - `api/API-DOCUMENTATION.md`
+  - `api/README.md`
+  - `api/UNIFIED_RESPONSE_FORMAT.md`
+  - `api/agent-scheduler.md`
+  - `api/openapi.yaml`
+  - `api/ratings.md`
+  - `api/search.md`
+  - `api/websocket.md`
+- **`backup/`** — 💾 Backup 域 — 1 篇
+  - `backup/README.md`
+- **`components/`** — 组件库相关文档 — 5 篇
+  - `components/README.md`
+  - `components/errors.md`
+  - `components/monitoring.md`
+  - `components/permissions.md`
+  - `components/workflow.md`
+- **`dev/`** — 开发过程记录 — 1 篇（1 个未跟踪）
+  - `dev/DEV_TASK_R87.md` ⚠️未跟踪
+- **`dev-tasks/`** — 开发任务拆解 — 3 篇（3 个未跟踪）
+  - `dev-tasks/2026-12-09-task1-code-optimization.md` ⚠️未跟踪
+  - `dev-tasks/2026-12-09-task2-new-feature.md` ⚠️未跟踪
+  - `dev-tasks/2026-12-09-task3-tests-and-docs.md` ⚠️未跟踪
+- **`developer/`** — 开发者指南 — 3 篇
+  - `developer/AGENT_SCHEDULER_GUIDE.md`
+  - `developer/PERFORMANCE_MONITORING.md`
+  - `developer/WEBSOCKET_ROOMS_GUIDE.md`
+- **`lib/`** — 库级设计说明 — 2 篇
+  - `lib/agent-scheduler/dashboard/README.md`
+  - `lib/websocket-monitoring.md`
+- **`performance/`** — 性能与缓存设计 — 1 篇
+  - `performance/caching-design.md`
+- **`process/`** — 流水线过程记录（逐任务流水账，按目录索引） — 218 篇（218 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 218 个文件）
+- **`realtime-collab/`** — 实时协作域 — 2 篇
+  - `realtime-collab/ARCHITECTURE.md`
+  - `realtime-collab/PROTOCOL.md`
+- **`releases/`** — 版本发布说明 — 2 篇
+  - `releases/changelog-and-readme-update-20260402.md`
+  - `releases/v1.7.0-promotion.md`
+- **`reports/`** — 审查/审计报告归档 — 136 篇（4 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 136 个文件）
+- **`search/`** — 🔍 Search 域 — 1 篇
+  - `search/README.md`
+- **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
+  - `v1.7.0/EXECUTIVE_SUMMARY.md`
+  - `v1.7.0/WORKFLOW_ORCHESTRATOR_README.md`
+  - `v1.7.0/alerting-channels-plan.md`
+  - `v1.7.0/cost-analysis-v170.md`
+  - `v1.7.0/multi-agent-enhancement-plan.md`
+  - `v1.7.0/testing-strategy-v170.md`
+  - `v1.7.0/visual-workflow-architecture-diagram.md`
+  - `v1.7.0/visual-workflow-orchestrator-design.md`
+- **`v1.8.0/`** — v1.8.0 版本文档 — 11 篇
+  - `v1.8.0/AGENT_LEARNING_OPTIMIZATION_v180.md`
+  - `v1.8.0/AI_INTEGRATION_v180.md`
+  - `v1.8.0/ARCHITECTURE_UPGRADE_v180.md`
+  - `v1.8.0/DATABASE_MIGRATION_v180.md`
+  - `v1.8.0/README.md`
+  - `v1.8.0/TECH_DEBT_PRIORITY_v180.md`
+  - `v1.8.0/TESTING_STRATEGY_v180.md`
+  - `v1.8.0/architecture-upgrade-design.md`
+  - `v1.8.0/data-flow-diagram.md`
+  - `v1.8.0/v180-files-to-modify.md`
+  - `v1.8.0/v180-tech-debt-cleanup-report.md`
+- **`workflow/`** — ⚙️ Workflow 域 — 1 篇
+  - `workflow/README.md`
+
+<!-- AUTO-DOCS-INDEX:END -->
+
 ```
 
 ---
@@ -535,24 +925,6 @@ docs/
 
 ---
 
-## 📝 文档维护
-
-- **维护者**: 📚 咨询师 (AI 团队)
-- **最后审查**: 2026-04-03
-- **下次审查**: 2026-05-03
-- **文档版本**: v1.10.0
-
----
-
-## 🔗 相关链接
-
-- **项目主页**: https://7zi.studio
-- **GitHub 仓库**: (待添加)
-- **问题反馈**: (待添加)
-- **变更日志**: [CHANGELOG.md](../CHANGELOG.md)
-
----
-
 **快速链接**:
 
 - [返回项目根目录](../README.md)
@@ -590,18 +962,23 @@ docs/
 
 ## 📝 文档维护
 
+> 2026-12-10 审查：原先存在两份重复且过期的「文档维护」元数据
+> （2026-04-03 / v1.10.0 与 2026-03-29 / v1.3.0），现已统一为下面这一份。
+
 - **维护者**: 📚 咨询师 (AI 团队)
-- **最后审查**: 2026-03-29
-- **下次审查**: 2026-04-29
-- **文档版本**: v1.3.0
+- **最后审查**: 2026-12-10
+- **下次审查**: 2026-03-10（下一季度）
+- **文档版本**: v1.14.3
+- **GitHub 仓库**: https://github.com/songzuo/7zi
+- **问题反馈**: https://github.com/songzuo/7zi/issues
 
 ---
 
 ## 🔗 相关链接
 
 - **项目主页**: https://7zi.studio
-- **GitHub 仓库**: (待添加)
-- **问题反馈**: (待添加)
+- **GitHub 仓库**: https://github.com/songzuo/7zi
+- **问题反馈**: https://github.com/songzuo/7zi/issues
 - **变更日志**: [CHANGELOG.md](../CHANGELOG.md)
 
 ---

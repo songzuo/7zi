@@ -142,7 +142,7 @@ RESEND_API_KEY=re_xxxxxxxx
   - 安全架构和性能优化
 
 - **[ARCHITECTURE_DIAGRAMS.md](./ARCHITECTURE_DIAGRAMS.md)** - 架构图解
-- **[ARCHITECTURE_REVIEW.md](./ARCHITECTURE_REVIEW.md)** - 架构审查报告
+- **[architecture-review.md](./architecture-review.md)** - 架构审查报告
 - **[microservice-design.md](./microservice-design.md)** - 微服务设计
 
 ### 🔌 API 文档
@@ -152,7 +152,7 @@ RESEND_API_KEY=re_xxxxxxxx
   - 公开组件
   - API 端点列表
 
-- **[API-REFERENCE.md](./API-REFERENCE.md)** - API 参考手册
+- **[api/API-DOCUMENTATION.md](./api/API-DOCUMENTATION.md)** - API 参考手册（原 API-REFERENCE.md 已合并至此）
 - **[REST-API.md](./REST-API.md)** - REST API 规范
 - **[API-ENDPOINTS.md](./API-ENDPOINTS.md)** - API 端点列表
 
@@ -336,7 +336,7 @@ vercel --prod
 - 新功能需要添加测试用例
 - 测试覆盖率不低于 80%
 
-详细贡献指南请参考 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+详细贡献指南请参考 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 
 ---
 
