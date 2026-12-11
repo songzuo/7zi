@@ -65,14 +65,16 @@ describe('WebSocketManager', () => {
   let port;
   
   beforeAll((done) => {
-    // Create test server
-    port = 3002;
+    // Create test server on a random free port (avoid EADDRINUSE when
+    // 3002 is occupied, e.g. by a local Grafana instance).
     server = http.createServer((req, res) => {
       res.writeHead(200);
       res.end('OK');
     });
-    
-    server.listen(port, done);
+    server.listen(0, () => {
+      port = server.address().port;
+      done();
+    });
   });
   
   afterAll((done) => {
