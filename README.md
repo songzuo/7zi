@@ -1961,7 +1961,7 @@ npx jest --selectProjects workflow-engine --coverage
 |------|------|------|
 | 后端 | `cd 7zi-backend && npx eslint .` | ✅ **0 errors / 0 warnings**（exit 0，无输出） |
 | 前端 | `cd 7zi-frontend && npx eslint src` | ✅ **0 errors / 0 warnings**（exit 0，无输出） |
-| 根级 `src/` lint | `npx eslint src` | ✅ **0 errors / 1630 warnings**（exit 0） |
+| 根级 `src/` lint | `npx eslint src` | ✅ **0 errors / 1630 warnings**（exit 0）—— ⚠️ 该数字为 2026-10-24 快照，**已被 R169 取代**：2026-12-11 实测为 **0 errors / 1 warning**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`），详见下文 R169 补充与 `T895_报告.md` |
 | 根级 `src/` 类型 | `npx tsc --noEmit` | ✅ **0 errors**（exit 0） |
 | 后端测试 | `cd 7zi-backend && npx jest` | ✅ **16 套件 / 342 用例 全绿**，15.3s（附 worker 未优雅退出提示，见遗留） |
 | 前端 error-reporting | `cd 7zi-frontend && npx vitest run src/lib/error-reporting` | ✅ **4 文件 / 89 用例 全绿**（4.81s） |
@@ -1983,11 +1983,11 @@ npx jest --selectProjects workflow-engine --coverage
 | 遗留项 | 实测结果 | 归属 |
 |---|---|---|
 | `7zi-frontend/tests/features/collab-client.test.ts` | ✅ **38 passed (38)**（05:55 实测）。此前 19 failed → 15 failed → 全绿（`0ad99bb99e` 类型守卫 + T82 修复） | ✅ 已完成 |
-| 根级 `npx eslint src` | ✅ **0 error / 1625 warnings**（提交 `3254d4838e` 后归零；根 `eslint.config.mjs` 曾被截断为 0 字节导致根级 lint 失效，已恢复并修正 `react-hooks` 插件重复注册） | ✅ 已完成 |
+| 根级 `npx eslint src` | ✅ **0 error / 1625 warnings**（提交 `3254d4838e` 后归零；根 `eslint.config.mjs` 曾被截断为 0 字节导致根级 lint 失效，已恢复并修正 `react-hooks` 插件重复注册）。⚠️ 此为 2026-10-24 快照数字，R169（2026-12-11）已收敛至 **0 errors / 1 warning** | ✅ 已完成 |
 | 后端 CI 覆盖缺口 | `.github/workflows/backend-ci.yml` 只覆盖 `7zi-backend/` 根与 `workflow-engine/backend/`；**`websocket-service/` 与 `workflow-service/` 两个子服务无独立 lint/test job** | 待派单 |
 | 后端 Jest worker | `npx jest` 全部通过，但输出 `A worker process has failed to exit gracefully`（疑似 teardown 泄漏） | 待验证 |
 | 后端 CI workflow | 尚未在真实 GitHub Actions 上跑过首次运行，首次推送后建议观察一次 | — |
-| 本地 vs 远程 | 本地 `main` **领先 `origin/main` 30 个提交**（`origin/main` = `17cf105a92`，2026-10-23 00:44），另有 5 个已修改文件 + 1 个未跟踪文件未 push | 待主人拍板 |
+| 本地 vs 远程 | （2026-10-24 快照）本地 `main` 领先 `origin/main` 30 个提交，另有 5 个已修改文件 + 1 个未跟踪文件未 push —— ⚠️ **已失效**：2026-12-11 实测本地 `main` 与 `origin/main` **完全同步（0 ahead / 0 behind）**，工作区干净，无待 push 改动 | ✅ 已完成 |
 
 ---
 
