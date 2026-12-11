@@ -164,7 +164,7 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 ### 🚀 v1.14.4 核心亮点 (2026-10-19) 🔒 安全修复 & 依赖更新
 
 > 📌 **版本口径说明**：本章的 v1.14.4（Released 2026-10-19）对应 `package.json` 的 `version: 1.14.4`，也是 `README` 徽章 / `CHANGELOG` / `docs/INDEX.md` 三处的统一版本号（唯一事实源 = 根 `package.json`）。
-> v1.14.4 之后的收口工作（2026-12-10 ~ 12-11，R160–R169）**尚未 bump 版本号**，详见本文档下方「🛡️ R160–R168 质量收口摘要」章节（含文末「R169 补充」小节）、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 段落与质量门禁运行手册 `docs/QUALITY-GATES.md`。
+> v1.14.4 之后的收口工作（2026-12-10 ~ 12-12，R160–R171）**尚未 bump 版本号**，详见本文档下方「🛡️ R160–R168 质量收口摘要」章节（含文末「R169 补充」小节）、「🛡️ R170–R171 质量收口摘要」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落与质量门禁运行手册 `docs/QUALITY-GATES.md`。
 
 | 功能模块                         | 完成度 | 状态      |
 | -------------------------------- | ------ | --------- |
@@ -1122,12 +1122,122 @@ node scripts/gen-docs-index.mjs --check
 
 ---
 
+## 🛡️ R170–R171 质量收口摘要（2026-12-11 ~ 2026-12-12）
+
+> 本章记录 R170、R171 两轮的质量收口结果。**版本口径：根 `package.json` 的 `version` = `1.14.4`（唯一事实源），本章内容属未发布工作，尚未 bump 版本号。**
+> 本章所有数字均为 **2026-12-12 当日实测**（R171-C 用 import 图谱脚本现场重扫），**不使用历史文档里的旧基数（56 / 955 / 20 / 186 等）** —— 那些数字来自不同过滤口径的脚本，与本章 v3 口径**不可直接比较**。
+
+### 1️⃣ lint 现状：0 errors / 1 warning（门禁阈值 errors=0、warnings≤6）
+
+命令与原始输出（2026-12-12 00:27 实测）：
+
+```text
+/root/.openclaw/workspace/src/lib/middleware/examples/api-route-examples.ts
+  1:1  warning  Do not use "@ts-nocheck" because it alters compilation errors  @typescript-eslint/ban-ts-comment
+
+✖ 1 problem (0 errors, 1 warning)
+```
+
+- 唯一残留是**示例文件** `src/lib/middleware/examples/api-route-examples.ts` 第 1 行的 `@ts-nocheck`（`@typescript-eslint/ban-ts-comment`）。
+- 该文件位于 `examples/` 目录、**不进入生产链路**（R169-A 已判定可保留），故维持现状不动；`npx eslint src` 的 warnings 仍在 ≤6 阈值内。
+- 与 R169 终值（47 → 1）**一致**，无回退。
+
+### 2️⃣ 红灯归零：`src/lib/utils-core.test.ts` 全绿
+
+- **改前**：`npx vitest run src/lib/utils-core.test.ts` → **1 failed / 69 passed**。失败用例 `createAppError > should create error with message only` 断言 `error.statusCode` 为 `undefined`，实际为 `500`。
+- **根因**：断言过期，**源码行为正确**。`createAppError` 走 `UnifiedAppError`，其 `statusCode = statusCode ?? getDefaultStatusCode(type)`（`src/lib/errors/unified-types.ts:101`），未指定 `code` 时 `type = INTERNAL → 500`，**永远不会是 `undefined`**。同仓对齐用例见 `src/lib/__tests__/t412-boundary.test.ts:337`。
+- **改法**：仅把该条断言改为 `toBe(500)` 并补注释说明推导链，**不改 `src/lib/errors.ts` 的 `createAppError` 语义**（改源码会破坏 `t412-boundary` 与 `error-factory` 的既有断言，并改变对外契约）。
+- **改后实测**（2026-12-12 00:35）：
+
+```text
+ ✓ src/lib/utils-core.test.ts (70 tests) 357ms
+ Test Files  1 passed (1)
+      Tests  70 passed (70)
+```
+
+### 3️⃣ 错误体系重复实现现状：`src/lib/errors.ts` vs `src/lib/error/core/error-factory.ts`
+
+两处**各自实现过**一组同名函数（`createAppError` / `formatErrorMessage` / `isNetworkError` / `getErrorCode` / `getUserFriendly*`）。R171-A 的收敛结果与**必须保留的语义边界**如下：
+
+| 函数 | `src/lib/errors.ts`（legacy 兼容层） | `src/lib/error/core/error-factory.ts`（新核心层） | R171 处置 |
+| ---- | ------------------------------------ | ---------------------------------------------- | -------- |
+| `createAppError` | 旧实现，与核心层**逐字等价**（同一 code→type 映射表 + 同一 `new UnifiedAppError(...)` 构造） | 唯一事实源 | ✅ **已收敛**：`errors.ts` 改为转发核心层；对外签名与行为不变，`error instanceof UnifiedAppError` 仍成立 |
+| `formatErrorMessage` | Error 实例返原 message / 字符串原样 / 其余中文兜底 | 与左侧**逐字等价** | ✅ **已收敛**（同一份实现，转发） |
+| `isNetworkError` | **message 关键字**判定（network/fetch/timeout/abort），**仅对 Error 实例生效**，额外兼容 unified `NETWORK_ERROR` | **只看** `toUnifiedError()` 推导的 unified type，对**任意入参**（含非 Error 值）判定 | ⛔ **禁止合并** —— 语义不同。两侧各加 JSDoc 标明「本函数语义 X，另一处 Y，勿混用」 |
+| `getErrorCode` | 显式 code > 网络判定 > **legacy HTTP 状态码映射**（401/403/404/5xx）> `UNKNOWN` | 显式 code > **unified type 映射**，未知/内部兜底 **`SERVER_ERROR`** | ⛔ **禁止合并** —— 兜底值不同（`UNKNOWN` vs `SERVER_ERROR`）。仅加交叉注释 |
+| `getUserFriendlyMessage` | 旧文案表 6 条 | 文案表 12 条：**6 条公共文案逐字相同** + 独有 6 条（`RATE_LIMIT` / `TIMEOUT` / `REGISTRATION_FAILED` / `WEAK_PASSWORD` / `MISSING_TOKEN` / `CONFLICT`） | ✅ **已收敛**：`errors.ts` 转发核心层。公共 6 条逐字不变；独有 6 条为 legacy 层的**行为增强**（旧表查不到 → 走兜底文案） |
+
+> ⚠️ **使用提醒**：`isNetworkError` 与 `getErrorCode` 在两处**同名不同义**，跨模块调用必须确认 import 的是哪一个；`@/lib/errors` 的 9 处生产调用点**未做任何调用方式变更**。
+
+### 4️⃣ 零直测清单 **v3** 口径与实测数字
+
+**v3 判定口径**（相对 v2 的变化：解析规则补全 + 排除规则细化，**不再前置「活性」筛**）：
+
+1. **集合 S**：`src/` 下所有 `.ts/.tsx/.js/.jsx/.mjs`，剔除测试文件（路径含 `__tests__/`、文件名含 `.test.` / `.spec.`、位于 `src/test/`）。
+2. **被测集合 T**：解析每个**测试文件**的 `import … from` / `export … from` / `import()` / `require()` / `vi.mock()` specifier，**`@/` 与 `~/` 别名、相对路径都要解析到真实文件**；后缀回指规则：**`.js` → 试 `.ts`/`.tsx`**、**无后缀 → 试 `.ts/.tsx/.js/.jsx/.mjs`**、**目录 → 试 `index.*`**。
+3. **零直测 Z = S − T**：没有任何测试文件直接 import 它。
+4. **规模筛**：行数 ≥ **120**。
+5. **排除规则**：`src/test/**`、`*examples*`（目录名或文件名）、demo 页（`src/app/demo/**`、`src/app/api/demo/**`、文件名含 demo）、`*.md`、`*.json`、`fixtures|mocks|__mocks__` 目录，以及**手工/示例脚本型文件**（`*.manual.*`、`*.test-light.*`、`*.optimized.*`、`*.example.*`、`*.legacy.*`、`*.deprecated.*` —— 这些不是活代码）。
+
+**2026-12-12 实测结果**（脚本现场重扫，R171-C 报告 `T905_报告.md` 存档口径）：
+
+| 口径 | 数量 |
+| ---- | ---- |
+| `S` 非测试业务文件 | **1268** |
+| `T ∩ S` 被测试直接 import 的生产文件 | **1103** |
+| `Z` 零直测（不限行数） | **144** |
+| `Z ∩ 活代码`（被其它**生产源码** import） | **38** |
+| **`Z ∩ ≥120 行`（v3 清单总数）** | **39** |
+| **`Z ∩ 活代码 ∩ ≥120 行`（下一批补测真正目标集）** | **15** |
+
+**39 个零直测文件（≥120 行）按类型分布**：`src/lib/` 库代码 **15**、Next 页面/布局 **12**、组件 **6**、API 路由 **2**、`tools` **1**、`middleware` **1**、`data` **1**、其它 **1**。
+
+**15 个「活代码 ∩ ≥120 行」目标（P0 候选，按行数降序）**：
+
+| 行数 | 文件 | 说明 |
+| ---- | ---- | ---- |
+| 651 | `src/lib/agents/core/repository.ts` | agent 仓库 CRUD（注意：`repository-optimized-v2.ts` 已有直测，见下表） |
+| 608 | `src/lib/websocket/dashboard/RoomView.tsx` | WebSocket 房间面板组件 |
+| 442 | `src/lib/agents/scheduler/dashboard/Dashboard.tsx` | 调度器面板组件 |
+| 330 | `src/lib/auth/tenant/service.ts` | 多租户服务层 |
+| 308 | `src/components/ai-report/hooks/index.ts` | AI 报告 hooks 出口 |
+| 186 | `src/components/analytics/ErrorBoundary.tsx` | 分析域错误边界组件 |
+| 183 | `src/lib/undo-redo/index.ts` | 撤销重做 barrel |
+| 176 | `src/lib/undo-redo/types.ts` | 撤销重做类型定义 |
+| 174 | `src/app/api/multimodal/_auth.ts` | 多模态鉴权守卫 |
+| 150 | `src/components/UserSettings/user-settings-api.ts` | 用户设置 API 客户端 |
+| 143 | `src/lib/realtime/types.ts` | 实时协作类型 |
+| 142 | `src/lib/websocket/collab-types.ts` | 协作类型 |
+| 142 | `src/middleware/auth.ts` | 认证中间件 |
+| 139 | `src/lib/export/queue/bull-stub.ts` | 导出队列 Bull stub |
+| 128 | `src/components/team/constants.ts` | 团队域常量 |
+
+> 📌 **口径澄清（重要）**：R171 任务书背景段列出的 6 个「零直测生产面」文件 —— `TraceManager.ts`(771 行)、`DashboardManager.ts`(691 行)、`repository-optimized-v2.ts`(653 行)、`crawler-detection.ts`(563 行)、`sqlite-fts.ts`(664 行)、`advanced-search.ts`(665 行) —— **在 2026-12-12 实测时均已有直接 import 的测试文件**（`src/lib/observability/__tests__/hardening.test.ts`、`src/lib/observability/dashboard/__tests__/DashboardManager.test.ts`、`src/lib/db/__tests__/optimization.test.ts`、`src/lib/middleware/__tests__/crawler-detection.test.ts`、`src/lib/search/__tests__/sqlite-fts.test.ts`、`src/lib/search/__tests__/t621-search-cleanup.test.ts`）。**任务书背景段的这组数字已过期**，本轮不作为补测目标；实际目标集以本节 v3 实测表为准。
+
+> ⚠️ **历史数字不可直接比较**：R168 的 `Z=186 / Z∩活=39 / Z∩活∩≥120=20`（三档口径，含活性前置筛）、R169/T898 的 `56（生产面 40）`（v2 口径）、更早的 `955`（**已被 T898 判定作废**，源于未解析 `@/` 别名）—— 三者过滤规则各不相同。**排期基线请只用本节的 v3 数字。**
+
+### 复现命令（本轮实测用）
+
+```bash
+# lint（0 errors / 1 warning）
+npx eslint src
+
+# 红灯归零后的定向回归
+npx vitest run src/lib/utils-core.test.ts
+
+# 文档自动清单无漂移
+node scripts/gen-docs-index.mjs --check
+```
+
+---
+
 ## 📋 版本历史
 
 | 版本       | 日期       | 主要更新                                                                                                                                                                |
 | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **未发布** | 2026-12-11 (R160–R168) | 🛡️ 类型检查 `tsc` 0 错误、🔁 `madge` 无循环依赖（修正 `--ts-config` 别名解析口径）、🧪 R160–R168 补测 2000+ 例（零直测清单方法论：import 图谱扫描）、🔧 bundle 门禁区分急加载/懒加载、🔐 安全加固（env 脱库 / API 鉴权门控 / CSRF / XSS / RBAC）、📦 `packageManager` 钉死 `pnpm@10.32.1` + overrides 消除 minimatch/glob ReDoS、📄 文档版本口径统一 v1.14.4 |
 | **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
+| **未发布** | 2026-12-12 (R170–R171) | 🔴 `src/lib/utils-core.test.ts` 过期断言归零（`statusCode` 断言 `undefined` → `500`，对齐 `UnifiedAppError` 推导链，70 例全绿）、🧩 错误体系重复实现收敛（`createAppError` / `formatErrorMessage` / `getUserFriendlyMessage` 收敛到 `@/lib/error/core/error-factory` 唯一事实源；`isNetworkError` / `getErrorCode` 同名不同义**保留不合并**，加交叉 JSDoc）、🧪 零直测清单口径升级为 **v3**（实测：S=1268、Z=144、Z∩≥120行=**39**、Z∩活∩≥120行=**15**）、🛡️ lint 现状 **0 errors / 1 warning**（唯一残留为示例文件 `@ts-nocheck`）、📄 新增「🛡️ R170–R171 质量收口摘要」章节与 `docs/QUALITY-GATES.md`「零直测收敛口径 v3」小节（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
