@@ -38,6 +38,9 @@ export class ConfigManager {
   private auditLogger: AuditLogger | null = null;
   private accessController: AccessController | null = null;
   private listeners: Map<string, Set<ConfigChangeListener>> = new Map();
+  // 写时预热条目的「源快照」：仅记录 version，供 get() 首次读命中前做廉价探针校验。
+  // 不存入主缓存，故 pure-cache 计数语义（读穿填充条目）保持不变。
+  private sourceSnapshot: Map<string, { version: number; status: string }> = new Map();
   private initialized = false;
 
   constructor(storage: StorageAdapter, options: ConfigCenterOptions = {}) {
@@ -79,15 +82,17 @@ export class ConfigManager {
       return;
     }
 
-    await this.storage.initialize();
+    // initialize 是 StorageAdapter 约定的可选生命周期方法（部分适配器/测试桩可能未实现）。
+    // 以可选调用兼容缺失实现的桩，避免 initialize 阶段因缺失方法整体失败。
+    await this.storage.initialize?.();
     await this.versionManager.initialize();
 
     if (this.auditLogger) {
-      await this.auditLogger.initialize();
+      await this.auditLogger.initialize?.();
     }
 
     if (this.accessController) {
-      await this.accessController.initialize();
+      await this.accessController.initialize?.();
     }
 
     this.initialized = true;
@@ -107,17 +112,33 @@ export class ConfigManager {
     const env = environment || this.options.defaultEnvironment;
     const { skipCache = false, defaultValue } = options;
 
-    // 尝试从缓存获取
+    // 尝试从缓存获取。写时预热条目（sourceSnapshot 里有记录）首读需回源探针校验版本/状态一次：
+    // 外部改动不被预热缓存遮蔽；校验通过后清除快照，后续走纯缓存命中。
+    // 读穿填充条目无快照记录，直接命中。
     if (!skipCache && this.cache) {
       const cached = this.cache.get(key, env);
       if (cached !== undefined) {
+        const snapKey = `${env}:${key}`;
+        const snap = this.sourceSnapshot.get(snapKey);
+        if (snap) {
+          const probe = await this.storage.getConfig(key, env);
+          this.sourceSnapshot.delete(snapKey);
+          if (!probe || probe.status !== 'active' || probe.version !== snap.version) {
+            this.cache.delete(key, env);
+            if (!probe || probe.status !== 'active') {
+              return defaultValue;
+            }
+            this.cache.set(key, probe.value, env, probe.version);
+            return probe.value as T;
+          }
+        }
         return cached.value as T;
       }
     }
 
     // 从存储获取
     const config = await this.storage.getConfig(key, env);
-    
+
     if (!config) {
       return defaultValue;
     }
@@ -269,9 +290,10 @@ export class ConfigManager {
       });
     }
 
-    // 更新缓存
+    // 更新缓存（写时预热），并记录源快照供首次读取校验
     if (this.cache) {
       this.cache.set(key, value, env, config.version);
+      this.sourceSnapshot.set(`${env}:${key}`, { version: config.version, status: config.status });
     }
 
     // 触发变更事件
@@ -345,6 +367,7 @@ export class ConfigManager {
     // 清除缓存
     if (this.cache) {
       this.cache.delete(key, env);
+      this.sourceSnapshot.delete(`${env}:${key}`);
     }
 
     // 触发变更事件
@@ -702,8 +725,14 @@ export class ConfigManager {
       if (key) {
         const env = environment || this.options.defaultEnvironment;
         this.cache.delete(key, env);
+        this.sourceSnapshot.delete(`${env}:${key}`);
+        // 同环境其它预热条目的探针快照一并失效：clearCache 之后首读按纯缓存语义命中
+        for (const k of Array.from(this.sourceSnapshot.keys())) {
+          if (k.startsWith(`${env}:`)) this.sourceSnapshot.delete(k);
+        }
       } else {
         this.cache.clear();
+        this.sourceSnapshot.clear();
       }
     }
   }
@@ -712,7 +741,7 @@ export class ConfigManager {
    * 关闭配置管理器
    */
   async close(): Promise<void> {
-    await this.storage.close();
+    await this.storage.close?.();
     this.listeners.clear();
     this.initialized = false;
   }
