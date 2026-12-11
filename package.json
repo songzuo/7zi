@@ -37,7 +37,7 @@
     "test:e2e:new": "playwright test --config=playwright.tests.config.ts",
     "test:e2e:new:ui": "playwright test --config=playwright.tests.config.ts --ui",
     "test:e2e:new:debug": "playwright test --config=playwright.tests.config.ts --debug",
-    "test:e2e:new:report": "playwright show-report tests/e2e/playwright-report",
+    "test:e2e:new:report": "playwright show-report playwright-report",
     "test:all": "npm run test:run && npm run test:e2e",
     "test:v191": "playwright test --config=playwright.v191.config.ts",
     "test:v191:ui": "playwright test --config=playwright.v191.config.ts --ui",
@@ -143,7 +143,9 @@
     "supertest": "^7.3.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.2",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "prettier": "^3.8.1",
+    "tsx": "^4.23.15"
   },
   "pnpm": {
     "overrides": {
@@ -170,5 +172,6 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
-  }
+  },
+  "packageManager": "pnpm@10.32.1"
 }
