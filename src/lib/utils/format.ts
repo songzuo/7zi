@@ -8,6 +8,11 @@ const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const
 const LOG2_BYTES_PER_UNIT = 10 // 1024 = 2^10, so unit index = floor(log2(bytes) / 10)
 
 /**
+ * 基础实现边界（R170-A #1）：本函数为无 locale 基础版，第二参是 decimals（小数位），自实现 1024 进制、
+ * PB 钳制、负号、NaN/Infinity 处理。与 `@/lib/number-i18n.formatFileSize(bytes, locale)` 同名不同参
+ * （走 Intl.NumberFormat + locale），**不等价**（如 de-DE 小数逗号、<1024 时小数舍入、999.999 进位边界），
+ * 故不合并、不改名——改名会动大量调用点。number-i18n 版保留为 locale 包装层。
+ *
  * Format file size in human-readable format
  * @param {number} bytes - Size in bytes
  * @param {number} decimals - Number of decimal places (default: 1)

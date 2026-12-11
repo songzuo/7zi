@@ -164,6 +164,12 @@ export function throttle<T extends (...args: never[]) => void>(
 /**
  * Memoize function with cache key generator and size limit - 优化版本
  *
+ * 命名边界（R170-A #9）：本 `memoize` 是**通用同步缓存**（接受任意同步函数，options 为
+ * key/cache/ttl/maxSize/cacheErrors，返回带 clear/size/has/delete 的函数）。
+ * 与 `src/lib/db/cache.ts` 的 `memoize`（仅异步函数、options 为 MemoizationOptions、转发内部
+ * MemoizationCache 类）仅 API 外形相似、底层两套实现，**不等价，不可互换**。
+ * 本轮只加注释不改名：两处调用面均不小且签名不同，改名需调用点迁移+测试，另行立项。
+ *
  * 优化点:
  * 1. 使用 WeakMap 避免内存泄漏（当参数是对象时）
  * 2. 简化 LRU 实现，避免频繁的 index 重建

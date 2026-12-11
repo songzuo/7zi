@@ -14,6 +14,9 @@ import {
   uniqueBy as uniqueByUtil,
 } from '@/lib/utils/array';
 
+// R170-A 位置收敛：deepMerge 实现唯一化到 utils/object，此处转发保持旧路径不变
+export { deepMerge } from '@/lib/utils/object';
+
 /**
  * 格式化时间范围
  */
@@ -137,6 +140,16 @@ export function formatNumber(num: number): string {
   }
   return num.toString();
 }
+
+/**
+ * 格式化数字为简短形式（R170-A 别名）
+ * 与 `@/lib/number-i18n.formatNumberShort` 同属 K/M/B 缩写族，但**不完全等价**，故只加别名不合并：
+ * 本版仅处理正数 ≥1000（负数走 toString 原样、小数 <1000 原样、无 locale/T 后缀）；
+ * number-i18n 版处理负数、|num|<1000 走 Intl（maximumFractionDigits:0 舍入）、支持 locale 与 T。
+ * 参数序：本版 (num) 单参，与其 (num, locale='zh-CN') 不冲突，故别名安全；旧名 formatNumber 保留转发兼容。
+ * @see src/lib/number-i18n.ts formatNumberShort
+ */
+export const formatNumberShort = formatNumber;
 
 /**
  * 解析日志级别
@@ -346,41 +359,6 @@ export async function retry<T>(
   }
 
   throw lastError;
-}
-
-/**
- * 深度合并对象
- */
-export function deepMerge<T extends Record<string, unknown>>(
-  target: T,
-  source: Partial<T>
-): T {
-  const result = { ...target };
-
-  for (const key in source) {
-    if (Object.prototype.hasOwnProperty.call(source, key)) {
-      const sourceValue = source[key];
-      const targetValue = result[key];
-
-      if (
-        sourceValue !== null &&
-        typeof sourceValue === 'object' &&
-        !Array.isArray(sourceValue) &&
-        targetValue !== null &&
-        typeof targetValue === 'object' &&
-        !Array.isArray(targetValue)
-      ) {
-        result[key] = deepMerge(
-          targetValue as Record<string, unknown>,
-          sourceValue as Record<string, unknown>
-        ) as T[Extract<keyof T, string>];
-      } else {
-        result[key] = sourceValue as T[Extract<keyof T, string>];
-      }
-    }
-  }
-
-  return result;
 }
 
 /**

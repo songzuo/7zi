@@ -713,6 +713,11 @@ export const memoization = new MemoizationCache()
 
 /**
  * 快捷函数: 记忆化异步函数
+ *
+ * 命名边界（R170-A #9）：本 `memoize` 是 db/cache 的**异步查询缓存转发版**（仅接受返回 Promise 的函数，
+ * options 为 MemoizationOptions，转发内部 `MemoizationCache.memoize`）。
+ * 与 `@/lib/utils/async.memoize`（通用同步缓存，options 为 key/cache/ttl/maxSize/cacheErrors）
+ * 仅外形相似、底层与签名均不同，**不可互换**。本轮只加注释不改名（改名 memoizeQuery 会动调用点，另行立项）。
  * @param fn - 要记忆化的函数
  * @param options - 记忆化选项
  * @returns 记忆化后的函数

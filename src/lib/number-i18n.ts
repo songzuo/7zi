@@ -63,6 +63,12 @@ export function formatPercent(
 }
 
 /**
+ * 格式化文件大小（R170-A #1 边界说明）
+ * 本版为 locale 包装层：第二参是 locale，走 Intl.NumberFormat。
+ * 与 `@/lib/utils/format.formatFileSize(bytes, decimals)`（无 locale 基础实现）同名不同参、行为不等价
+ * （locale 分隔符/小数舍入、<1024 分支用 formatNumber 默认 maximumFractionDigits:2 而非固定 1 位），
+ * 故保留独立实现不改为调用基础版；如需统一须先补现状锁定测试并迁移全部调用点后单独立项。
+ *
  * 格式化文件大小
  * @param bytes - 字节数
  * @param locale - 语言代码 (如 'zh-CN', 'en-US')
@@ -88,6 +94,8 @@ export function formatFileSize(bytes: number, locale: string = 'zh-CN'): string 
 
 /**
  * 格式化数字为简短形式（如 1K, 1M, 1B）
+ * R170-A #2：log-aggregator/helpers 的同族缩写版已加 `formatNumberShort` 别名指向其旧 `formatNumber`，
+ * 但两者不完全等价（负数/小数/locale/T 后缀处理不同），未合并实现，仅命名对齐。
  * @param num - 数字
  * @param locale - 语言代码 (如 'zh-CN', 'en-US')
  */
