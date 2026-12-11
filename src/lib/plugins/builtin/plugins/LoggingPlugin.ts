@@ -11,18 +11,25 @@ import {
   PluginHealthStatus,
   PluginMetrics,
   LogLevel,
-  HookHandler,
   HookRegistry,
+  HookContext,
+  LogHookInput,
+  ErrorHookInput,
 } from '../../types';
 import * as fsModule from 'fs';
 
-export interface LoggingPluginConfig {
+// `LoggingPluginConfig` is deliberately a type alias (not an `interface`) so
+// it receives an implicit index signature and stays assignable to
+// `PluginConfig<Record<string, unknown>>` through `PluginConfig<C>`'s
+// default type argument. `LogTransport` can remain an interface because it is
+// only used as a nested property type.
+export type LoggingPluginConfig = {
   level: LogLevel;
   format: 'json' | 'text' | 'pretty';
   transports: LogTransport[];
   bufferSize: number;
   flushInterval: number;
-}
+};
 
 export interface LogTransport {
   type: 'console' | 'file' | 'http' | 'syslog';
@@ -47,7 +54,42 @@ export interface LogFilterInput {
   limit?: number;
 }
 
-export class LoggingPlugin implements Plugin {
+const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error', 'fatal'];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isLogLevel(value: unknown): value is LogLevel {
+  return typeof value === 'string' && (LOG_LEVELS as readonly string[]).includes(value);
+}
+
+function isErrorHookPayload(value: unknown): value is NonNullable<ErrorHookInput['error']> {
+  if (!isRecord(value)) return false;
+  if (value.message !== undefined && typeof value.message !== 'string') return false;
+  if (value.stack !== undefined && typeof value.stack !== 'string') return false;
+  return true;
+}
+
+export function isLogHookInput(value: unknown): value is LogHookInput {
+  if (!isRecord(value)) return false;
+  if (value.level !== undefined && !isLogLevel(value.level)) return false;
+  if (value.pluginId !== undefined && typeof value.pluginId !== 'string') return false;
+  if (value.message !== undefined && typeof value.message !== 'string') return false;
+  if (value.meta !== undefined && !isRecord(value.meta)) return false;
+  if (value.context !== undefined && !isRecord(value.context)) return false;
+  return true;
+}
+
+export function isErrorHookInput(value: unknown): value is ErrorHookInput {
+  if (!isRecord(value)) return false;
+  if (value.pluginId !== undefined && typeof value.pluginId !== 'string') return false;
+  if (value.meta !== undefined && !isRecord(value.meta)) return false;
+  if (value.error !== undefined && !isErrorHookPayload(value.error)) return false;
+  return true;
+}
+
+export class LoggingPlugin implements Plugin<LoggingPluginConfig> {
   metadata: PluginMetadata = {
     id: '@openclaw/plugin-logging',
     name: 'Logging Plugin',
@@ -62,11 +104,10 @@ export class LoggingPlugin implements Plugin {
     license: 'MIT',
   };
 
-  config: PluginConfig = {
+  config: PluginConfig<LoggingPluginConfig> = {
     id: this.metadata.id,
     enabled: true,
     priority: 100,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     config: {
       level: 'info',
       format: 'json',
@@ -75,7 +116,7 @@ export class LoggingPlugin implements Plugin {
       ],
       bufferSize: 1000,
       flushInterval: 5000,
-    } as LoggingPluginConfig,
+    },
   };
 
   private context?: PluginContext;
@@ -90,6 +131,27 @@ export class LoggingPlugin implements Plugin {
   };
 
   /**
+   * Lazily-resolved plugin config. `PluginConfig.config` is optional in the
+   * shared type, so narrow it once here instead of repeating
+   * `this.config.config as LoggingPluginConfig` at every call site. When
+   * config is absent this lazily installs defaults back onto
+   * `this.config.config`, preserving the object identity that `setLevel`
+   * mutates.
+   */
+  private get pluginConfig(): LoggingPluginConfig {
+    if (!this.config.config) {
+      this.config.config = {
+        level: 'info',
+        format: 'json',
+        transports: [{ type: 'console', enabled: true }],
+        bufferSize: 1000,
+        flushInterval: 5000,
+      };
+    }
+    return this.config.config;
+  }
+
+  /**
    * Initialize plugin
    */
   async init(context: PluginContext): Promise<void> {
@@ -97,8 +159,7 @@ export class LoggingPlugin implements Plugin {
     context.logger.info('Logging plugin initialized');
 
     // Start flush timer
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as LoggingPluginConfig;
+    const config = this.pluginConfig;
     this.flushTimer = setInterval(
       () => this.flush(),
       config.flushInterval
@@ -135,11 +196,11 @@ export class LoggingPlugin implements Plugin {
    * Register hooks
    */
   registerHooks(registry: HookRegistry): void {
-    registry.register('onLog', this.handleLog.bind(this) as HookHandler, {
+    registry.register<unknown, void>('onLog', this.handleLog.bind(this), {
       priority: 100,
     });
 
-    registry.register('onError', this.handleError.bind(this) as HookHandler, {
+    registry.register<unknown, void>('onError', this.handleError.bind(this), {
       priority: 100,
     });
   }
@@ -176,8 +237,7 @@ export class LoggingPlugin implements Plugin {
    * Log a message
    */
   private log(entry: Partial<LogEntry>): { success: boolean } {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as LoggingPluginConfig;
+    const config = this.pluginConfig;
 
     // Check log level
     if (!this.shouldLog(entry.level || 'info', config.level)) {
@@ -272,8 +332,7 @@ export class LoggingPlugin implements Plugin {
    * Set log level
    */
   private setLevel(level: LogLevel): { success: boolean } {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as LoggingPluginConfig;
+    const config = this.pluginConfig;
     config.level = level;
     return { success: true };
   }
@@ -281,34 +340,29 @@ export class LoggingPlugin implements Plugin {
   /**
    * Handle log hook
    */
-  private handleLog(context: unknown, input: unknown): void {
+  private handleLog(context: HookContext, input: unknown): void {
+    const payload = isLogHookInput(input) ? input : {};
     this.log({
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      level: input.level || 'info',
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      pluginId: input.pluginId,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      message: input.message,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      meta: input.meta,
+      level: payload.level || 'info',
+      pluginId: payload.pluginId,
+      message: payload.message,
+      meta: payload.meta,
+      context: payload.context,
     });
   }
 
   /**
    * Handle error hook
    */
-  private handleError(context: unknown, input: unknown): void {
+  private handleError(context: HookContext, input: unknown): void {
+    const payload = isErrorHookInput(input) ? input : {};
     this.log({
       level: 'error',
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      pluginId: input.pluginId,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      message: input.error?.message || 'Unknown error',
+      pluginId: payload.pluginId,
+      message: payload.error?.message || 'Unknown error',
       meta: {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        error: input.error?.stack,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        ...input.meta,
+        error: payload.error?.stack,
+        ...payload.meta,
       },
     });
   }
@@ -321,8 +375,7 @@ export class LoggingPlugin implements Plugin {
       return;
     }
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as LoggingPluginConfig;
+    const config = this.pluginConfig;
     const logs = [...this.logBuffer];
     this.logBuffer = [];
 
@@ -343,8 +396,7 @@ export class LoggingPlugin implements Plugin {
    * Flush logs to a specific transport
    */
   private async flushToTransport(logs: LogEntry[], transport: LogTransport): Promise<void> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as LoggingPluginConfig;
+    const config = this.pluginConfig;
     const formattedLogs = logs.map((log) => this.formatLog(log, config.format));
 
     switch (transport.type) {
@@ -354,24 +406,28 @@ export class LoggingPlugin implements Plugin {
         }
         break;
 
-      case 'file':
+      case 'file': {
         // Write to file
-        
-        const path = transport.config?.path || './logs/plugin.log';
+        const path =
+          typeof transport.config?.path === 'string'
+            ? transport.config.path
+            : './logs/plugin.log';
         const content = formattedLogs.join('\n') + '\n';
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         await fsModule.promises.appendFile(path, content);
         break;
+      }
 
-      case 'http':
+      case 'http': {
         // Send to HTTP endpoint
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        await fetch(transport.config?.url || '', {
+        const url =
+          typeof transport.config?.url === 'string' ? transport.config.url : '';
+        await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(logs),
         });
         break;
+      }
 
       case 'syslog':
         // Send to syslog

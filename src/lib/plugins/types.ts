@@ -155,7 +155,7 @@ export interface PluginDependency {
 // Plugin Configuration
 // ============================================================================
 
-export interface PluginConfig {
+export interface PluginConfig<C = Record<string, unknown>> {
   /** Plugin ID */
   id: string;
   
@@ -166,7 +166,7 @@ export interface PluginConfig {
   priority?: number;
   
   /** Plugin configuration data */
-  config?: Record<string, unknown>;
+  config?: C;
   
   /** Plugin environment variables */
   env?: Record<string, string>;
@@ -324,6 +324,45 @@ export type HookHandler<TInput = unknown, TOutput = unknown> = (
   input: TInput
 ) => Promise<TOutput> | TOutput;
 
+/**
+ * Discriminated payload for the `onLog` hook.
+ *
+ * Historically this payload was read from an `unknown` hook input without
+ * narrowing. The optional `type` field is kept optional (rather than
+ * required) for runtime backward compatibility: existing producers may omit
+ * it. The guards in `LoggingPlugin` can still distinguish `onLog` from
+ * `onError` by hook name, not by an asserted `type` field.
+ */
+export interface LogHookInput {
+  /** Hook-name discriminator (optional for legacy producers). */
+  type?: 'log';
+  /** Log level */
+  level?: LogLevel;
+  /** Plugin that produced the log */
+  pluginId?: string;
+  /** Log message */
+  message?: string;
+  /** Additional metadata */
+  meta?: Record<string, unknown>;
+  /** Log context */
+  context?: Record<string, unknown>;
+}
+
+/** Discriminated payload for the `onError` hook. */
+export interface ErrorHookInput {
+  /** Hook-name discriminator (optional for legacy producers). */
+  type?: 'error';
+  /** Plugin that reported the error */
+  pluginId?: string;
+  /** Error payload */
+  error?: { message?: string; stack?: string };
+  /** Additional metadata */
+  meta?: Record<string, unknown>;
+}
+
+/** Typed payloads for the logging hooks. */
+export type LoggingHookInput = LogHookInput | ErrorHookInput;
+
 // ============================================================================
 // Plugin Lifecycle
 // ============================================================================
@@ -397,12 +436,12 @@ export interface PluginContext {
 // Plugin Interface
 // ============================================================================
 
-export interface Plugin extends PluginLifecycle {
+export interface Plugin<C = Record<string, unknown>> extends PluginLifecycle {
   /** Plugin metadata */
   metadata: PluginMetadata;
   
   /** Plugin configuration */
-  config: PluginConfig;
+  config: PluginConfig<C>;
   
   /** Register hooks */
   registerHooks?(registry: HookRegistry): void;
