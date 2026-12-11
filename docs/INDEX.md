@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**728** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
+> 统计：**729** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -661,6 +661,7 @@ docs/
 - `dev-task-20261209-bugs-docs.md`
 - `dev-task-20261209-opt.md`
 - `dev-task-20261209-tests.md`
+- `dev-task-report-2026-12-11.md`
 - `development-priority-matrix.md`
 - `disaster-recovery-plan.md`
 - `dockerfile-check-0512.md`

@@ -1597,8 +1597,9 @@ node prisma/verify-t605.cjs
 > 开发环境放行。配置方式见 `monitoring/README.md`「鉴权（METRICS_TOKEN）」章节。
 
 ```bash
-# 本地自检（开发环境无需 token）
-curl http://localhost:3000/api/metrics | head
+# 本地自检（开发环境无需 token；主仓为 /api/metrics/prometheus，
+# 纯 /api/metrics 仅存在于 7zi-frontend/，需在子项目 3000 端口上验证）
+curl http://localhost:3000/api/metrics/prometheus | head
 ```
 
 ### 配置 `METRICS_TOKEN`
@@ -2118,7 +2119,7 @@ npm run dev
 
 ### 📂 文档统计
 
-- **总文档数**: 以 `docs/INDEX.md` 自动清单区块为准（`node scripts/gen-docs-index.mjs --check` 校验，2026-12-11 实测 728 个 `.md/.yaml`；文件持续增减，不在此硬编码易过期的总数）
+- **总文档数**: 以 `docs/INDEX.md` 自动清单区块为准（`node scripts/gen-docs-index.mjs --check` 校验，2026-12-11 实测 729 个 `.md/.yaml`；文件持续增减，不在此硬编码易过期的总数）
 - **按角色分类**: 开发者、运维人员、产品经理、测试工程师
 
 ### 📄 v1.3.0 专项文档
