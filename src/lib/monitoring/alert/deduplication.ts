@@ -3,7 +3,8 @@
  * 告警去重和聚合
  */
 
-import type { AlertSeverity } from './index'
+// 直引真实定义源（勿从 './index' barrel 导入：barrel 重导出本模块会成环）
+import type { AlertSeverity } from '../alerts'
 
 // ========================================
 // Types

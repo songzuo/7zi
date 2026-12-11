@@ -3,7 +3,9 @@
  * 告警规则引擎 - 支持阈值、趋势、周期规则
  */
 
-import type { AlertSeverity, AlertChannelType } from './index'
+// 直引真实定义源（勿从 './index' barrel 导入：barrel 重导出本模块会成环）
+import type { AlertSeverity } from '../alerts'
+import type { AlertChannelType } from './channels/channels'
 
 // ========================================
 // Types
