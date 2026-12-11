@@ -88,7 +88,7 @@ function collectHealthMetrics(): HealthCheckData {
  * Basic health check endpoint
  */
 export async function GET(request: NextRequest) {
-  return withPublicSecurity(async (req) => {
+  return withPublicSecurity(async (_req) => {
     try {
       const cacheManager = getCacheManager()
 

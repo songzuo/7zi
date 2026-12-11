@@ -121,7 +121,6 @@ export function isSafeUrl(url: string): boolean {
   // so "java\tscript:" / "java script:" / "java\u0000script:" are all executable.
   const normalizedUrl = url
     .toLowerCase()
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0020\u007F]/g, '')
     .trim()
 

@@ -141,7 +141,6 @@ export function parseQueryParams(
     }
     if (DANGEROUS_QUERY_KEYS.has(key)) continue;
     // 去除 NUL 等控制字符，防止下游日志/头注入面
-    // eslint-disable-next-line no-control-regex
     const cleanKey = key.replace(/[\u0000-\u001f\u007f]/g, '');
     if (cleanKey.length === 0 || DANGEROUS_QUERY_KEYS.has(cleanKey)) continue;
 

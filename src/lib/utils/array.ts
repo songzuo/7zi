@@ -77,7 +77,7 @@ export function unique<T>(array: T[]): T[] {
  *   item => item.type
  * ) // Map { 'a' => [{ id: 1 }, { id: 3 }], 'b' => [{ id: 2 }] }
  */
-export function groupBy<T, K extends string | number>(
+export function groupBy<T, K extends string | number | symbol>(
   array: T[],
   keyFn: (item: T) => K
 ): Map<K, T[]> {
@@ -92,6 +92,28 @@ export function groupBy<T, K extends string | number>(
     group.push(item)
   }
   return groups
+}
+
+/**
+ * Remove duplicates by key function, keeping the first occurrence
+ * @template T - Array item type
+ * @template K - Key type
+ * @param {Array<T>} items - Array to deduplicate
+ * @param {Function} keyFn - Function to extract dedup key
+ * @returns {Array<T>} Deduped array, original order preserved
+ * @example
+ * uniqueBy([{id:1},{id:1},{id:2}], i => i.id) // [{id:1},{id:2}]
+ */
+export function uniqueBy<T, K>(items: T[], keyFn: (item: T) => K): T[] {
+  const seen = new Set<K>()
+  return items.filter((item) => {
+    const key = keyFn(item)
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
 }
 
 /**

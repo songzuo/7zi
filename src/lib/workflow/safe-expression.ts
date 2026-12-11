@@ -404,8 +404,8 @@ class Parser {
       const right = this.parseRelational()
       if (op === '===') left = left === right
       else if (op === '!==') left = left !== right
-      else if (op === '==') left = left == right // eslint-disable-line eqeqeq -- 保持历史表达式语义
-      else left = left != right // eslint-disable-line eqeqeq -- 保持历史表达式语义
+      else if (op === '==') left = left == right // 保持历史表达式语义（eqeqeq 未启用，无需 disable）
+      else left = left != right // 保持历史表达式语义（eqeqeq 未启用，无需 disable）
     }
   }
 

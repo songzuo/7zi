@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, memo, useRef } from 'react'
 import { useTheme } from '@/stores/preferencesStore'
 import { useNotificationPreferences as useStoreNotificationPreferences } from '@/stores/preferencesStore'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
+import { useRouter } from 'next/navigation'
 
 // Import types
 import type {
@@ -83,6 +84,7 @@ interface UserSettingsPageProps {
 export const UserSettingsPage = memo(function UserSettingsPage({
   className = '',
 }: UserSettingsPageProps) {
+  const router = useRouter()
   const { theme, setTheme } = useTheme()
   const { setNotifications: _setStoreNotifications } = useStoreNotificationPreferences()
 
@@ -340,7 +342,7 @@ export const UserSettingsPage = memo(function UserSettingsPage({
       setSecurity(prev => ({ ...prev, lastPasswordChange: new Date().toISOString() }))
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
       setSaveStatus('saved')
-      if (typeof window !== 'undefined') window.location.href = '/login'
+      router.push('/login')
     } catch (err) {
       if (err instanceof SettingsApiError) {
         setErrors(prev => ({
@@ -351,7 +353,7 @@ export const UserSettingsPage = memo(function UserSettingsPage({
       setSaveStatus('error')
       setTimeout(() => setSaveStatus('idle'), 2000)
     }
-  }, [passwordForm, setSecurity])
+  }, [passwordForm, setSecurity, router])
 
   const handleToggle2FA = useCallback(() => {
     setSecurity(prev => {

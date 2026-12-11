@@ -76,7 +76,7 @@ export default function TasksPage() {
   }, [])
 
   useEffect(() => {
-    fetchIssues()
+    fetchIssues() // eslint-disable-line react-hooks/set-state-in-effect -- 挂载时拉取数据：fetchIssues 内部含 setState 属预期的数据获取模式，规则误报此调用点
   }, [fetchIssues])
 
   // 统计信息
@@ -383,9 +383,11 @@ function AssignDialog({
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  // 每次打开时清空输入
+  // 每次打开时清空输入（受控对话框打开即重置：setter 仅在 issue 由 null→对象切换时执行，
+  // 属与外部打开事件同步而非渲染派生；改写为派生 state 需透传 resetKey，回归风险更高，故局部压制。）
   useEffect(() => {
     if (issue) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 见上：打开事件驱动的重置，非渲染派生 state
       setValue('')
       setError(null)
     }

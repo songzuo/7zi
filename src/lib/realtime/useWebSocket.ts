@@ -233,7 +233,7 @@ export function useWebSocket(
         } catch (err) {
           logger.error('[useWebSocket] Failed to parse message:', err)
           // 将原始数据作为字符串处理
-          options?.onMessage?.({
+          optionsRef.current?.onMessage?.({
             type: 'raw',
             id: `raw-${Date.now()}`,
             timestamp: new Date().toISOString(),

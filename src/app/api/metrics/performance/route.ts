@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getApiPerformanceReport } from '@/lib/middleware/api-performance'
 import { getRateLimitStats } from '@/lib/middleware/rate-limit'
 import { logger } from '@/lib/logger'
+import { formatFileSize } from '@/lib/utils/format'
 
 interface PerformanceMetricsResponse {
   success: true
@@ -156,11 +157,10 @@ export async function GET(request: NextRequest) {
  * Format bytes to human-readable string
  */
 function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 Bytes'
-  const k = 1024
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
+  // 收敛至 utils/format.ts:formatFileSize。注意输出形态变化（见 T895 报告）：
+  // 旧：'0 Bytes'/'1 KB'/'1.5 KB'（去尾随零、Bytes 后缀、单位上限 TB），新：'0.00 B'/'1.00 KB'/'1.50 KB'。
+  // 数值与量级一致；>=1PB 旧输出 'NaN/1 undefined' 型错误值，新输出正确 '1.00 PB'。
+  return formatFileSize(bytes, 2)
 }
 
 /**

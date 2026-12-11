@@ -230,7 +230,7 @@ export function withSecurity(
   legacyOptions: { query?: SanitizationOptions; body?: SanitizationOptions } = {}
 ) {
   const shorthandQuery = overrides.query ?? legacyOptions.query
-  const shorthandBody = overrides.body ?? legacyOptions.body
+  // 注：legacy shorthand body 已移除（derivedBodySchema 使用 config/overrides.bodySchema）；保留 overrides.body 类型面以兼容调用方。
   const derivedQuerySchema: Record<string, SanitizationOptions> | undefined =
     config.querySchema ??
     overrides.querySchema ??

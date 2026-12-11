@@ -8,6 +8,7 @@
  */
 
 import { logger } from '@/lib/logger'
+import { formatFileSize } from '@/lib/utils/format'
 
 // ============================================================================
 // Types
@@ -486,9 +487,8 @@ export function createSecurityError(
  * Format bytes to human-readable string
  */
 export function formatBytes(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB']
-  // log(0) is -Infinity -> size would be NaN/-Infinity for empty sizes
-  const size = bytes > 0 ? Math.floor(Math.log(bytes) / Math.log(1024)) : 0
-  const value = bytes / Math.pow(1024, size)
-  return `${value.toFixed(2)} ${units[size]}`
+  // 收敛至 utils/format.ts:formatFileSize（2 位小数在正常量级逐字等价：0->'0.00 B'、512->'512.00 B'、1.5KB->'1.50 KB'）。
+  // 差异（仅边界）：旧单位数组止于 GB，>=1TB 输出 '1.00 undefined'，新实现正确 '1.00 TB'（缺陷修复）；
+  // 负数 -2048 旧 '-2048.00 B' 新 '-2.00 KB'（新实现取绝对值取单位）、Infinity 旧 'NaN undefined' 新 'Infinity B'。
+  return formatFileSize(bytes, 2)
 }

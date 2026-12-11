@@ -252,13 +252,11 @@ export function withApiHandler(
 
       return response
     } catch (error) {
-      const duration = Date.now() - startTime
-
       // Log error if enabled
       if (resolvedConfig.logError) {
         logApiError(
           toError(error),
-          buildLogContext(request, requestId, duration, {
+          buildLogContext(request, requestId, Date.now() - startTime, {
             metadata: { requestId, errorType: resolveErrorType(error) },
           })
         )
@@ -300,7 +298,6 @@ export function withEnhancedApiHandler(
 
       return response
     } catch (error) {
-      const duration = Date.now() - startTime
 
       // Enhanced error handling
       const response = await createEnhancedErrorResponse(toError(error), undefined, undefined)

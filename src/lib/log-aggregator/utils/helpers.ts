@@ -9,6 +9,10 @@ import type {
   QueryFilter,
   AggregationSpec,
 } from '../types.js';
+import {
+  groupBy as groupByUtil,
+  uniqueBy as uniqueByUtil,
+} from '@/lib/utils/array';
 
 /**
  * 格式化时间范围
@@ -433,17 +437,8 @@ export function groupBy<T, K extends string | number | symbol>(
   items: T[],
   keyFn: (item: T) => K
 ): Map<K, T[]> {
-  const groups = new Map<K, T[]>();
-
-  for (const item of items) {
-    const key = keyFn(item);
-    if (!groups.has(key)) {
-      groups.set(key, []);
-    }
-    groups.get(key)!.push(item);
-  }
-
-  return groups;
+  // 收敛至 utils/array.ts:groupBy（实现逐行等价，键上界已放宽含 symbol）。
+  return groupByUtil(items, keyFn);
 }
 
 /**
@@ -473,13 +468,6 @@ export function sortBy<T>(
  * 去重
  */
 export function uniqueBy<T, K>(items: T[], keyFn: (item: T) => K): T[] {
-  const seen = new Set<K>();
-  return items.filter((item) => {
-    const key = keyFn(item);
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
+  // 收敛至 utils/array.ts:uniqueBy（实现逐行等价）。
+  return uniqueByUtil(items, keyFn);
 }

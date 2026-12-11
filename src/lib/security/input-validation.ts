@@ -99,7 +99,6 @@ export function validateEmail(email: string): ValidationOutcome {
 
   // Reject null bytes and other control characters (can be used to truncate
   // values in downstream C-based parsers / logs / headers)
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(trimmed)) {
     return { valid: false, error: 'Invalid characters in email' }
   }
@@ -479,7 +478,6 @@ export function validateDate(
   }
 
   // Reject values containing null bytes / control characters
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(value)) {
     return { valid: false, error: 'Invalid date format' }
   }

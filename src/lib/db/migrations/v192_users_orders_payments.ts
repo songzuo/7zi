@@ -71,8 +71,8 @@ export async function up(): Promise<void> {
   )
   if (existingUsers.length > 0) {
     const cols = db
-      .queryRows('PRAGMA table_info(users)')
-      .map((r: any) => r.name)
+      .queryRows<{ name: string }>('PRAGMA table_info(users)')
+      .map((r) => r.name)
     if (!cols.includes('tenant_id')) {
       db.exec("ALTER TABLE users ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'default'")
     }

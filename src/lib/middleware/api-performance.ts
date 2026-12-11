@@ -62,7 +62,6 @@ export interface RoutePerformanceStats {
 const SLOW_REQUEST_THRESHOLD = 500 // 500ms
 const CRITICAL_REQUEST_THRESHOLD = 2000 // 2000ms
 const MAX_TOTAL_METRICS = 1000
-const MAX_SLOW_REQUESTS_RETURNED = 20
 
 // ============================================
 // 性能指标存储（内存中）
