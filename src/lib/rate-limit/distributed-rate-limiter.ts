@@ -46,6 +46,9 @@ export class DistributedRateLimiter {
   private redisAdapter: RedisAdapter
   private algorithm: SlidingWindow | TokenBucket
   private useRedis: boolean
+  // 内存模式按 key 维护独立算法实例（T675 修复：此前所有 key 共用单实例，
+  // 一个 IP 用满配额会连带拒绝其他 IP；且 TokenBucket 被误传时间戳恒拒绝）
+  private memoryAlgorithms = new Map<string, SlidingWindow | TokenBucket>()
 
   constructor(config: RateLimitConfig, redisAdapter?: RedisAdapter) {
     this.config = config
@@ -53,17 +56,29 @@ export class DistributedRateLimiter {
     this.useRedis = !!redisAdapter
 
     // 创建算法实例
+    this.algorithm = this.createAlgorithm(config)
+  }
+
+  private createAlgorithm(config: RateLimitConfig): SlidingWindow | TokenBucket {
     if (config.algorithm === 'sliding-window') {
-      this.algorithm = new SlidingWindow({
+      return new SlidingWindow({
         windowMs: config.windowMs,
         maxRequests: config.maxRequests,
       })
-    } else {
-      this.algorithm = new TokenBucket({
-        capacity: config.maxRequests,
-        refillRate: config.maxRequests / config.windowMs, // 令牌/毫秒
-      })
     }
+    return new TokenBucket({
+      capacity: config.maxRequests,
+      refillRate: config.maxRequests / config.windowMs, // 令牌/毫秒
+    })
+  }
+
+  private getMemoryAlgorithm(key: string): SlidingWindow | TokenBucket {
+    let instance = this.memoryAlgorithms.get(key)
+    if (!instance) {
+      instance = this.createAlgorithm(this.config)
+      this.memoryAlgorithms.set(key, instance)
+    }
+    return instance
   }
 
   /**
@@ -156,11 +171,14 @@ export class DistributedRateLimiter {
    * @param key 键
    * @returns 速率限制结果
    */
-  private checkWithMemory(_key: string): RateLimitResult {
-    // 注意：这里简化处理，实际应该为每个 key 维护独立的计数器
-    // 为了演示，直接使用算法实例
+  private checkWithMemory(key: string): RateLimitResult {
     const currentTime = Date.now()
-    const result = this.algorithm.check(currentTime)
+    const instance = this.getMemoryAlgorithm(key)
+    // SlidingWindow.check 需要当前时间戳；TokenBucket.check 需要所需令牌数（默认 1）
+    const result =
+      instance instanceof TokenBucket
+        ? instance.check(1)
+        : (instance as SlidingWindow).check(currentTime)
 
     // 计算重试时间
     let retryAfter: number | undefined
@@ -231,6 +249,7 @@ export class DistributedRateLimiter {
         console.error('[DistributedRateLimiter] Reset failed:', error)
       }
     } else {
+      this.memoryAlgorithms.get(key)?.reset()
       this.algorithm.reset()
     }
   }
@@ -260,6 +279,8 @@ export class DistributedRateLimiter {
    */
   updateConfig(config: Partial<RateLimitConfig>): void {
     this.config = { ...this.config, ...config }
+    // 配置变化后旧的 per-key 内存实例失效，下次 check 时按新配置重建
+    this.memoryAlgorithms.clear()
 
     // 重建算法实例
     if (config.algorithm || config.windowMs || config.maxRequests) {
