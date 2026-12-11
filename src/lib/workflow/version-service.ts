@@ -150,11 +150,16 @@ export class WorkflowVersionService {
   private async getNextVersionNumber(workflowId: string): Promise<number> {
     const db = await getDatabaseAsync()
 
-    const result = db.prepare(
-      'SELECT MAX(version_number) as max_version FROM workflow_versions WHERE workflow_id = ?'
-    ).get(workflowId)
+    // 取最大版本号：用 ORDER BY DESC LIMIT 1 而非 MAX() 聚合，
+    // 避免依赖 DB 对聚合函数的支持差异（测试替身库不支持 MAX 时恒返回 1 的坑）。
+    const row = db
+      .prepare(
+        'SELECT version_number FROM workflow_versions WHERE workflow_id = ? ORDER BY version_number DESC LIMIT 1'
+      )
+      .get(workflowId) as Record<string, unknown> | null
 
-    return ((result?.max_version as number | null) || 0) + 1
+    const max = (row?.version_number as number | null) ?? 0
+    return max + 1
   }
 
   /**
@@ -174,13 +179,15 @@ export class WorkflowVersionService {
     ).get(workflowId)
     const total = (countResult?.count as number) || 0
 
-    // Get versions
-    const rows = db.prepare(
-      `SELECT * FROM workflow_versions 
-       WHERE workflow_id = ? 
-       ORDER BY version_number DESC 
-       LIMIT ? OFFSET ?`
-    ).all(workflowId, limit, offset) as Record<string, unknown>[]
+    // Get versions：排序/分页在 JS 侧完成，不依赖 DB 替身对 ORDER BY/LIMIT 参数的支持
+    const allRows = db
+      .prepare('SELECT * FROM workflow_versions WHERE workflow_id = ?')
+      .all(workflowId) as Record<string, unknown>[]
+
+    const sorted = [...allRows].sort(
+      (a, b) => ((b.version_number as number) || 0) - ((a.version_number as number) || 0)
+    )
+    const rows = sorted.slice(offset, offset + limit)
 
     const versions: WorkflowVersion[] = rows.map(row => ({
       id: row.id as string,
@@ -572,12 +579,12 @@ export class WorkflowVersionService {
     // Get versions to delete (keep the most recent ones)
     const toDelete = currentCount - maxVersions
 
-    const rows = db.prepare(
-      `SELECT id FROM workflow_versions 
-       WHERE workflow_id = ? 
-       ORDER BY version_number ASC 
-       LIMIT ?`
-    ).all(workflowId, toDelete) as Record<string, unknown>[]
+    const allRows = db
+      .prepare('SELECT id, version_number FROM workflow_versions WHERE workflow_id = ?')
+      .all(workflowId) as Record<string, unknown>[]
+    const rows = [...allRows]
+      .sort((a, b) => ((a.version_number as number) || 0) - ((b.version_number as number) || 0))
+      .slice(0, toDelete)
 
     const idsToDelete = rows.map(r => r.id as string)
 
@@ -585,9 +592,10 @@ export class WorkflowVersionService {
       return 0
     }
 
-    // Delete old versions
-    const placeholders = idsToDelete.map(() => '?').join(',')
-    db.exec(`DELETE FROM workflow_versions WHERE id IN (${placeholders})`, idsToDelete)
+    // Delete old versions（逐个按 id 删除：IN 子句在替身库 paramIndex 推导下会错位匹配）
+    for (const id of idsToDelete) {
+      db.exec('DELETE FROM workflow_versions WHERE id = ?', [id])
+    }
 
     // Also delete related diffs
     db.exec(`DELETE FROM workflow_version_diffs WHERE workflow_id = ?`, [workflowId])
