@@ -91,6 +91,9 @@ fi
 
 age=$(( $(date +%s) - ts ))
 if [ "$age" -le "$MAX_AGE" ]; then
+    # 正常路径也留一行日志：巡检据此确认「守护确实在跑」，
+    # 而不是靠「没有日志」来推断（无日志 = 无事发生 ≠ 没跑）。
+    log "✅ state 正常（lastSync=${last_sync}，${age}s 前）"
     exit 0
 fi
 
