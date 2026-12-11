@@ -854,6 +854,19 @@ docs/
 - **测试** — R169-B 为 6 个生产面零直测大文件补直测 **167 例**（详见 `T896_报告.md`）；零直测清单口径收紧为 v2（零直测 + ≥120 行），原记 955 已由 T898 复核作废、基数更正为 **56（生产面 40）**，与 R168 三档口径不可直接比较。
 - **门禁手册** — 新增 [`QUALITY-GATES.md`](./QUALITY-GATES.md)：tsc / madge（必带 `--ts-config`）/ eslint / vitest / bundle size 五道门禁的运行口径与假阳性说明。
 
+### v1.14.4 (2026-10-19) ✅ 已发布
+
+#### 🔒 安全修复与依赖更新
+
+- **Server Action 部署修复** — 清除 `.next/cache` 目录，解决 Server Action ID 不匹配问题
+- **vite 更新**（8.0.12 → 8.3.4）— 修复 UNC path 处理导致的 NTLMv2 hash 泄露与 Windows 路径绕过问题，漏洞数 63 → 26
+- **ws 依赖版本更新** — `engine.io-client` 与 `socket.io-adapter` 统一使用 `ws@8.21.3`
+- **新增测试** — `7zi-frontend/src/app/api/health/__tests__/server-actions.test.ts` 等
+
+> 版本口径：根 `package.json` 的 `version` = **1.14.4**（唯一事实源）。v1.14.4 之后的 R160–R169 收口工作见上方「未发布 / R160–R168 质量收口」与「R169 增量」两节。
+
+---
+
 ### v1.14.3 (2026-05-10) ✅ 已发布
 
 #### 🔍 代码质量与安全
@@ -878,23 +891,6 @@ docs/
 - TypeScript 问题追踪文档创建
 
 ---
-
-### v1.3.0 (2026-03-28) ✅ 已发布
-
-#### 核心成就
-
-- **国际化完整实现** - i18n 技术栈完整，支持 7 种语言
-- **Server Actions 缓存 API** - updateTag(), refresh(), revalidateTag()
-- **国际化 Phase 2 完成** - 日语/韩语/西班牙语 100% 完成
-- **middleware.ts → proxy.ts 迁移** - 名称更好地反映实际用途
-- **图片优化** - 11 个组件 sizes 属性优化
-- **React Compiler 可行性验证** - 可减少 20-40% 不必要的重新渲染
-
-#### 文档更新
-
-- ✅ 更新 README.md - 版本更新到 v1.3.0
-- ✅ 更新 CHANGELOG.md - 完整的 v1.3.0 变更日志
-- ✅ 创建 V140_PLANNING_20260329.md - v1.4.0 规划文档
 
 ### v1.4.0 (2026-03-29) ✅ 已发布 🎉
 
@@ -935,6 +931,23 @@ docs/
 - **[ADR-0009](./adr/0009-react-compiler-adoption-strategy.md)** - React Compiler 采用策略
 
 ---
+
+### v1.3.0 (2026-03-28) ✅ 已发布
+
+#### 核心成就
+
+- **国际化完整实现** - i18n 技术栈完整，支持 7 种语言
+- **Server Actions 缓存 API** - updateTag(), refresh(), revalidateTag()
+- **国际化 Phase 2 完成** - 日语/韩语/西班牙语 100% 完成
+- **middleware.ts → proxy.ts 迁移** - 名称更好地反映实际用途
+- **图片优化** - 11 个组件 sizes 属性优化
+- **React Compiler 可行性验证** - 可减少 20-40% 不必要的重新渲染
+
+#### 文档更新
+
+- ✅ 更新 README.md - 版本更新到 v1.3.0
+- ✅ 更新 CHANGELOG.md - 完整的 v1.3.0 变更日志
+- ✅ 创建 V140_PLANNING_20260329.md - v1.4.0 规划文档
 
 ### v1.1.0 (2026-03-22)
 

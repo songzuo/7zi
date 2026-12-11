@@ -223,6 +223,8 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 
 ### 🚀 v1.13.0 预告特性 (Target: 2027-04-15) 🎯
 
+> ⚠️ **历史规划稿，非当前路线图**：本节为 v1.13.0 时期的规划预告，保留供追溯参考；当前版本线已推进到 **v1.14.4**，后续收口工作（R160–R169）见「🛡️ R160–R168 质量收口摘要」与「R169 补充」小节，**尚未 bump 版本号**。
+
 | 功能                          | 优先级 | 预期提升                          |
 | ----------------------------- | ------ | --------------------------------- |
 | 🔊 **音频处理能力**           | P0     | 语音转文字准确率 >95%             |
@@ -1633,7 +1635,7 @@ Grafana 通过 `monitoring/grafana/provisioning/` 自动加载上述看板与数
 ./deploy.sh              # 具体用法见脚本头部注释
 
 # Docker
-docker-compose up -d
+docker compose up -d
 docker compose build      # 根 compose（Dockerfile 多阶段构建）
 
 # CI/CD 流水线说明
