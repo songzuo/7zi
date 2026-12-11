@@ -1,6 +1,6 @@
 # 5 分钟快速开始
 
-**最后更新**: 2026-05-04  
+**最后更新**: 2026-12-11（与 README 快速开始对齐：主仓根目录用 npm，非 pnpm）  
 **难度**: ⭐ 简单  
 **时间**: 5-10 分钟
 
@@ -18,7 +18,8 @@
 
 - [ ] **Node.js 22+** - 检查：`node --version`
 - [ ] **Git** - 检查：`git --version`
-- [ ] **pnpm 8+** (推荐) 或 **npm 10+** - 检查：`pnpm --version`
+- [ ] **npm 10+**（主仓标准，CI 使用 `npm ci`）- 检查：`npm --version`
+- [ ] **pnpm 10+**（仅 `7zi-frontend/` 子项目需要，主仓根目录不要用 pnpm 装依赖）
 
 ### 安装 Node.js (如未安装)
 
@@ -34,11 +35,6 @@ sudo apt-get install -y nodejs
 # 下载安装包：https://nodejs.org/
 ```
 
-### 安装 pnpm
-
-```bash
-npm install -g pnpm
-```
 
 ---
 
@@ -54,11 +50,9 @@ cd 7zi
 ### 步骤 2: 安装依赖 (2-3 分钟)
 
 ```bash
-# 项目根目录即为 Next.js 项目，直接安装依赖
-pnpm install
-
-# 或使用 npm
-npm install
+# 项目根目录即为 Next.js 项目；主仓以 npm 为准（与 CI 一致），不要用 pnpm
+npm ci            # 无锁文件或锁不一致时改用 npm install
+# pnpm 仅用于 7zi-frontend/ 子项目：cd 7zi-frontend && pnpm install
 ```
 
 ### 步骤 3: 配置环境变量 (1 分钟)
@@ -94,11 +88,7 @@ NEXT_PUBLIC_GITHUB_TOKEN=[已移除]
 ### 步骤 4: 启动开发服务器 (30 秒)
 
 ```bash
-# 启动开发服务器
-pnpm dev
-
-# 或使用 npm
-npm run dev
+npm run dev       # Next.js dev（或 npm run dev:turbo / dev:webpack）
 ```
 
 ### 步骤 5: 访问应用 (立即)
@@ -147,14 +137,13 @@ nvm use 22
 
 ```bash
 # 清理缓存
-pnpm store prune
 npm cache clean --force
 
-# 删除 node_modules 和锁文件
-rm -rf node_modules package-lock.json pnpm-lock.yaml
+# 删除 node_modules
+rm -rf node_modules
 
-# 重新安装
-pnpm install
+# 重新安装（锁文件 package-lock.json 勿删，删了会与 CI 脱节）
+npm ci
 ```
 
 ### 问题 3: 端口 3000 被占用
@@ -163,7 +152,7 @@ pnpm install
 
 ```bash
 # 方案 A: 使用其他端口
-pnpm dev -p 3001
+npm run dev -- -p 3001
 
 # 方案 B: 查找并关闭占用进程
 lsof -ti:3000 | xargs kill -9  # macOS/Linux
@@ -189,11 +178,10 @@ NEXT_PUBLIC_GITHUB_TOKEN=[已移除]
 
 ```
 7zi/
-├── app/                    # Next.js 应用主目录
-│   ├── dashboard/         # Dashboard 页面
+├── src/                    # Next.js 应用主目录（app 路由在 src/app/）
+│   ├── app/               # 路由与页面
 │   ├── components/        # React 组件
-│   ├── hooks/            # 自定义 Hooks
-│   └── lib/              # 工具函数
+│   └── lib/               # 服务层（db / websocket / ai 等）
 ├── docs/                 # 项目文档
 ├── deploy-scripts/       # 部署脚本
 ├── .github/              # GitHub Actions 配置
@@ -211,7 +199,7 @@ NEXT_PUBLIC_GITHUB_TOKEN=[已移除]
 ```bash
 # 检查 Docker 版本
 docker --version
-docker-compose --version
+docker compose version   # 新版为 docker compose 子命令，旧版 docker compose 亦可
 ```
 
 ### 步骤 2: 克隆并启动 (2 分钟)
@@ -233,13 +221,13 @@ nano .env.local
 
 ```bash
 # 启动所有服务
-docker-compose up -d
+docker compose up -d
 
 # 查看运行状态
-docker-compose ps
+docker compose ps
 
 # 查看日志
-docker-compose logs -f 7zi-frontend
+docker compose logs -f 7zi-frontend
 ```
 
 ### 步骤 5: 访问应用
@@ -253,16 +241,16 @@ docker-compose logs -f 7zi-frontend
 
 ```bash
 # 停止服务
-docker-compose down
+docker compose down
 
 # 重建并启动
-docker-compose up -d --build
+docker compose up -d --build
 
 # 进入容器调试
-docker-compose exec 7zi-frontend sh
+docker compose exec 7zi-frontend sh
 
 # 查看实时日志
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ---
@@ -299,3 +287,11 @@ docker-compose logs -f
 ---
 
 **🎉 恭喜！你已成功部署 7zi Studio！**
+
+---
+
+## 🔎 延伸阅读
+
+- 完整快速开始与双锁并存说明：[`../README.md`](../README.md)「🚀 快速开始」
+- 验证三件套：`npm run type-check && npm run lint && npm run test:run`
+- 文档索引漂移自检：`node scripts/gen-docs-index.mjs --check`
