@@ -681,12 +681,14 @@ export class IncrementalUpdateManager<T = unknown> {
     }
 
     if (Array.isArray(value)) {
-      return value.reduce((sum, item) => sum + this.countLeaves(item), 0)
+      // reduce 的初始值 0 让累加器类型被推断为 number；
+      // 这里显式标注 <number>，避免 TS 在无初始值重载下把 sum 推成 unknown。
+      return value.reduce<number>((sum, item) => sum + this.countLeaves(item), 0)
     }
 
     if (typeof value === 'object') {
       const values = Object.values(value as Record<string, unknown>)
-      return values.reduce((sum, item) => sum + this.countLeaves(item), 0)
+      return values.reduce<number>((sum, item) => sum + this.countLeaves(item), 0)
     }
 
     return 1

@@ -150,7 +150,9 @@ export class WebSocketOptimizationManager {
 
     // 3. Compression
     if (!options.skipCompression) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+      // compress() 的签名是 (data, method?, clientCaps?)，
+      // 之前这里挂着的 @ts-expect-error 早已多余（TS2578：未使用的指令），
+      // 直接删掉即可，不需要任何类型逃逸。
       const compressed = this.compression.compress(data, undefined, options.clientCaps)
       
       if (compressed && typeof compressed === 'object' && 'compressed' in compressed) {

@@ -218,6 +218,33 @@ export class RedisAdapter implements IStorageAdapter {
   }
 
   /**
+   * Get a single hash field (Redis HGET).
+   *
+   * 令牌桶状态存在**哈希**里（HMSET tokens/lastRefill/capacity），
+   * 不是普通字符串键 —— 用 get() 读会拿到 WRONGTYPE 错误。
+   */
+  async hget(key: string, field: string): Promise<string | null> {
+    try {
+      return await this.client.hget(key, field)
+    } catch (error) {
+      throw new StorageError('Redis HGET failed', error instanceof Error ? error : undefined)
+    }
+  }
+
+  /**
+   * Set a single hash field (Redis HSET).
+   *
+   * 返回值语义与 Redis 一致：新增字段返回 1，覆盖已有字段返回 0。
+   */
+  async hset(key: string, field: string, value: string | number): Promise<number> {
+    try {
+      return await this.client.hset(key, field, value)
+    } catch (error) {
+      throw new StorageError('Redis HSET failed', error instanceof Error ? error : undefined)
+    }
+  }
+
+  /**
    * Execute Lua script
    */
   async eval(script: string, keys: string[], args: (string | number)[]): Promise<unknown> {

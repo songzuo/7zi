@@ -17,6 +17,12 @@ import {
   PluginUtils,
   PluginConfig,
   LogLevel,
+  // 注意：这里必须显式导入本仓库的 Plugin 接口。之前未导入，
+  // TS 会解析到 lib.dom.d.ts 里的全局 `Plugin`（浏览器插件描述对象，
+  // 只有 name/filename/description），它没有 metadata/config，
+  // 于是 PluginBuilder.build() 里访问 instance.metadata / instance.config
+  // 全部报 TS2339。
+  Plugin,
 } from './types';
 
 /**
@@ -557,10 +563,15 @@ export class PluginBuilder<T extends Plugin = Plugin> {
       version: this.version || instance.metadata?.version,
       description: this.description || instance.metadata?.description,
     };
+    // `enabled` 的优先级：builder 传入 > 插件自身 config > 默认 true。
+    // 之前写成 `{ enabled: true, ...instance.config, ...this.config }`，
+    // TS2783 指出 enabled 会被后面的展开无条件覆盖；
+    // 改成显式求值，语义不变且不再有重复键。
+    const enabled = this.config.enabled ?? instance.config?.enabled ?? true;
     instance.config = {
-      enabled: true,
       ...instance.config,
       ...this.config,
+      enabled,
       id: this.config.id || this.id || instance.config?.id,
     };
     return instance;

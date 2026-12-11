@@ -179,17 +179,18 @@ export class MessageCache<T = unknown> {
       // capacity enforcement and LRU bookkeeping as well — otherwise the
       // cache grows without bound when the same payload is stored under
       // many different keys.
-      const entry = {
+      const entry: CacheEntry<T> = {
         ...existingByHash,
         key,
         timestamp: Date.now(),
         lastAccess: Date.now()
       }
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+      // 之前这三行挂着 @ts-expect-error（TS2578：指令未被使用），
+      // 属于 file 级 @ts-nocheck 迁移时留下的历史残留：
+      // ensureCapacity(size: number) / cache.set(key, CacheEntry<T>) /
+      // updateAccessOrder(key) 的签名本来就匹配，不需要任何类型逃逸。
       this.ensureCapacity(entry.size)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       this.cache.set(key, entry)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       this.updateAccessOrder(key)
 
       if (this.statsEnabled) {
@@ -403,9 +404,9 @@ export class MessageCache<T = unknown> {
   /**
    * Get entries by pattern
    */
-  public getByPattern(pattern: string | RegExp): CacheEntry[] {
+  public getByPattern(pattern: string | RegExp): CacheEntry<T>[] {
     const regex = typeof pattern === 'string' ? new RegExp(pattern) : pattern
-    const entries: CacheEntry[] = []
+    const entries: CacheEntry<T>[] = []
 
     for (const [key, entry] of this.cache.entries()) {
       if (regex.test(key)) {
@@ -467,7 +468,7 @@ export class MessageCache<T = unknown> {
     }
   }
 
-  private findByHash(hash: string): CacheEntry | null {
+  private findByHash(hash: string): CacheEntry<T> | null {
     for (const entry of this.cache.values()) {
       if (entry.hash === hash) {
         return entry
