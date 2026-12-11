@@ -125,7 +125,6 @@ export function RoomPanel({
     e.preventDefault()
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -144,7 +143,6 @@ export function RoomPanel({
   // Change member role handler
   const handleChangeRole = async (memberId: string, newRole: RoomMemberRole) => {
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}/members/${memberId}/role`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -166,7 +164,6 @@ export function RoomPanel({
     if (!confirm(t('kickConfirm'))) return
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}/members/${memberId}`, {
         method: 'DELETE',
       })

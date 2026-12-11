@@ -205,3 +205,17 @@ __dbg.test.ts
 # 归档区例外：docs/process/ 是唯一允许存放过程文档的地方，必须入库（可追溯）
 !docs/process/
 !docs/process/**
+
+# 敏感文件补充覆盖（巡检 2026-12-11：防 secrets 目录与证书类文件绕过规则入库）
+**/secrets/
+!**/secrets/*.example
+*secret*
+*credential*
+*.key.json
+auth.json
+token*.json
+.envrc
+.ssh/
+*.crt
+*.cer
+*-key.pem

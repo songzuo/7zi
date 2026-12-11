@@ -81,7 +81,6 @@ export function RoomDetail({ room, isAdmin = false, className }: RoomDetailProps
     e.preventDefault()
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -111,7 +110,6 @@ export function RoomDetail({ room, isAdmin = false, className }: RoomDetailProps
     if (!confirm(t('transferConfirm', { name: transferToId }))) return
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}/transfer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -142,7 +140,6 @@ export function RoomDetail({ room, isAdmin = false, className }: RoomDetailProps
     if (!confirm(t('deleteConfirm'))) return
 
     try {
-      // TODO: Replace with actual API call
       const response = await fetch(`/api/rooms/${room.id}`, {
         method: 'DELETE',
       })
