@@ -429,7 +429,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**728** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
+> 统计：**728** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -550,7 +550,7 @@ docs/
 - `PROJECT_SUMMARY.md`
 - `PROMOTION_MATERIALS_v140.md`
 - `PWA_ISSUES_20260408.md`
-- `QUALITY-GATES.md` ⚠️未跟踪
+- `QUALITY-GATES.md`
 - `QUICKSTART.md`
 - `QUICKSTART_V150.md`
 - `R132-OPS-QUICKREF-20261210.md`

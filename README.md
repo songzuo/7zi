@@ -1050,9 +1050,9 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 
 > 本节为上文「R160–R168 质量收口摘要」的增量补充，版本口径同上：**根 `package.json` 的 `version` = `1.14.4`，仍属未发布，未 bump 版本号**。质量门禁的完整运行方法见新增运行手册 `docs/QUALITY-GATES.md`。
 
-#### 1️⃣ lint 告警收敛：47 → ≤6（详见 `T895_报告.md`）
+#### 1️⃣ lint 告警收敛：47 → 1（详见 `T895_报告.md`）
 
-巡检实测 `npx eslint src` → **47 problems（0 errors，47 warnings）**，全部命中 18 个文件（其中 12 个在 `src/lib/websocket/handlers/__tests__/helpers.ts`、7 个在中间件示例、各 2 个在 tasks 页面与插件探针、4 个在 `fake-db.ts` 夹具等）。R169-A（代码路）按以下方向清零**生产源码**告警，**验收目标：`npx eslint src` → errors = 0、warnings ≤ 6（仅剩测试夹具/示例残留）**，具体逐文件清单与等价性证明见 `T895_报告.md`：
+巡检实测 `npx eslint src` → **47 problems（0 errors，47 warnings）**，全部命中 18 个文件（其中 12 个在 `src/lib/websocket/handlers/__tests__/helpers.ts`、7 个在中间件示例、各 2 个在 tasks 页面与插件探针、4 个在 `fake-db.ts` 夹具等）。R169-A（代码路）按以下方向清零**生产源码**告警，**实测终值（T895）：`npx eslint src` → errors = 0、warnings = 1（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`）**，具体逐文件清单与等价性证明见 `T895_报告.md`：
 
 | 类别 | 发现 | 处理方向（不改变运行行为） |
 | ---- | ---- | -------------------------- |
@@ -1069,9 +1069,9 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 
 R168 时的方法论（下文 4️⃣ 小节）为 **Z=186 / Z∩活=39 / Z∩活∩≥120=20 三档口径**。R169 巡检（`DEV_TASKS_20261211_1613_R169.md` 背景段）把口径收紧为**单一 v2 口径**：
 
-> **非测试文件且未被任何测试文件 import、行数 ≥ 120 行 → 共 955 个。**
+> **非测试文件且未被任何测试文件 import、行数 ≥ 120 行 → 原记 955 个；该数字已由 T898 复核判定作废（上轮未解析 `@/` 别名导入），更正后的基数为 56 个（其中生产面 40 个），见 `T898_报告.md` §4。**
 
-即 v2 直接以「零直测 + ≥120 行」为判定，不再前置「是否被其它源码 import」的活性二次筛 —— 目的是把「值得写直测的规模」放在第一位，活性只在挑选补测目标时再叠加。**两个数字不可直接比较**（口径不同，类同 §4️⃣ 注记与 R165 的 233）：v2 的 955 是「待排期补测池」的全量上限，R168 的 20 是「活代码 ∩ ≥120 行」的当轮真正目标集。
+即 v2 直接以「零直测 + ≥120 行」为判定，不再前置「是否被其它源码 import」的活性二次筛 —— 目的是把「值得写直测的规模」放在第一位，活性只在挑选补测目标时再叠加。**两个数字不可直接比较**（口径不同，类同 §4️⃣ 注记与 R165 的 233）：原记的 955 不再作为排期基数（见上），R168 的 20 是「活代码 ∩ ≥120 行」的当轮真正目标集。
 
 R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，见 `T896_报告.md`）：
 
@@ -1084,7 +1084,7 @@ R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，
 | `src/lib/utils/validation.ts`（25 个导出） | 1001 |
 | `src/lib/monitoring/alert-manager.ts` | 909 |
 
-> ⚠️ **复算备注**：本路（R169-C）独立复算时用「测试 import 图谱求差集」得 Z=199 / Z∩≥120 行=84 两档，与上口径的 955 不在同一计数基底（v2 按巡检任务书原文引用、不在此处擅改数）；补测排期请以 v2 口径 955 为池上限、以 Z∩活∩≥120 的目标集为当轮靶心。
+> ⚠️ **复算备注（已被 T898 复核取代）**：R169-D 按别名全解析的 import 图谱口径复算为 ≥120 行候选 945 个中仅 56 个零直测（生产面 40 个），并确认上轮 955 系记账时未解析 `@/` 别名导入所致，故 955 作废；后续排期以 56（生产面 40）为基数、按 T898 的 P0/P1/P2 排序收敛。
 
 #### 3️⃣ utils 去重第一批落地项（零行为变化）
 
@@ -1107,7 +1107,7 @@ npx tsc --noEmit
 # 2. 循环依赖（无环；--ts-config 必须带，否则 @/ 别名解析失败会跳过 415 个文件）
 npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/
 
-# 3. lint（errors = 0、warnings ≤ 6；47 → ≤6 的收敛细节见 T895_报告.md）
+# 3. lint（errors = 0、warnings = 1；47 → 1 的收敛细节见 T895_报告.md）
 npx eslint src
 
 # 4. 单元测试（按 shard 分片）
@@ -1126,7 +1126,7 @@ node scripts/gen-docs-index.mjs --check
 | 版本       | 日期       | 主要更新                                                                                                                                                                |
 | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **未发布** | 2026-12-11 (R160–R168) | 🛡️ 类型检查 `tsc` 0 错误、🔁 `madge` 无循环依赖（修正 `--ts-config` 别名解析口径）、🧪 R160–R168 补测 2000+ 例（零直测清单方法论：import 图谱扫描）、🔧 bundle 门禁区分急加载/懒加载、🔐 安全加固（env 脱库 / API 鉴权门控 / CSRF / XSS / RBAC）、📦 `packageManager` 钉死 `pnpm@10.32.1` + overrides 消除 minimatch/glob ReDoS、📄 文档版本口径统一 v1.14.4 |
-| **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → ≤6（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩测试夹具残留，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
+| **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |

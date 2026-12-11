@@ -68,7 +68,7 @@
 
 > 本批为同一 `[未发布] / 2026-12-11` 段落内的增量追加（任务书 `DEV_TASKS_20261211_1613_R169.md` 的 R169-A/B/C 三路），版本口径不变（`package.json` = 1.14.4，未 bump）。以下条目为任务书定义的预期落地项，最终数值以各路报告为准。
 
-- **Fixed — lint 告警清零收敛 47 → ≤6（R169-A，详见 `T895_报告.md`）** — `npx eslint src` 由 **0 errors / 47 warnings** 收敛为 **0 errors、warnings ≤ 6**（仅剩测试夹具/示例文件残留，可保留并注明理由）：
+- **Fixed — lint 告警收敛 47 → 1（R169-A，详见 `T895_报告.md`）** — `npx eslint src` 由 **0 errors / 47 warnings** 收敛为 **实测 0 errors、1 warning**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`，原因见 T895 怪癖 Q1）：
   - **真缺陷修复** — `src/components/UserSettings/UserSettingsPage.tsx` 的 `@next/next/no-location-assign-relative-destination`：事件处理器中 `window.location.href` 直接赋值跳转改为 `useRouter().push()`（走应用路由，不整页刷新）。
   - 生产源码类：`export-service.ts` 5× unused 纯类型导入改 `import type`（`ExportRequest`/`DataSourceConfig`/`ExportServiceExportConfig` 的 `export type` 重导出保留）；`health/route.ts` 的 unused `req` 改名；`api-wrapper.ts`/`api-performance.ts`/`security.ts` 的 unused 赋值删除或改名；`input-validation.ts`、`safe-expression.ts`、`xss.ts`、`url-query-params.ts` 的失效 `eslint-disable` 注释删除（不改语义）；`[locale]/tasks/page.tsx` 2× `react-hooks/set-state-in-effect` 以带理由的局部 disable 压制（不改变行为）。
 - **Refactor — utils 去重第一批（零行为变化，R169-A）** — 承接 T894 盘点的三项低风险收敛：
@@ -76,7 +76,7 @@
   - `groupBy` 收敛至 `src/lib/utils/array.ts`（`src/lib/log-aggregator/utils/helpers.ts` 改 re-export/调用，泛型上界放宽到含 `symbol`，不破坏既有调用点）。
   - `uniqueBy` 在 `src/lib/utils/array.ts` 新增 `uniqueBy(items, keyFn)`，log-aggregator `helpers.ts` 改为转发；既有直测（`T869-helpers.test.ts`）须保持全绿。
 - **Tests — R169-B 新增直测（详见 `T896_报告.md`）** — 为 6 个生产面零直测大文件各 ≥15 例真 import 直测（外部 db/redis/日志/定时器优先 mock，禁止固定 sleep、必须 fake timers；只锁现状、发现缺陷仅记录不改源码）：`src/lib/monitoring/root-cause/bottleneck-detector.ts`（1395 行）、`src/lib/workflow/triggers.ts`（1221 行）、`src/lib/realtime/notification-service.ts`（1065 行）、`src/lib/utils/validation.ts`（1001 行，25 个导出）、`src/lib/performance/root-cause-analysis/analyzer.ts`（1245 行）、`src/lib/monitoring/alert-manager.ts`（909 行）。测试文件命名 `T896-<name>.test.ts(x)`，放各模块 `__tests__/` 下；最终用例数与连跑结果以 `T896_报告.md` 实测为准。
-- **Docs — 新增 `docs/QUALITY-GATES.md` 质量门禁运行手册** — 收纳 tsc / madge / eslint / vitest / bundle size 五道门禁的「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」；README 新增「R169 补充」小节（lint 47 → ≤6、零直测方法论 v2、utils 第一批落地项）；docs/INDEX 更新版本口径与最新更新并纳入新文档。
+- **Docs — 新增 `docs/QUALITY-GATES.md` 质量门禁运行手册** — 收纳 tsc / madge / eslint / vitest / bundle size 五道门禁的「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」；README 新增「R169 补充」小节（lint 47 → 1、零直测方法论 v2（955 已由 T898 复核作废，基数更正为 56/生产面 40）、utils 第一批落地项）；docs/INDEX 更新版本口径与最新更新并纳入新文档。
 
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
