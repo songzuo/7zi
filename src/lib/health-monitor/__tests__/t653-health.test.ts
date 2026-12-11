@@ -23,7 +23,17 @@ import {
 
 const originalFetch = global.fetch
 const okBody = { status: 'healthy', version: '1', components: [] }
-let fetchMock: ReturnType<typeof vi.fn>
+
+// Full RetryConfig with retries disabled (delay/backoff fields keep the
+// type's defaults; they are never exercised while enabled is false).
+const NO_RETRY = {
+  enabled: false,
+  maxAttempts: 1,
+  initialDelayMs: 1000,
+  maxDelayMs: 10000,
+  backoffMultiplier: 2,
+  jitterFactor: 0,
+} as const
 
 function okFetch(delayMs = 0) {
   return vi.fn(async (_url: string, init?: any) => {
@@ -46,7 +56,6 @@ beforeEach(() => {
 })
 afterEach(() => {
   global.fetch = originalFetch
-  fetchMock?.mockRestore?.()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -54,7 +63,7 @@ afterEach(() => {
 describe('T653 HealthChecker branches', () => {
   it('circuit breaker: disabled allows requests despite failures', async () => {
     const checker = new HealthChecker(makeCheckConfig({
-      retry: { enabled: false, maxAttempts: 1 },
+      retry: NO_RETRY,
       circuitBreaker: { enabled: false, failureThreshold: 1, failureRateThreshold: 1, timeWindowMs: 60000, resetTimeoutMs: 1000, minimumNumberOfCalls: 1 },
     }))
     const inst = createMockInstance('cb-disabled')
@@ -69,7 +78,7 @@ describe('T653 HealthChecker branches', () => {
 
   it('circuit breaker: opens after threshold, blocks, then half-open after reset timeout', async () => {
     const checker = new HealthChecker(makeCheckConfig({
-      retry: { enabled: false, maxAttempts: 1 },
+      retry: NO_RETRY,
       circuitBreaker: { enabled: true, failureThreshold: 2, failureRateThreshold: 1, timeWindowMs: 60000, resetTimeoutMs: 1000, minimumNumberOfCalls: 10 },
     }))
     const inst = createMockInstance('cb-open')
@@ -93,7 +102,7 @@ describe('T653 HealthChecker branches', () => {
 
   it('circuit breaker: failureRate window trips when min calls met even if threshold high', async () => {
     const checker = new HealthChecker(makeCheckConfig({
-      retry: { enabled: false, maxAttempts: 1 },
+      retry: NO_RETRY,
       circuitBreaker: { enabled: true, failureThreshold: 1000, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 100000, minimumNumberOfCalls: 4 },
     }))
     const inst = createMockInstance('cb-rate')
@@ -104,7 +113,7 @@ describe('T653 HealthChecker branches', () => {
   })
 
   it('parseStatus variants via checkHealth response', async () => {
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: NO_RETRY }))
     const cases: Array<[string, string]> = [
       ['UP', 'healthy'], ['healthy', 'healthy'], ['ok', 'healthy'], ['degraded', 'degraded'], ['warning', 'degraded'],
       ['down', 'unhealthy'], ['error', 'unhealthy'], ['weird', 'unknown'],
@@ -119,7 +128,7 @@ describe('T653 HealthChecker branches', () => {
   })
 
   it('parseError: non-Error rejection -> UNKNOWN type', async () => {
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: NO_RETRY }))
     const inst = createMockInstance('perr')
     checker.registerInstance(inst)
     global.fetch = vi.fn(async () => { throw 'plain string failure' }) as any
@@ -130,7 +139,7 @@ describe('T653 HealthChecker branches', () => {
   })
 
   it('history capped at 100; responseTimeHistory capped at 5, avg recomputed', async () => {
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: NO_RETRY }))
     const inst = createMockInstance('hist')
     checker.registerInstance(inst)
     global.fetch = okFetch(0) as any
@@ -169,7 +178,7 @@ describe('T653 HealthChecker branches', () => {
   it('timeout: fetch never resolves, abort -> TIMEOUT error', async () => {
     const checker = new HealthChecker(makeCheckConfig({
       timeoutMs: 50,
-      retry: { enabled: false, maxAttempts: 1 },
+      retry: NO_RETRY,
     }))
     const inst = createMockInstance('slow')
     checker.registerInstance(inst)
@@ -182,7 +191,7 @@ describe('T653 HealthChecker branches', () => {
   })
 
   it('checkAll works in sequential mode with few instances', async () => {
-    const checker = new HealthChecker(makeCheckConfig({ parallel: false, retry: { enabled: false, maxAttempts: 1 } }))
+    const checker = new HealthChecker(makeCheckConfig({ parallel: false, retry: NO_RETRY }))
     const a = createMockInstance('sa'), b = createMockInstance('sb')
     checker.registerInstance(a); checker.registerInstance(b)
     global.fetch = okFetch(0) as any
@@ -192,7 +201,7 @@ describe('T653 HealthChecker branches', () => {
   })
 
   it('updateConfig changes retry behavior', async () => {
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: NO_RETRY }))
     const inst = createMockInstance('uc')
     checker.registerInstance(inst)
     global.fetch = vi.fn(async () => { throw new Error('x') }) as any
@@ -326,7 +335,7 @@ describe('T653 RecoveryManager branches', () => {
       ],
       maxAttempts: 1, delayMs: 0, enabled: true,
     } as any)
-    const attempt = await rm.recover('inst-1', makeFailure({ type: 't653_scale_chain' }), makeInstanceHealth())
+    const attempt = await rm.recover('inst-1', makeFailure({ type: 't653_scale_chain' as never }), makeInstanceHealth())
     expect(attempt.success).toBe(true)
     expect(attempt.actions.length).toBe(7)
     expect(attempt.actions.map((a: any) => a.type)).toContain('scale_down')
@@ -339,7 +348,7 @@ describe('T653 RecoveryManager branches', () => {
       actions: [{ type: 'mystery', params: {}, timeoutMs: 1000, critical: true }],
       maxAttempts: 1, delayMs: 0, enabled: true,
     } as any)
-    const attempt = await rm.recover('inst-1', makeFailure({ type: 't653_unknown_action' }), makeInstanceHealth())
+    const attempt = await rm.recover('inst-1', makeFailure({ type: 't653_unknown_action' as never }), makeInstanceHealth())
     expect(attempt.success).toBe(false)
     expect(attempt.error).toContain('Critical action failed: mystery')
     expect(attempt.actions[0].error).toContain('Unknown action type: mystery')
