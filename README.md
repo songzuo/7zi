@@ -164,7 +164,7 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 ### 🚀 v1.14.4 核心亮点 (2026-10-19) 🔒 安全修复 & 依赖更新
 
 > 📌 **版本口径说明**：本章的 v1.14.4（Released 2026-10-19）对应 `package.json` 的 `version: 1.14.4`，也是 `README` 徽章 / `CHANGELOG` / `docs/INDEX.md` 三处的统一版本号（唯一事实源 = 根 `package.json`）。
-> v1.14.4 之后的收口工作（2026-12-10 ~ 12-12，R160–R171）**尚未 bump 版本号**，详见本文档下方「🛡️ R160–R168 质量收口摘要」章节（含文末「R169 补充」小节）、「🛡️ R170–R171 质量收口摘要」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落与质量门禁运行手册 `docs/QUALITY-GATES.md`。
+> v1.14.4 之后的收口工作（2026-12-10 ~ 12-12，R160–R173）**尚未 bump 版本号**，详见本文档下方「🛡️ R160–R168 质量收口摘要」章节（含文末「R169 补充」小节）、「🛡️ R170–R171 质量收口摘要」章节与「R172–R173 增量」小节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11`、`[未发布] / 2026-12-12（R171）` 与 `[未发布] / 2026-12-12（R172–R173）` 段落与质量门禁运行手册 `docs/QUALITY-GATES.md`。
 
 | 功能模块                         | 完成度 | 状态      |
 | -------------------------------- | ------ | --------- |
@@ -1229,6 +1229,16 @@ npx vitest run src/lib/utils-core.test.ts
 node scripts/gen-docs-index.mjs --check
 ```
 
+### R172–R173 增量（2026-12-12，文档巡检补记）
+
+> 本小节由 2026-12-12 文档/Bug 巡检子代理按 `git log` 与既有报告（`T906`/`T908`–`T913_报告.md`）补记，取代此前「R172/R173 已提交但 README/INDEX/CHANGELOG 仍停在 R171 口径」的漂移。版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。
+
+- **zod v4 迁移（R172-A/R173-A，`f33f3dca6c`，报告 `T906`/`T910`）** — 生产 4 文件 8 处：`z.nativeEnum→z.enum`（backup/protocol）、`z.string().datetime()→z.iso.datetime()`（api validation）、`z.string().email()→z.email()`（auth token），测试区同步 3 处；同输入新旧对比 DIFF=0。注意 `z.iso.datetime()` 默认拒绝 `+08:00` 偏移（与旧默认等价），接受偏移需 `{offset:true}`，属契约变更、未做。
+- **env 可配置收敛（R172-D，`ec9adad4d4`，报告 `T909`）** — 调度测试端口 `3002` 改读 `SCHEDULER_TEST_PORT`、开发 CORS 来源改读 `CORS_DEV_ORIGINS`，缺省/非法值回退原行为。
+- **真实 Bug 修复（`deb9a693ac`）** — export 千分位格式化返回 `NaN`、filter-parser OR 组合求值顺序错误；另 `873555612f` 做时间单位常量化（`src/lib/common.ts`、`src/lib/date.ts`，报告见 `docs/audit-2026-12-12-code-optimization.md`）。
+- **零直测补测续批** — R172-C/T908 为 4 文件补 110 例（ai-report hooks / ErrorBoundary / user-settings-api / team constants）；R173-C/T912 补 76 例（require-bearer / translations / Skeleton / bull-stub）。R171 的 v3 清单数字（`Z∩活∩≥120=15`）为补测前基线，未按新测试重扫，引用时以报告为准。
+- **测试类型收敛（R173-B，`62e5b7d036`/`17b7166788`/`e0e58caec7`，报告 `T911`）** — `tsconfig.test.json` 口径错误数官方三段计数：783（基线）→ 681（官方复计）；其后 T817 清零与 T798 SearchFilter 泛型修复落地后投影约 654（**非官方全量复计**，见 `T911_报告.md` 怪癖#1）。主仓 `tsc --noEmit` 仍为门禁口径。
+
 ---
 
 ## 📋 版本历史
@@ -1238,6 +1248,7 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-11 (R160–R168) | 🛡️ 类型检查 `tsc` 0 错误、🔁 `madge` 无循环依赖（修正 `--ts-config` 别名解析口径）、🧪 R160–R168 补测 2000+ 例（零直测清单方法论：import 图谱扫描）、🔧 bundle 门禁区分急加载/懒加载、🔐 安全加固（env 脱库 / API 鉴权门控 / CSRF / XSS / RBAC）、📦 `packageManager` 钉死 `pnpm@10.32.1` + overrides 消除 minimatch/glob ReDoS、📄 文档版本口径统一 v1.14.4 |
 | **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-12-12 (R170–R171) | 🔴 `src/lib/utils-core.test.ts` 过期断言归零（`statusCode` 断言 `undefined` → `500`，对齐 `UnifiedAppError` 推导链，70 例全绿）、🧩 错误体系重复实现收敛（`createAppError` / `formatErrorMessage` / `getUserFriendlyMessage` 收敛到 `@/lib/error/core/error-factory` 唯一事实源；`isNetworkError` / `getErrorCode` 同名不同义**保留不合并**，加交叉 JSDoc）、🧪 零直测清单口径升级为 **v3**（实测：S=1268、Z=144、Z∩≥120行=**39**、Z∩活∩≥120行=**15**）、🛡️ lint 现状 **0 errors / 1 warning**（唯一残留为示例文件 `@ts-nocheck`）、📄 新增「🛡️ R170–R171 质量收口摘要」章节与 `docs/QUALITY-GATES.md`「零直测收敛口径 v3」小节（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
+| **未发布** | 2026-12-12 (R172–R173) | 🧩 zod v4 新 API 迁移（`nativeEnum→enum`/`datetime→iso.datetime`/`string().email()→email()`，新旧对比 DIFF=0，详见 `T906`/`T910_报告.md`）、🔧 测试端口 `3002` 与开发 CORS 改 env 可配置（`T909`）、🐛 export 千分位 NaN 与 filter-parser OR 求值顺序修复、🧪 T908 补 110 例 + T912 补 76 例零直测、🔬 测试类型收敛官方计数 783→681（投影约 654 非官方，`T911_报告.md`）、⏱️ 时间单位常量化；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |

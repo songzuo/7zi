@@ -114,6 +114,32 @@
 
 ---
 
+## [未发布] / 2026-12-12（R172–R173：zod v4 / env 可配置 / export 修复 / 补测与类型收敛）
+
+> 本段落由 2026-12-12 文档/Bug 巡检子代理按 `git log` 与 `T906`、`T908`–`T913_报告.md` 补记（此前在案的只有 R171 段落）。
+> 版本口径：根 `package.json` = **1.14.4**（唯一事实源），本轮仍为未发布工作，**未 bump 版本号**。
+
+### 🔧 Fixed
+
+- **export 两处真 Bug（`deb9a693ac`）** — 千分位格式化返回 `NaN`；`filter-parser` OR 组合求值顺序错误（`src/lib/export/utils/formatters.ts`、`filter-parser.ts`）。
+- **时间单位常量化（`873555612f`）** — `src/lib/common.ts`、`src/lib/date.ts` 收敛硬编码时间倍率，审计见 `docs/audit-2026-12-12-code-optimization.md`。
+
+### 🛠️ Changed
+
+- **zod v4 新 API 迁移（R172-A/R173-A，`f33f3dca6c`，报告 `T906`/`T910`）** — 生产 4 文件 8 处：`z.nativeEnum→z.enum`（`backup/types.ts` ×5、`multi-agent/protocol.ts` ×1）、`z.string().datetime()→z.iso.datetime()`（`api/validation.ts:217`）、`z.string().email()→z.email()`（`auth/token/route.ts:17`）；测试区 `validation.test.ts` 3 处同步。同输入新旧对比 **DIFF=0**。注：`z.iso.datetime()` 默认拒绝 `+08:00` 偏移，与旧默认等价；放行偏移需 `{offset:true}`，属契约变更、本轮未做。
+- **测试端口与 CORS 改 env 可配置（R172-D，`ec9adad4d4`，报告 `T909`）** — 调度 `testingConfig.api.port` 改读 `SCHEDULER_TEST_PORT`（缺省 3002，非法回退），开发 CORS 改读 `CORS_DEV_ORIGINS`（缺省回退原 6 项列表）；缺省行为与改前一致。
+
+### 🧪 Tests
+
+- **零直测续批补测** — R172-C/T908：4 文件 110 例（ai-report hooks 37 / ErrorBoundary 20 / user-settings-api 25 / team constants 28）；R173-C/T912：4 文件 76 例（require-bearer / translations / Skeleton / bull-stub）。R171 的 v3 基线数字未按新测试重扫，引用以各报告为准。
+- **测试类型收敛（R173-B，`62e5b7d036`/`17b7166788`/`e0e58caec7`，报告 `T911`）** — `tsconfig.test.json` 全量错误官方三段计数 **783 → 681**；其后 T817 清零、T798 SearchFilter 泛型修复落地，投影约 654（**非官方复计**，见 `T911_报告.md` 怪癖#1，勿当官方值引用）。巡检当日复跑主仓 `tsc --noEmit` 通过、定向 vitest（validation + T912-bull-stub）68 例通过；全量测试类型复计未在本次巡检内执行，存疑项见巡检 Bug 清单。
+
+### 📚 Docs
+
+- 本段落 + `README.md`「R172–R173 增量」小节与版本历史新行 + `docs/INDEX.md`「R172–R173 增量」条目：消除「R172/R173 已提交但三处文档仍停在 R171 口径」的漂移（巡检提交 `4f0806c610` 之前的工作树）。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed
