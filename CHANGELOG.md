@@ -7,6 +7,77 @@
 
 ---
 
+## [未发布] / 2026-12-11（R160–R169 质量收口：类型/依赖/测试/循环依赖/代码规范/文档）
+
+> 本段落由 **📚 文档子代理** 追加，日期 **2026-12-11 (Asia/Shanghai)**。
+> 版本口径：以根 `package.json` 的 `version`（**1.14.4**）为唯一事实源；本轮改动均为未发布工作，尚未 bump 版本号。
+> 事实来源：`git log --oneline --since=2026-12-08`（132 次提交）、`package.json`、`scripts/check-bundle-size.mjs`、`vitest.config.mts`。
+
+### 🛡️ Security
+
+- **真实 env 文件脱离 Git 跟踪（`eb4e0c1a17` / `2145657df9`）** — `.env.production`、`.env.test` 等真实密钥文件移出版本控制，本地文件保留；`.gitignore` 补齐密钥文件覆盖。**历史提交中的密钥应按已泄露处理，需轮换。**
+- **CJ apiKey 改为环境变量读取（`91d8657f9c`）** — `vendor/szspd-ecommerce/src/lib/cj-api.ts` 原硬编码 API Key 改为 `process.env` 读取、缺失时明确抛错（原值已入 git 历史，需在 CJ 后台轮换）。
+- **RBAC 判定与写权限兜底绕过修复（`07ba19775d`）** — 堵权限对象取反与写权限兜底绕过，条件求值统一右值解析。
+- **多路由接入 Bearer 鉴权门控（`f1fba4b22e`、`a8e4436d66`、`aed36df0b4`、`6793ad4e1c`、`73d314f7dd`、`b3d4afd281`、`fcf8e3f86f`、`297236fa2f`、`e7c8c4c7cd`）** — search / performance / analytics / vitals / reports / rca / backup / import / data / workflow / multimodal 等读写面统一加 Bearer 门控；proxy 增加全局 API 鉴权兜底（默认拒绝）。
+- **CSRF 与会话加固（`33caaed6ca`、`f50dfffd16`、`d249e46ad1`）** — CSRF token 改 SHA-256 哈希后恒定时间比较（防 hex 截断误判相等）、去掉硬编码密钥回退、`.auth` 会话脱库；三段令牌正确验签，WebSocket 限流与危险模式检查去状态污染。
+- **XSS / 表达式注入修复（`fb9769cce1`、`304818d864`、`37a2626706`、`13334c1a76`、`56ba1703af`）** — 搜索高亮去未转义 HTML 注入、workflow 表达式去 `eval`/`new Function` 改白名单受限求值、JSON-LD 内联序列化转义 `<` 阻断 `</script>` 逃逸。
+- **鉴权与权限模型修正（`2b53001c26`、`b410c10952`、`b72431d77b`、`d982f6ebfa`）** — 偏好身份改以验签 JWT 为准堵 IDOR、ratings/feedback 弃用自报身份、中间件限流先判后执行、通配子域要求真子域匹配。
+
+### 🔧 Fixed
+
+- **循环依赖拆除（`c49b06ff0b`、`671fd9339b`、`1bee3ea9e5`、`14692422a5`）** — export 域抽出 `core/types.ts` 承载中立类型，拆 queue↔service 环；monitoring/alert 直引类型定义源，拆 barrel 往返环；workflow 组件与 RCA 直引真实来源文件；db-performance 与连接层解耦。同时 madge 命令统一加 `--ts-config ./tsconfig.json` 以解析 `@/` 别名（此前 415 文件被跳过）。**验证：`npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` → ✔ No circular dependency found!（2579 文件）**
+- **类型错误清零（`8d7b629a0f`、`3afefbc95f`、`71c7bebe84`、`ba82e0ab29`）** — 修源码 4 处类型错误（fetch headers 推断、`DbLayerConnection.exec` 缺失、`{}`→`undefined` 断言等）、T826/T856 等测试文件类型错误纳入构建检查、PluginSDK 补 `Plugin` 类型导入、redis-adapter 补 `hget`/`hset` 哈希接口。**验证：`npx tsc --noEmit` → 0 错误。**
+- **`utils` throttle / retry 真 Bug 修复（`cf720096d1`）** — throttle 第二窗口缓冲参数不再被静默丢弃；`retryWithResult` 的 `attempts` 返回真实尝试次数（此前恒为 1）；既有 retry/throttle 测试对齐现行契约（73/73 全绿）。
+- **`utils.async.retry` 转发唯一实现（`2f9a3a0e28`）** — 旧签名改为转发 `@/lib/utils/retry` 的对象参数版，语义等价并补 8 例直测。
+- **`utils` 语义修正（`e77abc6788`、`ee038954eb`）** — `batch` 分片钳制 `size<=0`、`shuffle` 不改原数组、`groupBy`/`omit` 语义修正；`formatFileSize` 超 PB 钳制、`formatNumber` 指数 notation 与 `$` 分隔符修复。
+- **构建阻断修复（`3afefbc95f`）** — unzipper 可选依赖解析失败修复，生产构建可完成。
+- **其它业务修复** — 自动化 `isValidCron` 支持步长语法（`*/5` 等原被误判无效，`d6681ade85`）；SQLite 统一 UTC 时间戳与空结果返回 0（`4aeb33adf0`）；RBAC/租户/计费/搜索/离线/A2A 等域的多处真实缺陷修复（见 `git log --since=2026-12-08`）。
+
+### 🛠️ Changed
+
+- **Bundle 门禁区分急加载与懒加载（`4adf9ece79`）** — `scripts/check-bundle-size.mjs` 新增 `collectEagerChunks()`：从 `build-manifest.json` 的 `rootMainFiles`/`pages` 与预渲染 HTML 的 `<script src>` 收集「首屏必下载」的急加载 chunk 集合，250KB 限仅作用于急加载块；懒加载 chunk 设 2MB 病态上限。此前 three.js（~1MB）、recharts（~380KB）等懒块被 250KB 一刀切拦截导致门禁恒红。
+- **`packageManager` 钉死 `pnpm@10.32.1`（`5bc6786681`）** — 显式声明 `prettier`/`tsx` 为 devDependencies，修正 e2e 报告路径。
+- **overrides 强制生效消除 ReDoS 告警（`e60ec6d3a2`）** — `minimatch >=11.0.8`、`glob >=14.0.6` 等安全下限写入 `package.json` 的 `pnpm.overrides` 与 `pnpm-workspace.yaml`，`pnpm audit` 归零 advisory。
+- **vitest 主配置改名 `vitest.config.mts`（`6b58ca96c2`）** — 消除 ESM-in-CJS 警告。
+- **设置域接入真实 API（`826a0b63b7`、`e6db6400fb`）** — 新增 `/api/user/settings` 端点（profile + preferences 聚合、IDOR 守卫、email 不可变）与 `/api/users/settings` alias；新增 `/api/auth/change-password`；`UserSettingsPage` 接入上述 API（401/网络回落本地状态，400 不假成功）。
+- **其它** — 插件 SDK 分号风格对齐（`7a984d371c`）、数据库语句 WeakMap prepare 缓存（`b651b0ba15`）、多模态 FLAC/WAV 解析扩展（`87c5db20d1`）、Agent 卡片更多菜单（`d534e452b4`）。
+
+### 🧪 Tests
+
+- **零直测清单方法论落地（import 图谱扫描）** — 以「解析全部测试文件的 import specifier，与源码文件集合求差集」的方式筛出**零直接 import 测试**的源码文件，再按规模（≥120 行）、活代码（被其它源码 import）筛出补测目标，逐轮（R160→R168）消减。
+- **R160（T863–T867，5 个文件）** — audit websocket 55 例、scheduler environment 53 例、StarRating 57 例、redis client 41 例、db feedback 64 例。
+- **R161（T868–T871，4 个文件）** — audit-log event-builder 87 例、log-aggregator helpers 202 例、AlertManager 78 例、WebSocket RoomList 84 例。
+- **R162（T872–T875，4 个文件）** — LogParser 102 例、SearchApi 124 例、LogCollector 66 例、wallet-repository 60 例。
+- **R163（R164 收口，T876–T879）** — 162 例全绿；R164-A 修平 9 个失败用例。
+- **R164（R164-B/C）** — `error-handler` 51 例、`user-preferences` 23 例直测补齐；修掉 7 条源码 tsc 错误（源码错误 32 → 23）。
+- **R165（R165-A/B）** — 清掉剩余 23 条源码 tsc 错误中的 19 条；`repository-v2` 32 例、`wallet-repository` 48 例直测（源码 tsc 错误 23 → 4）。
+- **R166（R166-B）** — `export/utils/template-registry` 8 例直测；R166-A/C 输出仓库健康与依赖审计报告。
+- **R167** — 输出代码质量 / 安全 / 性能三份巡检报告；README 与 docs/INDEX 版本口径对齐 v1.14.4 并再生文档自动清单；`number-i18n` 补 14 例纯函数格式化直测；`utils.retry` 兼容层 8 例。
+- **R168（R168-B，2026-12-11）** — 调度面板 4 个零直测组件补齐直测：`TaskQueueView` 49 例、`ManualOverride` 42 例、`ScheduleHistory` 49 例、`AgentStatusPanel` 32 例，**合计 172 例全绿**（连续两次运行结果一致）。
+- **测试规模现状（2026-12-11 实测）** — `src/` 下 ts/tsx 非 `.d.ts` 文件 2573 个，其中**测试文件 1295 个**（`__tests__/` 目录内 + `*.test.*` / `*.spec.*`），**非测试业务文件 1278 个**。2026-12-09 以来新增 `src/` 文件 704 个（其中 651 个为测试文件，**但其中 546 个来自单次批量提交 `3df46fbd23`，非 R 系列逐轮产出**）。
+- **CI 门禁** — 单测按 shard 1/4~4/4 分片运行 `test:run`；Vitest 覆盖率阈值 lines/functions/statements 50、branches 40（`vitest.config.mts`）。
+
+### 📚 Docs
+
+- **README 新增「R160–R168 质量收口摘要」章节** — 记录 `tsc` 0 错误、`madge` 无循环依赖、测试覆盖率进展与零直测清单方法论（import 图谱扫描）。
+- **CHANGELOG 补写 2026-12-08 ~ 12-11 条目** — 本段落（首次补齐此前缺失的 12-08 ~ 12-11 变更记录）。
+- **版本口径统一** — README 徽章 / 最新进展章节 / 版本历史表、CHANGELOG、docs/INDEX 三处版本号统一以 `package.json` 的 `1.14.4` 为准；docs/INDEX 自动清单区块经 `node scripts/gen-docs-index.mjs --check` 校验无漂移。
+- **utils 重复实现盘点（仅盘点，未改代码）** — 见 README「R160–R168 质量收口摘要」中的重复实现表，作为后续任务书依据。
+
+### R169 增量条目（2026-12-11）
+
+> 本批为同一 `[未发布] / 2026-12-11` 段落内的增量追加（任务书 `DEV_TASKS_20261211_1613_R169.md` 的 R169-A/B/C 三路），版本口径不变（`package.json` = 1.14.4，未 bump）。以下条目为任务书定义的预期落地项，最终数值以各路报告为准。
+
+- **Fixed — lint 告警清零收敛 47 → ≤6（R169-A，详见 `T895_报告.md`）** — `npx eslint src` 由 **0 errors / 47 warnings** 收敛为 **0 errors、warnings ≤ 6**（仅剩测试夹具/示例文件残留，可保留并注明理由）：
+  - **真缺陷修复** — `src/components/UserSettings/UserSettingsPage.tsx` 的 `@next/next/no-location-assign-relative-destination`：事件处理器中 `window.location.href` 直接赋值跳转改为 `useRouter().push()`（走应用路由，不整页刷新）。
+  - 生产源码类：`export-service.ts` 5× unused 纯类型导入改 `import type`（`ExportRequest`/`DataSourceConfig`/`ExportServiceExportConfig` 的 `export type` 重导出保留）；`health/route.ts` 的 unused `req` 改名；`api-wrapper.ts`/`api-performance.ts`/`security.ts` 的 unused 赋值删除或改名；`input-validation.ts`、`safe-expression.ts`、`xss.ts`、`url-query-params.ts` 的失效 `eslint-disable` 注释删除（不改语义）；`[locale]/tasks/page.tsx` 2× `react-hooks/set-state-in-effect` 以带理由的局部 disable 压制（不改变行为）。
+- **Refactor — utils 去重第一批（零行为变化，R169-A）** — 承接 T894 盘点的三项低风险收敛：
+  - `formatBytes` 私有副本（`src/lib/security/websocket-security.ts`、`src/app/api/metrics/performance/route.ts`）收敛至 `src/lib/utils/format.ts` 的 `formatFileSize`（先核对小数位/负号语义是否等价，不等价时只统一到语义最接近者并在 `T895_报告.md` 标注差异）。
+  - `groupBy` 收敛至 `src/lib/utils/array.ts`（`src/lib/log-aggregator/utils/helpers.ts` 改 re-export/调用，泛型上界放宽到含 `symbol`，不破坏既有调用点）。
+  - `uniqueBy` 在 `src/lib/utils/array.ts` 新增 `uniqueBy(items, keyFn)`，log-aggregator `helpers.ts` 改为转发；既有直测（`T869-helpers.test.ts`）须保持全绿。
+- **Tests — R169-B 新增直测（详见 `T896_报告.md`）** — 为 6 个生产面零直测大文件各 ≥15 例真 import 直测（外部 db/redis/日志/定时器优先 mock，禁止固定 sleep、必须 fake timers；只锁现状、发现缺陷仅记录不改源码）：`src/lib/monitoring/root-cause/bottleneck-detector.ts`（1395 行）、`src/lib/workflow/triggers.ts`（1221 行）、`src/lib/realtime/notification-service.ts`（1065 行）、`src/lib/utils/validation.ts`（1001 行，25 个导出）、`src/lib/performance/root-cause-analysis/analyzer.ts`（1245 行）、`src/lib/monitoring/alert-manager.ts`（909 行）。测试文件命名 `T896-<name>.test.ts(x)`，放各模块 `__tests__/` 下；最终用例数与连跑结果以 `T896_报告.md` 实测为准。
+- **Docs — 新增 `docs/QUALITY-GATES.md` 质量门禁运行手册** — 收纳 tsc / madge / eslint / vitest / bundle size 五道门禁的「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」；README 新增「R169 补充」小节（lint 47 → ≤6、零直测方法论 v2、utils 第一批落地项）；docs/INDEX 更新版本口径与最新更新并纳入新文档。
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed

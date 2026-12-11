@@ -1,9 +1,10 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-11（与根 `package.json` v1.14.4 对齐 + 自动清单重新生成）
-**版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
+**最后更新**: 2026-12-11（R169-C 文档收口：README 新增「R160–R169 质量收口摘要」R169 增量补充 + CHANGELOG 追加 R169 条目 + 新增 `docs/QUALITY-GATES.md` 质量门禁手册并纳入自动清单；版本口径不变，仍未 bump 版本号）
+**版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-11
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
+**版本口径唯一事实源**: 根 `package.json` 的 `version` 字段（当前 `1.14.4`）。`README.md` 徽章 / README「版本历史」表 / `CHANGELOG.md` / 本文件四处版本号均以此为准；2026-12-10 ~ 12-11 的 R160–R169 收口成果属**未发布**工作，尚未 bump 版本号（见 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 段落与 `docs/QUALITY-GATES.md` 质量门禁运行手册）
 
 ---
 
@@ -428,7 +429,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**727** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
+> 统计：**728** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -549,6 +550,7 @@ docs/
 - `PROJECT_SUMMARY.md`
 - `PROMOTION_MATERIALS_v140.md`
 - `PWA_ISSUES_20260408.md`
+- `QUALITY-GATES.md` ⚠️未跟踪
 - `QUICKSTART.md`
 - `QUICKSTART_V150.md`
 - `R132-OPS-QUICKREF-20261210.md`
@@ -827,6 +829,25 @@ docs/
 ---
 
 ## 🆕 最新更新
+
+### 未发布 / R160–R168 质量收口（2026-12-10 ~ 2026-12-11）📋
+
+> 版本口径：根 `package.json` = **v1.14.4**（唯一事实源）。本节内容尚未 bump 版本号。
+> 详细条目见根目录 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 段落与 `docs/QUALITY-GATES.md`。
+
+- **类型检查** — `npx tsc --noEmit` → **0 错误**（R164 起 32 → 23 → 4 → 0）。
+- **循环依赖** — `npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` → **无环**（2579 文件）；拆 export / monitoring-alert / workflow / db 4 处环，并修正 madge 漏解析 `@/` 别名（跳过 415 文件）的口径问题。
+- **测试** — R160–R168 累计补测 2000+ 例；`src/` 测试文件 1271 个；零直测清单方法论（import 图谱扫描）。
+- **构建门禁** — bundle 门禁区分急加载（250KB）与懒加载（2MB 病态上限）；`packageManager` 钉死 `pnpm@10.32.1`；overrides 消除 minimatch/glob ReDoS 告警。
+- **安全** — 真实 env 脱库、API 路由 Bearer 鉴权门控、CSRF 哈希恒定时间比较、XSS/表达式注入修复、RBAC/IDOR 加固。
+- **文档** — 版本口径统一（README / CHANGELOG / docs/INDEX）；新增 `src/lib/utils/` 重复实现盘点（仅盘点，未改代码）。
+
+#### R169 增量（2026-12-11）
+
+- **代码规范门禁** — `npx eslint src` 实测基线 **47 problems（0 errors / 47 warnings，18 文件）**；R169-A 目标收敛为 **errors = 0、warnings ≤ 6（仅剩测试夹具/示例残留）**，逐项以 `T895_报告.md` 为准；含 `UserSettingsPage.tsx` 的 `window.location` 直跳真缺陷改 `useRouter().push()`。
+- **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——落地情况以 `T895_报告.md` 为准。
+- **测试** — R169-B 为 6 个生产面零直测大文件补直测（每文件 ≥15 例，最终用例数以 `T896_报告.md` 为准）；零直测清单口径收紧为 v2（零直测 + ≥120 行 = 955，与 R168 三档口径不可直接比较）。
+- **门禁手册** — 新增 [`QUALITY-GATES.md`](./QUALITY-GATES.md)：tsc / madge（必带 `--ts-config`）/ eslint / vitest / bundle size 五道门禁的运行口径与假阳性说明。
 
 ### v1.14.3 (2026-05-10) ✅ 已发布
 

@@ -162,6 +162,9 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 
 ### 🚀 v1.14.4 核心亮点 (2026-10-19) 🔒 安全修复 & 依赖更新
 
+> 📌 **版本口径说明**：本章的 v1.14.4（Released 2026-10-19）对应 `package.json` 的 `version: 1.14.4`，也是 `README` 徽章 / `CHANGELOG` / `docs/INDEX.md` 三处的统一版本号（唯一事实源 = 根 `package.json`）。
+> v1.14.4 之后的收口工作（2026-12-10 ~ 12-11，R160–R169）**尚未 bump 版本号**，详见本文档下方「🛡️ R160–R168 质量收口摘要」章节（含文末「R169 补充」小节）、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 段落与质量门禁运行手册 `docs/QUALITY-GATES.md`。
+
 | 功能模块                         | 完成度 | 状态      |
 | -------------------------------- | ------ | --------- |
 | **Server Action 部署修复**       | 100%   | ✅ 已完成 |
@@ -956,10 +959,174 @@ EMAIL_ALERTING_ENABLED=true
 
 ---
 
+## 🛡️ R160–R168 质量收口摘要（2026-12-10 ~ 2026-12-11）
+
+> 本章记录 2026-12-10 ~ 12-11 期间 R160–R168 各路的质量收口结果。**版本口径：根 `package.json` 的 `version` = `1.14.4`，本章内容属未发布工作，尚未 bump 版本号。**
+> 复现命令见文末「复现命令」小节。
+
+### 1️⃣ 类型检查：`tsc` 0 错误
+
+| 阶段 | 源码 tsc 错误数 | 说明 |
+| ---- | -------------- | ---- |
+| R164 收口前 | 32 | 集中在 search-filter / utils-array / undo-redo / multimodal |
+| R164-C 修后 | 23 | 修掉 7 条（search-filter 5 + utils/array 1 + undo-redo/middleware 1 + multimodal 3） |
+| R165-A 修后 | **4** | 再修 19 条（PluginSDK 10 + websocket/compression 6 + rate-limiting-gateway 3） |
+| R168 收口后 | **0** | `8d7b629a0f` 修掉最后 4 处（fetch headers 推断、`DbLayerConnection.exec` 缺失、`{}`→`undefined` 断言）；R168-C 复测 **0 错误** |
+
+验证：`npx tsc --noEmit` → 退出码 0，无输出。
+
+### 2️⃣ 循环依赖：`madge` 无环
+
+- 拆除的 4 处环：`export`（queue ↔ service，抽出 `src/lib/export/core/types.ts` 承载 `ExportRequest` 等中立类型）、`monitoring/alert`（barrel 往返环）、`workflow`（组件与 RCA 直引真实来源文件）、`db`（db-performance ↔ 连接层）。
+- **同时修正了 madge 的扫描口径**：命令补 `--ts-config ./tsconfig.json` 以解析 `@/` 路径别名 —— 此前 **415 个文件因别名无法解析被静默跳过**，扫描结论不可信。修正后覆盖 2579 个文件、仅 17 个文件因第三方裸模块（`tailwindcss`/`js-yaml` 等）被跳过。
+
+验证：`npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` → `✔ No circular dependency found!`（Processed 2579 files）。
+
+### 3️⃣ 测试覆盖率进展
+
+| 指标 | 数值 | 来源 |
+| ---- | ---- | ---- |
+| `src/` ts/tsx 文件（不含 `.d.ts`） | 2573 | 2026-12-11 实测 |
+| 其中**测试文件**（`__tests__/` 目录内 + `*.test.*` / `*.spec.*`） | **1295** | 同上（import 图谱扫描脚本统计） |
+| 其中**非测试业务文件** | **1278** | 同上 |
+| 2026-12-09 以来新增 `src/` 文件 | 704（其中 **651 个为测试文件**） | `git log --since=2026-12-09 --diff-filter=A` |
+| Vitest 覆盖率阈值 | lines / functions / statements **50**、branches **40** | `vitest.config.mts` |
+
+> ⚠️ **口径说明**：以上是**测试文件数量**而非行覆盖率。`test:coverage` 全量仍未跑通（1295 个测试文件的量级需分片），实际行覆盖率尚未验证 —— 这是 R167-C 巡检报告里挂着的 P2 项，后续任务书应优先补「全量 coverage 基线 + 阈值差距表」。
+> 📌 **注意**：`git log --since=2026-12-09` 显示 651 个新增测试文件，但其中 **546 个来自单次批量提交 `3df46fbd23`「docs: 更新工作区文件」**（一次性入库），并非 R 系列任务逐轮产出 —— 不应据此夸大「本轮补写」的成果。
+
+### 4️⃣ 零直测清单方法论（import 图谱扫描）
+
+R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**静态 import 图谱扫描**：
+
+1. **采集被测集合**：遍历 `src/` 下所有 `*.ts` / `*.tsx`（排除 `.d.ts`），剔除测试文件本身（**路径含 `__tests__/` 目录段** 或 **文件名含 `.test.` / `.spec.`**），得到**非测试业务文件集合** `S`（本轮实测 1278 个）。
+2. **采集测试引用**：解析每个测试文件的 `import … from '…'` / `import('…')` / `require('…')` / `vi.mock('…')` specifier，把 `@/` 别名与相对路径解析到真实文件（同时尝试 `.ts/.tsx/.js/.jsx` 与 `index.*`），得到**被测试直接引用的源码集合** `T`。
+3. **求差集**：`Z = S − T` 即「零直接 import 测试」的源码文件 —— 这些文件没有任何一个测试文件直接引用它们。
+4. **按规模与活性二次筛**：`Z` 中再要求 ① 被其它源码 import（活代码，排除死代码/孤立文件）；② 行数 ≥ 120（够格值得写直测）；③ 规模落在当轮目标区间（R160 起 80–400 → R161 起 450–900 → R168 专用面板组件）。
+5. **校验**：与部署树 `/root/7zi-project/` 做 md5 比对，确认源码一致后再动测试；差异只到「类型 import / 注释 / 变量名」级别的模块才允许作为目标。
+
+**扫描结果（2026-12-11 实测，脚本口径与上文一致）**：
+
+| 口径 | 数量 |
+| ---- | ---- |
+| `S` 非测试业务文件 | 1278 |
+| `Z` 零直接 import 测试的文件 | **186**（其中 `src/lib/` 下 103 个） |
+| `Z` ∩ 活代码（被其它源码 import） | **39** |
+| `Z` ∩ 活代码 ∩ ≥120 行 | **20** ← **下一轮补测的真正目标集** |
+
+（R165 任务书记载的「233 个零直测源码文件」是更早一轮、不同过滤口径的统计值；本轮用同一脚本重跑得 186，两者**口径不同、不可直接比较**，详见 `T894_报告.md` 的「锁定怪癖清单」#2。）
+
+详见各轮任务书 `DEV_TASKS_2026*_R16*.md`。
+
+### 5️⃣ `src/lib/utils/` 重复实现盘点（**仅盘点，本轮未改任何代码**）
+
+> 用途：为后续任务书提供去重依据。**语义等价性判断以源码当前实现为准**，不是建议的理想形态。
+
+| # | 重复实现对 | 文件与行数 | 语义是否等价 | 建议收敛目标 |
+| - | ---------- | ---------- | ------------ | ------------ |
+| 1 | `formatFileSize` | `src/lib/utils/format.ts:19-38`（20 行）<br>`src/lib/number-i18n.ts:70-87`（18 行） | **不等价**：前者自实现 1024 进制 + PB 钳制 + 负号处理，`decimals` 默认 1；后者走 `Intl.NumberFormat` + locale，第二参数是 locale 字符串而非小数位 | 以 `@/lib/utils/format` 为**无 locale 的基础实现**；`number-i18n` 保留为带 locale 的包装（内部委托），二者用不同函数名区分（如 `formatFileSize` / `formatFileSizeLocalized`）以免调用点静默改语义 |
+| 2 | `formatNumber`（4 处） | `src/lib/utils/format.ts:49-65`（17 行，自实现千分位 + 指数 notation 处理）<br>`src/lib/number-i18n.ts:12-22`（11 行，Intl）<br>`src/i18n/utils.ts:25-27`（3 行，Intl，参数序为 locale-first）<br>`src/lib/log-aggregator/utils/helpers.ts:124-135`（12 行，K/M/B 缩写版） | **三组不等价**：`utils/format` 是自实现分隔符版；两个 Intl 版仅 locale/参数序不同（可互为包装）；log-aggregator 版是**量级缩写**（`1.2K`），语义完全不同 | `utils/format` 保留为「裸数字 + 自定义分隔符」基础实现；`i18n/utils` 与 `number-i18n` 统一收敛到 `number-i18n`（`i18n/utils` 改为 re-export，注意**参数序不同** `(locale, number)` vs `(number, locale)`，需保留旧名或加适配层）；log-aggregator 的缩写版应更名为 `formatNumberShort`（`number-i18n.ts:94` 已有同名同义实现），避免同名不同义 |
+| 3 | `formatDuration`（4 处） | `src/lib/common.ts:58-81`（24 行，μs/ms/s/min 分级）<br>`src/lib/timing.ts:500-514`（15 行，μs/ms/s/min）<br>`src/lib/log-aggregator/utils/helpers.ts:104-119`（16 行，含 h/m 分级）<br>`src/lib/monitoring/utils.ts:108-110`（3 行，`"123ms"` 极简版） | **全部不等价**：`common` 与 `timing` 分级接近但小数位规则不同（`common` 对 <10ms 用 2 位小数，`timing` 固定 1 位）；log-aggregator 多出小时级；monitoring 版只做定点 + 单位后缀 | 收敛为 `@/lib/utils/format` 下的**单一 `formatDuration(ms, options)`**，用 options 表达「精度 / 是否含小时 / 单位后缀风格」；`common`/`timing`/`log-aggregator`/`monitoring` 全部改为调用它。**注意：`monitoring/utils` 版语义极简，直接替换会改变大量监控文案输出，需分批迁移** |
+| 4 | `formatBytes`（3 处） | `src/lib/log-aggregator/utils/helpers.ts:89-99`（11 行，默认 2 位小数）<br>`src/lib/security/websocket-security.ts:488-494`（7 行）<br>`src/app/api/metrics/performance/route.ts:158-164`（7 行，模块私有） | **近似但不等价**：前者默认 `decimals=2`，另两处无小数位；后者各自私有 | 统一到 `@/lib/utils/format` 的 `formatFileSize`（已是 1024 进制 + 钳制版本）；`route.ts` 的私有函数与 `websocket-security` 的同名函数可直接删除改 import |
+| 5 | `deepClone`（2 处） | `src/lib/utils/clone.ts:21-92`（72 行，WeakMap 环形引用处理）<br>`src/lib/collab/utils/id.ts:73-75`（3 行，**已转发**到 utils 的实现） | **已等价**（后者是前者的薄包装） | 保留 `utils/clone` 为唯一实现；`collab/utils/id.ts` 的转发可保留（作为 re-export），但**不应再有第三份实现**——本轮扫描未发现第三份 |
+| 6 | `debounce`（3 处 + 1 DOM 包装） | `src/lib/utils/async.ts:25-95`（71 行，带 `cancel`/`flush`/`pending`）<br>`src/lib/search/debounce.ts:16-34`（19 行，纯延时）<br>`src/lib/log-aggregator/utils/helpers.ts:306-320`（15 行，纯延时）<br>`src/lib/utils/dom.ts:114-120`（DOM 事件包装，转发 async 版） | **不等价**：`utils/async` 带 `cancel`/`flush`/`pending` 控制句柄且保留 `this`；`search` 版只做 clearTimeout + setTimeout，不透传 `this`；log-aggregator 版同样不保留 `this` 且**不清空 timeoutId** | 收敛到 `@/lib/utils/async`（**它已有直测覆盖，且是 `dom.ts` 的上游**）；`search/debounce.ts` 与 `log-aggregator/helpers.ts` 的 `debounce` 改为 re-export。**注意 `search/debounce.ts` 另有 `debounceLeading`/`debounceCancellable` 两个变体，需先确认调用点是否依赖其“无 cancel 句柄”特性** |
+| 7 | `throttle`（4 处 + 1 DOM 包装） | `src/lib/utils/async.ts:96-185`（90 行，含尾随执行与 `cancel`/`pending`，**2026-12-11 修复过第二窗口缓冲参数丢失**）<br>`src/lib/search/debounce.ts:140-168`（29 行，时间窗 + 尾随）<br>`src/lib/log-aggregator/utils/helpers.ts:286-301`（16 行，首调执行 + 无尾随）<br>`src/lib/monitoring/websocket-monitor.ts:48-60`（13 行，模块私有，首调执行 + 无尾随）<br>`src/lib/utils/dom.ts:132-138`（DOM 包装，转发 async 版） | **不等价**：`utils/async` 语义最强（尾随 + 句柄）；`search` 版是时间窗算法且**尾随调用会丢弃新参数**；另两处是「首调执行、无尾随」的弱化版 | 收敛到 `@/lib/utils/async`（唯一有直测的版本）；`search`/`log-aggregator`/`websocket-monitor` 三处改为 import。**注意：弱化版与强版对「窗口内第二次调用」的行为不同（丢弃 vs 尾随执行），迁移会改变这 3 个模块的运行时行为，需在迁移任务里逐个锁定断言** |
+| 8 | `retry`（3 处） | `src/lib/utils/retry.ts:212-293`（82 行，完整版：退避 + 抖动 + `shouldRetry` + `retryWithResult`/`retryFetch`/`RetryCache`）<br>`src/lib/utils/async.ts:348-377`（30 行，**已转发**到 retry.ts，标注 `@deprecated`）<br>`src/lib/log-aggregator/utils/helpers.ts:325-345`（21 行，自实现：线性退避 `delay*(i+1)`、无抖动、耗尽后抛最后错误） | `async.ts` 版**已等价**（转发）；log-aggregator 版**不等价**（退避算法不同：线性 vs 指数；且总尝试次数 = `attempts` 而非 `attempts+1`） | `utils/retry` 为唯一实现；`async.ts` 保持转发（已 `@deprecated`）；log-aggregator 版改为转发 —— **注意总尝试次数差 1，且退避曲线由线性变指数**，迁移会改变重试耗时 |
+| 9 | `memoize`（2 处） | `src/lib/utils/async.ts:186-329`（144 行，通用：`key`/`cache`/`ttl`/`maxSize`/`cacheErrors`，带 `clear`/`size`/`has`/`delete`）<br>`src/lib/db/cache.ts:728-733`（6 行，转发到内部 `MemoizationCache` 类） | **不等价**：底层是两套不同实现（`utils/async` 自带 Map + TTL，`db/cache` 用 `MemoizationCache` 类 + `MemoizationOptions`），仅 API 外形相似 | 保留两套但**明确命名边界**：`utils/async.memoize` 归「通用同步缓存」，`db/cache.memoize` 归「DB 查询缓存」；建议 `db/cache` 版改名为 `memoizeQuery`，避免同名误导 |
+| 10 | `generateId`（2 处） | `src/lib/utils/id.ts:35-60`（26 行，优先 `crypto.randomUUID`，含 prefix）<br>`src/lib/log-aggregator/utils/helpers.ts:385-387`（3 行，`base36 时间戳 + Math.random`） | **不等价**：后者**非加密安全**、时间前缀可预测、无 UUID 格式 | log-aggregator 版改为调用 `@/lib/utils/id` 的 `generateId`；**注意日志 ID 若被外部依赖其格式（base36-短横线格式），需先确认消费方再改** |
+| 11 | `groupBy`（2 处） | `src/lib/utils/array.ts:80-95`（16 行）<br>`src/lib/log-aggregator/utils/helpers.ts:432-447`（16 行） | **等价**（同一算法、同一返回类型 `Map<K, T[]>`；仅 key 泛型上界一个含 `symbol`、一个不含） | 收敛到 `@/lib/utils/array`；log-aggregator 版改为 re-export（泛型上界放宽到 `string \| number \| symbol` 即可） |
+| 12 | `unique` / `uniqueBy` | `src/lib/utils/array.ts:63-65`（`unique`，3 行，基于 `Set`）<br>`src/lib/log-aggregator/utils/helpers.ts:475-485`（`uniqueBy`，11 行，基于 `keyFn`） | **不等价**（`uniqueBy` 是 `unique` 的泛化版，`utils/array` 无对应物） | 在 `@/lib/utils/array` 补 `uniqueBy(items, keyFn)`，log-aggregator 版删除后改 import |
+| 13 | `cn`（Tailwind class 合并，4 处） | `src/lib/utils/ui.ts:18-41`（24 行，**自实现** clsx+Set 去重，**不做 twMerge 冲突消解**）<br>`src/components/dashboard/DashboardStats.tsx:58-60`（3 行）<br>`src/components/dashboard/RecentActivity.tsx:79-85`（7 行）<br>`src/components/dashboard/QuickActions.tsx:63-65`（3 行）（后三处均 `twMerge(clsx(inputs))`） | **不等价**：三个组件副本用 `clsx+twMerge`（能消解 Tailwind 冲突类），`utils/ui` 版本**不能**（如 `p-2 p-4` 会同时保留） | **建议以 `utils/ui.cn` 为唯一目标并改用 `clsx + twMerge`**（与三个组件副本一致），再让三个组件 import 它。**注意：`utils/ui.cn` 目前被广泛使用，改语义会影响现有渲染结果，须先补直测锁定当前行为再改** |
+| 14 | `deepMerge` | `src/lib/log-aggregator/utils/helpers.ts:350-380`（31 行） | 全仓**仅此一份**，但同文件外的 `@/lib/utils/array` 无对应物 | 建议上移到 `@/lib/utils/object`（当前不存在），log-aggregator 改为 import（**低优先级，属「位置收敛」非「重复消除」**） |
+| 15 | `sleep` / `parseJSON` 等小工具 | `src/lib/utils/async.ts:330-347`（`sleep`，18 行）<br>`src/lib/common.ts:37-43`（`parseJSON`，7 行） | 全仓各**仅一份**，无重复 | 无需处理（列出以说明扫描已覆盖 `src/lib/utils/` 全量导出） |
+
+**盘点小结**：
+- **完全等价、可直接收敛（低风险）**：#5 `deepClone`（已转发）、#11 `groupBy`、#12 `uniqueBy`、#4 `formatBytes`（删除私有副本改 import）。
+- **需保留语义差异、以「改名 + 包装」方式收敛（低风险）**：#1 `formatFileSize`、#2 `formatNumber`、#9 `memoize`。
+- **需行为迁移、必须配套直测（中高风险）**：#3 `formatDuration`（4 处差异大）、#6 `debounce`、#7 `throttle`（弱化版 → 强版会改变窗口内第二次调用的行为）、#8 `retry`（线性 → 指数退避、总尝试次数差 1）、#13 `cn`（自实现 → twMerge 会改变渲染输出）。
+- **建议优先级**：先做 #4 / #11 / #12 / #5 的「删副本改 import」（零行为变化），再按调用点分批做 #6 / #7 / #8，每批配套直测；#13 `cn` 与 #3 `formatDuration` 涉及全局渲染/文案输出，放在最后并要求先补现状锁定测试。
+
+### R169 补充（2026-12-11）
+
+> 本节为上文「R160–R168 质量收口摘要」的增量补充，版本口径同上：**根 `package.json` 的 `version` = `1.14.4`，仍属未发布，未 bump 版本号**。质量门禁的完整运行方法见新增运行手册 `docs/QUALITY-GATES.md`。
+
+#### 1️⃣ lint 告警收敛：47 → ≤6（详见 `T895_报告.md`）
+
+巡检实测 `npx eslint src` → **47 problems（0 errors，47 warnings）**，全部命中 18 个文件（其中 12 个在 `src/lib/websocket/handlers/__tests__/helpers.ts`、7 个在中间件示例、各 2 个在 tasks 页面与插件探针、4 个在 `fake-db.ts` 夹具等）。R169-A（代码路）按以下方向清零**生产源码**告警，**验收目标：`npx eslint src` → errors = 0、warnings ≤ 6（仅剩测试夹具/示例残留）**，具体逐文件清单与等价性证明见 `T895_报告.md`：
+
+| 类别 | 发现 | 处理方向（不改变运行行为） |
+| ---- | ---- | -------------------------- |
+| 类型导入类 unused | `src/lib/export/service/export-service.ts` 5×、`src/app/api/health/route.ts`、`src/lib/api/api-wrapper.ts`、`src/lib/middleware/{api-performance,security}.ts` 等共 9 条 | 纯类型导入改 `import type` 或删除；重导出（`export type`）必须保留 |
+| 失效 disable 注释 | `input-validation.ts` 2×、`safe-expression.ts` 2×、`xss.ts`/`url-query-params.ts` 各 1× | 删除已失效的 `eslint-disable` 注释（不改语义） |
+| **真缺陷** | `src/components/UserSettings/UserSettingsPage.tsx` `@next/next/no-location-assign-relative-destination`：`window.location.href` 直接赋值跳转 | 改用 `useRouter().push()`（客户端组件内、走应用路由） |
+| hooks 派生状态 | `src/app/[locale]/tasks/page.tsx` 2× `react-hooks/set-state-in-effect` | 局部 disable + 注明理由（改派生 state 有回归风险，不动行为） |
+| 环境类 | `useWebSocket.ts` 1× `exhaustive-deps`、`v192_users_orders_payments.ts` 1× `ban-types` | 按 `T895_报告.md` 分文件处置 |
+| 可保留残留 | `websocket/handlers/__tests__/helpers.ts`（12× any）、`middleware/examples/api-route-examples.ts`（7 条）、`db/migrations/__tests__/fake-db.ts`、`offline/__tests__/helpers/fake-indexeddb.ts`、`plugins/__probe__/probe.ts` | 测试夹具/示例文件，不进入生产链路门禁；保留但在报告说明理由 |
+
+**门禁阈值（写给后续任务书）**：`npx eslint src` errors 必须为 0、warnings 上限 6；总数回退超过 6 即视为回归。复现命令见下方「复现命令」与 `docs/QUALITY-GATES.md` 第 3 节。
+
+#### 2️⃣ 零直测清单方法论 v2（import 图谱扫描口径收紧）
+
+R168 时的方法论（下文 4️⃣ 小节）为 **Z=186 / Z∩活=39 / Z∩活∩≥120=20 三档口径**。R169 巡检（`DEV_TASKS_20261211_1613_R169.md` 背景段）把口径收紧为**单一 v2 口径**：
+
+> **非测试文件且未被任何测试文件 import、行数 ≥ 120 行 → 共 955 个。**
+
+即 v2 直接以「零直测 + ≥120 行」为判定，不再前置「是否被其它源码 import」的活性二次筛 —— 目的是把「值得写直测的规模」放在第一位，活性只在挑选补测目标时再叠加。**两个数字不可直接比较**（口径不同，类同 §4️⃣ 注记与 R165 的 233）：v2 的 955 是「待排期补测池」的全量上限，R168 的 20 是「活代码 ∩ ≥120 行」的当轮真正目标集。
+
+R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，见 `T896_报告.md`）：
+
+| 文件 | 行数 |
+| ---- | ---- |
+| `src/lib/monitoring/root-cause/bottleneck-detector.ts` | 1395 |
+| `src/lib/performance/root-cause-analysis/analyzer.ts` | 1245 |
+| `src/lib/workflow/triggers.ts` | 1221 |
+| `src/lib/realtime/notification-service.ts` | 1065 |
+| `src/lib/utils/validation.ts`（25 个导出） | 1001 |
+| `src/lib/monitoring/alert-manager.ts` | 909 |
+
+> ⚠️ **复算备注**：本路（R169-C）独立复算时用「测试 import 图谱求差集」得 Z=199 / Z∩≥120 行=84 两档，与上口径的 955 不在同一计数基底（v2 按巡检任务书原文引用、不在此处擅改数）；补测排期请以 v2 口径 955 为池上限、以 Z∩活∩≥120 的目标集为当轮靶心。
+
+#### 3️⃣ utils 去重第一批落地项（零行为变化）
+
+承接上文 5️⃣ 小节盘点（15 组）中标为「零行为变化、低风险」的三项，R169-A 落地为**第一批**（落地结果与逐项等价性结论以 `T895_报告.md` 为准）：
+
+| # | 项 | 目标实现 | 做法 |
+| - | -- | -------- | ---- |
+| 4 | `formatBytes` | `src/lib/utils/format.ts` 的 `formatFileSize` | 删 `src/lib/security/websocket-security.ts` 与 `src/app/api/metrics/performance/route.ts` 的模块私有副本，改调用统一实现（先核对小数位/负号语义，差异须在报告标注） |
+| 11 | `groupBy` | `src/lib/utils/array.ts` 的 `groupBy` | `src/lib/log-aggregator/utils/helpers.ts` 改 re-export/调用；泛型上界放宽到含 `symbol` |
+| 12 | `uniqueBy` | `src/lib/utils/array.ts` 新增 `uniqueBy(items, keyFn)` | log-aggregator `helpers.ts` 改为转发；该文件既有直测（`T869-helpers.test.ts`）必须全绿 |
+
+其余各组（#1 `formatFileSize`、#2 `formatNumber`、#3 `formatDuration`、#6 `debounce`、#7 `throttle`、#8 `retry`、#9 `memoize`、#10 `generateId`、#13 `cn`、#14 `deepMerge`）按「第二批改名+包装 / 第三批行为迁移须配套直测 / 第四批全局输出最后做」的既有优先级排期，不在本批内。
+
+### 复现命令
+
+```bash
+# 1. 类型检查（0 错误）
+npx tsc --noEmit
+
+# 2. 循环依赖（无环；--ts-config 必须带，否则 @/ 别名解析失败会跳过 415 个文件）
+npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/
+
+# 3. lint（errors = 0、warnings ≤ 6；47 → ≤6 的收敛细节见 T895_报告.md）
+npx eslint src
+
+# 4. 单元测试（按 shard 分片）
+pnpm test:run
+
+# 5. 文档自动清单无漂移
+node scripts/gen-docs-index.mjs --check
+```
+
+> 以上五条命令的「期望结果 + 常见假阳性 + 出问题时怎么查」详见 `docs/QUALITY-GATES.md`（质量门禁运行手册）。
+
+---
+
 ## 📋 版本历史
 
 | 版本       | 日期       | 主要更新                                                                                                                                                                |
 | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **未发布** | 2026-12-11 (R160–R168) | 🛡️ 类型检查 `tsc` 0 错误、🔁 `madge` 无循环依赖（修正 `--ts-config` 别名解析口径）、🧪 R160–R168 补测 2000+ 例（零直测清单方法论：import 图谱扫描）、🔧 bundle 门禁区分急加载/懒加载、🔐 安全加固（env 脱库 / API 鉴权门控 / CSRF / XSS / RBAC）、📦 `packageManager` 钉死 `pnpm@10.32.1` + overrides 消除 minimatch/glob ReDoS、📄 文档版本口径统一 v1.14.4 |
+| **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → ≤6（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩测试夹具残留，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
