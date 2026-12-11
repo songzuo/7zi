@@ -89,23 +89,39 @@ export class FilterParser {
 
     let result = [...data]
 
-    // 分组处理 AND/OR 条件
-    const andFilters = filters.filter(f => f.logic !== 'or')
-    const orFilters = filters.filter(f => f.logic === 'or')
+    // 按条件出现顺序逐条求值，而不是先拆成「AND 组 / OR 组」两类：
+    //
+    // 旧实现的两个问题——
+    //   1. 未标记 logic 的条件被聚成一个全局 AND 组，先作用于全量数据。
+    //      于是「[{Alice, or}, {bob, or}]」这种全 OR 组合里 andFilters 为空，
+    //      result 仍是全量，OR 结果再与全量取并集 → 返回全量而非并集。
+    //   2. OR 分支是在 AND 过滤【之后】的 result 上求的，再与 result 取并集，
+    //      等价于「OR 只对 AND 之后的子集求并集」，与「按顺序求值」不等价。
+    //
+    // 正确语义：首个条件是锚点（无论是否标 or）；此后逐条求值——
+    //   - logic === 'or'  → 该条件的命中项并入当前结果（并集）
+    //   - 其它（未标记）   → 该条件收窄当前结果（交集）
+    for (let i = 0; i < filters.length; i++) {
+      const filter = filters[i]
+      const matched = result.filter(item => this.applyFilter(item, filter))
 
-    // 应用 AND 条件
-    if (andFilters.length > 0) {
-      result = result.filter(item =>
-        andFilters.every(filter => this.applyFilter(item, filter))
-      )
-    }
+      if (i === 0) {
+        // 锚点条件：结果就是它的命中集
+        result = matched
+        continue
+      }
 
-    // 应用 OR 条件
-    if (orFilters.length > 0) {
-      const orResult = result.filter(item =>
-        orFilters.some(filter => this.applyFilter(item, filter))
-      )
-      result = [...new Set([...result, ...orResult])]
+      if (filter.logic === 'or') {
+        // 并集：保留当前结果，并把该条件命中的项补进来。
+        // 命中集在【全量 data】上计算，而不是在当前 result 上——
+        // 否则 OR 条件会被前面的 AND 收窄吃掉，永远并不进本不该被排除的行
+        // （例：[{age>=30}, {name=bob, or}] 期望并入 bob 这一行）。
+        const orMatched = data.filter(item => this.applyFilter(item, filter))
+        result = [...new Set([...result, ...orMatched])]
+      } else {
+        // 收窄：当前结果 ∩ 该条件命中集
+        result = result.filter(item => this.applyFilter(item, filter))
+      }
     }
 
     return result

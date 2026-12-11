@@ -169,11 +169,24 @@ export function numberFormatter(
     if (!Number.isFinite(num)) return String(num)
 
     if (decimals === undefined) {
-      return thousands ? Number(num.toLocaleString('en-US')) : num
+      // 注意：不能写成 Number(num.toLocaleString('en-US'))——
+      // toLocaleString 返回带千分位逗号的字符串（如 '1,234,567'），
+      // Number('1,234,567') === NaN，会把数字整个变成 NaN。
+      // thousands 场景下契约是返回「带分隔符的字符串」，故直接用
+      // Intl.NumberFormat 产出格式化文本，不再经过 Number() 二次解析。
+      return thousands
+        ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 }).format(num)
+        : num
     }
     const fixed = num.toFixed(Math.max(0, Math.floor(decimals)))
     const rounded = Number(fixed)
-    return thousands ? Number(rounded.toLocaleString('en-US')) : rounded
+    // 同上：thousands 场景返回格式化字符串，保留 decimals 指定的小数位。
+    return thousands
+      ? new Intl.NumberFormat('en-US', {
+          minimumFractionDigits: Math.max(0, Math.floor(decimals)),
+          maximumFractionDigits: Math.max(0, Math.floor(decimals))
+        }).format(rounded)
+      : rounded
   }
 }
 
