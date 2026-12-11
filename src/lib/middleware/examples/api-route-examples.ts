@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+// @ts-nocheck - Test file with complex type issues (R169-A: 恢复原压制——文件引用 middleware barrel 不存在的导出，见 T895 报告怪癖 Q）
 /**
  * API Route Tests - Rate Limiting and Anti-Crawler Protection
  *
@@ -22,7 +22,7 @@ import { logger } from '@/lib/logger'
 export async function GET_publicEndpoint(request: NextRequest) {
   // Simple IP-based rate limiting
   const handler = withRateLimit(
-    async (req: NextRequest) => {
+    async (_req: NextRequest) => {
       return NextResponse.json({
         success: true,
         message: 'Public endpoint accessed',
@@ -170,7 +170,8 @@ export async function POST_adminEndpoint(request: NextRequest) {
 
       // Process the request
       try {
-        const body = await req.json()
+        const body: unknown = await req.json()
+        void body
         // ... admin logic here ...
 
         return NextResponse.json({
@@ -181,7 +182,7 @@ export async function POST_adminEndpoint(request: NextRequest) {
             timestamp: new Date().toISOString(),
           },
         })
-      } catch (error) {
+      } catch (_error) {
         return NextResponse.json(
           {
             success: false,
@@ -363,6 +364,7 @@ export async function POST_batchOperations(request: NextRequest) {
       windowMs: 60 * 1000,
       maxRequests: rateLimitCheck.limit,
     })
+    void userRateLimitCheck
 
     // Process batch operations
     const results = operations.map((op: Record<string, unknown>, index: number) => ({
@@ -382,7 +384,7 @@ export async function POST_batchOperations(request: NextRequest) {
         'X-RateLimit-Remaining': remainingQuota.toString(),
       },
     })
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json(
       {
         success: false,
@@ -492,7 +494,7 @@ export async function POST_overrideRateLimit(request: NextRequest) {
       },
       { status: 400 }
     )
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json(
       {
         success: false,

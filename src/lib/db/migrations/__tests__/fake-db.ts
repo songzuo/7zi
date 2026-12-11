@@ -1,11 +1,11 @@
 import Database from 'better-sqlite3'
 
 export interface FakeDb {
-  raw: any
+  raw: Database.Database
   execLog: string[]
-  exec(sql: string, params?: unknown[]): any
-  queryRows(sql: string, params?: unknown[]): any[]
-  prepare(sql: string): any
+  exec(sql: string, params?: unknown[]): void
+  queryRows<T = Record<string, unknown>>(sql: string, params?: unknown[]): T[]
+  prepare(sql: string): Database.Statement
 }
 
 export function createFakeDb(): FakeDb {

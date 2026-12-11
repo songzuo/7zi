@@ -96,7 +96,7 @@ export interface FakeIndexedDBController {
   getDatabase(): any
 }
 
-export function createFakeIndexedDB(dbName = 'fake-db'): FakeIndexedDBController {
+export function createFakeIndexedDB(_dbName = 'fake-db'): FakeIndexedDBController {
   let database: any = null
   // 真实 IndexedDB：同一个 dbName 多次 open 拿到的是同一份数据（持久化）
   const persistentStores = new Map<string, StoreState>()
@@ -149,7 +149,9 @@ export function createFakeIndexedDB(dbName = 'fake-db'): FakeIndexedDBController
               },
               close: () => {},
               transaction(storeNames: string | string[], mode = 'readonly') {
-                const list = Array.isArray(storeNames) ? storeNames : [storeNames]
+                // 保留 storeNames 归一化语义（list 变量未被后续逻辑使用，仅为对齐真实 API 的入参形态）
+                const _list = Array.isArray(storeNames) ? storeNames : [storeNames]
+                void _list
                 let pending = 0
                 let cursorActive = false
                 let completed = false

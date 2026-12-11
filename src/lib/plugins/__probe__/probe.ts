@@ -3,7 +3,7 @@ import { PluginSandbox } from '../PluginSandbox';
 (async () => {
   const s = new PluginSandbox();
   await s.create('p', []);
-  const ctx = (s as any).sandboxes.get('p')!;
+  const ctx = (s as unknown as { sandboxes: Map<string, vm.Context> }).sandboxes.get('p')!;
   const probes: Record<string,string> = {
     globalHost: 'typeof globalThis.process',
     envLeak: 'JSON.stringify(process.env)',
@@ -21,6 +21,6 @@ import { PluginSandbox } from '../PluginSandbox';
     try {
       const r = vm.runInContext(code, ctx);
       console.log(k, '=>', String(r));
-    } catch (e: any) { console.log(k, '=> THREW', e.message); }
+    } catch (e) { console.log(k, '=> THREW', e instanceof Error ? e.message : String(e)); }
   }
 })();
