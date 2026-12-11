@@ -15,6 +15,7 @@ import {
   productionConfig,
   getEnvironmentConfig,
   validateEnvironment,
+  DEFAULT_TEST_PORT,
   default as defaultExport,
   type Environment,
 } from '../environment'
@@ -93,7 +94,7 @@ describe('T864 testingConfig 常量', () => {
     expect(testingConfig.redis.url).toBeUndefined()
   })
 
-  it('api.port=3002 / rateLimit=5000 / corsOrigins=[\'*\']', () => {
+  it('api.port=3002（SCHEDULER_TEST_PORT 未设时缺省）/ rateLimit=5000 / corsOrigins=[\'*\']', () => {
     expect(testingConfig.api.port).toBe(3002)
     expect(testingConfig.api.rateLimit).toBe(5000)
     expect(testingConfig.api.corsOrigins).toEqual(['*'])
@@ -207,6 +208,53 @@ describe('T864 三份常量的 env 依赖默认值（模块重新求值）', () 
     vi.stubEnv('CORS_ORIGINS', 'https://only.com')
     const mod = await freshModule()
     expect(mod.productionConfig.api.corsOrigins).toEqual(['https://only.com'])
+  })
+})
+
+describe('T864 testingConfig.api.port 的 SCHEDULER_TEST_PORT 解析（模块重新求值）', () => {
+  it('SCHEDULER_TEST_PORT 未设时 port 缺省 3002', async () => {
+    vi.stubEnv('SCHEDULER_TEST_PORT', undefined)
+    const mod = await freshModule()
+    expect(mod.testingConfig.api.port).toBe(3002)
+    expect(mod.DEFAULT_TEST_PORT).toBe(3002)
+  })
+
+  it('SCHEDULER_TEST_PORT 合法数值时 port 取该值', async () => {
+    vi.stubEnv('SCHEDULER_TEST_PORT', '3102')
+    const mod = await freshModule()
+    expect(mod.testingConfig.api.port).toBe(3102)
+  })
+
+  it('SCHEDULER_TEST_PORT 为边界值 1 / 65535 时原样采用', async () => {
+    vi.stubEnv('SCHEDULER_TEST_PORT', '1')
+    expect((await freshModule()).testingConfig.api.port).toBe(1)
+    vi.stubEnv('SCHEDULER_TEST_PORT', '65535')
+    expect((await freshModule()).testingConfig.api.port).toBe(65535)
+  })
+
+  it('SCHEDULER_TEST_PORT 为非数字字符串时回退 3002', async () => {
+    vi.stubEnv('SCHEDULER_TEST_PORT', 'not-a-number')
+    const mod = await freshModule()
+    expect(mod.testingConfig.api.port).toBe(3002)
+  })
+
+  it('SCHEDULER_TEST_PORT 越界（0 / 65536 / 负数）时回退 3002', async () => {
+    for (const raw of ['0', '65536', '-1']) {
+      vi.stubEnv('SCHEDULER_TEST_PORT', raw)
+      expect((await freshModule()).testingConfig.api.port).toBe(3002)
+    }
+  })
+
+  it('SCHEDULER_TEST_PORT 为空字符串 / 小数时回退 3002', async () => {
+    vi.stubEnv('SCHEDULER_TEST_PORT', '')
+    expect((await freshModule()).testingConfig.api.port).toBe(3002)
+    vi.stubEnv('SCHEDULER_TEST_PORT', '3002.5')
+    expect((await freshModule()).testingConfig.api.port).toBe(3002)
+  })
+
+  it('DEFAULT_TEST_PORT 常量为 3002 且静态 import 的 testingConfig.port 受其约束', () => {
+    expect(DEFAULT_TEST_PORT).toBe(3002)
+    expect(testingConfig.api.port).toBe(DEFAULT_TEST_PORT)
   })
 })
 

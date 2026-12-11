@@ -335,7 +335,14 @@ export function getEnvironmentOrigins(): string[] {
   }
 
   if (env === 'development' || env === 'test') {
-    // Development/test: allow local origins
+    // Development/test: allow local origins. CORS_DEV_ORIGINS (comma-separated)
+    // overrides the default local list when set and non-empty; unset => defaults.
+    const devOrigins = process.env.CORS_DEV_ORIGINS?.split(',')
+      .map(o => o.trim())
+      .filter(o => o.length > 0)
+    if (devOrigins && devOrigins.length > 0) {
+      return devOrigins
+    }
     return [
       'http://localhost:3000',
       'http://localhost:3001',

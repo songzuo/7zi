@@ -5,6 +5,22 @@
 
 export type Environment = 'development' | 'testing' | 'production'
 
+/** Default port for the testing environment (fallback for SCHEDULER_TEST_PORT) */
+export const DEFAULT_TEST_PORT = 3002
+
+/**
+ * Resolve the testing API port from SCHEDULER_TEST_PORT.
+ * Unset/empty, non-numeric, or out of range (1-65535) falls back to 3002.
+ */
+function resolveTestingPort(raw: string | undefined): number {
+  if (!raw) return DEFAULT_TEST_PORT
+  const parsed = Number(raw)
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    return DEFAULT_TEST_PORT
+  }
+  return parsed
+}
+
 export interface SchedulerEnvironmentConfig {
   /** Environment name */
   env: Environment
@@ -95,7 +111,7 @@ export const testingConfig: SchedulerEnvironmentConfig = {
     prefix: 'scheduler:test:',
   },
   api: {
-    port: 3002,
+    port: resolveTestingPort(process.env.SCHEDULER_TEST_PORT),
     corsOrigins: ['*'],
     rateLimit: 5000,
   },
