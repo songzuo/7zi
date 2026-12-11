@@ -103,13 +103,14 @@ class WorkflowEngine extends EventEmitter {
       throw new Error('No start node found');
     }
 
-    // 启动检查点定时器
-    const checkpointTimer = this.startCheckpointTimer(execution);
+    // 启动检查点定时器（存回 execution，供 pauseExecution 提前清理）
+    execution.checkpointTimer = this.startCheckpointTimer(execution);
 
     try {
       await this.executeNode(execution, startNode.id);
     } finally {
-      clearInterval(checkpointTimer);
+      clearInterval(execution.checkpointTimer);
+      execution.checkpointTimer = null;
     }
   }
 
@@ -434,9 +435,17 @@ class WorkflowEngine extends EventEmitter {
     }
 
     execution.status = 'paused';
+    // Stop the checkpoint timer now: the execution promise stays pending
+    // until resume, but the interval must not leak for the whole pause.
+    // resumeFromCheckpoint() re-enters runExecution(), which starts a fresh
+    // timer and clears it in its finally block.
+    if (execution.checkpointTimer) {
+      clearInterval(execution.checkpointTimer);
+      execution.checkpointTimer = null;
+    }
     this.createCheckpoint(execution);
     this.emit('execution:paused', execution);
-    
+
     return execution;
   }
 

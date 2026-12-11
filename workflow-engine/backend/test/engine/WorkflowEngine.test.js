@@ -398,7 +398,9 @@ describe('WorkflowEngine', () => {
   describe('pauseExecution', () => {
     beforeEach(() => {
       engine.registerExecutor('start', new MockExecutor());
-      engine.registerExecutor('task', new MockExecutor({ delay: 5000 }));
+      // Long enough to still be running when pause happens at ~50ms, short
+      // enough for the teardown await below to finish within Jest's timeout.
+      engine.registerExecutor('task', new MockExecutor({ delay: 300 }));
     });
 
     test('should pause running execution', async () => {
@@ -425,6 +427,11 @@ describe('WorkflowEngine', () => {
       const paused = engine.pauseExecution(execution.id);
 
       expect(paused.status).toBe('paused');
+
+      // Tear down: cancel and let the in-flight execution settle so its
+      // timers/promises do not keep Jest alive after the suite finishes.
+      engine.cancelExecution(execution.id);
+      await executionPromise;
     });
 
     test('should throw for non-existent execution', () => {
