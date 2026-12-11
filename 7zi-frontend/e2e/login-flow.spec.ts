@@ -254,14 +254,19 @@ test.describe('可访问性', () => {
   test('应该支持键盘导航', async ({ page, user }) => {
     await page.goto('/login')
 
-    // Tab 键导航
+    // Tab 键导航（焦点从 body 出发：skip-link → 用户名框；
+    // 先点击页面空白处确保焦点回到 body，避免 goto 后焦点位置不确定）
+    await page.mouse.click(10, 10)
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await expect(page.getByLabel(/用户名|邮箱/)).toBeFocused()
 
     await page.keyboard.press('Tab')
     await expect(page.getByLabel('密码', { exact: true })).toBeFocused()
 
+    // 下一个 Tab 落点是密码可见性切换按钮，其后才是提交按钮
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('button', { name: /登录|Login/ })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: /^登录$/ })).toBeFocused()
   })
 })

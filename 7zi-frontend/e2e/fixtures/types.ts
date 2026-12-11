@@ -1,4 +1,4 @@
-import { Page, Locator } from '@playwright/test'
+import { Page, Locator, expect } from '@playwright/test'
 import { dismissCookieConsent } from '../helpers/test-helpers'
 
 /**
