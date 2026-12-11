@@ -146,6 +146,42 @@ describe('TraceManager —— 采样策略分支', () => {
     tm.startTrace('op')
     expect(tm.getStats().activeTraces).toBe(1)
   })
+
+  it('never 采样：一条都不采，但仍然返回 traceId', () => {
+    const tm = new TraceManager({
+      serviceName: 's',
+      samplingStrategy: { type: 'never' },
+    })
+    const id = tm.startTrace('op')
+    expect(id).toBeTruthy()
+    expect(tm.getStats().activeTraces).toBe(0)
+    expect(tm.getTraceId()).toBeUndefined()
+  })
+
+  it('always 采样（默认策略）：全采', () => {
+    const tm = new TraceManager({ serviceName: 's' })
+    tm.startTrace('op')
+    expect(tm.getStats().activeTraces).toBe(1)
+  })
+
+  it('pruneRateLimiter 会删掉 60 秒前的速率分桶', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_700_000_000_000)
+    const tm = new TraceManager({
+      serviceName: 's',
+      samplingStrategy: { type: 'ratelimit', maxTracesPerSecond: 1 },
+    })
+    tm.startTrace('op1')
+    tm.endTrace()
+    // 内部 rateLimiter 里已有当前秒的桶
+    const internal = tm as unknown as { rateLimiter: Map<string, number[]> }
+    expect(internal.rateLimiter.size).toBe(1)
+    // 推进 120 秒后再采一次 -> 旧的桶应被 prune 掉
+    vi.setSystemTime(1_700_000_120_000)
+    tm.startTrace('op2')
+    tm.endTrace()
+    expect(internal.rateLimiter.size).toBe(1)
+  })
 })
 
 describe('TraceManager —— endSpan / withSpan 的空路径', () => {
@@ -180,6 +216,26 @@ describe('TraceManager —— endSpan / withSpan 的空路径', () => {
     const fn = vi.fn().mockReturnValue(42)
     expect(tm.withSpanSync('child', fn)).toBe(42)
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('withSpan 正常路径：fn 返回值透传，span 标 OK 并出栈', async () => {
+    tm.startTrace('op')
+    const fn = vi.fn().mockResolvedValue('ok-value')
+    await expect(tm.withSpan('child', fn)).resolves.toBe('ok-value')
+    const trace = tm.endTrace()
+    const child = trace!.spans.find(s => s.name === 'child')
+    expect(child!.status.code).toBe(SpanStatusCode.OK)
+    expect(child!.status.message).toBeUndefined()
+  })
+
+  it('withSpanSync 正常路径：fn 返回值透传，span 标 OK', () => {
+    tm.startTrace('op')
+    expect(
+      tm.withSpanSync('child', () => 'sync-ok')
+    ).toBe('sync-ok')
+    const trace = tm.endTrace()
+    const child = trace!.spans.find(s => s.name === 'child')
+    expect(child!.status.code).toBe(SpanStatusCode.OK)
   })
 
   it('withSpan 抛错时 span 标 ERROR 并补 exception 事件后继续抛出', async () => {
@@ -475,6 +531,14 @@ describe('TraceManager —— 查询与统计', () => {
     expect(stats.completedTraces).toBe(1)
   })
 
+  it('endTrace 传不存在的 traceId 时返回 undefined', () => {
+    expect(tm.endTrace('no-such-trace')).toBeUndefined()
+  })
+
+  it('endTrace 不传 traceId 且没有当前 trace 时返回 undefined', () => {
+    expect(tm.endTrace()).toBeUndefined()
+  })
+
   it('clear 清空活跃与已完成 trace', () => {
     tm.startTrace('op')
     tm.endTrace()
@@ -508,6 +572,75 @@ describe('TraceManager —— 查询与统计', () => {
 
   it('getTrace 查不到时返回 undefined', () => {
     expect(tm.getTrace('nope')).toBeUndefined()
+  })
+
+  it('queryTraces 按 traceId 过滤', () => {
+    tm.startTrace('op', { traceId: 'tid-A' })
+    tm.endTrace()
+    tm.startTrace('op', { traceId: 'tid-B' })
+    tm.endTrace()
+    expect(tm.queryTraces({ traceId: 'tid-A' })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 traceIds 数组过滤（取交集）', () => {
+    tm.startTrace('op', { traceId: 'tid-A' })
+    tm.endTrace()
+    tm.startTrace('op', { traceId: 'tid-B' })
+    tm.endTrace()
+    expect(tm.queryTraces({ traceIds: ['tid-A', 'tid-B'] })).toHaveLength(2)
+    expect(tm.queryTraces({ traceIds: ['tid-A'] })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 operationName（rootSpanName）过滤', () => {
+    tm.startTrace('root-op')
+    tm.endTrace()
+    tm.startTrace('other-op')
+    tm.endTrace()
+    expect(tm.queryTraces({ operationName: 'root-op' })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 serviceName（span 的 service.name 属性）过滤', () => {
+    tm.startTrace('op', { attributes: { 'service.name': 'svc-x' } })
+    tm.endTrace()
+    tm.startTrace('op')
+    tm.endTrace()
+    expect(tm.queryTraces({ serviceName: 'svc-x' })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 minDuration / maxDuration 过滤', () => {
+    tm.startTrace('op')
+    vi.advanceTimersByTime(50)
+    tm.endTrace()
+    tm.startTrace('op2')
+    vi.advanceTimersByTime(500)
+    tm.endTrace()
+    const all = tm.queryTraces({})
+    expect(all).toHaveLength(2)
+    expect(tm.queryTraces({ minDuration: 400 })).toHaveLength(1)
+    expect(tm.queryTraces({ maxDuration: 100 })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 status 过滤（SpanStatusCode 数值）', () => {
+    tm.startTrace('op')
+    tm.endTrace()
+    expect(tm.queryTraces({ status: SpanStatusCode.ERROR })).toHaveLength(0)
+    expect(tm.queryTraces({ status: SpanStatusCode.OK })).toHaveLength(1)
+  })
+
+  it('queryTraces 按 hasErrors 过滤', () => {
+    tm.startTrace('op')
+    tm.endTrace()
+    expect(tm.queryTraces({ hasErrors: false })).toHaveLength(1)
+    expect(tm.queryTraces({ hasErrors: true })).toHaveLength(0)
+  })
+
+  it('queryTraces 的 tags 过滤不生效（TraceFilter.tags 未被实现使用）', () => {
+    tm.startTrace('op', { attributes: { region: 'cn' } })
+    tm.endTrace()
+    tm.startTrace('op2')
+    tm.endTrace()
+    // 现状：tags 被忽略，两条都返回
+    expect(tm.queryTraces({ tags: { region: 'cn' } })).toHaveLength(2)
   })
 
   it('getSpanId 返回当前栈顶 span 的 id', () => {

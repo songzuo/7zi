@@ -297,6 +297,104 @@ describe('DashboardManager —— 小组件数据类型与聚合分支', () => {
     })
     await expect(dm.getDashboardData('nope')).resolves.toBeUndefined()
   })
+
+  it('trace 型 widget 返回 total / errors / avgDuration / traces', async () => {
+    const traces = [
+      { hasErrors: false, duration: 100 },
+      { hasErrors: true, duration: 300 },
+    ] as unknown as Trace[]
+    const dm = new DashboardManager({
+      metricCollector: makeCollector() as never,
+      traceManager: makeTraceManager(traces) as never,
+      logger: makeLogger() as never,
+    })
+    dm.createDashboard(
+      dashboardWith([
+        widget('w1', WidgetType.TRACE_LIST, {
+          type: 'trace',
+          query: { operationName: 'x' } as TraceFilter,
+        }),
+      ])
+    )
+    const data = await dm.getDashboardData('d-1')
+    expect(data!.widgets[0].data).toEqual({
+      total: 2,
+      errors: 1,
+      avgDuration: 200,
+      traces,
+    })
+  })
+
+  it('trace 型 widget 在没有 trace 时 avgDuration 为 0', async () => {
+    const dm = new DashboardManager({
+      metricCollector: makeCollector() as never,
+      traceManager: makeTraceManager([]) as never,
+      logger: makeLogger() as never,
+    })
+    dm.createDashboard(
+      dashboardWith([
+        widget('w1', WidgetType.TRACE_LIST, {
+          type: 'trace',
+          query: {} as TraceFilter,
+        }),
+      ])
+    )
+    const data = await dm.getDashboardData('d-1')
+    expect((data!.widgets[0].data as { avgDuration: number }).avgDuration).toBe(0)
+  })
+
+  it('log 型 widget 返回 total / errors / logs（error 与 fatal 都算错误）', async () => {
+    const logs = [
+      { level: 'info' },
+      { level: 'error' },
+      { level: 'fatal' },
+    ] as unknown as LogEntry[]
+    const dm = new DashboardManager({
+      metricCollector: makeCollector() as never,
+      traceManager: makeTraceManager() as never,
+      logger: makeLogger(logs) as never,
+    })
+    dm.createDashboard(
+      dashboardWith([
+        widget('w1', WidgetType.LOG_LIST, {
+          type: 'log',
+          query: { level: 'error' } as LogFilter,
+        }),
+      ])
+    )
+    const data = await dm.getDashboardData('d-1')
+    expect(data!.widgets[0].data).toEqual({ total: 3, errors: 2, logs })
+  })
+
+  it('log 型 widget 在没有日志时 total / errors 都是 0', async () => {
+    const dm = new DashboardManager({
+      metricCollector: makeCollector() as never,
+      traceManager: makeTraceManager() as never,
+      logger: makeLogger([]) as never,
+    })
+    dm.createDashboard(
+      dashboardWith([
+        widget('w1', WidgetType.LOG_LIST, { type: 'log', query: {} as LogFilter }),
+      ])
+    )
+    const data = await dm.getDashboardData('d-1')
+    expect(data!.widgets[0].data).toEqual({ total: 0, errors: 0, logs: [] })
+  })
+
+  it('metric 型 widget 会把 timeRange 传给 metricCollector.query', async () => {
+    const collector = makeCollector([agg('a', 1)])
+    const dm = new DashboardManager({
+      metricCollector: collector as never,
+      traceManager: makeTraceManager() as never,
+      logger: makeLogger() as never,
+    })
+    dm.createDashboard(
+      dashboardWith([widget('w1', WidgetType.TABLE, metricSource())])
+    )
+    await dm.getDashboardData('d-1')
+    const passed = collector.query.mock.calls[0][0] as { timeRange?: unknown }
+    expect(passed.timeRange).toBeTruthy()
+  })
 })
 
 describe('DashboardManager —— 告警聚合与阈值运算符', () => {
@@ -507,6 +605,34 @@ describe('DashboardManager —— 告警聚合与阈值运算符', () => {
     r.enabled = false
     dm.createAlertRule(r)
     expect(dm.evaluateAlerts()).toHaveLength(0)
+  })
+
+  it('condition.aggregation 未配置时默认走 avg', () => {
+    const collector = makeCollector([agg('a', 5), agg('b', 9)])
+    const dm = new DashboardManager({
+      metricCollector: collector as never,
+      traceManager: makeTraceManager() as never,
+      logger: makeLogger() as never,
+    })
+    const r = rule('r1', { threshold: 0 })
+    delete (r.condition as { aggregation?: string }).aggregation
+    dm.createAlertRule(r)
+    expect(dm.evaluateAlerts()[0].value).toBe(7)
+  })
+
+  it('widget 数据源抛非 Error 值时 error 字段用 String(error) 兜底', async () => {
+    const collector = makeCollector([agg('a', 1)])
+    collector.query.mockImplementationOnce(() => {
+      throw 'plain-string-error'
+    })
+    const dm = new DashboardManager({
+      metricCollector: collector as never,
+      traceManager: makeTraceManager() as never,
+      logger: makeLogger() as never,
+    })
+    dm.createDashboard(dashboardWith([widget('w1', WidgetType.TABLE, metricSource())]))
+    const data = await dm.getDashboardData('d-1')
+    expect(data!.widgets[0].error).toBe('plain-string-error')
   })
 })
 

@@ -282,6 +282,37 @@ describe('updateAgent', () => {
     const updated = await updateAgent(a.id, { status: AgentStatus.BUSY })
     expect(updated!.status).toBe(AgentStatus.BUSY)
   })
+
+  it('description / type / provider / model / webhookUrl / permissions / metadata 都可更新', async () => {
+    const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
+    const updated = await updateAgent(a.id, {
+      description: 'desc',
+      type: AgentType.ASSISTANT,
+      provider: AgentProvider.OPENAI,
+      model: 'gpt-x',
+      webhookUrl: 'https://example.com/hook',
+      permissions: ['read'],
+      metadata: { k: 'v' },
+    })
+    expect(updated!.description).toBe('desc')
+    expect(updated!.type).toBe(AgentType.ASSISTANT)
+    expect(updated!.provider).toBe(AgentProvider.OPENAI)
+    expect(updated!.model).toBe('gpt-x')
+    expect(updated!.webhookUrl).toBe('https://example.com/hook')
+    expect(updated!.permissions).toEqual(['read'])
+    expect(updated!.metadata).toEqual({ k: 'v' })
+  })
+
+  it('updateAgent 传 apiKey 时落库为密文', async () => {
+    const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
+    await updateAgent(a.id, { apiKey: 'sk-new' })
+    const d = await db()
+    const row = d.prepare('SELECT api_key FROM agents WHERE id = ?').get(a.id) as {
+      api_key: string
+    }
+    expect(row.api_key).not.toBe('sk-new')
+    expect(row.api_key.split(':')).toHaveLength(2)
+  })
 })
 
 describe('deleteAgent', () => {
@@ -326,6 +357,13 @@ describe('validateAgentApiKey', () => {
   it('api_key 为 NULL 时返回 null', async () => {
     const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
     await expect(validateAgentApiKey(a.id, '')).resolves.toBeNull()
+  })
+
+  it('api_key 是损坏密文时吞掉解密异常返回 null', async () => {
+    const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
+    const d = await db()
+    d.prepare('UPDATE agents SET api_key = ? WHERE id = ?').run('garbage-not-iv-hex', a.id)
+    await expect(validateAgentApiKey(a.id, 'sk-good')).resolves.toBeNull()
   })
 })
 
@@ -393,6 +431,25 @@ describe('token 生命周期', () => {
 
   it('refreshAgentToken 对未知 refreshToken 返回 null', async () => {
     await expect(refreshAgentToken('deadbeef')).resolves.toBeNull()
+  })
+
+  it('refreshAgentToken 对已过期的 refreshToken 返回 null', async () => {
+    const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
+    const token = await createAgentToken(a.id, [])
+    const d = await db()
+    d.prepare('UPDATE agent_tokens SET refresh_expires_at = ? WHERE id = ?').run(
+      new Date(Date.now() - 1000).toISOString(),
+      token.id
+    )
+    await expect(refreshAgentToken(token.refreshToken)).resolves.toBeNull()
+  })
+
+  it('validateAgentToken 在 token 对应的智能体已被删除时返回 null', async () => {
+    const a = await createAgent({ name: uniq('a'), type: AgentType.WORKER, provider: AgentProvider.CUSTOM })
+    const token = await createAgentToken(a.id, [])
+    const d = await db()
+    d.prepare('DELETE FROM agents WHERE id = ?').run(a.id)
+    await expect(validateAgentToken(token.token)).resolves.toBeNull()
   })
 
   it('revokeAgentToken 删除存在的 token 返回 true', async () => {
