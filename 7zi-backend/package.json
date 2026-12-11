@@ -55,6 +55,18 @@
             "lines": 60
           }
         }
+      },
+      {
+        "displayName": "workflow-engine-local",
+        "rootDir": "<rootDir>/workflow-engine",
+        "testEnvironment": "node",
+        "testMatch": [
+          "<rootDir>/__tests__/**/*.test.js"
+        ],
+        "collectCoverageFrom": [
+          "<rootDir>/server.js"
+        ],
+        "coverageDirectory": "<rootDir>/coverage"
       }
     ],
     "coverageProvider": "v8",

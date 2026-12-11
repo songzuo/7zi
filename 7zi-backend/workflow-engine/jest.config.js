@@ -1,25 +1,19 @@
 module.exports = {
   testEnvironment: 'node',
-  // test/ 与 src/ 在本目录中是指向 workflow-engine/backend 的符号链接，
-  // Jest 的 haste map 默认不遍历符号链接，因此必须显式声明 roots。
+  // Local suite for this directory only. It loads server.js (which is
+  // lazy: require() does not listen), so the port-parsing tests need no
+  // server/timer teardown. The engine suites under
+  // ../workflow-engine/backend/test are run by the root package.json
+  // "workflow-engine" project, not from here.
   roots: [
-    '<rootDir>/test',
     '<rootDir>/__tests__'
   ],
   testMatch: [
-    '**/test/**/*.test.js',
-    '**/test/*.test.js',
     '**/__tests__/**/*.test.js'
   ],
   collectCoverageFrom: [
-    'src/**/*.js',
     'server.js'
   ],
   coverageDirectory: 'coverage',
-  coverageThreshold: {
-    global: {
-      lines: 60
-    }
-  },
   testTimeout: 20000
 };
