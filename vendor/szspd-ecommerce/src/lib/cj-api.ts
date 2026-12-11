@@ -48,7 +48,10 @@ interface TokenResponse {
 async function getAccessToken(): Promise<string> {
   if (cachedToken && Date.now() < tokenExpiry - 60_000) return cachedToken;
 
-  const apiKey = "CJ5237017@api@c8d316f7cf414c5f8e5ddb37339ecaac";
+  const apiKey = process.env.CJ_API_KEY;
+  if (!apiKey) {
+    throw new Error("CJ_API_KEY is not configured");
+  }
 
   const res = await fetchWithTimeout(`${CJ_BASE}/authentication/getAccessToken`, {
     method: "POST",

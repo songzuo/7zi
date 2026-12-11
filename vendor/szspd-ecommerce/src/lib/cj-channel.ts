@@ -15,7 +15,11 @@ import { join } from "path";
 import { createHash } from "crypto";
 
 const CJ_BASE = "https://developers.cjdropshipping.com/api2.0/v1";
-const API_KEY = process.env.CJ_API_KEY || "CJ5237017@api@c8d316f7cf414c5f8e5ddb37339ecaac";
+const API_KEY = process.env.CJ_API_KEY ?? "";
+function requireApiKey(): string {
+  if (!API_KEY) throw new Error("CJ_API_KEY is not configured");
+  return API_KEY;
+}
 const MIN_INTERVAL_MS = 1150;
 /** 一般查询接口超时 */
 const FETCH_TIMEOUT_MS = 20000;
@@ -132,7 +136,7 @@ export async function accessToken(): Promise<string> {
   const j = await fetchJson(`${CJ_BASE}/authentication/getAccessToken`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ apiKey: API_KEY }),
+    body: JSON.stringify({ apiKey: requireApiKey() }),
   });
   if (j.code !== 200 || !j.data?.accessToken) throw new Error(`CJ 鉴权失败 code=${j.code} ${j.message || ""}`);
   Q.token = j.data.accessToken as string;
