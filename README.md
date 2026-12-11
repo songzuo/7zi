@@ -1111,7 +1111,7 @@ npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/
 npx eslint src
 
 # 4. 单元测试（按 shard 分片）
-pnpm test:run
+npm run test:run
 
 # 5. 文档自动清单无漂移
 node scripts/gen-docs-index.mjs --check
@@ -1571,7 +1571,7 @@ node prisma/verify-t605.cjs
 
 | 目的                     | 命令                                             |
 | ------------------------ | ------------------------------------------------ |
-| 前端 Storybook（6006）   | `cd 7zi-frontend && npm run storybook`           |
+| 前端 Storybook（6006）   | `cd 7zi-frontend && pnpm run storybook`           |
 | 前端测试                 | `cd 7zi-frontend && npm run test`                |
 | 后端测试（Jest）         | `cd 7zi-backend && npm test`                     |
 | T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
@@ -2116,8 +2116,7 @@ npm run dev
 
 ### 📂 文档统计
 
-- **总文档数**: 724 个（`docs/` 下 .md/.yaml/.yml，含未纳入 git 跟踪的本地文件）
-- **已跟踪入库**: 485 个（其余 239 个尚未纳入 git 跟踪）
+- **总文档数**: 以 `docs/INDEX.md` 自动清单区块为准（`node scripts/gen-docs-index.mjs --check` 校验，2026-12-11 实测 728 个 `.md/.yaml`；文件持续增减，不在此硬编码易过期的总数）
 - **按角色分类**: 开发者、运维人员、产品经理、测试工程师
 
 ### 📄 v1.3.0 专项文档
@@ -2149,7 +2148,8 @@ Authorization: Bearer <token>
 
 | 分类 | 端点数 | 说明 |
 |------|--------|------|
-| **认证** | 6 | login, register, logout, refresh, me |
+| **认证** | 7 | login, register, logout, refresh, me, change-password |
+| **用户设置** | 2 | `/api/user/settings`（GET/PATCH/PUT/POST，alias `/api/users/settings`；profile+preferences 聚合、IDOR 守卫、email 不可变） |
 | **任务** | 12 | CRUD, 状态管理, 分配 |
 | **Agent** | 8 | 注册, 心跳, 发现, 调度 |
 | **WebSocket** | 30+ | 房间, 消息, 协作 |

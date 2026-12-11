@@ -837,16 +837,16 @@ docs/
 
 - **类型检查** — `npx tsc --noEmit` → **0 错误**（R164 起 32 → 23 → 4 → 0）。
 - **循环依赖** — `npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` → **无环**（2579 文件）；拆 export / monitoring-alert / workflow / db 4 处环，并修正 madge 漏解析 `@/` 别名（跳过 415 文件）的口径问题。
-- **测试** — R160–R168 累计补测 2000+ 例；`src/` 测试文件 1271 个；零直测清单方法论（import 图谱扫描）。
+- **测试** — R160–R168 累计补测 2000+ 例；零直测清单方法论（import 图谱扫描，口径与数量以 README「R160–R168 质量收口摘要」第 3 节为准，测试文件持续增加、不在此硬编码易过期的总数）。
 - **构建门禁** — bundle 门禁区分急加载（250KB）与懒加载（2MB 病态上限）；`packageManager` 钉死 `pnpm@10.32.1`；overrides 消除 minimatch/glob ReDoS 告警。
 - **安全** — 真实 env 脱库、API 路由 Bearer 鉴权门控、CSRF 哈希恒定时间比较、XSS/表达式注入修复、RBAC/IDOR 加固。
 - **文档** — 版本口径统一（README / CHANGELOG / docs/INDEX）；新增 `src/lib/utils/` 重复实现盘点（仅盘点，未改代码）。
 
 #### R169 增量（2026-12-11）
 
-- **代码规范门禁** — `npx eslint src` 实测基线 **47 problems（0 errors / 47 warnings，18 文件）**；R169-A 目标收敛为 **errors = 0、warnings ≤ 6（仅剩测试夹具/示例残留）**，逐项以 `T895_报告.md` 为准；含 `UserSettingsPage.tsx` 的 `window.location` 直跳真缺陷改 `useRouter().push()`。
-- **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——落地情况以 `T895_报告.md` 为准。
-- **测试** — R169-B 为 6 个生产面零直测大文件补直测（每文件 ≥15 例，最终用例数以 `T896_报告.md` 为准）；零直测清单口径收紧为 v2（零直测 + ≥120 行 = 955，与 R168 三档口径不可直接比较）。
+- **代码规范门禁** — `npx eslint src` 基线 **47 problems（0 errors / 47 warnings，18 文件）** → R169-A **实测终值 errors = 0、warnings = 1**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`，逐项以 `T895_报告.md` 为准）；含 `UserSettingsPage.tsx` 的 `window.location` 直跳真缺陷改 `useRouter().push()`。
+- **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——已落地，逐项结论以 `T895_报告.md` 为准。
+- **测试** — R169-B 为 6 个生产面零直测大文件补直测 **167 例**（详见 `T896_报告.md`）；零直测清单口径收紧为 v2（零直测 + ≥120 行），原记 955 已由 T898 复核作废、基数更正为 **56（生产面 40）**，与 R168 三档口径不可直接比较。
 - **门禁手册** — 新增 [`QUALITY-GATES.md`](./QUALITY-GATES.md)：tsc / madge（必带 `--ts-config`）/ eslint / vitest / bundle size 五道门禁的运行口径与假阳性说明。
 
 ### v1.14.3 (2026-05-10) ✅ 已发布
