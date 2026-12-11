@@ -642,18 +642,22 @@ export function handleCollaborationDisconnect(socket: AuthenticatedSocket): void
   const user = socket.data.user
   const userRooms = socket.data.rooms
 
-  if (!userRooms) return
+  if (!user || !userRooms) return
 
-  const _collabManager = getCollaborationManager()
+  const collabManager = getCollaborationManager()
 
-  // 离开所有协作会话
-  for (const _roomId of userRooms) {
-    // 查找该房间的所有协作会话
-    // 由于没有直接的映射，这里需要遍历所有会话
-    // 在生产环境中，应该维护一个房间到会话的映射
-
-    // 临时实现：清理所有该用户的会话
-    // TODO: 优化为只清理相关会话
+  // 真正清理：仅离开该用户在所加入房间中的会话（释放其锁、移除参与者，
+  // 空会话由 leaveCollaborationForUser 内部销毁）。部分 mock/旧实现可能没有
+  // 新方法时跳过，不因清理失败影响断开处理本身。
+  if (typeof collabManager.leaveCollaborationForUser === 'function') {
+    void collabManager
+      .leaveCollaborationForUser(user.id, userRooms)
+      .catch(error => {
+        logger.error('Error cleaning up collaboration sessions on disconnect', {
+          userId: user.id,
+          error,
+        })
+      })
   }
 
   logger.info('Collaboration disconnect handled', {

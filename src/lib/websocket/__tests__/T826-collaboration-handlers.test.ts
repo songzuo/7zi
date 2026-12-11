@@ -60,6 +60,8 @@ function makeFakeManager() {
   mgr.getParticipants = rec('getParticipants', () => [{ id: 'u1' }])
   mgr.joinCollaboration = rec('joinCollaboration', async () => mgr.joinResult)
   mgr.leaveCollaboration = rec('leaveCollaboration', async () => mgr.leaveResult)
+  mgr.leaveCollaborationForUser = rec('leaveCollaborationForUser', async (userId: string, rooms: any) => mgr.leaveForUserResult ?? ['s1'])
+  mgr.getSessionsByRoom = rec('getSessionsByRoom', () => [mgr.session])
   mgr.updateNode = rec('updateNode', async () => mgr.updateNodeResult)
   mgr.deleteNode = rec('deleteNode', async () => mgr.deleteNodeResult)
   mgr.moveNode = rec('moveNode', async () => mgr.moveNodeResult)
@@ -599,11 +601,22 @@ describe('T826 collaboration-handlers', () => {
 
   // -------------------------------------------------------------------------
   describe('handleCollaborationDisconnect', () => {
-    it('with rooms present: logs info with user id/name (QUIRK: loop body is empty, no manager leave calls)', () => {
+    it('with rooms present: cleans up user from room sessions via leaveCollaborationForUser and logs', async () => {
       const { socket, mgr } = setup()
       expect(() => handleCollaborationDisconnect(socket as unknown as AuthenticatedSocket)).not.toThrow()
+      await flush()
       expect(logger.info).toHaveBeenCalledWith('Collaboration disconnect handled', expect.objectContaining({ userId: 'u1', userName: 'Alice' }))
-      expect(mgr.calls.filter((c: any) => c[0] === 'leaveCollaboration')).toEqual([])
+      const call = mgr.calls.find((c: any) => c[0] === 'leaveCollaborationForUser')
+      expect(call?.[1]).toBe('u1')
+      expect(Array.from(call?.[2] ?? [])).toEqual(['r1'])
+    })
+
+    it('cleanup rejection is logged, handler does not throw', async () => {
+      const { socket, mgr } = setup()
+      mgr.leaveCollaborationForUser = async () => { throw new Error('leave-boom') }
+      expect(() => handleCollaborationDisconnect(socket as unknown as AuthenticatedSocket)).not.toThrow()
+      await flush()
+      expect(logger.error).toHaveBeenCalledWith('Error cleaning up collaboration sessions on disconnect', expect.objectContaining({ userId: 'u1' }))
     })
 
     it('without rooms (undefined): early return, no log, no manager access', () => {

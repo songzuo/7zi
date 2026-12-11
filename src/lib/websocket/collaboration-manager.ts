@@ -120,6 +120,32 @@ export class CollaborationManager {
   }
 
   /**
+   * 获取某房间下的全部协作会话（断开清理时按房间定位，避免全表误清理）
+   */
+  getSessionsByRoom(roomId: string): CollaborationSession[] {
+    return Array.from(this.sessions.values()).filter(s => s.roomId === roomId)
+  }
+
+  /**
+   * 让用户离开其在指定房间（或全部房间）中的协作会话，返回实际离开的会话 ID。
+   * 供 socket 断开时清理：释放该用户锁并移除参与者，空会话自动销毁（复用 leaveCollaboration）。
+   */
+  async leaveCollaborationForUser(
+    userId: string,
+    roomIds?: Iterable<string>
+  ): Promise<string[]> {
+    const rooms = roomIds ? new Set(roomIds) : null
+    const left: string[] = []
+    for (const session of Array.from(this.sessions.values())) {
+      if (rooms && !rooms.has(session.roomId)) continue
+      if (!session.participants.has(userId)) continue
+      const result = await this.leaveCollaboration(session.id, userId)
+      if (result.success) left.push(session.id)
+    }
+    return left
+  }
+
+  /**
    * 用户加入协作
    */
   async joinCollaboration(
