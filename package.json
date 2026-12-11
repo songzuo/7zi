@@ -49,11 +49,11 @@
     "test:v191:stress": "playwright test --config=playwright.v191.config.ts --project=stress-test",
     "benchmark": "npx tsx performance-benchmark.ts",
     "benchmark:verbose": "npx tsx performance-benchmark.ts --verbose",
-    "dep:check": "madge --circular src/",
-    "dep:check:graph": "madge --visualization --image dependency-graph.svg src/",
-    "dep:warn": "madge --warning --circular src/ || true",
-    "check:deps": "madge --warning --circular --extensions ts,tsx src/",
-    "prebuild:check-deps": "madge --circular src/ || echo '⚠️ Circular dependencies found'"
+    "dep:check": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "dep:check:graph": "madge --visualization --image dependency-graph.svg --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "dep:warn": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "check:deps": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "prebuild:check-deps": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/ || echo '⚠️ Circular dependencies found'"
   },
   "browserslist": [
     "last 2 Chrome versions",

@@ -3,8 +3,31 @@
  * Logs performance metrics for database queries
  */
 
-import { DatabaseConnection } from '@/lib/db'
+import type { DatabaseResult, DatabaseStatement } from '../db/types'
 import { logger } from '../logger'
+
+/**
+ * 性能包装所需的数据库连接结构（与 db/connection 的公开契约同形）。
+ *
+ * 这里不能直接引用 db/connection 的 DatabaseConnection 类型：connection.ts
+ * 在运行时导入本文件的 withPerformanceLogging，而类型导入即使被编译器擦除，
+ * 仍会让静态依赖图形成 connection <-> db-performance 环。
+ * 本地结构类型只依赖无出边依赖的 db/types，结果/语句类型保持复用。
+ */
+export interface PerformanceLoggingConnection {
+  query: (sql: string, params?: unknown[]) => unknown
+  queryRows: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => T[]
+  get: <T = Record<string, unknown>>(sql: string, params?: unknown[]) => T | null
+  exec: (sql: string, params?: unknown[]) => DatabaseResult
+  prepare: (sql: string) => DatabaseStatement
+  pragma: (name: string, options?: { simple: boolean }) => unknown
+  getConnection?: () => unknown
+  batch: (statements: Array<{ sql: string; params?: unknown[] }>) => Promise<DatabaseResult[]>
+  beginTransaction: () => void
+  commit: () => void
+  rollback: () => void
+  isInTransaction: () => boolean
+}
 
 export interface QueryMetrics {
   query: string
@@ -126,7 +149,7 @@ export function getRecentQueryMetrics(minutes: number = 5): QueryMetrics[] {
 /**
  * Wrap database connection with performance logging
  */
-export function withPerformanceLogging(db: DatabaseConnection): DatabaseConnection {
+export function withPerformanceLogging(db: PerformanceLoggingConnection): PerformanceLoggingConnection {
   return {
     query: (sql: string, params?: unknown[]) => {
       const startTime = performance.now()
