@@ -135,7 +135,6 @@ cd 7zi-frontend && pnpm install && pnpm run storybook   # http://localhost:6006
 cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉起 WS(3002)+Workflow(3001)
 ```
 
-
 ### 常见问题
 
 - **`npm ci` 报锁文件与 `package.json` 不一致**：说明 `package-lock.json` 未同步，用 `npm install` 重新生成后再提交。
@@ -242,8 +241,6 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 **详细规划**: [v1.13.0 Roadmap](./v1.13.0_ROADMAP_PREVIEW.md)
 
 ---
-
-### 📊 v1.12.2 核心亮点 (2026-04-04) 🤖 Workspace Automation & Type Safety
 
 ### 📊 v1.12.2 核心亮点 (2026-04-04) 🤖 Workspace Automation & Type Safety
 
@@ -1450,16 +1447,6 @@ node scripts/gen-docs-index.mjs --check
   - 减少不必要重新渲染 20-40%
   - 更快的 UI 响应
   - 更流畅的用户体验
-- **refresh()**: 仅刷新未缓存数据，提高效率
-- **revalidateTag()**: 新增 cacheLife profile 参数，支持细粒度缓存控制
-- **cacheLife profiles**: 提供 max, hours, minutes, min 四种预设配置
-- **完整文档**: API 文档和迁移指南
-
-### 🚀 Turbopack 生产环境 (v1.3.0)
-
-- **生产环境构建**: 支持 --turbopack 标志
-- **性能提升**: 构建时间从 ~3-5 分钟降至 ~30-60 秒 (50-80% 提升)
-- **开发重启编译**: 从 ~8-15s 降至 ~3-6s (40-60% 提升)
 
 ---
 
@@ -2087,7 +2074,6 @@ npm run dev
 
 ---
 
-
 ---
 
 ## 📚 完整文档
@@ -2257,7 +2243,6 @@ Authorization: Bearer <token>
 | [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
 
 **Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
-
 
 **v1.14.4 Released**
 
