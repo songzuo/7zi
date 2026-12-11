@@ -1,6 +1,12 @@
-# Prometheus Configuration for 7zi Platform v1.9.4
-# Updated: 2026-04-13
-# Changes: Removed broken 7zi-frontend (no prom metrics), use nginx health instead
+# Prometheus Configuration for 7zi Platform v1.9.5
+# Updated: 2026-12-09 (T606 monitoring-alerting-setup)
+# Changes:
+#   - Added 7zi-frontend job scraping GET /api/metrics (prom-client) with
+#     Bearer auth (METRICS_TOKEN). The frontend now exposes real
+#     http_requests_total / http_request_duration_seconds metrics
+#     (src/lib/monitoring/prometheus-server.ts + src/app/api/metrics/route.ts),
+#     replacing the previous "no prom metrics" blackout.
+#   - 7zi-health (JSON /api/health) kept as a lightweight liveness probe.
 
 global:
   scrape_interval: 15s
@@ -62,4 +68,28 @@ scrape_configs:
           service: frontend
           app: 7zi
     metrics_path: /api/health
+
+  # ===== 7zi Frontend Prometheus metrics (T606) =====
+  # Exposes http_requests_total / http_request_duration_seconds{method,path,status}
+  # from GET /api/metrics (prom-client). Auth via METRICS_TOKEN env on the
+  # frontend (Bearer header). See monitoring/README.md "前端指标端点鉴权".
+  - job_name: 7zi-frontend
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /api/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ['7zi-frontend:3000']
+        labels:
+          service: frontend
+          app: 7zi
+          version: '1.9.5'
+    # Drop noisy static-asset-like paths at scrape time (defense in depth;
+    # the proxy already skips /_next/* and /api/metrics itself).
+    relabel_configs:
+      - source_labels: [__name__]
+        regex: 'http_requests_total|http_request_duration_seconds.*|process_.*'
+        action: keep
 

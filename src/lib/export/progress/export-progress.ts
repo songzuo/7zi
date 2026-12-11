@@ -227,7 +227,9 @@ export class ExportProgressTracker extends EventEmitter {
    * 增加处理记录数
    */
   addProcessedRecords(count: number): void {
-    this.processedRecords = Math.min(this.totalRecords, this.processedRecords + count)
+    // T650：补下界。此前只夹上界（totalRecords），传入负数会让 processedRecords
+    // 变成负数，并进一步把 calculateOverallProgress() 拉到负值。
+    this.processedRecords = Math.min(this.totalRecords, Math.max(0, this.processedRecords + count))
     this.emitProgress()
   }
 

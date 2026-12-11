@@ -48,8 +48,35 @@ function parseStackLine(line: string, index: number): StackFrame | null {
   // Chrome 格式: at functionName [as alias] (file:line:col)
   // 或: at file:line:col
 
+  // Firefox / Safari 格式（无 "at " 前缀）: functionName@file:line:col
+  // 或: file:line:col
+  const rawTrimmed = line.trim()
+  if (!rawTrimmed) return null
+
+  // 移除 "at " 前缀（仅当真实存在时）。V8/Chrome/Node 的栈行都带 "at "，
+  // 而首行 "Error: <message>"（或多行消息续行）不带 —— 旧实现把首行整行
+  // 误当成一帧：functionName='<anonymous>'、fileName='Error: <message>'。
+  // 于是 findRootFrame 永远命中这个虚假帧，ContextAnalyzer 按错误的
+  // fileName 找源代码恒为空、relatedCode/patterns 恒为空数组。
+  const hasAtPrefix = /^\s*at\s+/.test(line) || /^\s*at\s/.test(line)
+  if (!hasAtPrefix) {
+    if (/^\s*at\b/.test(line)) {
+      // 以 "at" 开头但没有空格分隔（如 "atFoo@file:1:1"）：走 Firefox 分支
+    } else if (/@/.test(rawTrimmed) && /:\d+(?::\d+)?$/.test(rawTrimmed)) {
+      // Firefox/Safari 风格：用最后一个 @ 切分函数名与位置
+      const atIdx = rawTrimmed.lastIndexOf('@')
+      const functionName = rawTrimmed.slice(0, atIdx).trim()
+      const location = rawTrimmed.slice(atIdx + 1).trim()
+      if (!location) return null
+      return buildFrame(index, functionName || '<anonymous>', location)
+    } else {
+      // 首行消息（"Error: ..."）或普通消息续行：不是帧，跳过
+      return null
+    }
+  }
+
   // 移除 "at " 前缀
-  const trimmed = line.replace(/^\s*at\s+/, '').trim()
+  const trimmed = rawTrimmed.replace(/^at\s+/, '').trim()
   if (!trimmed) return null
 
   // 解析函数名和位置
@@ -65,23 +92,40 @@ function parseStackLine(line: string, index: number): StackFrame | null {
     location = trimmed
   }
 
+  return buildFrame(index, functionName || '<anonymous>', location)
+}
+
+/**
+ * 由「函数名 + 位置」构造帧。位置形如 `file:line:col`，
+ * 可带 `node:` / `file://` / `http(s):` 前缀，前缀会保留在 fileName 里
+ * （旧实现把 `node:` 吞掉，导致 isNative 判断永远为 false）。
+ */
+function buildFrame(index: number, functionName: string, location: string): StackFrame | null {
   // 解析文件位置
-  const locMatch = location.match(/^(?:(?:file:\/\/)?|https?:|node:)?(.+?)(?::(\d+))?(?::(\d+))?$/)
-  if (!locMatch) return null
+  const locMatch = location.match(/^((?:file:\/\/|https?:\/\/|node:)?[^:]+(?:\.[^:]+)?)(?::(\d+))?(?::(\d+))?$/)
+  // Windows 路径 C:\...\file.ts:10:5 —— 第一段含冒号，需按末尾数字切分
+  const winMatch = location.match(/^(.+?):(\d+):(\d+)$/)
+  const effectiveMatch = winMatch || locMatch
+  if (!effectiveMatch) return null
 
-  const fileName = locMatch[1]
-  const lineNumber = locMatch[2] ? parseInt(locMatch[2], 10) : 0
-  const columnNumber = locMatch[3] ? parseInt(locMatch[3], 10) : 0
+  const fileName = effectiveMatch[1]
+  if (!fileName) return null
+  const lineNumber = effectiveMatch[2] ? parseInt(effectiveMatch[2], 10) : 0
+  const columnNumber = effectiveMatch[3] ? parseInt(effectiveMatch[3], 10) : 0
 
-  // 判断是否为 Node.js 内置模块
-  const isNative = fileName.startsWith('node:') || fileName.includes('node_modules')
+  // 判断是否为 Node.js 内置模块 / 引擎内部 / 匿名代码
+  const isNative =
+    fileName.startsWith('node:') ||
+    fileName.includes('node_modules') ||
+    fileName === '<anonymous>' ||
+    fileName === 'native'
 
   // 特殊构造函数标识
   const isConstructor = functionName.startsWith('new ')
 
   return {
     id: `frame-${index}`,
-    functionName: functionName || '<anonymous>',
+    functionName,
     fileName,
     lineNumber,
     columnNumber,
@@ -365,6 +409,11 @@ export async function getSourceContext(
     const fs = await import('fs/promises')
     const content = await fs.readFile(filePath, 'utf-8')
     const lines = content.split('\n')
+
+    // 行号越界（<=0 或超出文件行数）时无法定位高亮行，返回 null
+    if (!Number.isFinite(line) || line < 1 || line > lines.length) {
+      return null
+    }
 
     const startLine = Math.max(0, line - beforeLines - 1)
     const endLine = Math.min(lines.length, line + afterLines)

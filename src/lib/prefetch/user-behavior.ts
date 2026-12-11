@@ -114,8 +114,13 @@ export class UserBehaviorAnalyzer {
     // 记录目标页面访问
     this.recordVisit(toPath)
 
-    // 更新源页面的跳转模式
-    const pattern = this.data.patterns.get(fromPath)
+    // 更新源页面的跳转模式。若源路径还没有模式，先通过一次访问创建它；
+    // 否则第一次离开该路径的跳转会被直接丢弃，之后的统计学习不到这条链路。
+    let pattern = this.data.patterns.get(fromPath)
+    if (!pattern) {
+      this.recordVisit(fromPath)
+      pattern = this.data.patterns.get(fromPath)
+    }
     if (pattern) {
       const currentCount = pattern.nextPages.get(toPath) || 0
       pattern.nextPages.set(toPath, currentCount + 1)
@@ -170,14 +175,27 @@ export class UserBehaviorAnalyzer {
     probability: number
   }> {
     const pattern = this.data.patterns.get(currentPath)
-    if (!pattern || pattern.visitCount < 2) {
+    if (!pattern) {
+      return []
+    }
+
+    // Probability here means P(next page | a departure from currentPath),
+    // so the denominator is the total number of recorded departures, not
+    // visitCount. The latter can be smaller than a transition frequency
+    // (for example when navigation is recorded before any explicit visit),
+    // which would report probabilities above 100%.
+    const totalTransitions = Array.from(pattern.nextPages.values()).reduce(
+      (sum, frequency) => sum + frequency,
+      0
+    )
+    if (totalTransitions === 0) {
       return []
     }
 
     const results: Array<{ path: string; probability: number }> = []
 
     for (const [nextPath, frequency] of pattern.nextPages) {
-      const probability = frequency / pattern.visitCount
+      const probability = frequency / totalTransitions
       results.push({ path: nextPath, probability })
     }
 
@@ -208,10 +226,20 @@ export class UserBehaviorAnalyzer {
           // 查看 currentPath 的后续页面
           const currentPattern = this.data.patterns.get(currentPath)
           if (currentPattern) {
+            const previousDepartures = Array.from(pattern.nextPages.values()).reduce(
+              (sum, frequency) => sum + frequency,
+              0
+            )
+            const currentDepartures = Array.from(currentPattern.nextPages.values()).reduce(
+              (sum, frequency) => sum + frequency,
+              0
+            )
             for (const [nextPath, frequency] of currentPattern.nextPages) {
               // 计算置信度：基于转移概率
               const confidence =
-                (transitionCount / pattern.visitCount) * (frequency / currentPattern.visitCount)
+                previousDepartures > 0 && currentDepartures > 0
+                  ? (transitionCount / previousDepartures) * (frequency / currentDepartures)
+                  : 0
 
               if (confidence > 0.1) {
                 const existing = predictions.find(p => p.path === nextPath)
@@ -244,11 +272,15 @@ export class UserBehaviorAnalyzer {
       return null
     }
 
+    const totalTransitions = Array.from(pattern.nextPages.values()).reduce(
+      (sum, frequency) => sum + frequency,
+      0
+    )
     const topNextPages = Array.from(pattern.nextPages.entries())
       .map(([p, count]) => ({
         path: p,
         count,
-        percentage: (count / pattern.visitCount) * 100,
+        percentage: totalTransitions > 0 ? (count / totalTransitions) * 100 : 0,
       }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5)

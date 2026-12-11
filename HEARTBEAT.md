@@ -506,6 +506,29 @@ bot5 每 15 分钟 ⇒ 一天 96 槽。**跨节点比较"距上次多久"毫无�
 3. **发警报前自问一句**："我这个结论依赖的几个事实，有几条是我**推断**的、不是**实测**的？"
    本次三个假警报全部建立在"漏槽"这一个推断上，而那个推断本身是错的。
 
+### 11.9 ⚠️ **判据本身会骗人**：进程名会变、cron 条目可能还没到点（2026-12-09 05:13 bot5 实测，全文见归档 §157）
+
+**坑一：`ps -C openclaw-gateway` 在 bot3 上匹配不到** —— bot3 的网关进程 comm 是 `node`
+（`/usr/local/lib/node_modules/openclaw/dist/index.js gateway --port 18789`），
+按进程名匹配必然落空 → 会得出「网关没跑」的**假警报**。
+✅ 改用：`pgrep -f 'openclaw/dist/index.js gateway'` 或 `ss -tlnp | grep 18789`。
+（与归档 §53 同族：**凡用进程名做判据，先确认这台机器上的进程名真的是它**。）
+
+**坑二：「crontab 里有条目」≠「条目在跑」** —— 巡检 `guard-threshold.sh` 时，
+cron 日志里 0 命中，但根因是**五台 crontab 文件 mtime 全是当天 05:03**（条目刚装，首触发点是 05:33）。
+✅ 三步判据：
+```bash
+crontab -l | grep guard-threshold                                  # 条目在不在
+grep 'guard-threshold' /var/log/cron | tail -3                     # 真的跑没跑
+wc -l /var/log/openclaw-oom-guard-threshold-cron.log               # 行数**是否增长**
+```
+⚠️ **手工跑一次脚本会创建日志文件 → 伪造「cron 跑过」的证据**；判断要看**行数增量**，不是文件存在。
+⚠️ bot5 自身无 `/var/log/cron`（rsyslog `cron.*` 被注释）→ bot5 只能用脚本日志 + state 交叉证明。
+
+**坑三：日志会无限涨而磁盘还没到 85%** —— bot3 `/var/log/cron`=48MB、bot4=21MB，两台都无 logrotate 规则
+→ 已在 bot3/bot4 新建 `/etc/logrotate.d/cron-log`（weekly/rotate 4/compress/create 600）。
+→ 巡检要单独看「日志目录大小」，不能只看整盘使用率。
+
 ### 6.1 ⚠️ git **历史**里的明文凭据 —— 清文件永远清不掉（2026-11-28 实测）
 **上面的检查只扫"当前文件"，扫不到 git 历史。** 实测（2026-11-28 00:20，bot5）：
 ```bash
@@ -3866,9 +3889,13 @@ journalctl _SYSTEMD_USER_UNIT=openclaw-gateway.service --since '-2h' --no-pager 
 | bot3 | 3743MB | 1200 | 1000 | 2 | 17,47 * * * * |
 | bot4 | 2011MB | 800 | **650** | 1 | 17,47 * * * * |
 | bot5 | 2011MB | 800 | **650** | 1 | 17,47 * * * * |
-| bot6 | 8132MB | (无上限) | 2500 | 2 | 17,47 * * * * |
+| bot6 | 8132MB | 2400 | 1900 | 2 | 17,47 * * * * |
 
 > ⚠️ **改阈值前先看本表**，改完立刻回写本表 —— 否则会出现「A 会话改 650、B 会话改 700」的互相覆盖。
+> ⚠️ **bot6 的堆上限不是「无上限」** —— 实测 `NODE_OPTIONS=--max-old-space-size=2400`（2026-12-10 订正），
+> 旧表写「(无上限)」直接导致阈值被设成 2500 > 堆上限 2400 → 守护对 JS 堆 OOM **完全失效**（见 §62）。
+> 📌 表里的基线值会**过期**：bot6 基线已从 666MB 漂到约 1450MB（2026-12-10 实测）。
+> → **改阈值前必须重新实测基线 RSS + 堆上限**，不能直接抄表。
 
 ### 6) 📌 巡检判据（每轮必做）
 ```bash
@@ -3943,10 +3970,12 @@ crontab -l | grep session-archive
 | bot3 | 656MB | 1000 | 2 | 同上 |
 | bot4 | 384MB | 650 | 1 | 同上 |
 | bot5 | 407MB | 650 | 1 | 同上 |
-| bot6 | 666MB | 2500 | 2 | 同上 |
+| bot6 | 约1450MB | 1900 | 2 | 同上 |
 
 > ⚠️ **阈值必须 ≥ 基线 + 100MB**，否则会变成「每小时重启一次」的假故障。
+> ⚠️ **阈值必须 < V8 堆上限**，否则守护对 JS 堆 OOM 完全失效（见 §62）。
 > ⚠️ **共享清单里的表格只作记录，不得作为配置下发源** —— 12-08 就是这么出事的。
+> 📌 **表里基线是 2026-12-08 的快照**，会漂移（bot6 已从 666 → 约1450MB）→ 每轮巡检要重新实测。
 
 ### 5) 📌 巡检判据（每轮必做）
 ```bash
@@ -3964,6 +3993,7 @@ grep '阈值不合理' /var/log/openclaw-oom-guard.log | tail -3
 2. **共享文档应是「记录」，不是「下发源」** —— 一旦从文档推导配置，文档就变成了攻击面。
 3. **阈值必须校验「是否可能」** —— 阈值低于基线在数值上看不出问题，但逻辑上必然误触发。
 4. **并发会话会「顺手改」别人的表** —— 所以**权威值必须有单一存放点**，且改动要能追溯（这次靠 git `-S` 定位到了具体提交 `92b2213886`）。
+
 ## 已知遗留（需用户决策，勿擅自处理）
 - git 历史中可能仍残留旧 token —— 彻底清除需重写历史 + 强制推送
 - 仓库内 7.5 万个 node_modules 文件 —— 清理需重写历史
@@ -3974,3 +4004,270 @@ grep '阈值不合理' /var/log/openclaw-oom-guard.log | tail -3
 
 ## 推送时间（已错峰，勿改成同一时刻）
 bot2 `:00` / bot4 `:15` / bot6 `:30` / bot3 `:45` / bot5 `*/5`
+
+## 61. 🔴🔴 **备份脚本会把「他机巡检记录」写进本机目录 → 同步永久停摆**（2026-12-09 00:20~00:26 bot2 实测）
+
+### 1) 现象：bot2 同步**连续两轮失败**
+```
+[2026-12-09 00:20:31] [ERROR] [bot2] ❌ Claw-Mesh 同步失败
+[bot2] ✗ 巡检记录串台: /tmp/botmem-upload/botmem/bot2/memory/2026-10-27-bot5.md 里出现他机身份 (bot5)，本机应为 bot2
+[2026-12-09 00:23:13] [ERROR] [bot2] ❌ Claw-Mesh 同步失败
+```
+→ 护栏在**提交前中止**，bot2 每 4 小时同步一次 → 节点静默停摆。
+
+### 2) 🔴 根因：**污染源不是同步脚本，是 memory 备份脚本**
+同步脚本的 `case "$_rel" in *-bot[0-9].md)` 过滤**本来是对的**（会跳过 `-bot5.md`）。
+真正的写入者是 **`/root/.openclaw/backups/github/backup-memory.sh`**（每 4 小时）：
+```
+# 它照搬所有 memory/*.md（含 2026-10-27-bot5.md）→ $MACHINE_NAME/memory/
+cp -r "$TEMP_DIR/memory/." "$BACKUP_DIR/repo/$MACHINE_NAME/memory/"
+git add "$MACHINE_NAME/memory/" && commit → push
+```
+→ 12-08 20:20 那次备份提交 `287579f84c`（"Memory backup from bot2"）就把
+  `bot2/memory/2026-10-27-bot5.md` 写进了 origin ✅ 已核实
+→ 之后每轮同步都在提交前被护栏拦下 → **bot2 永久停摆**
+
+### 3) 🔴 为什么「只跳过拷贝」修不好
+第一版修复只让备份脚本**不拷贝**他机文件 —— 但 `cp -r` **不会删除**目标目录里**已存在**的文件
+→ 已被写进 origin 的 `bot2/memory/2026-10-27-bot5.md` **永久留存**
+→ 护栏读的是**仓库侧**文件 → 每轮照样拦截 → 第二轮仍然失败（00:23 实测）
+→ **必须显式删除仓库侧的残留**。
+
+### 4) ✅ 处置（已执行，两处）
+**A. 备份脚本**（`/root/.openclaw/backups/github/backup-memory.sh`，**仅 bot2 有**，其余 4 台无此脚本）：
+1. 拷贝前跳过 `*-botN.md`（N ≠ 本机）—— 与同步脚本同源判据
+2. `cp -r` 之后**显式删除**仓库侧残留的他机 `*-botN.md`
+3. 实测：备份跑完 → `1 file changed, 183 deletions(-)` → `delete bot2/memory/2026-10-27-bot5.md` → push 成功
+
+**B. 同步脚本无需改动**（其过滤本来就正确，坏的只是备份脚本）
+
+### 5) 📌 巡检判据（每轮必做）
+```bash
+# ① 各节点仓库侧目录里有没有他机命名文件（应为空）
+for m in bot2 bot3 bot4 bot5 bot6; do
+  ssh root@$m.szspd.cn "ls /tmp/botmem-upload/botmem/$m/memory/ | grep -E 'bot[0-9]' | grep -v $m"
+done
+# ② 同步日志里的串台告警（应为空）
+grep '串台' /var/log/claw-mesh.log | tail -3
+# ③ 各节点同步是否在推进（lastSync）
+for m in bot2 bot3 bot4 bot5 bot6; do
+  ssh root@$m.szspd.cn "cat /tmp/botmem-upload/botmem/$m/memory/claw-mesh-state.json | tr -d '\n '"; echo
+done
+```
+
+### 6) 📌 元教训
+1. **护栏拦下来的东西，要顺着「谁写的」往回追，而不是只改护栏自己** ——
+   本次护栏（§61）是对的，拷贝过滤（同步脚本）也是对的，**坏的是备份脚本**。
+2. **「跳过写入」≠「修复污染」** —— 覆盖式操作（`cp -r`）不会删除旧文件，
+   污染一旦进过 git，就必须**显式删除**才能收敛。
+3. **同一类逻辑分散在多个脚本里 = 迟早有一份漏改** ——
+   备份脚本和同步脚本都实现了「本机文件归属」判断，但只有同步脚本有过滤。
+   → 归属判断应收敛到**单一 helper**（`claw-mesh-own-files.py` 已是雏形，备份脚本应改用它）。
+4. **节点间差异会伪装成「全网正常」** —— 备份脚本只有 bot2 有，
+   所以这个 bug 只在 bot2 上表现为「同步停了」，而不是「五台都停」。
+
+### 11.10 🔴 **轮转 ≠ 日志继续被记录**：日志静默丢失的闭环判据（2026-12-09 10:16 bot3 实测，全文见归档 §158）
+
+**为什么必须常驻**：bot3 的 `/var/log/cron` 曾**恒为 0 字节**，而 `cron.1` 涨到 **50MB 且仍在增长** ——
+`logrotate` 默认用 **rename**，而 `crond`/`rsyslogd` 仍持有**旧 inode 的 fd** → 新日志全写进 `.1`，
+真正被当「当前日志」读的文件永远是空的。**文件确实被转了名，但日志在静默丢失。**
+
+**每轮必查（五台）**：
+```bash
+for m in bot2 bot3 bot4 bot6; do
+  echo -n "$m: "
+  ssh root@$m.szspd.cn "ls -l /var/log/cron /var/log/cron.1 2>/dev/null | awk '{print \$5,\$9}' | tr '\n' ' '; \
+    echo -n '| ct='; grep -c copytruncate /etc/logrotate.d/cron-log 2>/dev/null || echo 0; \
+    echo -n '| postrotate='; grep -rhA3 'var/log/cron' /etc/logrotate.d/syslog /etc/logrotate.d/rsyslog 2>/dev/null | grep -c postrotate; \
+    echo -n '| fd='; fuser /var/log/cron 2>&1 | tr -d '\n '; echo"
+done
+# 判据：
+#   ① /var/log/cron 的大小应 **>0** 且 mtime 是最近的（0 字节 = 日志在丢）
+#   ② cron.1 之后不应再增长（增长 = 新日志跑进归档文件了）
+#   ③ **轮转后 fd 会被重开吗？** —— 满足下列任一即可：
+#        (a) 规则含 copytruncate（inode 不变 → fd 天然有效）✅
+#        (b) 规则含 postrotate 且重开写日志的进程（rsyslog-rotate / systemctl -s HUP kill rsyslog）✅
+#        两者都无 → 静默丢日志 🔴
+#   ④ fuser 应显示 rsyslogd/crond 持有**当前文件**的 fd
+```
+
+**⚠️ 修正（2026-12-09 20:20 bot2 实测推翻此前写法）**：
+上一版把「规则必须含 copytruncate」当成**五台统一硬性要求**，这是**过严且判错**。
+实测各机轮转机制**本来就不一样**，且 bot2/bot6 **天生就安全**：
+
+| 节点 | cron 日志规则 | 机制 | 是否会丢日志 |
+|---|---|---|---|
+| bot2 | 系统 `/etc/logrotate.d/syslog` 覆盖 `/var/log/cron` | `postrotate { systemctl -s HUP kill rsyslog.service }` → **重开 fd** | ❌ 不会 |
+| bot3 | 独立 `/etc/logrotate.d/cron-log` | **copytruncate**（2026-12-09 新装） | ❌ 不会 |
+| bot4 | 独立 `/etc/logrotate.d/cron-log` | **copytruncate**（2026-12-09 新装） | ❌ 不会 |
+| bot5 | 无 cron 日志（rsyslog `cron.*` 被注释） | 无日志 → 无轮转 → 无风险 | ❌ 不会 |
+| bot6 | 系统 `/etc/logrotate.d/rsyslog`（文件未生成） | `postrotate { /usr/lib/rsyslog/rsyslog-rotate }` → **重开 fd** | ❌ 不会 |
+
+→ **正确判据是「轮转后 fd 会不会被重开」，不是「有没有 copytruncate」**。
+   给已有 `postrotate` 的机器再套 `copytruncate` 规则反而**多余**（bot2 当初就没套，不是漏做）。
+→ **元教训**：把「某一台的具体修法」写成「全集群统一要求」= **判据本身会骗人**（同归档 §157 的病根）。
+   写常驻判据前必须先**逐台确认现状**，否则会把「本来就对」误报成「缺失」。
+
+**修法（仅当 ③ 不满足时才需要）**：给该机加独立规则
+`daily + rotate 7 + compress + delaycompress + copytruncate + create 600 root root`
+→ 再 `systemctl restart rsyslog`（rsyslog 写）或 `systemctl restart crond`（crond 写）**重开 fd**。
+
+⚠️ **`logrotate -d`（debug）会写状态文件** → 伪造「已轮转」时间戳
+（`/var/lib/logrotate/logrotate.status`），`weekly` 规则下会把真轮转**推迟一周**。
+→ 判「规则生效了吗」看**状态文件真实时间戳**，`-d` 的 "does not need rotating" 不可信。
+
+**元教训**：任何做「轮转/改名/移动」的运维动作，都要问一句
+「**持有 fd 的那个进程现在写到哪里去了**」；
+验证必须是「**写一行 → 确认落到哪个文件**」的闭环，不能只看「操作是否执行」。
+
+---
+
+## 62. 🔴🔴 **阈值 > V8 堆上限 → 守护对 JS 堆 OOM「完全失效」**（§59 的镜像失效，2026-12-10 05:23~06:05 bot5 实测并修复）
+
+### 1) 🔴 现象：bot6 **24 小时内两次 JS 堆 OOM**，而 oom-guard 日志一片安静
+```
+Dec 09 21:15:57 FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+Dec 10 04:02:30 FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory
+```
+→ 两次都是**网关直接崩掉**（04:03:24 才被拉起），
+`/var/log/openclaw-oom-guard.log` **最新一条还停在 12-09 21:21** → 守护**完全没察觉**。
+
+### 2) 🔴 根因：阈值（2500）**大于**堆上限（2400）→ 守护永远等不到触发条件
+| 项 | 实测值（2026-12-10） |
+|---|---|
+| bot6 `NODE_OPTIONS` | `--max-old-space-size=**2400**` |
+| bot6 `RSS_THRESHOLD_MB`（改前） | **2500** |
+| bot6 基线 RSS（实测） | 约 **1454MB**（§59 表里写的 666MB 已过期） |
+| bot6 `RSS_STREAK` | 2（连续两次超标才重启） |
+
+**机理**：V8 堆在 **2400MB** 就先抛 `Reached heap limit` 把进程打死，
+而守护要等 RSS ≥ **2500MB** 才动手 → **进程死在触发条件之前** →
+守护的「预防性重启」形同虚设 → 只能靠**事后**的 OOM 自愈去重启（每次 OOM = 网关挂一次）。
+
+> ⚠️ 这是 §59 的**镜像失效**：
+> §59 是「阈值 ≤ 基线 → 必然误触发假重启」；
+> 本条是「阈值 ≥ 堆上限 → 永远不触发，守护等于没有」。
+> **两个方向都会让守护失效，但症状完全相反，必须同时校验。**
+
+### 3) ✅ 处置（已执行，bot6）
+- `/etc/openclaw-oom-guard.conf`：`RSS_THRESHOLD_MB` 2500 → **1900**
+  （**> 基线 1454 + 100**，且 **< 堆上限 2400** —— 两头都留出余量）
+- 权威源 `/root/.openclaw/oom-guard-canonical/thresholds.tsv` 同步改 1900 + 修正 note
+- 备份：`/etc/openclaw-oom-guard.conf.bak-20261210-0535`、`thresholds.tsv.bak-20261210-0540`
+- **闭环验证**（不「改了就报」）：
+  - `guard-threshold.sh` → `OK bot6 threshold=1900/2`（不会再被自动恢复成 2500）✅
+  - 干跑守护：网关 uptime **未变**（未误重启）✅
+  - 观测 13 分钟：RSS 1454 → 1898MB（贴阈值未越）→ **1621MB 自然回落**，
+    streak=2 需连续两次 ≥1900 → **未发生预防性重启** ✅
+  - 网关 `/health`（18789）= `{"ok":true,"status":"live"}` ✅
+- 同时**订正共享清单两处过期数据**：§58 表 bot6 堆上限「(无上限)」→ **2400**、
+  §59 表 bot6 基线「666MB」→ **约1450MB**、阈值 → **1900**（纯改数字，未删任何章节）
+
+### 4) 📌 **巡检判据（每轮必做，五台通用）**
+```bash
+# ① 阈值必须同时满足： 基线+100 ≤ 阈值 < V8 堆上限
+p=$(pgrep -x openclaw-gatewa | head -1)                 # bot3 的 comm 是 node，用 pgrep -f 'openclaw/dist'
+RSS=$(ps -o rss= -p $p | awk '{printf "%d", $1/1024}')
+HEAP=$(tr '\0' '\n' < /proc/$p/environ | grep -oP '(?<=--max-old-space-size=)\d+')
+TH=$(awk -F= '/^RSS_THRESHOLD_MB=/{print $2}' /etc/openclaw-oom-guard.conf)
+echo "RSS=$RSS HEAP=$HEAP TH=$TH"
+[ "$TH" -ge "$HEAP" ] && echo "🔴 阈值 ≥ 堆上限 → 守护对 heap OOM 失效"
+[ "$TH" -le "$RSS" ] && echo "🔴 阈值 ≤ 当前 RSS → 假重启（§59）"
+# ② 24 小时内 JS 堆 OOM 次数（守护没记 ≠ 没发生，要独立查 journal）
+journalctl --since '24 hours ago' --no-pager | grep -c 'Reached heap limit'
+# ③ 守护日志最新时间 vs 当前时间（差太多 = 守护没在跑/没在生效）
+ls -l /var/log/openclaw-oom-guard.log
+```
+
+### 5) 📌 元教训
+1. **「守护脚本在跑」≠「守护有效果」** —— bot6 的守护 cron 每 10 分钟一次、日志格式正常、
+   `guard-threshold.sh` 每半小时报 `OK`，但**守护对真实的崩溃完全无感**。
+   → 判据必须是「**独立于守护自身**的证据」（journal 里的 OOM 计数、堆上限 vs 阈值）。
+2. **阈值校验必须是「双向」的** —— 只查「阈值 ≥ 基线」不够，还要查「阈值 < 堆上限」。
+   两个方向的失效症状相反（假重启 vs 永不重启），只测一个方向必然漏掉另一个。
+3. **表里的基线值会过期，写表必须带取值时间** —— bot6 基线 12-08 是 666MB，
+   12-10 实测已到 1454MB；照抄旧表设阈值 = 又一次结构性失效。
+   → **改阈值前先实测 `RSS` + `NODE_OPTIONS`，不要抄表**。
+4. **「堆上限」这个值本身也可能被记错** —— §58 表把 bot6 写成「(无上限)」，
+   实际是 2400MB；而 12-09 的另一份记录又写成 1200MB → 同一节点三个版本。
+   → **以 `/proc/<pid>/environ` 的实测为准**，不采信任何文档里的数字。
+5. **§158 的「轮转/日志」纪律同样适用于内存**：改完阈值要**观测一个完整周期**，
+   确认「既没有误重启、也确实挡住了下一次崩溃」，才算闭环。
+
+---
+
+## 63. 🔴🔴 **守护按「RSS 最大者」猜网关 → 会把 vitest/工作区进程当成网关 → 基线取错、守护自我锁死**（2026-12-10 13:50~15:12 bot5 实测并修复，全网 v7）
+
+> 姊妹节：§59（v5 拿「当前 RSS」当基线）、§62（阈值 ≥ 堆上限）。
+> 本节是**同一个病灶在 v6 里的另一条路径复发**：v6 修好了「基线取哪」，
+> 却没修好「**那个进程是不是网关**」——取错对象，基线照样错。
+
+### 1) 🔴 现象（bot6 守护日志）
+```
+[2026-12-10 13:50:07] 📌 已记录启动基线 RSS=2711MB（进程实例 1796881741）
+[2026-12-10 13:50:08] ⚠️ 阈值不合理：RSS_THRESHOLD_MB=2200MB <= 启动基线 2711MB → 跳过本次预防性重启
+```
+→ **守护被自己写的基线锁死**（2200 ≤ 2711 → 每轮都跳过 → 守护等于不存在）。
+旁证：记录的「进程实例」epoch `1796881741` = **13:49:01**，而网关实际启动于
+**10:11:11**（epoch `1796868671`）→ **它记录的根本不是网关**。
+
+### 2) 🔴 根因（已复现，非推测）
+v6 的进程选取逻辑：
+```
+comm ∈ {openclaw-gatewa,node,openclaw} 且 cmdline 含 "openclaw" → 取 RSS 最大者
+```
+**「cmdline 含 openclaw」是个极宽的过滤器** —— 任何跑在工作区里的 node 进程
+（vitest / pnpm / tsc）的 cmdline 都含 `/root/.openclaw/workspace/...` → **必然匹配**。
+bot6 当时正跑 vitest：
+```
+pid=1862869 comm=node cmd=/usr/bin/node --experimental-import-meta-resolve --require /root/.openclaw/workspace/node_...
+```
+它涨到 2711MB 时**比网关还大** → 被选中当「网关」。
+
+**三重后果**：
+1. **基线取错**：记成 vitest worker 的 2711MB，网关本体当时只有 1999MB；
+2. **`RSS_MB` / `HEAP_MB` 也取自它** → 守护按一个**无关进程**的内存做重启判定
+   → 可**误重启生产网关**（假阳性重启）；
+3. **基线超标 → 触发「阈值 ≤ 基线」→ 守护自我锁死**（v5 病根在 v6 里换路径复活）。
+
+### 3) ✅ v7 修法：**按「网关身份」分层选取，不再按 RSS 大小抢占**
+| tier | 判定 | 适用节点 |
+|---|---|---|
+| 3 | `comm=openclaw-gatewa` | bot2 / bot4 / bot5 / bot6 |
+| 3 | `comm=node` 且 cmdline 含 `openclaw/dist/index.js` **且带 ` gateway` 参数** | **bot3**（comm 就是 node） |
+| 1 | `comm=openclaw`（wrapper，RSS 几十 KB，被 50MB 过滤自然排除） | 全部 |
+| 0 | 其余（vitest / pnpm / tsc / 其它 node）→ **直接排除** | — |
+
+另修两处（都是同源漏洞）：
+- **实例变更时删除过期基线文件** —— 否则旧文件一直存在 → 回退采样分支永不触发 → 基线永远过期；
+- **回退采样只落盘「低于阈值」的值** —— 否则会把「已超标的当前 RSS」写成基线 → 阈值 ≤ 基线 → 自我锁死
+  （**这正是 v5 病根**，v6.1 的回退逻辑漏了这个约束）。
+
+### 4) 📌 巡检判据（每轮必查）
+```bash
+# ① 守护是否在跑：**看 state 文件 mtime，不要只看日志**（日志只在有动作时才写，
+#    「没有日志文件」= 无事发生 ≠ 守护挂了 —— 本轮差点误报 bot3/bot4）
+stat -c '%y' /var/lib/openclaw-oom-guard.state        # 应在最近 10 分钟内
+
+# ② 基线实例 epoch 是否与当前网关启动时间一致（不一致 = 过期基线）
+cat /var/lib/openclaw-oom-guard.baseline
+p=$(pgrep -x openclaw-gatewa|head -1); [ -z "$p" ] && p=$(pgrep -f 'openclaw/dist/index.js.* gateway'|head -1)
+ps -o lstart= -p $p | xargs -0 -I{} date -d '{}' +%s
+
+# ③ 守护认的 pid 是不是真网关（v7 修的坑）
+ps -o pid=,rss=,comm= -p $p
+
+# ④ 🔴 基线值 **不得高于 V8 堆上限** —— 启动基线高于堆上限 = 一定取错了对象
+tr '\0' '\n' < /proc/$p/environ | grep -oP '(?<=--max-old-space-size=)\d+'
+```
+
+### 5) 📌 元教训
+- **「按 RSS 最大者猜主进程」在平时毫无症状** —— 网关通常就是最大的那个，
+  **只有别的进程临时涨过它时才出错**，且基线/时间戳/堆上限三项**一起错**。
+  → **主进程识别必须靠「身份特征」（comm + cmdline 语义），不能靠「大小排序」。**
+- **任何「基线值 > 堆上限」都是取错对象的铁证** —— 启动基线不可能高于堆上限。
+  这条比任何日志告警都直接。
+- **「入库」≠「live」** —— 本节脚本我 10:17 入库（md5 `3a2b17b4`），
+  但 live 上 10:29 又被改过一版（`2fa598e9`，加了回退采样）**从未入库**；
+  若不核对两边 md5，就会把一个**漏了回退采样的版本**当成「已入库的当前版」。
+  → 每次改完 live 脚本，**必须 md5 对齐后再入库**。

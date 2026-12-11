@@ -51,6 +51,16 @@ export class CacheManager {
       return null
     }
 
+    // undefined 值按未命中处理：get() 契约是 T | null，null 是未命中哨兵。
+    // 若把 undefined 泄漏出去，消费方 `cached !== null` 会误判命中、永不回源。
+    // 同时清掉僵尸条目，使 size 统计与实际可用条目一致。
+    if (entry.data === undefined) {
+      this.cache.delete(key)
+      this.stats.misses++
+      this.updateSize()
+      return null
+    }
+
     this.stats.hits++
     return entry.data as T
   }

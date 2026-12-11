@@ -116,14 +116,20 @@ export class WebPushService {
    * Check if push notifications are supported
    */
   isSupported(): boolean {
-    return 'serviceWorker' in navigator && 'PushManager' in window
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof window !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      'PushManager' in window
+    )
   }
 
   /**
    * Check if user has granted permission
    */
   async getPermissionState(): Promise<NotificationPermission> {
-    if (!this.isSupported()) {
+    // typeof guard: Notification is undefined during SSR / in insecure contexts
+    if (!this.isSupported() || typeof Notification === 'undefined') {
       return 'denied'
     }
 
@@ -134,6 +140,7 @@ export class WebPushService {
    * Request notification permission
    */
   async requestPermission(): Promise<NotificationPermission> {
+    if (typeof Notification === 'undefined') return 'denied'
     try {
       const permission = await Notification.requestPermission()
       logger.debug('Notification permission:', permission)
@@ -266,7 +273,7 @@ export class WebPushService {
    */
   async sendSubscriptionToServer(subscription: PushSubscription): Promise<boolean> {
     try {
-      const response = await fetch('/api/pwa/subscribe', {
+      const response = await fetch('/api/pwa?action=subscribe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -286,7 +293,7 @@ export class WebPushService {
    */
   async removeSubscriptionFromServer(subscription: PushSubscription): Promise<boolean> {
     try {
-      const response = await fetch('/api/pwa/unsubscribe', {
+      const response = await fetch('/api/pwa?action=unsubscribe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

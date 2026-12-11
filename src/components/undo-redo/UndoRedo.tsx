@@ -155,8 +155,22 @@ export function UndoRedoShortcuts({ className, shortcuts }: UndoRedoShortcutsPro
   const defaultUndo = ['Ctrl+Z', 'Cmd+Z']
   const defaultRedo = ['Ctrl+Y', 'Cmd+Shift+Z']
 
-  const undo = shortcuts?.undo || defaultUndo
-  const redo = shortcuts?.redo || defaultRedo
+  // shortcuts 允许单个字符串：必须先归一化为数组再取 [0]，
+  // 否则字符串的 [0] 只会取到第一个字符（如 'Alt+U' -> 'A'）。
+  const undo = (
+    shortcuts?.undo
+      ? Array.isArray(shortcuts.undo)
+        ? shortcuts.undo
+        : [shortcuts.undo]
+      : defaultUndo
+  ) as string[]
+  const redo = (
+    shortcuts?.redo
+      ? Array.isArray(shortcuts.redo)
+        ? shortcuts.redo
+        : [shortcuts.redo]
+      : defaultRedo
+  ) as string[]
 
   return (
     <div className={cn('text-muted-foreground flex gap-4 text-xs', className)}>

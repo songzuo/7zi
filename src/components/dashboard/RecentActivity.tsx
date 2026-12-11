@@ -11,7 +11,7 @@
  * - 响应式布局
  */
 
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { Card } from '@/components/ui/Card'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
@@ -169,11 +169,12 @@ interface ActivityItemComponentProps {
   activity: ActivityItem
   locale: string
   variant: 'default' | 'compact' | 'minimal'
-  onClick?: () => void
+  onClick?: (activity: ActivityItem) => void
 }
 
 const ActivityItemComponent: React.FC<ActivityItemComponentProps> = React.memo(
   ({ activity, locale, variant, onClick }) => {
+    const handleClick = () => onClick?.(activity)
     const config = activityConfig[activity.type]
     const Icon = config.icon
 
@@ -186,7 +187,7 @@ const ActivityItemComponent: React.FC<ActivityItemComponentProps> = React.memo(
       return (
         <div
           className="flex cursor-pointer items-center gap-3 rounded-lg py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-          onClick={onClick}
+          onClick={handleClick}
         >
           <Icon className={cn('h-4 w-4 flex-shrink-0', config.color)} />
           <span className="flex-1 truncate text-sm text-zinc-700 dark:text-zinc-300">
@@ -206,7 +207,7 @@ const ActivityItemComponent: React.FC<ActivityItemComponentProps> = React.memo(
             'flex cursor-pointer items-start gap-3 rounded-lg p-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
             'border-b border-zinc-100 last:border-0 dark:border-zinc-700'
           )}
-          onClick={onClick}
+          onClick={handleClick}
         >
           <div className={cn('rounded-lg bg-zinc-100 p-2 dark:bg-zinc-800', config.color)}>
             <Icon className="h-4 w-4" />
@@ -235,7 +236,7 @@ const ActivityItemComponent: React.FC<ActivityItemComponentProps> = React.memo(
           'flex cursor-pointer items-start gap-4 rounded-lg p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50',
           'border-b border-zinc-100 last:border-0 dark:border-zinc-700'
         )}
-        onClick={onClick}
+        onClick={handleClick}
       >
         <div className={cn('rounded-xl bg-zinc-100 p-2.5 dark:bg-zinc-800', config.color)}>
           <Icon className="h-5 w-5" />
@@ -321,9 +322,10 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({
   variant = 'default',
   onItemClick,
 }) => {
-  // 过滤和排序
+  // 过滤和排序（先拷贝再排序：原实现直接 .sort() 会原地修改 props 数组，
+  // 父组件若复用同一引用会感知不到变化，且破坏上层数据顺序）
   const filteredActivities = useMemo(() => {
-    return activities
+    return [...activities]
       .sort((a, b) => {
         const timeA = new Date(a.timestamp).getTime()
         const timeB = new Date(b.timestamp).getTime()
@@ -331,6 +333,16 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({
       })
       .slice(0, maxItems)
   }, [activities, maxItems])
+
+  // 稳定行点击回调：内联 `() => onItemClick?.(activity)` 会让每行 props 每次
+  // 渲染都是新引用，抵消 ActivityItemComponent 的 React.memo。改用稳定的
+  // useCallback 分发，行内由子组件把自身 activity 传入（见 onClick 绑定）。
+  const handleItemClick = useCallback(
+    (activity: ActivityItem) => {
+      onItemClick?.(activity)
+    },
+    [onItemClick]
+  )
 
   const headerText = locale === 'zh' ? '最近活动' : 'Recent Activity'
   const viewAllText = locale === 'zh' ? '查看全部' : 'View all'
@@ -371,7 +383,7 @@ export const RecentActivity: React.FC<RecentActivityProps> = ({
                 activity={activity}
                 locale={locale}
                 variant={variant}
-                onClick={() => onItemClick?.(activity)}
+                onClick={handleItemClick}
               />
             ))}
           </div>

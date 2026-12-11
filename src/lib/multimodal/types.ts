@@ -126,6 +126,20 @@ export interface ImageAnalysisResult {
   tags: string[]
 }
 
+export interface AudioAnalysis {
+  duration: number
+  peak: number
+  rms: number
+  sampleRate: number
+  channels: number
+  hasSpeech: boolean
+  speechSegments: Array<{ start: number; end: number }>
+}
+
+export interface TranscriptionSegmentLike {
+  text: string
+}
+
 export interface ImageProcessingProgress {
   stage: 'uploading' | 'processing' | 'analyzing' | 'completed' | 'error'
   progress: number // 0-100

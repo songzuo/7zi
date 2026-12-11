@@ -521,7 +521,8 @@ export class VisualWorkflowOrchestrator {
       nodeResult.endTime = new Date().toISOString()
       nodeResult.duration = result.duration
       nodeResult.output = result.output
-      nodeResult.logs = result.logs
+      // enableLogs=false 时不落盘日志（与 addLog 守卫一致）
+      nodeResult.logs = this.config.enableLogs ? result.logs : []
 
       // 更新状态
       if (result.success) {

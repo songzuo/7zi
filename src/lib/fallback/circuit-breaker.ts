@@ -162,6 +162,9 @@ export class CircuitBreaker {
    * Manually open the circuit
    */
   open(): void {
+    // T657: 手动 open 必须重置恢复窗口起点，否则 lastFailureTime 为空时
+    // getState() 会立刻因超时把状态推到 HALF_OPEN，导致手动熔断形同虚设。
+    this.stats.lastFailureTime = Date.now()
     this.setState(CircuitState.OPEN)
   }
 
@@ -234,9 +237,10 @@ export class CircuitBreaker {
       return true
     }
 
-    // Check failure percentage
+    // Check failure percentage（T657：50% 恰为阈值时不应熔断，
+    // 否则 1 成功 + 1 失败就开路；100% 失败率仍 > 50 → 仍会熔断。）
     const failurePercentage = (this.stats.failures / this.stats.total) * 100
-    return failurePercentage >= this.config.failurePercentageThreshold
+    return failurePercentage > this.config.failurePercentageThreshold
   }
 
   /**

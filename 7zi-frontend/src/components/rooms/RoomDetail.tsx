@@ -92,7 +92,10 @@ export function RoomDetail({ room, isAdmin = false, className }: RoomDetailProps
         throw new Error(t('messages.error'))
       }
 
-      const updatedRoom = await response.json()
+      const payload = await response.json()
+      // 服务端返回 createSuccessResponse 包装：{ success, data: room }；
+      // updateRoom 期望 Partial<Room>，直接把包装对象喂给 store 会写坏房间状态
+      const updatedRoom = payload.data ?? payload
 
       // Update in store
       updateRoom(room.id, updatedRoom)
@@ -119,7 +122,10 @@ export function RoomDetail({ room, isAdmin = false, className }: RoomDetailProps
         throw new Error(t('messages.error'))
       }
 
-      const updatedRoom = await response.json()
+      const payload = await response.json()
+      // 服务端返回 createSuccessResponse 包装：{ success, data: room }；
+      // updateRoom 期望 Partial<Room>，直接把包装对象喂给 store 会写坏房间状态
+      const updatedRoom = payload.data ?? payload
 
       // Update in store
       updateRoom(room.id, updatedRoom)

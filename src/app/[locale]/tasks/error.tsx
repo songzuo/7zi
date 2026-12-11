@@ -12,6 +12,10 @@ export function createPageErrorBoundary(title: string) {
     error: Error & { digest?: string }
     reset: () => void
   }) {
-    return <ErrorBoundary error={error} reset={reset} title={title || '任务管理加载失败'} />
+    return (
+      <main>
+        <ErrorBoundary error={error} reset={reset} title={title || '任务管理加载失败'} />
+      </main>
+    )
   }
 }

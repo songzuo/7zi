@@ -29,9 +29,10 @@ export class WaitNodeExecutor implements NodeExecutor {
         errors.push('等待节点必须指定 duration 或 waitForEvent')
       }
 
-      if (node.waitConfig.duration && node.waitConfig.duration < 0) {
-        // 负数等待时间自动转换为 0，不报错
-        node.waitConfig.duration = 0
+      if (node.waitConfig.duration !== undefined && node.waitConfig.duration < 0) {
+        // 负数等待时长是配置错误，必须拒绝（此前静默改写为 0 会掩盖错误配置，
+        // 且 validate 不应修改入参）。与工作流级校验文案保持一致。
+        errors.push('等待时长不能为负数')
       }
     }
 
@@ -98,11 +99,16 @@ export class WaitNodeExecutor implements NodeExecutor {
    * 定时等待
    */
   private async waitWithDuration(duration: number, context: ExecutionContext): Promise<void> {
-    const maxWait = Math.min(duration * 1000, 5000) // 最多 5 秒（测试用）
+    const deadline = Date.now() + duration * 1000 // 按真实时长等待（不再截断为 5 秒上限）
 
     addLog(context, 'info', `等待 ${duration} 秒...`)
 
-    await new Promise(resolve => setTimeout(resolve, maxWait))
+    // 循环等待至截止时刻：setTimeout 可能提前 1ms 级别触发，导致实测时长略小于配置时长
+    for (;;) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) break
+      await new Promise(resolve => setTimeout(resolve, remaining))
+    }
 
     addLog(context, 'info', `等待完成`)
   }

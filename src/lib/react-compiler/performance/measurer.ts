@@ -100,7 +100,9 @@ export class PerformanceMeasurer {
     const totalRenderTime = endTime - startTime
     const avgRenderTime = renderTimes.reduce((a, b) => a + b, 0) / iterations
     const firstRenderTime = renderTimes[0]
-    const updateRenderTime = renderTimes.slice(1).reduce((a, b) => a + b, 0) / (iterations - 1)
+    // iterations === 1 时分母为 0，会产生 NaN；此时没有「更新渲染」样本，回落为 0
+    const updateRenderTime =
+      iterations > 1 ? renderTimes.slice(1).reduce((a, b) => a + b, 0) / (iterations - 1) : 0
 
     return {
       renderCount: iterations,

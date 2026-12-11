@@ -3,9 +3,8 @@
 > **11 位 AI 成员 · 24/7 自主工作 · 实时协作**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.14.4-blue.svg)](https://github.com/songzuo/7zi)
-[![CI Status](https://github.com/songzuo/7zi/workflows/CI%20-%20Pull%20Request%20Checks/badge.svg)](https://github.com/songzuo/7zi/actions/workflows/ci-pr.yml)
-[![Deploy Status](https://github.com/songzuo/7zi/workflows/Deploy%20-%20Main%20Branch/badge.svg)](https://github.com/songzuo/7zi/actions/workflows/deploy-main.yml)
+[![Version](https://img.shields.io/badge/version-1.14.2-blue.svg)](https://github.com/songzuo/7zi)
+[![CI Status](https://github.com/songzuo/7zi/workflows/CI%2FCD%20Pipeline/badge.svg)](https://github.com/songzuo/7zi/actions/workflows/ci.yml)
 [![Next.js](https://img.shields.io/badge/Next.js-16.5.1-black?logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3.1-blue?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -20,7 +19,13 @@
 |------|------|
 | **[ARCHITECTURE_QUICK_REF.md](./ARCHITECTURE_QUICK_REF.md)** | 架构速查（2-3分钟了解全貌）⭐ |
 | **[docs/INDEX.md](./docs/INDEX.md)** | 完整文档索引 |
-| **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | 部署指南 |
+| **[docs/DEPLOYMENT-GUIDE.md](./docs/DEPLOYMENT-GUIDE.md)** | 完整部署指南（系统要求 / 环境配置 / Docker / CI-CD / 监控 / 排障） |
+| **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | 部署说明 |
+| **[docs/ci-cd.md](./docs/ci-cd.md)** | CI/CD 流水线现状说明（以仓库 YAML 为准） |
+| **[docs/api/openapi.yaml](./docs/api/openapi.yaml)** | OpenAPI 规范（机器可读） |
+| **[monitoring/README.md](./monitoring/README.md)** | 监控栈接入（Prometheus / Grafana / Alertmanager / Loki） |
+| **[prisma/README.md](./prisma/README.md)** | Prisma 数据库层说明（schema / 迁移 / 种子 / 验证） |
+| **[AGENTS.md](./AGENTS.md)** | **多副本同步铁律（贡献前必读）** |
 | **[docs/DEVELOPER_GUIDE.md](./docs/DEVELOPER_GUIDE.md)** | 开发指南 |
 | **[docs/BACKEND_TESTING_GUIDE.md](./docs/BACKEND_TESTING_GUIDE.md)** | 后端 Jest 测试指南（websocket / workflow-engine） |
 | **[docs/TYPE_ERROR_REMEDIATION_PLAYBOOK.md](./docs/TYPE_ERROR_REMEDIATION_PLAYBOOK.md)** | TypeScript 错误治理手册（错误分类法 / 标准修法 / 硬门槛工作流） |
@@ -29,23 +34,92 @@
 
 ---
 
-## 🚀 快速开始 (5 分钟)
+## 🚀 快速开始（从 clone 到本地跑起来）
+
+> 本节是**当前仓库的真实安装与使用说明**（2026-12 核对）。
+> 文末的「版本历史 / 最新进展」章节保留为历史记录，口径可能与现状不一致，以本节为准。
+
+### 环境要求
+
+| 组件           | 版本要求                    | 说明                                                         |
+| -------------- | --------------------------- | ------------------------------------------------------------ |
+| **Node.js**    | **22.x**（`.nvmrc` = `22`） | 主仓运行时；CI 也固定 Node 22                                |
+| **npm**        | 10+                         | **主仓与 CI 的标准包管理器**（`npm ci`）                       |
+| **pnpm**       | 10+                         | 仅用于 `7zi-frontend/` 子项目                                 |
+| **Python 3**   | 3.x                         | 仅 `scripts/translate-i18n.py`、`scripts/fix-ja-i18n.py` 需要    |
+| **Redis**      | 7+（**可选**）              | 缓存 / 分布式限流；未配置时降级为进程内内存缓存               |
+| **SQLite**     | 内置                        | 运行时用 `better-sqlite3`，**无需额外安装数据库**              |
+| **Git**        | 任意近期版本                | —                                                            |
 
 ```bash
-# 1. 克隆并安装
-git clone https://github.com/songzuo/7zi.git && cd 7zi
-pnpm install
-
-# 2. 配置环境变量
-cp .env.example .env.local
-# 编辑 .env.local 设置 NEXT_PUBLIC_GITHUB_OWNER=songzuo
-
-# 3. 启动开发服务器
-pnpm dev
-# 访问 http://localhost:3000
+# 建议用 nvm 切到 Node 22
+nvm install 22 && nvm use 22
+node -v   # 期望 v22.x
 ```
 
-**验证命令**: `pnpm type-check && pnpm test:run`
+### 关于双锁并存（重要）
+
+仓库根目录**同时存在 `package-lock.json` 与 `pnpm-lock.yaml`**。约定如下：
+
+- **主仓根目录 + CI → 以 npm 为准**（`.github/workflows/ci.yml` 使用 `npm ci --prefer-offline`）。
+  根目录本地开发请用 `npm ci` / `npm install`，**不要**用 pnpm 装主仓依赖。
+- `pnpm-lock.yaml` 视为历史遗留，新增主仓依赖后请同步维护 `package-lock.json`。
+- **`7zi-frontend/` 子项目 → 用 pnpm**（有独立 `7zi-frontend/pnpm-lock.yaml`）。
+- **`7zi-backend/` 子项目 → 用 npm + Jest**（有独立 `7zi-backend/package-lock.json`）。
+
+### 安装步骤
+
+```bash
+# 1) 克隆
+git clone https://github.com/songzuo/7zi.git
+cd 7zi
+
+# 2) 安装主仓依赖（npm，勿用 pnpm）
+npm ci
+
+# 3) 准备环境变量
+cp .env.example .env.local
+# 编辑 .env.local，按需填写（只列变量名，值请自行填写）：
+#   JWT_SECRET            —— 鉴权签名密钥
+#   DATABASE_URL          —— Prisma 侧连接串（形如 file:./dev.db）
+#   DATABASE_PATH         —— better-sqlite3 运行时文件路径
+#   REDIS_HOST / REDIS_PORT / REDIS_PASSWORD / REDIS_DB  —— 可选，不配则走内存缓存
+#   MINIMAX_API_KEY / VOLCENGINE_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY ...
+#   METRICS_TOKEN         —— 生产环境必须配置（见「监控接入」）
+#   RESEND_API_KEY / CONTACT_EMAIL / FROM_EMAIL —— 邮件（联系表单/通知）
+#   NEXT_PUBLIC_GA_ID / NEXT_PUBLIC_UMAMI_ID / NEXT_PUBLIC_PLAUSIBLE_ID / NEXT_PUBLIC_BAIDU_ID —— 统计（可选）
+# 说明：仓库内的 .env.example / .env.production.example 是模板；
+#       .env.production 与 .env.secrets 属于本地敏感文件，不要提交、也不要复制进文档。
+
+# 4) 数据库迁移
+#    主仓运行时迁移由 src/lib/db/migrations.ts 驱动（better-sqlite3）。
+#    应用启动时由 src/lib/db/index-unified.ts 调用 migrate() 执行，无需手动跑。
+#    若需查看/手动触发迁移状态，见下方「常用命令」。
+
+# 5) 启动开发服务器
+npm run dev            # Next.js dev
+# 或：
+npm run dev:turbo      # Turbopack（更快热重载）
+# 或：
+npm run dev:webpack    # Webpack 兼容模式
+
+# 6) 打开浏览器
+# http://localhost:3000
+```
+
+**验证命令**（三条全绿说明本地环境就绪）：
+
+```bash
+npm run type-check && npm run lint && npm run test:run
+```
+
+### 常见问题
+
+- **`npm ci` 报锁文件与 `package.json` 不一致**：说明 `package-lock.json` 未同步，用 `npm install` 重新生成后再提交。
+- **类型检查失败**：确认依赖已装全（`npx tsc --version` 应可用）。
+- **环境变量未生效**：确认 `.env.local` 位于**仓库根目录**，变量名拼写正确（Next.js 只自动加载 `.env*`）。
+- **`better-sqlite3` 装不上**：需本机具备编译工具链或预编译产物；容器内请用仓库提供的 `Dockerfile`。
+- **`7zi-frontend/` 装依赖报错**：该子项目必须用 pnpm，且根目录 `pnpm-workspace.yaml` 需与代码同步提交（pnpm 12 不再读取 `package.json` 的 `pnpm` 字段）。
 
 ---
 
@@ -79,7 +153,7 @@ pnpm dev
 - ✅ **Server Action 部署修复** - 清除 `.next/cache` 目录解决 Server Action ID 不匹配问题
 - ✅ **vite 更新** (8.0.12 → 8.3.4) - 修复 UNC path 处理导致 NTLMv2 hash 泄露漏洞，修复 Windows 路径绕过问题，漏洞数从 63 个减少到 26 个
 - ✅ **ws 依赖更新** - `engine.io-client` 和 `socket.io-adapter` 现使用 `ws@8.21.3`
-- ✅ **新增测试** - `rooms.route.test.ts` 和 `server-actions.test.ts`
+- ✅ **新增测试** - `7zi-frontend/src/app/api/health/__tests__/server-actions.test.ts` 等
 
 ---
 
@@ -96,13 +170,13 @@ pnpm dev
 
 - ✅ **深度代码质量审查** - 完成 REPORT_CODE_QUALITY_DEEP_0509.md，发现 540 个 TypeScript 错误
 - ✅ **安全漏洞修复** - `serialize-javascript` RCE 漏洞已修复，`xlsx` ReDoS + Prototype Pollution 漏洞已修复
-- ✅ **测试策略文档更新** - 新增 `data-converter.test.ts` (70 测试用例) 和 `helpers.test.ts` (40 测试用例)
+- ✅ **测试策略文档更新** - 新增 `src/lib/validation/data-converter.test.ts` 与 `src/lib/validation/helpers.test.ts`
 - ✅ **TypeScript 问题追踪** - 创建 docs/TYPE_SCRIPT_ISSUES.md 和 docs/TEST_STRATEGY.md
 
 **已知技术债务**:
 
-- `lib/db/index.ts` 与 `index-unified.ts` 重复待合并
-- `filterStore.ts` 跨 Store 直接调用需重构
+- `src/lib/db/index.ts` 与 `src/lib/db/index-unified.ts` 重复待合并
+- `src/stores/filterStore.ts` 跨 Store 直接调用需重构
 - 50+ TODO/FIXME 遗留待处理
 
 ---
@@ -139,7 +213,7 @@ pnpm dev
 - 📚 **企业知识管理** - 向量数据库、知识图谱、智能检索
 - 📊 **数据可视化** - 拖拽式报表设计器、实时数据更新
 
-**详细规划**: [v1.13.0 Roadmap](./v130_ROADMAP_20260404.md)
+**详细规划**: [v1.13.0 Roadmap](./v1.13.0_ROADMAP_PREVIEW.md)
 
 ---
 
@@ -311,12 +385,12 @@ src/components/webhook/                    # UI 组件
 
 | 组件 | 文件 | 功能 | 特性 |
 |------|------|------|------|
-| **📊 代码分析器** | `code-analyzer.ts` | 静态分析代码结构 | 复杂度指标、依赖提取、代码统计 |
-| **⌨️ 代码补全器** | `code-completer.ts` | 智能代码补全 | 关键词、代码片段、模式匹配 |
-| **🔍 代码审查器** | `code-reviewer.ts` | 自动代码审查 | 30+ 规则、评分系统、安全检测 |
-| **🐛 Bug 检测器** | `bug-detector.ts` | 识别代码错误 | 20+ Bug 模式、空引用、异步错误 |
-| **🔧 修复建议器** | `fix-suggester.ts` | 生成修复建议 | Diff 格式、风险评估、成功率预估 |
-| **📖 代码解释器** | `code-explainer.ts` | 自然语言解释 | 关键概念、详细解释、复杂度分析 |
+| **📊 代码分析器** | `src/lib/ai/code/code-analyzer.ts` | 静态分析代码结构 | 复杂度指标、依赖提取、代码统计 |
+| **⌨️ 代码补全器** | `src/lib/ai/code/code-completer.ts` | 智能代码补全 | 关键词、代码片段、模式匹配 |
+| **🔍 代码审查器** | `src/lib/ai/code/code-reviewer.ts` | 自动代码审查 | 30+ 规则、评分系统、安全检测 |
+| **🐛 Bug 检测器** | `src/lib/ai/code/bug-detector.ts` | 识别代码错误 | 20+ Bug 模式、空引用、异步错误 |
+| **🔧 修复建议器** | `src/lib/ai/code/fix-suggester.ts` | 生成修复建议 | Diff 格式、风险评估、成功率预估 |
+| **📖 代码解释器** | `src/lib/ai/code/code-explainer.ts` | 自然语言解释 | 关键概念、详细解释、复杂度分析 |
 
 **代码分析器特性**:
 - ✅ 静态分析代码结构
@@ -393,7 +467,7 @@ console.log(analysis.summary)
 
 **代码统计**: 2,500+ 行核心实现 + 800+ 行测试代码
 
-**文档**: [v1.10.0 实现报告](./V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
+**文档**: 见 `docs/` 目录（该实现报告文件已不在仓库中，需真实环境确认归档位置）
 
 ---
 
@@ -516,7 +590,7 @@ EMAIL_ALERTING_ENABLED=true
 - **Agent 发现** - 多维度查询和筛选，智能选择最佳智能体
 - **事件系统** - 完整审计追踪
 - **代码统计**: 77,000+ 行核心实现 + 28,000+ 行测试代码
-- **文档**: [docs/AGENT_REGISTRY.md](docs/AGENT_REGISTRY.md)
+- **文档**: [docs/api/agent-scheduler.md](docs/api/agent-scheduler.md)
 
 #### 🔗 A2A Protocol v2.1 (100% 完成)
 
@@ -526,7 +600,7 @@ EMAIL_ALERTING_ENABLED=true
 - **错误传播和恢复** - 部分失败容错机制
 - **Zod Schema 验证** - 运行时消息验证
 - **代码统计**: 45,000+ 行核心实现
-- **文档**: [docs/A2A_PROTOCOL_V2.1.md](docs/A2A_PROTOCOL_V2.1.md)
+- **文档**: [A2A_PROTOCOL_V2_IMPLEMENTATION.md](A2A_PROTOCOL_V2_IMPLEMENTATION.md)
 
 #### ⚡ API 性能优化 (100% 完成)
 
@@ -534,7 +608,7 @@ EMAIL_ALERTING_ENABLED=true
 - **自动降级机制** - Redis 不可用时降级到内存缓存
 - **请求去重** - 100ms 去重窗口，防止并发重复请求
 - **性能提升**: L2 Cache Hit ~200ms → <15ms (92% ↓)
-- **文档**: [docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md](docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md)
+- **文档**: docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md（原文已失效，待补）
 
 #### 📊 分布式追踪系统 (100% 完成)
 
@@ -542,7 +616,7 @@ EMAIL_ALERTING_ENABLED=true
 - **A2A 消息传递追踪** - 上下文注入/提取
 - **Sentry APM 集成** - 事务和 Span 管理
 - **多格式支持** - W3C, B3, Sentry 格式
-- **文档**: [docs/APM_INTEGRATION.md](docs/APM_INTEGRATION.md)
+- **文档**: [docs/PERFORMANCE_MONITORING.md](docs/PERFORMANCE_MONITORING.md)
 
 ---
 
@@ -659,7 +733,7 @@ EMAIL_ALERTING_ENABLED=true
 - **兼容性检测** - 自动扫描不兼容组件 (Bash/Node.js 双版本)、生成 TXT/MD/JSON 报告、检测不兼容模式 (ref.current/dangerouslySetInnerHTML/第三方库副作用)
 - **回滚机制** - 一键禁用、零停机切换 (蓝绿部署、滚动更新、< 5 分钟切换)、备份管理
 - **预期收益**: 重新渲染减少 20-40%、UI 响应提升 15-25%
-- **文档**: [REACT_COMPILER_OPTIONAL_IMPLEMENTATION.md](REACT_COMPILER_OPTIONAL_IMPLEMENTATION.md)
+- **文档**: [docs/REACT_COMPILER_INTEGRATION.md](docs/REACT_COMPILER_INTEGRATION.md)
 
 ### 📈 性能提升总结
 
@@ -678,7 +752,7 @@ EMAIL_ALERTING_ENABLED=true
 - ✅ [docs/api/websocket.md](docs/api/websocket.md) - WebSocket 完整 API 文档
 - ✅ [docs/api/agent-scheduler.md](docs/api/agent-scheduler.md) - Agent 调度系统 API 文档
 - ✅ [docs/lib/agent-scheduler/dashboard/README.md](docs/lib/agent-scheduler/dashboard/README.md) - Dashboard 组件完整文档 (新增)
-- ✅ [REACT_COMPILER_OPTIONAL_IMPLEMENTATION.md](REACT_COMPILER_OPTIONAL_IMPLEMENTATION.md) - React Compiler 实施报告
+- ✅ [docs/REACT_COMPILER_INTEGRATION.md](docs/REACT_COMPILER_INTEGRATION.md) - React Compiler 实施报告
 
 ---
 
@@ -866,7 +940,7 @@ EMAIL_ALERTING_ENABLED=true
 | 版本       | 日期       | 主要更新                                                                                                                                                                |
 | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
-| **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
+| **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
 | **未发布** | 2026-10-21 | 🔒 P0-3 nodemailer 服务端化（`/api/email`）、🏗️ 后端目录整合（`7zi-backend/`）+ websocket/workflow 服务独立化、🧪 后端 Jest 测试 111 用例全绿（WS 行覆盖率 95.2%）、🔍 依赖/TODO 审计、🔧 前端 TS 错误治理 |
 | **v1.14.4** | 2026-10-19 | 🔒 Server Action 部署修复、vite 依赖更新 (8.0.12→8.3.4 修复安全漏洞)、ws 依赖更新、新增 API 路由测试                                                            |
@@ -1199,141 +1273,313 @@ EMAIL_ALERTING_ENABLED=true
 
 ---
 
-## 🚀 快速开始
+## 📁 仓库结构与子项目
 
-### 环境要求
+主仓是 Next.js 16 应用（App Router），真实代码在 `src/`；另外包含三个子目录：
 
-- **Node.js** 22.x LTS 或更高版本
-- **pnpm** 8+ 或 **npm** 10+
-- **Git**
-
-### 本地开发
-
-```bash
-# 1. 克隆仓库
-git clone https://github.com/songzuo/7zi.git
-cd 7zi
-
-# 2. 安装依赖
-pnpm install
-# 或
-npm install
-
-# 3. 配置环境变量
-cp .env.example .env.local
-# 编辑 .env.local 文件，填入必要的环境变量
-
-# v1.4.0 新增：可选启用 React Compiler (减少 20-40% 不必要的重新渲染)
-# ENABLE_REACT_COMPILER=true
-# REACT_COMPILER_MODE=opt-out
-
-# 4. 启动开发服务器
-pnpm dev
-# 或
-npm run dev
-
-# 可选：使用 Turbopack 加速开发
-pnpm dev:turbo
-
-# 5. 打开浏览器访问
-# http://localhost:3000
+```
+7zi/                      # 主仓（Next.js 16 + React 19 + TypeScript）
+├── src/app/api/          # 真实 API 路由（Route Handlers）
+├── src/lib/              # 库代码（db / auth / cache / monitoring / workflow …）
+├── src/app/, src/components/  # 页面与组件
+├── tests/                # Vitest 测试
+├── e2e/                  # Playwright E2E 测试（npm run test:e2e，见 e2e/README.md）
+├── public/               # 静态资源（图标 / PWA 等，Next.js 直接托管）
+├── prisma/               # T605 新增：Prisma 三表 schema / 迁移 / 种子 / 验证
+├── 7zi-frontend/         # 前端子项目（Next.js，独立 pnpm 依赖树 + Storybook）
+├── 7zi-backend/          # 后端子项目（Node 服务，独立 npm 依赖树 + Jest）
+├── monitoring/           # Prometheus / Grafana / Alertmanager / Loki 监控栈
+├── docs/                 # 文档中心（索引见 docs/INDEX.md）
+└── scripts/              # 运维与维护脚本
 ```
 
-#### 代码质量工具
+### `7zi-frontend/`（前端子项目，pnpm + Storybook）
 
-项目使用 **ESLint** 和 **Prettier** 确保代码质量和格式一致性。
-
-**ESLint 配置**:
-
-- 配置文件：`eslint.config.mjs` (Flat Config 格式)
-- 规则集：
-  - `eslint-config-next/core-web-vitals` - Next.js 核心规则
-  - `eslint-config-next/typescript` - TypeScript 特定规则
-  - `eslint-plugin-storybook` - Storybook 组件规则
-- 运行 ESLint：
-  ```bash
-  pnpm lint           # 检查代码
-  pnpm lint:fix       # 自动修复问题
-  ```
-
-**Prettier 配置**:
-
-- 遵循 Next.js 官方风格
-- 2 空格缩进、单引号字符串
-- 运行 Prettier：
-  ```bash
-  pnpm format         # 格式化代码
-  pnpm format:check   # 检查格式（不修改文件）
-  ```
-
-**开发工作流**:
+独立的 Next.js 应用，拥有自己的 `package.json` 与 `pnpm-lock.yaml`（**必须用 pnpm 安装**）。
 
 ```bash
-# 1. 类型检查
-pnpm type-check
-
-# 2. ESLint 检查
-pnpm lint
-
-# 3. 自动修复 ESLint 问题
-pnpm lint:fix
-
-# 4. Prettier 格式化
-pnpm format
-
-# 5. 运行测试
-pnpm test:run
-
-# 6. 提交代码
-git add .
-git commit -m "feat: your feature description"
+cd 7zi-frontend
+pnpm install          # 必须 pnpm；npm install 会与 pnpm 锁文件冲突
+npm run storybook     # Storybook 开发服务器：http://localhost:6006
+npm run build-storybook   # 产出静态 Storybook
+npm run test          # Vitest
+npm run lint          # ESLint
 ```
 
-#### 开发模式选项
+组件库文档见 [`7zi-frontend/src/components/ui/README.md`](./7zi-frontend/src/components/ui/README.md)。
 
-项目提供多种开发模式，根据需求选择：
+### `7zi-backend/`（后端子项目，npm + Jest）
+
+包含 WebSocket 服务与工作流引擎的测试与服务代码：
+`websocket/`（Jest 测试 + `lib/` 实现）、`workflow-engine/`（Jest 测试）、
+`websocket-service/`、`workflow-service/`（各自带 `package.json` 的独立服务）。
 
 ```bash
-# 默认模式 (Webpack)
-pnpm dev
-
-# Turbopack 模式 (更快的热重载，推荐日常开发)
-pnpm dev:turbo
-
-# Webpack 模式 (兼容性测试)
-pnpm dev:webpack
+cd 7zi-backend
+npm ci
+npm test               # = test:websocket + test:workflow（Jest）
+npm run test:websocket
+npm run test:workflow
+npm run lint
+npm start              # 同时拉起两个服务（当前入口文件缺失，见下方说明）
 ```
 
-| 模式          | 构建速度 | HMR 速度 | 推荐场景                 |
-| ------------- | -------- | -------- | ------------------------ |
-| **Webpack**   | 基准     | 基准     | 兼容性测试、生产环境验证 |
-| **Turbopack** | 50-80% ↑ | 40-60% ↑ | 日常开发、快速迭代       |
+测试详见 [`docs/BACKEND_TESTING_GUIDE.md`](./docs/BACKEND_TESTING_GUIDE.md)。
 
-### 运行测试
+> ℹ️ `7zi-backend/package.json` 的 `start` / `start:websocket` / `start:workflow`
+> 以及 `bin/start-*.sh` 指向的 `7zi-backend/websocket/websocket-server.js` 与
+> `7zi-backend/workflow-engine/server.js` **已在仓库中**（2026-12-11 核对，git 跟踪）；
+> 其中 `workflow-engine/server.js` 懒加载 `workflow-service/src/index.js` 的真实实现。
+> （此前「入口文件缺失」为过时表述，已更正；测试：`npm test` → Jest。）
+
+### `prisma/`（Prisma 数据库层，**尚未安装 prisma**）
+
+包含 `schema.prisma`、`migrations/20261209000000_init_users_orders_payments/`（up/down SQL）、
+`prisma/seed.ts`、`prisma/seed.sql`、`prisma/verify-t605.cjs` 及本目录 README。
+
+> ⚠️ **前置条件（重要）**
+>
+> 1. **仓库当前未安装 prisma**。使用前需先安装：
+>    ```bash
+>    npm i -D prisma && npm i @prisma/client
+>    ```
+> 2. **空库必须先跑父表迁移** `src/lib/db/migrations/001_multi_tenant.sql`
+>    （它创建 `tenants` / `plans` 父表及默认租户 `default`）。
+>    三表对 `tenants` 的外键依赖该父表存在。
+> 3. **运行时不需要 Prisma**：主仓运行时仍走 `better-sqlite3`，
+>    迁移由 `src/lib/db/migrations.ts` 驱动，本轮新增的 v8 迁移为
+>    `src/lib/db/migrations/v192_users_orders_payments.ts`。
 
 ```bash
-# 运行所有测试（监视模式）
-pnpm test
-
-# 单次运行测试
-pnpm test:run
-
-# 生成覆盖率报告
-pnpm test:coverage
+# 一次性端到端验证（内存 SQLite，无需安装 prisma）
+node prisma/verify-t605.cjs
 ```
 
-### 代码检查
+详见 [`prisma/README.md`](./prisma/README.md)。
+
+---
+
+## 🧰 常用命令
+
+### 主仓（npm）
+
+| 目的               | 命令                                         | 备注                                   |
+| ------------------ | -------------------------------------------- | -------------------------------------- |
+| Lint               | `npm run lint` / `npm run lint:fix`          | ESLint（Flat Config：`eslint.config.mjs`）|
+| 类型检查           | `npm run type-check`                         | `tsc --noEmit`                         |
+| 单元测试（单次）   | `npm run test:run`                           | Vitest；也可 `npx vitest run <路径>`    |
+| 单元测试（监听）   | `npm test`                                   | Vitest watch                           |
+| 覆盖率             | `npm run test:coverage`                      | Vitest + coverage                      |
+| E2E                | `npm run test:e2e`                           | Playwright（`npx playwright install`） |
+| 构建               | `npm run build`                              | `next build`                           |
+| 构建 + 包体检查    | `npm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
+| 开发服务器         | `npm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
+| 格式化             | `npm run format` / `npm run format:check`    | Prettier                               |
+| 循环依赖检查       | `npm run check:deps`                         | madge                                  |
+
+### 子项目与验证脚本
+
+| 目的                     | 命令                                             |
+| ------------------------ | ------------------------------------------------ |
+| 前端 Storybook（6006）   | `cd 7zi-frontend && npm run storybook`           |
+| 前端测试                 | `cd 7zi-frontend && npm run test`                |
+| 后端测试（Jest）         | `cd 7zi-backend && npm test`                     |
+| T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
+| i18n 键位检查（CI 用）   | `node scripts/check-i18n-keys.mjs`                |
+
+> 运行单个测试文件：`npx vitest run src/lib/<某模块>/__tests__/<某文件>.test.ts`
+
+---
+
+## 📈 监控接入
+
+### 指标端点
+
+| 端点                                | 用途                                   | 鉴权                       |
+| ----------------------------------- | -------------------------------------- | -------------------------- |
+| `GET /api/metrics`（在 `7zi-frontend/`） | Prometheus 指标导出（`prom-client`） | Bearer `METRICS_TOKEN`     |
+| `GET /api/metrics/performance`（主仓 `src/app/api/metrics/performance/`） | 前端性能指标（API / 限流 / 系统） | 走主仓 API 鉴权 |
+| `GET /api/metrics/prometheus`（主仓 `src/app/api/metrics/prometheus/`）  | 主仓 Prometheus 文本指标导出 | 走主仓 API 鉴权 |
+
+> ⚠️ 生产环境**未配置 `METRICS_TOKEN` 时 `/api/metrics` 返回 401**（fail-closed）；
+> 开发环境放行。配置方式见 `monitoring/README.md`「鉴权（METRICS_TOKEN）」章节。
 
 ```bash
-# 运行 ESLint
-pnpm lint
-
-# 自动修复问题
-pnpm lint:fix
-
-# 类型检查
-pnpm type-check
+# 本地自检（开发环境无需 token）
+curl http://localhost:3000/api/metrics | head
 ```
+
+### 配置 `METRICS_TOKEN`
+
+```bash
+# 生成 token（前端与 Prometheus 必须同值）
+TOKEN=$(openssl rand -hex 32)
+echo "$TOKEN" > monitoring/prometheus/secrets/metrics_token   # 目录已 gitignore
+echo "METRICS_TOKEN=$TOKEN" >> .env.local                      # 前端读取
+```
+
+### Prometheus 抓取
+
+抓取配置在 `monitoring/prometheus/prometheus.yml`：
+
+- job `7zi-frontend`：`metrics_path: /api/metrics`，15s 间隔，
+  `authorization: Bearer` + `credentials_file: /etc/prometheus/secrets/metrics_token`
+  → 目标 `7zi-frontend:3000`（需与前端容器在同一 Docker network，compose 里已用 `external_links` 打通）。
+- job `7zi-health`：60s 间隔探活 `GET /api/health`。
+- 告警规则：`monitoring/prometheus/rules/frontend_api_rules.yml`（前端 API 错误率 / P95 / 内存 / CPU 等）。
+
+```bash
+cd monitoring && docker compose up -d prometheus grafana alertmanager
+curl "http://localhost:9090/api/v1/targets?state=active" | grep 7zi-frontend
+```
+
+### Grafana 看板
+
+| 看板                                                   | 路径                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| 7zi 前端 API 监控                                     | `monitoring/grafana/dashboards/7zi-api-dashboard.json`     |
+| 主监控看板                                             | `monitoring/grafana/dashboards/7zi-main-dashboard.json`    |
+| 子代理监控看板                                         | `monitoring/grafana/dashboards/7zi-subagent-dashboard.json`|
+
+Grafana 通过 `monitoring/grafana/provisioning/` 自动加载上述看板与数据源。
+缓存设计说明见 [`docs/performance/caching-design.md`](./docs/performance/caching-design.md)。
+
+---
+
+## 🚀 部署
+
+```bash
+# 主部署脚本（多环境 dev/staging/production，含健康检查与自动回滚）
+./deploy.sh              # 具体用法见脚本头部注释
+
+# Docker
+docker-compose up -d
+docker compose build      # 根 compose（Dockerfile 多阶段构建）
+
+# CI/CD 流水线说明
+# → docs/ci-cd.md
+```
+
+| 主题       | 文档                                                             |
+| ---------- | ---------------------------------------------------------------- |
+| 部署指南   | [`docs/DEPLOYMENT-GUIDE.md`](./docs/DEPLOYMENT-GUIDE.md)         |
+| 部署说明   | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)                     |
+| CI/CD 说明 | [`docs/ci-cd.md`](./docs/ci-cd.md)                               |
+| 流水线     | `.github/workflows/ci.yml`（主流水线）、`.github/workflows/security.yml`（安全门禁） |
+| 监控栈     | [`monitoring/README.md`](./monitoring/README.md)                 |
+
+> ⚠️ **当前部署仍需人工确认**：流水线中的 staging / production 部署步骤尚未在真实
+> GitHub Actions 上完成首次运行验证，推送后建议人工观察一次再放行。
+
+---
+
+### 其他部署方式（Docker / PM2 / Vercel）
+
+项目支持多种部署方式：
+
+- **🐳 Docker** - 使用根目录 `Dockerfile` 与 `docker-compose.yml` 容器化部署
+- **⚙️ PM2** - 使用 `ecosystem.config.production.js` 进程管理（推荐生产环境）
+- **☁️ Vercel** - Next.js 原生支持，配置 `vercel.json` 即可
+- **🐙 GitHub Actions** - 自动化 CI/CD 流程
+
+### Docker 部署
+
+```bash
+# 构建并启动（根目录 compose）
+docker compose build
+docker compose up -d
+
+# 前端子项目的独立 compose
+docker compose -f 7zi-frontend/docker-compose.prod.yml up -d
+
+# 监控栈（Prometheus / Grafana / Alertmanager / Loki）
+docker compose -f monitoring/docker-compose.yml up -d
+```
+
+### PM2 部署（推荐生产环境）
+
+```bash
+# 安装 PM2
+npm install -g pm2
+
+# 启动应用
+pm2 start ecosystem.config.production.js
+
+# 常用命令
+pm2 list          # 查看进程状态
+pm2 logs 7zi-frontend  # 查看日志
+pm2 restart all   # 重启所有进程
+pm2 save          # 保存当前进程列表
+```
+
+### Vercel 部署
+
+```bash
+# 登录 Vercel
+vercel login
+
+# 部署
+vercel
+
+# 生产环境
+vercel --prod
+```
+
+---
+
+## 📡 API 文档
+
+| 文档                                     | 说明                                |
+| ---------------------------------------- | ----------------------------------- |
+| [`docs/api/openapi.yaml`](./docs/api/openapi.yaml) | **OpenAPI 规范**（机器可读）  |
+| [`docs/api/README.md`](./docs/api/README.md)       | API 文档索引与使用说明       |
+| [`docs/API.md`](./docs/API.md)                     | 端点详述（人读）               |
+| [`docs/INDEX.md`](./docs/INDEX.md)                 | 全部文档索引                     |
+
+---
+
+## ⚠️ 已知限制与待办
+
+1. **`.env.production` 仅存在于各副本本地，不入库**
+   实测 `git ls-files` 未跟踪该文件，`.gitignore` 的 `.env.*` 规则已将其排除；
+   服务器副本另用 `git update-index --skip-worktree` 隔离，改端口/密钥只改本地文件。
+2. **`prisma/` 尚未安装 prisma**
+   `prisma/schema.prisma` 已就位，但依赖未装；未安装前 `prisma migrate` / `db seed` 不可用
+   （`node prisma/verify-t605.cjs` 仍可直接跑通，它不依赖 Prisma）。
+3. **部署当前需人工确认**
+   CI 的 staging/production 步骤尚未完成真实 GitHub Actions 首跑验证。
+4. **部分既有测试断言存在语义冲突，待裁决**
+   同一行为在不同测试中期望不一致时，尚未统一口径；相关域的逐项结论见 workspace 内的 T5xx 报告。
+5. **双锁并存**
+   根目录 `package-lock.json` 与 `pnpm-lock.yaml` 同时存在，pnpm 锁文件为遗留，主仓统一走 npm。
+6. **主仓与 `7zi-frontend/` 存在职责重叠**
+   两处均有 Next.js 应用与监控相关实现，收敛方案尚未定稿。
+
+---
+
+## 🤝 贡献与铁律
+
+### 多副本同步铁律（必读）
+
+本仓库同时存在于本机、服务器、网络盘与 GitHub（权威源：`songzuo/7zi`），有自动巡检/同步 worker
+持续产生提交。**动手前务必阅读 [`AGENTS.md`](./AGENTS.md)。**
+
+核心三条：
+
+1. **禁止 force push / 删分支 / 未备份的 `git reset --hard` / `git clean -fd`。**
+2. **同步只允许快进**：`git fetch && git merge --ff-only`；冲突时以上游为准，
+   本地独有内容进留档分支（`server-local-archive-YYYYMMDD` / `netdisk-local-archive-YYYYMMDD`）。
+3. **未提交改动 = 其他 worker 的在制品，一律不丢**：先 `git diff HEAD > patch` 备份，
+   未跟踪文件逐个判断，再建留档分支，最后才对齐上游。
+
+另：`.env.production` 不跟上游走（服务器已 `git update-index --skip-worktree`），改端口/密钥只改本地文件。
+
+### 贡献流程
+
+1. Fork → 建分支 → 提交 → 推送 → 提 PR。
+2. 遵循 [Conventional Commits](https://www.conventionalcommits.org/) 规范。
+3. 代码必须通过 `npm run lint` 与 `npm run type-check`，新功能需带测试。
+4. 详细指南见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
 
 ---
 
@@ -1341,31 +1587,32 @@ pnpm type-check
 
 ### 前端技术
 
-| 技术                                 | 版本    | 用途                              |
-| ------------------------------------ | ------- | --------------------------------- |
-| **Next.js**                          | 16.2.1  | React 全栈框架 (App Router + ISR) |
-| **React**                            | 19.2.4  | UI 库 (100% 兼容)                 |
-| **TypeScript**                       | 5.x     | 类型安全                          |
-| **Tailwind CSS**                     | 4.x     | 原子化 CSS                        |
-| **Socket.IO Client**                 | 4.8.3   | WebSocket 通信                    |
-| **Zustand**                          | 5.0.12  | 状态管理                          |
-| **Lucide React**                     | 0.577.0 | 图标库                            |
-| **Sharp**                            | 0.34.5  | 图片优化                          |
-| **react-i18next**                    | 17.0.1  | 国际化                            |
-| **i18next**                          | 26.0.1  | 国际化核心库                      |
-| **i18next-browser-languagedetector** | 8.2.1   | 语言检测                          |
+（版本号取自根目录 `package.json` / `7zi-frontend/package.json` 的当前声明，2026-12 核对）
+
+| 技术                | 版本      | 用途                                     |
+| ------------------- | --------- | ---------------------------------------- |
+| **Next.js**         | ^16.5.1   | React 全栈框架（App Router / ISR）        |
+| **React**           | ^19.3.1   | UI 库                                    |
+| **TypeScript**      | ^5.9.3    | 类型安全                                 |
+| **Tailwind CSS**    | ^4（`@tailwindcss/postcss`） | 原子化 CSS          |
+| **next-intl**       | ^4.17.0   | 国际化（`src/i18n/`，App Router `[locale]`） |
+| **Socket.IO Client**| ^4.8.4    | WebSocket 通信                           |
+| **Zustand**         | ^5.1.0    | 状态管理                                 |
+| **Lucide React**    | ^1.89.0   | 图标库                                   |
+| **Sharp**           | ^0.35.6   | 图片优化                                 |
 
 ### 后端技术
 
-| 技术               | 版本     | 用途        |
-| ------------------ | -------- | ----------- |
-| **Node.js**        | 22.x LTS | 运行时环境  |
-| **OpenClaw**       | 最新     | AI 代理框架 |
-| **Socket.IO**      | 4.8.3    | 实时通信    |
-| **Bull**           | 4.16.5   | 任务队列    |
-| **better-sqlite3** | 12.8.0   | 数据库      |
-| **Redis**          | 最新     | 缓存和限流  |
-| **jose**           | 6.2.1    | JWT 认证    |
+| 技术               | 版本       | 用途                                    |
+| ------------------ | ---------- | --------------------------------------- |
+| **Node.js**        | 22.x LTS   | 运行时环境（`.nvmrc` = 22）             |
+| **OpenClaw**       | 最新       | AI 代理框架                             |
+| **Socket.IO**      | ^4.8.4     | 实时通信                                |
+| **Bull**           | ^4.16.5    | 任务队列                                |
+| **better-sqlite3** | ^12.11.1   | 运行时数据库（SQLite，无需外部 DB）      |
+| **Redis / ioredis**| ^4.7.1 / ^5.11.1 | 缓存和限流（可选，缺失时降级内存缓存） |
+| **jose**           | ^6.3.1     | JWT 认证                                |
+| **Prisma**（可选） | 未安装     | `prisma/` 目录的 schema/迁移/种子       |
 
 ### AI 模型提供商
 
@@ -1378,30 +1625,37 @@ pnpm type-check
 
 ### 测试工具
 
-| 工具                | 版本   | 用途           |
-| ------------------- | ------ | -------------- |
-| **Vitest**          | 4.1.0  | 单元测试框架   |
-| **Testing Library** | 16.x   | 组件测试       |
-| **JSDOM**           | 28.x   | 浏览器环境模拟 |
-| **Playwright**      | 1.58.2 | E2E 测试       |
+| 工具                | 版本       | 用途                                  |
+| ------------------- | ---------- | ------------------------------------- |
+| **Vitest**（主仓）  | ^4.1.12    | 单元测试框架（`npm run test:run`）    |
+| **Vitest**（前端）  | ^5.0.5     | `7zi-frontend/` 的单元测试            |
+| **Jest**（后端）    | 见 `7zi-backend/package.json` | `7zi-backend/` 的单元测试 |
+| **Testing Library** | ^16.3.3    | 组件测试                              |
+| **JSDOM**           | ^29.1.1    | 浏览器环境模拟                        |
+| **Playwright**      | ^1.65.2    | E2E 测试（`npm run test:e2e`）        |
+| **Storybook**       | ^10.6.2    | `7zi-frontend/` 组件预览（端口 6006） |
+| **prom-client**     | ^15.1.3    | 前端 Prometheus 指标导出              |
 
 ---
 
 ## 🧪 测试
 
-### 测试统计
+### 测试覆盖现状
 
-| 指标 | 数值 |
-| ---- | ---- |
-| **测试文件数** | 60+ |
-| **测试覆盖** | 组件、Hooks、工具函数、API |
-| **后端 Jest** | **16 套件 / 342 用例 全绿**（2026-10-24 实测） |
-| **前端 error-reporting** | **4 文件 / 89 用例 全绿**（2026-10-24 实测） |
-| **有意跳过** | 9 个 (平台/环境相关) |
-| **超时配置** | 60s (单个)、180s (文件) |
+| 范围              | 框架     | 说明                                                                    |
+| ----------------- | -------- | ----------------------------------------------------------------------- |
+| 主仓 `src/`、`tests/` | Vitest | `npm run test:run` / `npm run test:coverage`                    |
+| `7zi-frontend/`   | Vitest   | `cd 7zi-frontend && npm run test`                                   |
+| `7zi-backend/`    | Jest     | `cd 7zi-backend && npm test`（websocket + workflow-engine）          |
+| E2E               | Playwright | `npm run test:e2e`（需先 `npx playwright install`）               |
+| 数据库迁移        | node 脚本 | `node prisma/verify-t605.cjs`（内存 SQLite 端到端验证）             |
 
-> 历史版本统计（如「测试通过率 94.2% (279/296+)」「96% 覆盖率」）来自 v1.5.0 时期的口径，
-> 已不代表当前状态 —— 当前权威基线见下方「代码质量现状（2026-10-24 实测）」。
+> 各域（错误上报 / 协作客户端 / 后端服务 / 监控 / 迁移等）的逐项测试现状与用例数，
+> **见 workspace 内的 T5xx 系列报告**（如 `T76_ERROR_REPORTING_TESTS.md`、`T82_COLLAB_CLIENT_FIX.md`）。
+> 本 README 不重复罗列具体数字，避免与实际执行结果脱节。
+
+> ⚠️ 下方「代码质量现状（2026-10-24 实测）」章节为**该日期的快照**，非实时数据；
+> 部分既有测试断言存在语义冲突、尚未裁决，请以实跑结果为准。
 
 ### 测试覆盖范围
 
@@ -1414,7 +1668,7 @@ pnpm type-check
 
 前端测试框架已统一为 **Vitest**（根级 `src/` 用 `vitest ^4.1.12`，`7zi-frontend/` 用 `vitest ^5.0.5`），
 两者均使用 `vitest run` / `vitest run --coverage`；`jest` 已不在任何依赖列表中
-（`@testing-library/jest-dom` 仅作 matcher 库保留）。示例：`src/lib/error-reporting/__tests__/retry.test.ts`
+（`@testing-library/jest-dom` 仅作 matcher 库保留）。示例：`7zi-frontend/src/lib/error-reporting/__tests__/retry.test.ts`
 已从 `@jest/globals` 迁移为 `import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'`。
 
 ```bash
@@ -1436,7 +1690,7 @@ npm run test:e2e
 > 此前「11 个用例失败 / Duration 245s」的问题已修复（T69–T76）：
 > ① 放弃 `vi.useFakeTimers()`（假时钟冻结 `setTimeout` 导致每个用例挂到 24s 超时），
 > 改用真实时钟 + 极小 `initialDelay`；② 修正 logger mock 路径 `../logger` → `../../logger`
-> （原路径不存在，mock 落空）；③ 修复 `retry.ts` 的 3 个真 Bug（自定义 `shouldRetry` 被默认规则
+> （原路径不存在，mock 落空）；③ 修复 `7zi-frontend/src/lib/error-reporting/retry.ts` 的 3 个真 Bug（自定义 `shouldRetry` 被默认规则
 > 覆盖、`@retry` 装饰器泄漏内部 `RetryResult`、未使用的泛型参数）。
 > 详见 `T76_ERROR_REPORTING_TESTS.md`。
 >
@@ -1499,7 +1753,7 @@ npx jest --selectProjects workflow-engine --coverage
 - 本地等价验证：`npm ci` → `npm run lint` → `npx jest --coverage` → `npm audit --omit=dev`
 - 尚未在真实 GitHub Actions 上跑过首次运行，首次推送后建议观察一次
 
-> ⚠️ **实际覆盖范围（2026-10-24 05:40 实读 `backend-ci.yml` 确认）**：
+> ⚠️ **实际覆盖范围（2026-10-24 05:40 实读 `.github/workflows/backend-ci.yml` 确认）**：
 > 门禁**只**覆盖 `7zi-backend/`（根，含其 `jest.projects` 的 websocket + workflow-engine 两个 project）
 > 与 `workflow-engine/backend/`。
 > **`7zi-backend/websocket-service/` 与 `7zi-backend/workflow-service/` 两个子服务没有独立的
@@ -1526,7 +1780,7 @@ npx jest --selectProjects workflow-engine --coverage
 > 前端 ESLint 归零路径：312 warnings → T72（24 → 1）→ T74（18 → 0）→ 0。
 > 全部为真实修复，未使用批量 `eslint-disable`、未降级规则、未用 `@ts-ignore` 压制。
 
-> 已修复 2 处 `no-dupe-keys` **真 Bug**：`websocket/lib/server.js` 与 `websocket-service/src/index.js`
+> 已修复 2 处 `no-dupe-keys` **真 Bug**：`7zi-backend/websocket/lib/server.js` 与 `7zi-backend/websocket-service/src/index.js`
 > 的统计接口原先把「房间数量」与「房间数组」写在同一个 `rooms` 键上，后者静默覆盖前者；
 > 现改为 `roomCount`（数量）+ `rooms`（数组）。
 
@@ -1536,7 +1790,7 @@ npx jest --selectProjects workflow-engine --coverage
 |---|---|---|
 | `7zi-frontend/tests/features/collab-client.test.ts` | ✅ **38 passed (38)**（05:55 实测）。此前 19 failed → 15 failed → 全绿（`0ad99bb99e` 类型守卫 + T82 修复） | ✅ 已完成 |
 | 根级 `npx eslint src` | ✅ **0 error / 1625 warnings**（提交 `3254d4838e` 后归零；根 `eslint.config.mjs` 曾被截断为 0 字节导致根级 lint 失效，已恢复并修正 `react-hooks` 插件重复注册） | ✅ 已完成 |
-| 后端 CI 覆盖缺口 | `backend-ci.yml` 只覆盖 `7zi-backend/` 根与 `workflow-engine/backend/`；**`websocket-service/` 与 `workflow-service/` 两个子服务无独立 lint/test job** | 待派单 |
+| 后端 CI 覆盖缺口 | `.github/workflows/backend-ci.yml` 只覆盖 `7zi-backend/` 根与 `workflow-engine/backend/`；**`websocket-service/` 与 `workflow-service/` 两个子服务无独立 lint/test job** | 待派单 |
 | 后端 Jest worker | `npx jest` 全部通过，但输出 `A worker process has failed to exit gracefully`（疑似 teardown 泄漏） | 待验证 |
 | 后端 CI workflow | 尚未在真实 GitHub Actions 上跑过首次运行，首次推送后建议观察一次 | — |
 | 本地 vs 远程 | 本地 `main` **领先 `origin/main` 30 个提交**（`origin/main` = `17cf105a92`，2026-10-23 00:44），另有 5 个已修改文件 + 1 个未跟踪文件未 push | 待主人拍板 |
@@ -1574,9 +1828,7 @@ npx jest --selectProjects workflow-engine --coverage
 │   │   ├── index.js       # 服务入口
 │   │   └── lib/jwt-secret.js  # JWT secret 校验（生产缺失即致命退出）
 │   └── test/              # unit / integration / jwt-secret 测试
-├── workflow-engine/       # 工作流引擎 (Express, 端口 3001 / 脚本启动 3011)
-│   ├── server.js
-│   ├── src/
+├── workflow-engine/       # 工作流引擎测试（Jest）
 │   ├── jest.config.js
 │   └── __tests__/
 └── workflow-service/      # 工作流独立服务（Docker，提交 c95d8af04）
@@ -1594,6 +1846,11 @@ npx jest --selectProjects workflow-engine --coverage
 > （提交 `c95d8af04`），与上层的 `websocket/` / `workflow-engine/` 库代码分离。
 
 ### 启动服务
+
+> ⚠️ **当前不可直接用**：下列入口脚本引用的 `7zi-backend/websocket/websocket-server.js` 与
+> `7zi-backend/workflow-engine/server.js` **不在仓库中**，直接执行会报 `Cannot find module`。
+> 实际服务实现位于 `7zi-backend/websocket-service/src/index.js` 与 `7zi-backend/workflow-service/src/index.js`
+> （各自独立依赖树，可单独 `npm ci && npm start`）。**入口补齐需真实环境确认。**
 
 ```bash
 cd 7zi-backend
@@ -1626,62 +1883,13 @@ npm run dev
 | websocket-service（Docker 独立服务） | 3002 | — | `PORT`（`7zi-backend/websocket-service/src/index.js`，`EXPOSE 3002`） |
 | workflow-service（Docker 独立服务） | 3001 | — | `PORT`（`7zi-backend/workflow-service/src/index.js`，`EXPOSE 3001`） |
 
-> 兜底端口来自代码常量：`websocket/lib/config.js` → `DEFAULT_PORT = 3002`；`workflow-engine/server.js` → `DEFAULT_PORT = 3001`。
+> 兜底端口来自代码常量：`7zi-backend/websocket/lib/config.js` → `DEFAULT_PORT = 3002`；
+> `7zi-backend/workflow-service/src/index.js` → 默认 3001。
 > 仓库内**未引入 `dotenv`**，`.env` 仅由 `bin/start-*.sh` 以 shell `export` 方式加载，因此 npm scripts 路径下 `.env` 中的 `WS_PORT`/`WF_PORT` 不生效。
-> 整合前两个后端服务均默认 `3001`，端口冲突已解决。
 > 迁移映射表见 [`ARCH_BACKEND_CONSOLIDATION_20261021.md`](./ARCH_BACKEND_CONSOLIDATION_20261021.md)。
 
 ---
 
-## 🚀 部署
-
-### 部署选项
-
-项目支持多种部署方式：
-
-- **🐳 Docker** - 使用 Dockerfile 和 docker-compose.yml 容器化部署
-- **⚙️ PM2** - 使用 ecosystem.config.production.js 进程管理（推荐生产环境）
-- **☁️ Vercel** - Next.js 原生支持，配置 `vercel.json` 即可
-- **🐙 GitHub Actions** - 自动化 CI/CD 流程
-
-### Docker 部署
-
-```bash
-# 构建并启动
-docker-compose up -d
-
-# 生产环境
-docker-compose -f docker-compose.prod.yml up -d
-```
-
-### PM2 部署（推荐生产环境）
-
-```bash
-# 安装 PM2
-npm install -g pm2
-
-# 启动应用
-pm2 start ecosystem.config.production.js
-
-# 常用命令
-pm2 list          # 查看进程状态
-pm2 logs 7zi-frontend  # 查看日志
-pm2 restart all   # 重启所有进程
-pm2 save          # 保存当前进程列表
-```
-
-### Vercel 部署
-
-```bash
-# 登录 Vercel
-vercel login
-
-# 部署
-vercel
-
-# 生产环境
-vercel --prod
-```
 
 ---
 
@@ -1753,12 +1961,13 @@ Authorization: Bearer <token>
 | **WebSocket** | 30+ | 房间, 消息, 协作 |
 | **分析** | 15 | 统计, 报表, 导出 |
 
-### 📁 API 文档
+### 📁 其他 API 文档
 
 - **[docs/API.md](./docs/API.md)** - 完整 API 参考 (170+ 端点)
 - **[docs/api/ratings.md](./docs/api/ratings.md)** - 评分 API
 - **[docs/api/search.md](./docs/api/search.md)** - 搜索 API
 - **[docs/api/websocket.md](./docs/api/websocket.md)** - WebSocket API
+- **[docs/api/agent-scheduler.md](./docs/api/agent-scheduler.md)** - Agent 调度系统 API
 
 ---
 
@@ -1799,7 +2008,9 @@ Authorization: Bearer <token>
 
 ---
 
-## 🤝 贡献指南
+---
+
+## 📄 贡献指南（补充）
 
 我们欢迎所有形式的贡献！请阅读以下指南：
 
@@ -1816,7 +2027,6 @@ Authorization: Bearer <token>
 - 遵循 [Conventional Commits](https://www.conventionalcommits.org/) 规范
 - 代码必须通过 ESLint 和 TypeScript 检查
 - 新功能需要添加测试用例
-- 测试覆盖率不低于 80%
 
 详细贡献指南请参考 [CONTRIBUTING.md](./CONTRIBUTING.md)
 
@@ -1847,6 +2057,14 @@ Authorization: Bearer <token>
 
 [⭐ Star on GitHub](https://github.com/songzuo/7zi/stargazers)
 | [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
+| [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
+
+**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
+
+**v1.14.2 Released**
+
+</div>
+m/songzuo/7zi/issues)
 | [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
 
 **Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**

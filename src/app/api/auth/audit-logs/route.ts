@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { queryAuditLogs, getAuditStats, exportAuditLogs, AuditEventType, AuditSeverity, AuditLogEntry } from '@/lib/auth/audit-logger'
 import { verify } from '@/lib/auth/jwt'
+import { parseBoundedIntParam } from '@/lib/audit/route-guards'
 
 /**
  * Response types
@@ -97,8 +98,17 @@ export async function GET(request: NextRequest) {
     const resultFilter = params.get('result') as 'success' | 'failure' | null
     const startDateStr = params.get('startDate')
     const endDateStr = params.get('endDate')
-    const limit = parseInt(params.get('limit') || '100', 10)
-    const offset = parseInt(params.get('offset') || '0', 10)
+    // 数值守卫（T645）：非有限回落默认、负数回落下限、小数取整、limit 截断到 1000
+    const limit = parseBoundedIntParam(params.get('limit'), {
+      defaultValue: 100,
+      min: 1,
+      max: 1000,
+    })
+    const offset = parseBoundedIntParam(params.get('offset'), {
+      defaultValue: 0,
+      min: 0,
+      max: Number.MAX_SAFE_INTEGER,
+    })
     const includeStats = params.get('stats') === 'true'
     const exportFormat = params.get('export') as 'json' | 'csv' | null
 

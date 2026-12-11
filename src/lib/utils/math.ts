@@ -38,6 +38,9 @@ export function mapRange(
   outMin: number,
   outMax: number
 ): number {
+  // Degenerate input range would divide by zero (Infinity/NaN);
+  // the only in-range value is inMin itself, so map it to outMin.
+  if (inMax === inMin) return outMin
   return ((value - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin
 }
 

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { RateLimiter, generateRateLimitKey, formatRateLimitHeaders } from './lib/rate-limit/limiter'
 import { MemoryRateLimitStorage } from './lib/rate-limit/memory-storage'
 import { getRateLimitForPath, RateLimitConfig } from './lib/rate-limit/config'
+import { recordProxyRequest } from './lib/monitoring/proxy-instrumentation'
 
 /**
  * 存储实例缓存
@@ -89,7 +90,17 @@ function shouldRateLimit(pathname: string): boolean {
  * 主 Proxy 函数
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const startTime = Date.now()
   const { pathname } = request.nextUrl
+  const method = request.method
+
+  // Wrap response returns below for Prometheus instrumentation.
+  // recordProxyRequest is edge-safe (globalThis ring buffer, drained by
+  // /api/metrics) and never throws.
+  const finish = (response: NextResponse): NextResponse => {
+    recordProxyRequest(method, pathname, response.status, Date.now() - startTime)
+    return response
+  }
 
   // 速率限制（仅对 API 路径）
   if (shouldRateLimit(pathname)) {
@@ -105,7 +116,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // 如果超出限流，返回 429
     if (!result.allowed) {
       const rateLimitHeaders = formatRateLimitHeaders(result)
-      return new NextResponse(
+      return finish(new NextResponse(
         JSON.stringify({
           error: 'Too Many Requests',
           message: 'Rate limit exceeded. Please try again later.',
@@ -119,7 +130,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
             ...Object.fromEntries(rateLimitHeaders),
           },
         }
-      )
+      ))
     }
 
     // 添加限流头到响应
@@ -129,11 +140,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       response.headers.set(header, value)
     })
 
-    return response
+    return finish(response)
   }
 
   // 不需要限流的请求，直接放行
-  return NextResponse.next()
+  return finish(NextResponse.next())
 }
 
 /**

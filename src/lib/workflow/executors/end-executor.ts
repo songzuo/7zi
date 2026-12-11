@@ -36,8 +36,8 @@ export class EndNodeExecutor implements NodeExecutor {
       output: {
         message: '工作流执行完成',
         endedAt: startTime.toISOString(),
-        finalOutputs: context.outputs,
-        finalVariables: context.variables,
+        finalOutputs: { ...context.outputs },
+        finalVariables: { ...context.variables },
       },
       logs: [
         {

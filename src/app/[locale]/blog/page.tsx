@@ -210,7 +210,10 @@ export default async function BlogPage({ params }: { params: Params }) {
 
       <div className="min-h-screen bg-zinc-50 dark:bg-black">
         {/* Navigation */}
-        <nav className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-zinc-900/80">
+        <nav
+          aria-label="Primary navigation / 主导航"
+          className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-zinc-900/80"
+        >
           <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
             <Link href="/" className="text-2xl font-bold text-zinc-900 dark:text-white">
               7zi<span className="text-cyan-500">Studio</span>
@@ -228,7 +231,11 @@ export default async function BlogPage({ params }: { params: Params }) {
               >
                 {tNav('team')}
               </Link>
-              <Link href="/blog" className="font-medium text-cyan-500">
+              <Link
+                href="/blog"
+                aria-current="page"
+                className="rounded-sm font-medium text-cyan-500 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
+              >
                 {tNav('blog')}
               </Link>
               <Link
@@ -242,7 +249,8 @@ export default async function BlogPage({ params }: { params: Params }) {
         </nav>
 
         {/* Hero Section */}
-        <section className="relative bg-gradient-to-br from-zinc-900 via-zinc-800 to-black px-6 pt-28 pb-16">
+        <main>
+          <section className="relative bg-gradient-to-br from-zinc-900 via-zinc-800 to-black px-6 pt-28 pb-16">
           <div className="mx-auto max-w-4xl text-center">
             <h1 className="mb-6 text-5xl font-bold text-white md:text-6xl">
               7zi{' '}
@@ -264,14 +272,16 @@ export default async function BlogPage({ params }: { params: Params }) {
                 <Link
                   key={post.id}
                   href={`/blog/${post.slug}`}
-                  className="group overflow-hidden rounded-2xl bg-white shadow-lg transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl dark:bg-zinc-900"
+                  className="group overflow-hidden rounded-2xl bg-white shadow-lg transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-900"
                 >
                   <div className="flex h-40 items-center justify-center bg-gradient-to-br from-cyan-500 to-purple-600">
-                    <span className="text-5xl text-white/50">📝</span>
+                    <span aria-hidden="true" className="text-5xl text-white/50">
+                      📝
+                    </span>
                   </div>
                   <div className="p-6">
                     <div className="mb-3 flex items-center gap-3 text-sm text-zinc-500">
-                      <span className="rounded-full bg-cyan-100 px-3 py-1 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400">
+                      <span className="rounded-full bg-cyan-100 px-3 py-1 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">
                         {post.category}
                       </span>
                       <span>
@@ -299,26 +309,30 @@ export default async function BlogPage({ params }: { params: Params }) {
               <h2 className="text-2xl font-bold text-zinc-900 dark:text-white">
                 {texts.categories}
               </h2>
-              <Link href="/blog" className="text-cyan-500 transition-colors hover:text-cyan-600">
-                {texts.viewAll} →
-              </Link>
+              <Link
+              href="/blog"
+              className="rounded-sm text-cyan-500 transition-colors hover:text-cyan-600 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
+            >
+              {texts.viewAll}{' '}
+              <span aria-hidden="true">→</span>
+            </Link>
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {categories.map(category => (
                 <Link
                   key={category.id}
                   href={`/blog/${category.id}`}
-                  className="group rounded-2xl bg-white p-6 text-center shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900"
+                  className="group rounded-2xl bg-white p-6 text-center shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-900"
                 >
                   <div
                     className={`mx-auto h-12 w-12 rounded-xl bg-gradient-to-br ${category.color} mb-3 flex items-center justify-center text-xl transition-transform group-hover:scale-110`}
                   >
-                    {category.emoji}
+                    <span aria-hidden="true">{category.emoji}</span>
                   </div>
                   <h3 className="mb-1 text-sm font-bold text-zinc-900 dark:text-white">
                     {category.name}
                   </h3>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-300">
                     {category.articleCount} {texts.articles}
                   </span>
                 </Link>
@@ -340,11 +354,11 @@ export default async function BlogPage({ params }: { params: Params }) {
                   className="group rounded-2xl bg-zinc-50 p-8 transition-all duration-300 hover:shadow-xl dark:bg-zinc-800"
                 >
                   <div className="mb-4 flex items-center gap-4 text-sm text-zinc-500">
-                    <span className="rounded-full bg-cyan-100 px-3 py-1 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400">
+                    <span className="rounded-full bg-cyan-100 px-3 py-1 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">
                       {post.category}
                     </span>
-                    <span>{post.date}</span>
-                    <span>·</span>
+                    <time dateTime={post.date}>{post.date}</time>
+                    <span aria-hidden="true">·</span>
                     <span>
                       {post.readTime}
                       {texts.readTime}
@@ -358,16 +372,19 @@ export default async function BlogPage({ params }: { params: Params }) {
                   </p>
                   <Link
                     href={`/blog/${post.slug}`}
-                    className="inline-flex items-center gap-2 font-medium text-cyan-500 transition-all group-hover:gap-3"
+                    aria-label={`${texts.readMore}: ${post.title}`}
+                    className="inline-flex items-center gap-2 rounded-sm font-medium text-cyan-500 transition-all group-hover:gap-3 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
                   >
                     {texts.readMore}
-                    <span>→</span>
+                    <span aria-hidden="true">→</span>
                   </Link>
                 </article>
               ))}
             </div>
           </div>
         </section>
+
+        </main>
 
         {/* Footer */}
         <footer className="bg-zinc-900 px-6 py-12 text-zinc-400">

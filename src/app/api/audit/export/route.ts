@@ -5,7 +5,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuditLogger } from '@/lib/audit/audit-logger';
+import { requireAuditAdmin, parseBoundedIntParam } from '@/lib/audit/route-guards';
 import type { AuditLogExportOptions, AuditAction, AuditStatus } from '@/lib/audit/types';
+
+/** 导出默认条数（既有常量，保留） */
+const DEFAULT_MAX_RECORDS = 10000;
+/** 导出硬上限（既有常量，保留；配合下方 90 天时间窗约束） */
+const MAX_RECORDS_LIMIT = 100000;
 
 /**
  * GET /api/audit/export
@@ -25,6 +31,12 @@ import type { AuditLogExportOptions, AuditAction, AuditStatus } from '@/lib/audi
  */
 export async function GET(request: NextRequest) {
   try {
+    // 鉴权：与相邻端点 auth/audit-logs 同口径（Bearer + verify，管理员）
+    const authError = await requireAuditAdmin(request);
+    if (authError) {
+      return authError;
+    }
+
     const params = request.nextUrl.searchParams;
 
     // 获取必需参数
@@ -83,16 +95,13 @@ export async function GET(request: NextRequest) {
       resourceId: params.get('resourceId') || undefined,
       status: params.get('status') as AuditStatus | undefined,
       ipAddress: params.get('ipAddress') || undefined,
-      maxRecords: parseInt(params.get('maxRecords') || '10000', 10),
+      // 数值守卫：非有限回落默认 10000、负数/0 回落下限 1、小数取整、超上限截断到 100000
+      maxRecords: parseBoundedIntParam(params.get('maxRecords'), {
+        defaultValue: DEFAULT_MAX_RECORDS,
+        min: 1,
+        max: MAX_RECORDS_LIMIT,
+      }),
     };
-
-    // 验证maxRecords
-    if (options.maxRecords && options.maxRecords > 100000) {
-      return NextResponse.json(
-        { error: 'maxRecords cannot exceed 100000' },
-        { status: 400 }
-      );
-    }
 
     // 导出日志
     const auditLogger = getAuditLogger();

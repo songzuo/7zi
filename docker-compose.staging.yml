@@ -1,0 +1,165 @@
+# ============================================
+# 7zi-frontend 预发布 (staging)
+# 由 deploy.sh 的 get_compose_file() 在 ENVIRONMENT=staging 时选中。
+#
+# 与 deploy.sh 的契约同生产文件（蓝绿槽位 + profile green + nginx 主配置走蓝绿版），
+# 差异仅: 镜像 tag 用 staging 前缀、资源限制放宽、环境文件 .env.staging。
+# 详见 docker-compose.zero-downtime.yml 顶部契约说明。
+# ============================================
+
+services:
+  7zi-frontend-blue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=production
+    image: 7zi-frontend:staging-blue
+    container_name: 7zi-frontend-blue
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
+      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
+      - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
+      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
+      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
+      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+
+    volumes:
+      - ./data-staging:/data
+
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+  7zi-frontend-green:
+    profiles:
+      - green
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=production
+    image: 7zi-frontend:staging-green
+    container_name: 7zi-frontend-green
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
+      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
+      - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
+      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
+      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
+      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+
+    volumes:
+      - ./data-staging:/data
+
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: 7zi-nginx
+    restart: unless-stopped
+
+    ports:
+      - '80:80'
+      - '443:443'
+
+    volumes:
+      - ./nginx/nginx-zero-downtime.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/logs:/var/log/nginx
+
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+networks:
+  7zi-network:
+    driver: bridge

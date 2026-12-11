@@ -521,18 +521,23 @@ export class MCPAuthManager {
     const state = this.rateLimits.get(sessionId)
 
     if (!state || now.getTime() - state.windowStart.getTime() >= 60000) {
-      // New window
+      // New window. Contract (auth.test.ts): `rateLimit` is the remaining
+      // quota *including* the current request — first call reports the full
+      // limit (60), second 59, … The old code stored count=1 yet returned
+      // `limit`, then the increment branch returned `limit - count` = 58,
+      // skipping 59. Keep count meaning "requests already served in this
+      // window *before* the current one" so both branches agree.
       this.rateLimits.set(sessionId, {
         windowStart: now,
-        count: 1,
+        count: 0,
         limit,
       })
-      return limit
+    } else {
+      state.count++
     }
 
-    // Increment count
-    state.count++
-    return limit - state.count
+    const current = this.rateLimits.get(sessionId)!
+    return limit - current.count
   }
 
   /**

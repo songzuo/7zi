@@ -93,7 +93,10 @@ export class RedisAdapter implements IStorageAdapter {
   /**
    * Initialize connection (for lazy connections)
    */
-  async connect(): Promise<void> {
+  // 不能标 async：async 函数每次调用都返回一个全新 Promise，
+  // 与「重复调用复用同一 connectionPromise」契约矛盾（并发调用方
+  // 拿不到同一对象，也无法用 === 去重）。去掉 async 后直接返回缓存的 Promise。
+  connect(): Promise<void> {
     if (this.connectionPromise) {
       return this.connectionPromise
     }

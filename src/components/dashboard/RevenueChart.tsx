@@ -8,7 +8,7 @@
  * 支持响应式设计和移动端友好
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   LineChart,
   Line,
@@ -104,14 +104,29 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
   const [chartType, setChartType] = useState<'line' | 'bar'>('line')
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d' | '1y'>('30d')
 
-  // 根据时间范围过滤数据（模拟）
-  const filteredData = data
+  // 根据时间范围过滤数据（模拟，引用保持稳定以便图表 memo 命中）
+  const filteredData = useMemo(() => data, [data])
 
-  // 计算总览统计
-  const totalRevenue = filteredData.reduce((sum, item) => sum + item.revenue, 0)
-  const avgRevenue = filteredData.length > 0 ? totalRevenue / filteredData.length : 0
-  const maxRevenue = Math.max(...filteredData.map(item => item.revenue), 0)
-  const lastRevenue = filteredData[filteredData.length - 1]?.revenue || 0
+  // 计算总览统计（memo：仅在数据变化时重算，避免切换图表类型/时间范围时重复遍历）
+  const { totalRevenue, avgRevenue, maxRevenue, lastRevenue } = useMemo(() => {
+    const total = filteredData.reduce((sum, item) => sum + item.revenue, 0)
+    return {
+      totalRevenue: total,
+      avgRevenue: filteredData.length > 0 ? total / filteredData.length : 0,
+      maxRevenue: Math.max(...filteredData.map(item => item.revenue), 0),
+      lastRevenue: filteredData[filteredData.length - 1]?.revenue || 0,
+    }
+  }, [filteredData])
+
+  // showProfit/showTarget 时图表内会做 some() 扫描，提前 memo 布尔结果
+  const hasProfit = useMemo(
+    () => showProfit && filteredData.some(d => d.profit !== undefined),
+    [showProfit, filteredData]
+  )
+  const hasTarget = useMemo(
+    () => showTarget && filteredData.some(d => d.target !== undefined),
+    [showTarget, filteredData]
+  )
 
   // 格式化货币
   const formatCurrency = (value: number) => {
@@ -247,7 +262,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
                 dot={{ fill: color, r: 4 }}
                 activeDot={{ r: 6, stroke: color, strokeWidth: 2 }}
               />
-              {showProfit && filteredData.some(d => d.profit !== undefined) && (
+              {hasProfit && (
                 <Line
                   type="monotone"
                   dataKey="profit"
@@ -258,7 +273,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
                   activeDot={{ r: 6 }}
                 />
               )}
-              {showTarget && filteredData.some(d => d.target !== undefined) && (
+              {hasTarget && (
                 <Line
                   type="monotone"
                   dataKey="target"
@@ -289,7 +304,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
               <Tooltip content={<CustomTooltip locale={locale} />} />
               <Legend />
               <Bar dataKey="revenue" name="Revenue" fill={color} radius={[4, 4, 0, 0]} />
-              {showProfit && filteredData.some(d => d.profit !== undefined) && (
+              {hasProfit && (
                 <Bar dataKey="profit" name="Profit" fill="#10b981" radius={[4, 4, 0, 0]} />
               )}
             </BarChart>

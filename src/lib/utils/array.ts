@@ -128,7 +128,7 @@ export function omit<T, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> {
   if (keys.length === 0) return { ...obj }
   const excluded = new Set<PropertyKey>(keys)
   const result = {} as Record<string, unknown>
-  for (const key of Object.keys(obj)) {
+  for (const key of Object.keys(obj as object)) {
     if (!excluded.has(key)) result[key] = (obj as Record<string, unknown>)[key]
   }
   return result as Omit<T, K>

@@ -322,14 +322,17 @@ export class MCPPromptsManager {
       }
     }
 
-    // Replace placeholders
+    // Replace placeholders — MUST replace {{key}} before {key}:
+    // replacing the single-brace form first eats the inner {key} of
+    // {{key}}, turning "Hello {{name}}" into "Hello {Ada}" and corrupting
+    // every double-brace placeholder that shares a key with a {key} one.
     let content = template.content
     for (const [key, value] of Object.entries(resolved)) {
       const placeholder = `{{${key}}}`
       const placeholderAlt = `{${key}}`
       content = content
-        .replace(new RegExp(this.escapeRegex(placeholderAlt), 'g'), String(value))
         .replace(new RegExp(this.escapeRegex(placeholder), 'g'), String(value))
+        .replace(new RegExp(this.escapeRegex(placeholderAlt), 'g'), String(value))
     }
 
     return {

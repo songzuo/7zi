@@ -7,6 +7,14 @@
 
 ---
 
+## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
+
+### 🐛 Fixed
+
+- **`RealTimeDashboardService.getRecentAlerts(0)` 返回全部告警（T823 跟进修复，源 T820/T823 报告 Q12）**
+  - `src/lib/monitoring/realtime-dashboard.ts`：原 `alertsHistory.slice(-count).reverse()` 在 `count=0` 时因 `slice(-0)===slice(0)` 返回全部告警，与「取最近 0 条」语义相反。现 `count<=0` 显式返回 `[]`（负数同理防 `slice(正数)` 截断误读）。
+  - 同步更新 `src/lib/monitoring/__tests__/T823-realtime-dashboard.test.ts` 对应断言（Q12 用例）与文件头注释；其余 51 例行为不变。
+
 ## [未发布] / 2026-10-29（安全修复与清理同步：T241 / T243 / 通知模块去重）
 
 > 本段落由 **📺 媒体/文档子代理** 追加，日期 **2026-10-29 (Asia/Shanghai)**。

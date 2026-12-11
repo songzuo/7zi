@@ -189,7 +189,9 @@ export class LoopNodeExecutor implements NodeExecutor {
   async execute(context: ExecutionContext): Promise<ExecutionResult> {
     const startTime = new Date()
     const { node, instanceId } = context
-    const config = node.loopConfig as LoopConfig
+    const rawConfig = node.loopConfig as LoopConfig
+    // 归一化 SSOT 词汇：输出 loopType 与分支逻辑统一使用规范名（while/for/...）
+    const config: LoopConfig = { ...rawConfig, loopType: normalizeLoopType(rawConfig?.loopType) }
 
     addLog(context, 'info', `开始执行循环节点: ${node.name} (类型: ${config.loopType})`)
 

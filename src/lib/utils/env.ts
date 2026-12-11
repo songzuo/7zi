@@ -94,7 +94,10 @@ export function getDeviceType(): 'desktop' | 'tablet' | 'mobile' {
 
   const ua = navigator.userAgent
   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)
-  const isTablet = /iPad|Android(?!.*Mobile)|Tablet/i.test(ua) && !isMobile
+  // NOTE: was `isTablet && !isMobile`, but isMobile already matches Android/iPad,
+  // so the tablet branch was unreachable for those UAs (always returned 'mobile').
+  // Check tablet first: Android tablets lack the "Mobile" token, iPad is a tablet.
+  const isTablet = /iPad|Android(?!.*Mobile)|Tablet/i.test(ua)
 
   if (isTablet) return 'tablet'
   if (isMobile) return 'mobile'

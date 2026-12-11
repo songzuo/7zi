@@ -21,7 +21,8 @@ export function PWASettings() {
       try {
         const response = await fetch('/api/pwa?action=vapid-public-key')
         const data = await response.json()
-        setVapidKey(data.publicKey || '')
+        // 服务端是 createSuccessResponse 包装：{ success, data: { publicKey } }
+        setVapidKey(data.data?.publicKey ?? data.publicKey ?? '')
       } catch (error) {
         console.error('Failed to load VAPID key:', error)
       }

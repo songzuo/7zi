@@ -10,7 +10,7 @@ import { AuditLogger } from '@/lib/audit/logger'
 import { AuditEventType } from '@/lib/audit/types'
 import { getClientIP } from '@/lib/rate-limit/limiter'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
-import { createErrorResponse } from '@/lib/api/error-handler'
+import { createErrorResponse, createSuccessResponse } from '@/lib/api/error-handler'
 import { withCSRF } from '@/lib/middleware/csrf'
 
 /**
@@ -160,3 +160,27 @@ export const PATCH = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Ne
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
 })
+
+/**
+ * 登出处理器（无服务端会话状态，直接返回成功）
+ *
+ * 前端 auth-store 的 logout() 是 fire-and-forget：
+ * 调用本端点失败也只忽略错误、本地清状态，
+ * 因此这里不做鉴权校验，只保证请求有明确的成功响应面。
+ */
+async function handleLogout(request: NextRequest) {
+  const ipAddress = getClientIP(request)
+  try {
+    await AuditLogger.logApiAccess({
+      ipAddress,
+      path: '/api/auth/logout',
+      method: 'POST',
+      success: true,
+    })
+  } catch {
+    // 审计日志失败不应阻断登出
+  }
+  return createSuccessResponse({ message: 'Logged out successfully' })
+}
+
+export const LOGOUT = withRateLimit(RATE_LIMIT_PRESETS.strict, handleLogout)

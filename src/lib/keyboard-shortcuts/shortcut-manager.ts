@@ -432,20 +432,16 @@ export class ShortcutManager {
       return false
     }
 
-    // Check modifiers
-    const eventCtrl = event.ctrlKey || event.metaKey
-    const shortcutCtrl = shortcut.ctrl || shortcut.meta || false
+    // Check modifiers.
+    // ctrl/meta are treated as one "primary modifier" group: a shortcut that
+    // declares ctrl (and/or meta for Cmd on macOS) is satisfied by either
+    // Ctrl or Cmd. Previously declaring BOTH ctrl and meta (the default for
+    // command palette / editor save etc.) required both keys simultaneously,
+    // so Ctrl+K never fired on Linux/Windows and Cmd+K never fired on macOS.
+    const eventPrimary = event.ctrlKey || event.metaKey
+    const shortcutPrimary = !!(shortcut.ctrl || shortcut.meta)
 
-    if (shortcutCtrl !== eventCtrl) {
-      return false
-    }
-
-    // For explicit ctrl/meta check
-    if (shortcut.ctrl && !event.ctrlKey) {
-      return false
-    }
-
-    if (shortcut.meta && !event.metaKey) {
+    if (shortcutPrimary !== eventPrimary) {
       return false
     }
 

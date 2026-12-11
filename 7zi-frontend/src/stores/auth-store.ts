@@ -99,15 +99,23 @@ export const useAuthStore = create<AuthState>()(
           const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
+            // 服务端 loginSchema 要求 username 字段（兼容用户名/邮箱），
+            // 此处登录页输入的 email 即为 username 提交
+            body: JSON.stringify({ username: email, password }),
           })
 
           if (!response.ok) {
             const errorData = await response.json().catch(() => ({}))
-            throw new Error(errorData.message || '登录失败')
+            // 服务端错误结构为 { success:false, error:{ message } }，无顶层 message
+            throw new Error(errorData.error?.message || errorData.message || '登录失败')
           }
 
-          const { user, token } = await response.json()
+          // 服务端成功响应是 { success, data: { user, token }, timestamp } 包装结构
+          const payload = await response.json().catch(() => null)
+          const { user, token } = payload?.data ?? payload ?? {}
+          if (!user || !token) {
+            throw new Error(payload?.error?.message || '登录响应异常，请重试')
+          }
 
           set({
             user,

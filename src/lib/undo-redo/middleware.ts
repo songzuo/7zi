@@ -325,7 +325,6 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
         }
 
         Object.assign(history, imported)
-        // @ts-expect-error - Type assertion for history state
         set(imported.present)
         saveToStorage()
 

@@ -317,7 +317,7 @@ function CreateRoleModal({
       <div className="modal">
         <div className="modal-header">
           <h2>创建角色</h2>
-          <button className="btn-close" onClick={onClose}>
+          <button type="button" className="btn-close" aria-label="关闭 / Close" onClick={onClose}>
             ×
           </button>
         </div>

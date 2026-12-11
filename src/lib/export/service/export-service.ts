@@ -149,12 +149,21 @@ export interface ExportJobQueryResult<T = Record<string, unknown>> {
 // 默认配置
 // ============================================================================
 
+/**
+ * 导出分页默认页大小与单页上限（T646：原 maxPageSize=100000 与全仓同族的
+ * 1000 口径不一致 —— fetchTasks 的 FETCH_TASKS_MAX_PAGE_SIZE=1000、
+ * data-import-export 的 EXPORT_MAX_ROWS=1000、FilterParser 分页上限 1000。
+ * 此处与之同层定义并导出，供 sync/async 路由等上层复用，避免再散落魔数。）
+ */
+export const EXPORT_DEFAULT_PAGE_SIZE = 1000
+export const EXPORT_MAX_PAGE_SIZE = 1000
+
 const DEFAULT_CONFIG: Required<ExportServiceConfig> = {
   maxConcurrentExports: 3,
   exportTimeoutMs: 5 * 60 * 1000, // 5分钟
   streamingThreshold: 10 * 1024 * 1024, // 10MB
-  defaultPageSize: 1000,
-  maxPageSize: 100000,
+  defaultPageSize: EXPORT_DEFAULT_PAGE_SIZE,
+  maxPageSize: EXPORT_MAX_PAGE_SIZE,
   tempDir: '/tmp/exports',
   enableQueue: true,
 }
@@ -421,8 +430,22 @@ export class ExportService<T extends Record<string, unknown> = Record<string, un
     }
 
     if (dataSource === 'memory' && dataConfig.dataProviderPaginated) {
-      const page = pagination?.page || 1
-      const pageSize = pagination?.pageSize || this.config.defaultPageSize
+      // T646：分页参数此前直接透传（|| 回落无法挡 NaN/非有限，且 config.maxPageSize
+      // 声明后从未生效）；现与 fetchTasks 同口径规整：page 非有限/<=0 回落 1，
+      // pageSize 非有限回落配置默认值，再截断到 [1, maxPageSize]。
+      const rawPage = pagination?.page
+      const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage as number)) : 1
+      const rawPageSize = pagination?.pageSize
+      const fallbackPageSize = Number.isFinite(this.config.defaultPageSize)
+        ? Math.max(1, Math.floor(this.config.defaultPageSize))
+        : EXPORT_DEFAULT_PAGE_SIZE
+      const maxPageSize = Number.isFinite(this.config.maxPageSize)
+        ? Math.max(1, Math.floor(this.config.maxPageSize))
+        : EXPORT_MAX_PAGE_SIZE
+      const requestedPageSize = Number.isFinite(rawPageSize)
+        ? Math.floor(rawPageSize as number)
+        : fallbackPageSize
+      const pageSize = Math.min(maxPageSize, Math.max(1, requestedPageSize))
       return dataConfig.dataProviderPaginated(page, pageSize, request.filters)
     }
 

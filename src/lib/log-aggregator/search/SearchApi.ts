@@ -43,13 +43,29 @@ class QueryParser {
     const filters: QueryFilter[] = [];
     let text = queryString;
 
-    // Extract field:value pairs
-    const fieldPattern = /(\w+):([^\s]+)/g;
     let match;
+    // Extract range queries first (before field:value) so `[a TO b]` is not
+    // consumed as a plain eq filter; field names may contain dots
+    // (e.g. metadata.statusCode). T651b.
+    const rangePattern = /([\w.]+):\[(\S+)\s+TO\s+(\S+)\]/g;
+    while ((match = rangePattern.exec(queryString)) !== null) {
+      const [, field, from, to] = match;
+      text = text.replace(match[0], '').trim();
+      const fromNum = parseFloat(from);
+      const toNum = parseFloat(to.replace(/\]$/, ''));
+      if (!isNaN(fromNum) && !isNaN(toNum)) {
+        filters.push({ field, operator: 'gte', value: fromNum });
+        filters.push({ field, operator: 'lte', value: toNum });
+      }
+    }
+
+    // Extract field:value pairs
+    const fieldPattern = /([\w.]+):([^\s]+)/g;
 
     while ((match = fieldPattern.exec(queryString)) !== null) {
       const [, field, value] = match;
-      
+      if (value.startsWith('[')) continue; // already handled as range query above
+
       // Remove from text
       text = text.replace(match[0], '').trim();
 
@@ -73,21 +89,6 @@ class QueryParser {
         filters.push({ field, operator: 'wildcard', value });
       } else {
         filters.push({ field, operator: 'eq', value });
-      }
-    }
-
-    // Extract range queries
-    const rangePattern = /(\w+):\[(\S+)\s+TO\s+(\S+)\]/g;
-    while ((match = rangePattern.exec(queryString)) !== null) {
-      const [, field, from, to] = match;
-      text = text.replace(match[0], '').trim();
-
-      const fromNum = parseFloat(from);
-      const toNum = parseFloat(to);
-
-      if (!isNaN(fromNum) && !isNaN(toNum)) {
-        filters.push({ field, operator: 'gte', value: fromNum });
-        filters.push({ field, operator: 'lte', value: toNum });
       }
     }
 

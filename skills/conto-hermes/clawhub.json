@@ -1,0 +1,37 @@
+{
+  "name": "conto",
+  "version": "1.13.1",
+  "description": "Check AI agent payments against Conto spending policies before they are sent. 40+ rule types: spend limits, category restrictions, counterparty blocklists, time windows, velocity controls, approval workflows, and more.",
+  "author": "Conto Finance",
+  "license": "MIT",
+  "homepage": "https://conto.finance/docs/sdk/skills",
+  "documentation": "https://conto.finance/docs/sdk/skills",
+  "keywords": [
+    "payments",
+    "spending-policy",
+    "spend-limits",
+    "wallet-controls",
+    "compliance",
+    "approval-workflow",
+    "x402",
+    "mpp",
+    "tempo",
+    "base",
+    "solana",
+    "usdc",
+    "managed-wallets",
+    "external-wallets",
+    "hermes",
+    "nous"
+  ],
+  "categories": ["finance", "security", "blockchain"],
+  "requires": {
+    "env": ["CONTO_SDK_KEY"],
+    "bins": ["curl", "jq", "python3"]
+  },
+  "postinstall": {
+    "message": "Run 'bash conto-check.sh setup <agent_name> <wallet_address>' to connect your agent to Conto."
+  },
+  "files": ["SKILL.md", "conto-check.sh", "README.md", "clawhub.json"],
+  "entry": "SKILL.md"
+}

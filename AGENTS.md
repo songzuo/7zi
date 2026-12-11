@@ -1,8 +1,9 @@
 # AGENTS.md — 7zi（公司站 / SaaS 主仓）
 
-> **动手前必读**：`E:/hong/plcworks/docs/同步规范-多副本.md`（多副本同步铁律）。
-> 本仓库同时存在于：本机 `E:/hong/7zi`、服务器 `/root/7zi-project`、
-> 网络盘 `\\Desktop-qdak65n\g\v\_7zi_local`、GitHub `songzuo/7zi`（权威源）。
+> **动手前必读**：`E:/hong/plcworks/docs/同步规范-多副本.md`（多副本同步铁律；当前服务器工作副本为 `/root/.openclaw/workspace`）。
+> 本仓库同时存在于：本机 `E:/hong/7zi`、服务器 `/root/7zi-project`（及当前工作副本 `/root/.openclaw/workspace`）、
+> 网络盘 `\\Desktop-qdak65n\g\v\_7zi_local`、GitHub `songzuo/7zi`（权威源，remote `origin`/`7zi`）。
+> 文档入口见根目录 `README.md`（快速开始/仓库结构/常用命令/监控/部署），完整索引见 `docs/INDEX.md`。
 
 ## 铁律（违反即事故）
 

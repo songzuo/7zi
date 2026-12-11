@@ -311,6 +311,8 @@ export function GlobalSearch({
 
           {query && (
             <button
+              type="button"
+              aria-label="清除搜索 / Clear search"
               onClick={clearSearch}
               className="p-2 text-zinc-400 transition-colors hover:text-zinc-600 dark:hover:text-zinc-300"
             >

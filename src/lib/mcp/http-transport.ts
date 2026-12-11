@@ -147,13 +147,19 @@ export class MCPHttpTransport {
   static validateOrigin(origin: string | null, allowedOrigins: string[] = []): boolean {
     if (!origin) return true // Allow requests without origin
 
-    // Allow localhost origins
-    if (
-      origin.startsWith('http://localhost') ||
-      origin.startsWith('http://127.0.0.1') ||
-      origin.startsWith('https://localhost')
-    ) {
-      return true
+    // Allow localhost origins. Compare the parsed hostname exactly:
+    // startsWith('http://localhost') also matches http://localhost.evil.com,
+    // a trivial Origin-allowlist bypass.
+    try {
+      const u = new URL(origin)
+      // Node 的 URL.hostname 对 IPv6 保留方括号（'[::1]'），裸 '::1'
+      // 永不匹配 → IPv6 回环 Origin 被误拒。剥括号后再比较。
+      const host = u.hostname.replace(/^\[|\]$/g, '')
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+        return true
+      }
+    } catch {
+      // Malformed origin: fall through to the allowlist check.
     }
 
     // Check allowed origins

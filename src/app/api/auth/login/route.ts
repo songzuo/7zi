@@ -137,7 +137,11 @@ import {
   createUnauthorizedError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
-import { validateEmail, setAuthCookies, createSuccessResponse } from '@/lib/api/utils'
+import {
+  validateEmail,
+  setAuthCookies,
+  createSuccessResponse,
+} from '@/lib/api/utils'
 import {
   logRequestStart,
   logRequestComplete,
@@ -145,8 +149,16 @@ import {
   logAuthError,
   sanitizeUrlForLogging,
 } from '@/lib/api/api-logger'
+import { withAuthSecurity } from '@/lib/middleware/security'
 
-export async function POST(request: NextRequest) {
+/**
+ * Wrap the login POST handler with auth security middleware:
+ * - Rate limiting (10 requests per minute per account)
+ * - Brute-force protection (max 5 attempts, 5min lockout)
+ * - Input sanitization
+ * - CORS and security headers
+ */
+async function handler(request: NextRequest) {
   const startTime = Date.now()
   const metadata = logRequestStart(request)
   const _sanitizedUrl = sanitizeUrlForLogging(request.url)
@@ -208,4 +220,9 @@ export async function POST(request: NextRequest) {
     logRequestError(metadata, error, startTime)
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
+}
+
+export async function POST(request: NextRequest) {
+  // Apply auth security middleware (rate limit, brute-force, sanitization, headers)
+  return withAuthSecurity(handler)(request)
 }

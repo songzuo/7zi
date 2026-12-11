@@ -1,6 +1,6 @@
 # 7zi Platform 最终部署指南
 
-> 状态：**已按仓库现行文件与既有实测记录整理；生产蓝绿发布路径仍有阻塞项，禁止直接对生产执行。**
+> 状态：**已按仓库现行文件与既有实测记录整理；三个 compose 契约文件已落盘（T612，与 `docs/DEPLOYMENT-GUIDE-v2.md` 一致），但生产蓝绿 CI 回退路径（`deploy-zero-downtime.sh` / 根 `docker-compose.prod.yml`）仍缺失、未经 staging/测试机完整演练前禁止直接对生产执行。**
 > 版本依据：`package.json`（`7zi-frontend` v1.14.2）、根目录 `Dockerfile`、根目录 `docker-compose.yml`、`deploy.sh`、`.github/workflows/ci.yml`，以及 `T81_DEPLOY_READINESS.md`、`T90_DEPLOY_HEALTHCHECK_FIX.md`、`T135_DEPLOY_READINESS.md`、`T196_DEPLOY_READINESS_20261027.md` 的实测结论。
 > 环境变量细则：见 [ENVIRONMENT-VARIABLES.md](./ENVIRONMENT-VARIABLES.md) 与仓库根目录模板（下文 §6）。
 
@@ -32,8 +32,8 @@
 | 本仓库应用 | Next.js 16（`next ^16.5.1`），生产构建输出 standalone，镜像入口为 `node server.js`，容器内端口 `3000`。 |
 | 现网 `7zi.com` | 既有实测显示：宿主机 nginx 的 `/etc/nginx/sites-enabled/7zi.com` 将 `/api/health` 反代到 `127.0.0.1:3001` 的裸 node/next-server；**不是**本仓库 `deploy.sh` 假定的 Docker 蓝绿槽位。发布前必须重新只读核验，不得沿用旧结论直接动生产。 |
 | 根目录单实例 Compose | `docker-compose.yml` 是当前仓库可直接校验的单实例拓扑：服务 `7zi-frontend` + `7zi-nginx`。它不提供蓝绿槽位，也不写 `nginx/conf.d/upstream.conf`。 |
-| `deploy.sh` 蓝绿路径 | 脚本按蓝绿模型编写，但 production 指向的 `docker-compose.zero-downtime.yml` 在仓库根目录缺失；dev/staging 对应的 `docker-compose.dev.yml`、`docker-compose.staging.yml` 也缺失。**补齐文件并在 staging/测试机演练前，禁止把 `./deploy.sh deploy` 当作生产发布命令。** |
-| GitHub Actions | `deploy-staging`、`deploy-production` 均为 `workflow_dispatch` 手动触发。脚本在目标机执行 `git pull origin main`，优先查找 `deploy-zero-downtime.sh`，不存在时回退到根目录 `docker-compose.prod.yml`——该文件也不存在。因此 workflow 当前没有可直接成功的生产落点，必须先修脚本或补文件。 |
+| `deploy.sh` 蓝绿路径 | 脚本按蓝绿模型编写；production 指向的 `docker-compose.zero-downtime.yml`、dev 对应的 `docker-compose.dev.yml`、staging 对应的 `docker-compose.staging.yml` 均已在仓库根目录落盘（T612，契约与 `docs/DEPLOYMENT-GUIDE-v2.md` 一致）。**在 staging/测试机完整演练（构建→启动→健康检查→快速回滚）前，仍禁止把 `./deploy.sh deploy` 直接当作生产发布命令。** |
+| GitHub Actions | `deploy-staging`、`deploy-production` 均为 `workflow_dispatch` 手动触发。脚本在目标机执行 `git pull origin main`，优先查找 `deploy-zero-downtime.sh`，不存在时回退到根目录 `docker-compose.prod.yml`——**这两个回退文件仍不存在**（根目录三个 compose 契约文件已落盘不改变此回退缺口）。因此 workflow 当前回退路径没有可直接成功的生产落点，必须先修脚本或补文件。 |
 | PM2 配置 | `ecosystem.config.production.js` 是另一条历史路径：应用名 `7zi-frontend`、目录 `/var/www/7zi`、端口 `3000`、cluster 模式。仓库模板中的 `repo` 仍是占位值 `git@github.com:your-repo/7zi-frontend.git`，**不得未经核对直接执行 `pm2 deploy`**。 |
 | 健康检查权威探针 | 应用内：`GET /api/health`（基础）、`GET /api/health/live`、`GET /api/health/ready`、`GET /api/health/detailed`（需 Bearer）。发布判定优先用容器内 `/api/health` + 切换后的公开 `/api/health`，不要用根路径 `/` 近似代替。 |
 
@@ -86,7 +86,7 @@
 - 生产环境：`NODE_ENV=production`、`PORT=3000`、`HOSTNAME=0.0.0.0`。
 - 风险：模板 `deploy.repo` 是占位仓库，且 `post-deploy` 仍写 `pm2 reload ecosystem.config.js`（与本文件名不一致）。启用前必须改：仓库地址、目标目录、实际 ecosystem 文件名、日志目录权限，并先在测试机用 `pm2 describe` 与真实进程对齐。
 
-### 2.3 蓝绿目标拓扑（脚本的预期模型，尚未落地）
+### 2.3 蓝绿目标拓扑（脚本的预期模型，compose 已落盘、待演练）
 
 `deploy.sh` 与 `nginx/conf.d/upstream.conf`、`nginx/nginx-zero-downtime.conf` 描述的目标模型是：
 
@@ -98,7 +98,7 @@ nginx (frontend_backend upstream)
 
 - upstream 名：`frontend_backend`；配置文件：`nginx/conf.d/upstream.conf`（蓝绿模式下挂载到 nginx 的 `/etc/nginx/conf.d/upstream.conf`）。
 - 切换方式：改写 upstream 指向新槽位 → `nginx -t` → reload → 公开健康检查通过后，再停旧槽位。
-- **当前阻塞**：根目录没有 `docker-compose.zero-downtime.yml`，也没有定义 `7zi-frontend-blue` / `7zi-frontend-green` / `7zi-nginx` 的现行 compose。补齐该文件（方案见 §5.3）并演练前，本模型只能作为目标设计，不能宣称“零停机已可用”。
+- **当前状态**：根目录已有 `docker-compose.zero-downtime.yml`（定义 `7zi-frontend-blue` / `7zi-frontend-green`（green 带 profile）/ `7zi-nginx`，T612 落盘）。在 staging/测试机完整演练（构建→启动→健康检查→快速回滚）前，本模型仍只能作为目标设计，不能宣称“零停机已可用”。演练与剩余缺口见 §5.3。
 
 ---
 
@@ -114,9 +114,9 @@ git status --short
 git log -1 --oneline
 git rev-parse HEAD
 
-# 2) 部署入口文件是否齐全（缺失即走对应替代路径，不得假装蓝绿可用）
+# 2) 部署入口文件是否齐全（三个 compose 契约文件应齐全；CI 回退文件缺失即走对应替代路径，不得假装蓝绿可用）
 ls -l Dockerfile docker-compose.yml deploy.sh .github/workflows/ci.yml
-test -f docker-compose.zero-downtime.yml && echo 'zero-downtime compose: EXISTS' || echo 'zero-downtime compose: MISSING (blue-green blocked)'
+test -f docker-compose.zero-downtime.yml && test -f docker-compose.dev.yml && test -f docker-compose.staging.yml && echo 'three compose contracts: EXISTS' || echo 'three compose contracts: MISSING (check T612 files)'
 test -f deploy-zero-downtime.sh && echo 'deploy-zero-downtime.sh: EXISTS' || echo 'deploy-zero-downtime.sh: MISSING (CI fallback path also needs docker-compose.prod.yml)'
 
 # 3) 环境模板键名清单（只看键名，不打印密钥值）
@@ -231,7 +231,7 @@ npm run start               # next start（非 standalone 直跑口径）
 目标机已按 §3.2 核验拓扑？
 ├─ 否 → 停。先只读核验，确认目录/进程/端口/入口配置。
 ├─ 是，且为单实例 compose（拓扑 B） → §4.2 + §8.3 回滚；接受短暂窗口。
-├─ 是，且蓝绿 compose 已补齐并演练（拓扑 C 目标模型） → §5.2 deploy.sh 蓝绿流程。
+├─ 是，且蓝绿 compose 已落盘并完成 staging/测试机演练（拓扑 C 目标模型） → §5.2 deploy.sh 蓝绿流程。
 ├─ 是，且为现网拓扑 A（宿主机 nginx + 裸 node/PM2） → 由负责人确认落点目录与进程后，
 │    按该机既有发布方式执行（git pull / 构建 / pm2 reload 或 restart），
 │    并用 §7 的公开健康检查验收；本指南不提供未经确认的覆盖命令。
@@ -242,7 +242,7 @@ npm run start               # next start（非 standalone 直跑口径）
 
 脚本：`deploy.sh`（版本 3.0），默认 `ENVIRONMENT=production`，目标 `root@7zi.com`，部署目录 `/opt/7zi-frontend`，备份目录 `/opt/backups/7zi-frontend`。脚本还会自动备份旧备份并仅保留最近 3 个版本目录（见 §9）。
 
-> ⚠️ **硬前置**：production 模式调用 `docker-compose.zero-downtime.yml`。该文件当前不在仓库根目录。补齐前不要执行下面的 `deploy` 命令；强行执行会在构建蓝绿服务时失败，并可能在失败后触发槽位回滚逻辑，放大排查成本。
+> ⚠️ **硬前置**：production 模式调用根目录 `docker-compose.zero-downtime.yml`（已落盘，T612）。在 staging/测试机完整演练完成前不要对生产执行下面的 `deploy` 命令；演练未做时强行执行仍可能在构建/切流失败后触发槽位回滚逻辑，放大排查成本。
 
 标准命令（前置条件已满足时）：
 
@@ -279,11 +279,11 @@ export SSH_PASSWORD='***'
 
 > 说明：`sync_code` 在备份之前执行，全量同步后目录已是新代码；“备份”是服务器上旧 `.next`/环境文件/镜像的快照，不等价于 Git 回退。需要代码级回退时，用 §8.2 的版本备份恢复，并单独处理数据库迁移（见 §8.4）。
 
-### 5.3 补齐蓝绿文件（解除阻塞的最小工作）
+### 5.3 蓝绿文件核对与剩余演练（解除阻塞的最小工作）
 
-在任何人宣称“蓝绿可用”之前，至少补齐并演练：
+三个 compose 契约文件已落盘（T612）；在任何人宣称“蓝绿可用”之前，至少核对契约并完成演练：
 
-1. 新增根目录 `docker-compose.zero-downtime.yml`，与 `deploy.sh` 的预期对齐：
+1. 核对根目录 `docker-compose.zero-downtime.yml` 与 `deploy.sh` 的预期对齐（已落盘，契约要点如下，改动须同步核对）：
    - 服务名必须与脚本一致：`7zi-frontend-blue`、`7zi-frontend-green`（green 带 `profiles: [green]`，与脚本 `--profile green` 对应）。
    - 必须包含 `7zi-nginx` 服务（容器名与脚本 `docker exec 7zi-nginx` 一致），并挂载蓝绿 nginx 配置（`nginx/nginx-zero-downtime.conf` + `conf.d/upstream.conf`），upstream 为 `frontend_backend`。
    - 两槽位镜像内端口均为 `3000`；宿主机不要同时映射冲突端口（蓝绿靠 compose 网络内 DNS 切换，不靠宿主机端口轮换）。
@@ -294,7 +294,7 @@ export SSH_PASSWORD='***'
 3. 在测试机完整演练：`./deploy.sh deploy` → 公开健康检查 → `./deploy.sh rollback-quick` → 再次健康检查，四步留日志。
 4. 同步修正 `.github/workflows/ci.yml` 的回退路径：要么确保 `deploy-zero-downtime.sh` 为真实文件并与 `deploy.sh` 职责不重复，要么把回退的 `docker-compose.prod.yml` 改为真实存在的文件（根目录 compose 或新蓝绿 compose），避免 CI 在文件缺失时“假成功在前、失败在后”。
 
-环境选择说明：`deploy.sh` 的 `ENVIRONMENT=dev|staging` 分别指向 `docker-compose.dev.yml` / `docker-compose.staging.yml` 与 `.env.development` / `.env.staging`；这些 compose 文件当前也不在根目录。未补齐前，不要用 `ENVIRONMENT=staging ./deploy.sh deploy` 代替测试机演练。
+环境选择说明：`deploy.sh` 的 `ENVIRONMENT=dev|staging` 分别指向已落盘的 `docker-compose.dev.yml` / `docker-compose.staging.yml` 与 `.env.development` / `.env.staging`。完成测试机演练前，不要用 `ENVIRONMENT=staging ./deploy.sh deploy` 代替正式演练记录。
 
 ### 5.4 PM2 路径（备选，不默认推荐）
 
@@ -520,7 +520,7 @@ curl -fsS -A 'Mozilla/5.0' https://7zi.com/api/health
 
 | 现象 | 首查 | 处置 |
 | --- | --- | --- |
-| `docker-compose.zero-downtime.yml: no such file` | §5.3 前置未做 | 停止蓝绿发布；补文件或改走单实例/现网路径。 |
+| `docker-compose.zero-downtime.yml: no such file` | 目标机未同步到 T612 落盘版本，或 §5.3 契约/演练未做 | 停止蓝绿发布；先按 §5.3 核对目标机文件存在性再决定，或改走单实例/现网路径。 |
 | 新槽位容器内健康失败 | `docker logs <new-slot> --tail=200`、环境文件是否被 rsync 排除导致用错环境 | 不切流；修配置/重建后重试。 |
 | 容器内 200、公开 403/5xx | nginx upstream 指向、reload 是否成功、WAF/UA、证书 | `nginx -t` 后 reload；用浏览器 UA 复测；核对 `upstream.conf`。 |
 | 公开健康间歇失败 | 上游是否双槽位同时承接、旧槽位是否刚被停 | 确认只有一槽位在 upstream；查 nginx error log。 |
@@ -554,13 +554,13 @@ Commit SHA / 镜像 tag：
 已核实（本指南成文时）：
 
 - 根目录 `docker-compose.yml`、`Dockerfile`、`deploy.sh`、`.github/workflows/ci.yml`、`ecosystem.config.production.js` 均存在且可读；`deploy.sh` 语法校验通过（`bash -n`）。
-- 根目录缺失：`docker-compose.zero-downtime.yml`、`docker-compose.dev.yml`、`docker-compose.staging.yml`、`docker-compose.prod.yml`、`deploy-zero-downtime.sh`。因此 `deploy.sh` 的 dev/staging/production compose 选择与 CI 的回退落点当前都无法直接成功，须按 §5.3 补齐。
+- 根目录 `docker-compose.zero-downtime.yml`、`docker-compose.dev.yml`、`docker-compose.staging.yml` 已存在（T612 落盘，与 `docs/DEPLOYMENT-GUIDE-v2.md` 一致）；仍缺失的是 CI 回退文件 `docker-compose.prod.yml`（根）与 `deploy-zero-downtime.sh`。因此 `deploy.sh` 的 dev/staging/production compose 选择已具备文件前置（仍须演练），CI 的回退落点仍无法直接成功，须按 §5.3 修正。
 - `nginx/conf.d/upstream.conf`、蓝绿 nginx 配置与根目录单实例 nginx 配置并存，upstream 定义不同（`frontend_backend` vs `frontend`），挂载错配置会直接切错流量，发布前必须核对目标机实际挂载文件。
 - 现网拓扑以既有实测记录为准（宿主机 nginx → `127.0.0.1:3001` 裸 node），与仓库蓝绿脚本不同构；成文时未重新登录生产机核验，发布前必须重跑 §3.2。
 
 待补齐（按优先级）：
 
-1. 新增 `docker-compose.zero-downtime.yml` 并完整演练蓝绿发布+快速回滚（§5.3）。
+1. 完整演练蓝绿发布+快速回滚（§5.3）；演练前不得宣称零停机可用。
 2. 修正 CI 回退路径与 `.github/workflows/ci.yml` 中对目标目录/脚本的假设；确认健康检查端口。
 3. 修正 `ecosystem.config.production.js` 模板占位（仓库地址、文件名、目录）或明确弃用该路径。
 4. 为模板未覆盖的代码键补模板或在本指南外另建“功能键登记表”；启用新功能时同步登记。

@@ -473,6 +473,13 @@ export class MCPToolRegistry {
     }
 
     for (const [alias, target] of snapshot.aliases) {
+      // Skip aliases whose target tool was skipped above (missing handler):
+      // addAlias throws TOOL_NOT_FOUND, which would abort the whole import
+      // halfway through instead of importing the tools that did resolve.
+      if (!this.tools.has(target)) {
+        console.warn(`Alias "${alias}" target "${target}" was not imported, skipping`)
+        continue
+      }
       this.addAlias(alias, target)
     }
   }

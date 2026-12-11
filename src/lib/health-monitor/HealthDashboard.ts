@@ -313,7 +313,10 @@ export class HealthDashboard {
         end: now.toISOString()
       },
       overallStatus: this.determineOverallStatus(summary),
-      overallScore: summary.avgResponseTimeMs > 0 ? summary.systemUptime : 0,
+      // Was: `avgResponseTimeMs > 0 ? systemUptime : 0` — a healthy system
+      // whose instances had no response-time samples yet (avg = 0) reported
+      // overallScore 0. The weighted health score is the correct source.
+      overallScore: this.getHealthScore().overall,
       services,
       activeAlerts,
       incidents: this.incidents,

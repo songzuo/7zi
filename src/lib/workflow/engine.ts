@@ -442,8 +442,15 @@ export class WorkflowEngine {
   /**
    * 延迟辅助函数
    */
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms))
+  private async delay(ms: number): Promise<void> {
+    // 等待至截止时刻：单次 setTimeout 在负载下可能提前数毫秒触发，
+    // 导致实测时长略小于配置时长；循环补偿保证 elapsed >= ms。
+    const deadline = Date.now() + ms
+    for (;;) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) break
+      await new Promise(resolve => setTimeout(resolve, remaining))
+    }
   }
 
   /**

@@ -310,7 +310,7 @@ describe('WebPushService', () => {
       const result = await service.sendSubscriptionToServer(subscription)
 
       expect(result).toBe(true)
-      expect(mockFetch).toHaveBeenCalledWith('/api/pwa/subscribe', {
+      expect(mockFetch).toHaveBeenCalledWith('/api/pwa?action=subscribe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -353,7 +353,7 @@ describe('WebPushService', () => {
       const result = await service.removeSubscriptionFromServer(subscription)
 
       expect(result).toBe(true)
-      expect(mockFetch).toHaveBeenCalledWith('/api/pwa/unsubscribe', {
+      expect(mockFetch).toHaveBeenCalledWith('/api/pwa?action=unsubscribe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

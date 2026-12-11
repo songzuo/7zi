@@ -2,12 +2,13 @@
  * Room Detail API Route
  *
  * GET /api/rooms/[id] - 获取房间详情
+ * PATCH /api/rooms/[id] - 更新房间设置（仅房主/管理员）
  * DELETE /api/rooms/[id] - 删除房间（仅创建者）
  */
 
 import { NextRequest } from 'next/server'
 import { roomStore } from '@/lib/api/rooms/store'
-import { createSuccessResponse, createNotFoundError, createForbiddenError, createErrorResponse } from '@/lib/api/error-handler'
+import { createSuccessResponse, createNotFoundError, createForbiddenError, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
 
 // Cache for room details (short TTL due to frequent updates)
@@ -78,6 +79,56 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     return createSuccessResponse(response)
   } catch (error) {
     console.error('Failed to get room:', error)
+    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
+  }
+}
+
+/**
+ * PATCH /api/rooms/[id] - 更新房间设置
+ *
+ * 请求体与前端 RoomPanel/RoomDetail 的 settingsForm 一致：
+ * { name?, description?, password?, maxMembers?, isPublic? }
+ * 仅房主或管理员可修改；返回更新后的房间（剥离密码字段），
+ * 与前端 `updateRoom(room.id, await response.json())` 期望一致。
+ */
+export async function PATCH(request: NextRequest, { params }: RouteParams) {
+  try {
+    const { id } = await params
+    const room = roomStore.getRoomById(id)
+
+    if (!room) {
+      return createNotFoundError('Room not found')
+    }
+
+    const userId = request.headers.get('x-user-id') || 'dev-user'
+    const actor = room.members.find(m => m.id === userId)
+    if (room.ownerId !== userId && actor?.role !== 'admin') {
+      return createForbiddenError('Only the room owner or an admin can update room settings')
+    }
+
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return createBadRequestError('Invalid request body')
+    }
+
+    const updates: Partial<typeof room> = {}
+    if (typeof body.name === 'string' && body.name.trim()) updates.name = body.name.trim()
+    if (typeof body.description === 'string') updates.description = body.description
+    // 空字符串表示不改密码（前端表单初始值即 ''），避免把密码清空
+    if (typeof body.password === 'string' && body.password !== '') updates.password = body.password
+
+    const updated = roomStore.updateRoom(id, updates)
+    if (!updated) {
+      return createErrorResponse(new Error('Failed to update room'), 500)
+    }
+
+    roomDetailCache.delete({ endpoint: 'room-detail', params: { roomId: id } })
+    roomDetailCache.delete({ endpoint: 'rooms-list', params: {} })
+
+    const { password: _password, ...publicRoom } = updated
+    return createSuccessResponse(publicRoom)
+  } catch (error) {
+    console.error('Failed to update room:', error)
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
 }

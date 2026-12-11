@@ -3,6 +3,8 @@
  * UI 组件统一导出
  *
  * Unified module for all UI components.
+ * 
+ * 任务标签: T604-frontend-component-library
  */
 
 // Core UI Components
@@ -47,3 +49,6 @@ export * from './RichTextEditor'
 export * from './feedback'
 export * from './Label'
 export * from './Switch'
+
+// 类型定义统一导出
+export * from './types'

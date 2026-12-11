@@ -44,7 +44,8 @@ export function generateCompatibilityReport(
   const { format = 'json', includeDetails = true } = options
 
   // 计算兼容性百分比
-  const compatibilityRate = result ? (result.compatibleFiles / result.totalFiles) * 100 : 0
+  const compatibilityRate =
+    result && result.totalFiles > 0 ? (result.compatibleFiles / result.totalFiles) * 100 : 0
 
   // 生成建议
   const recommendations = generateRecommendations(result ?? undefined)
@@ -92,15 +93,17 @@ function generateRecommendations(scanResult?: ScanResult): string[] {
 
   const recommendations: string[] = []
 
-  // 总体建议
-  const compatibilityRate = (scanResult.compatibleFiles / scanResult.totalFiles) * 100
+  // 总体建议（totalFiles 为 0 时不产出总体结论，避免 0/0 = NaN）
+  if (scanResult.totalFiles > 0) {
+    const compatibilityRate = (scanResult.compatibleFiles / scanResult.totalFiles) * 100
 
-  if (compatibilityRate > 90) {
-    recommendations.push('✅ 项目整体兼容性良好，可以逐步启用 React Compiler')
-  } else if (compatibilityRate > 70) {
-    recommendations.push('⚠️ 项目兼容性中等，建议先修复高优先级问题')
-  } else {
-    recommendations.push('❌ 项目兼容性较低，建议进行全面重构再启用')
+    if (compatibilityRate > 90) {
+      recommendations.push('✅ 项目整体兼容性良好，可以逐步启用 React Compiler')
+    } else if (compatibilityRate > 70) {
+      recommendations.push('⚠️ 项目兼容性中等，建议先修复高优先级问题')
+    } else {
+      recommendations.push('❌ 项目兼容性较低，建议进行全面重构再启用')
+    }
   }
 
   // 按问题类型给出建议

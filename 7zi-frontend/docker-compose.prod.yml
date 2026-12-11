@@ -10,6 +10,8 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - NEXT_TELEMETRY_DISABLED=1
+      # Prometheus 指标端点鉴权 (must match monitoring/prometheus/secrets/metrics_token)
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
     deploy:
       resources:
         limits:

@@ -63,7 +63,12 @@ export function usePerformanceMonitor(
 
   useEffect(() => {
     if (!autoInit) return
-    performanceCollector.init().then(() => setIsInitialized(true))
+    performanceCollector
+      .init()
+      .then(() => setIsInitialized(true))
+      .catch(error => {
+        console.error('[Performance] Failed to initialize performance collector:', error)
+      })
   }, [autoInit])
 
   useEffect(() => {

@@ -9,6 +9,10 @@ import fs from 'fs';
 import path from 'path';
 import { WorkflowDefinition, WorkflowNode, WorkflowEdge, NodeType, EdgeType, WorkflowStatus } from '@/types/workflow'
 
+// 模块级缓存：避免在验证循环里反复 Object.values(enum) + includes 线性扫描
+const NODE_TYPE_SET = new Set<string>(Object.values(NodeType))
+const EDGE_TYPE_SET = new Set<string>(Object.values(EdgeType))
+
 /**
  * DSL 格式
  */
@@ -253,7 +257,7 @@ export class WorkflowDSLParser {
 
         if (!node.type) {
           errors.push(`节点 ${node.id} 缺少类型`)
-        } else if (!Object.values(NodeType).includes(node.type)) {
+        } else if (!NODE_TYPE_SET.has(node.type)) {
           warnings.push(`节点 ${node.id} 使用了未知的类型: ${node.type}`)
         }
 
@@ -309,7 +313,7 @@ export class WorkflowDSLParser {
           errors.push(`边的目标节点不存在: ${edge.target}`)
         }
 
-        if (edge.type && !Object.values(EdgeType).includes(edge.type)) {
+        if (edge.type && !EDGE_TYPE_SET.has(edge.type)) {
           warnings.push(`边 ${edge.id} 使用了未知的类型: ${edge.type}`)
         }
       }

@@ -10,8 +10,9 @@
  * Check if running as PWA (installed)
  */
 export function isPWAInstalled(): boolean {
+  if (typeof window === 'undefined') return false
   return (
-    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
     (window.navigator as any).standalone === true
   )
 }
@@ -20,6 +21,7 @@ export function isPWAInstalled(): boolean {
  * Check if running on mobile
  */
 export function isMobile(): boolean {
+  if (typeof navigator === 'undefined') return false
   return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
     navigator.userAgent
   )
@@ -29,6 +31,7 @@ export function isMobile(): boolean {
  * Check if running on iOS
  */
 export function isIOS(): boolean {
+  if (typeof navigator === 'undefined') return false
   return /iPad|iPhone|iPod/.test(navigator.userAgent)
 }
 
@@ -36,6 +39,7 @@ export function isIOS(): boolean {
  * Check if running on Android
  */
 export function isAndroid(): boolean {
+  if (typeof navigator === 'undefined') return false
   return /Android/.test(navigator.userAgent)
 }
 
@@ -58,11 +62,11 @@ export function isInstallPromptAvailable(): boolean {
  * Format file size
  */
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 Bytes'
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Bytes'
 
   const k = 1024
   const sizes = ['Bytes', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1)
 
   return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i]
 }
@@ -71,7 +75,7 @@ export function formatFileSize(bytes: number): string {
  * Check online status
  */
 export function isOnline(): boolean {
-  return navigator.onLine
+  return typeof navigator === 'undefined' ? true : navigator.onLine
 }
 
 /**
@@ -83,6 +87,7 @@ export function listenNetworkStatus(
 ): () => void {
   const handleOnline = () => onlineCallback()
   const handleOffline = () => offlineCallback()
+  if (typeof window === 'undefined') return () => {}
 
   window.addEventListener('online', handleOnline)
   window.addEventListener('offline', handleOffline)

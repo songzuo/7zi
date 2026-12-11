@@ -149,13 +149,22 @@ function extractErrorType(error: Error): ErrorType | string {
  * @returns Sanitized data
  */
 function sanitizeSensitiveData(data: Record<string, unknown>): Record<string, unknown> {
-  const sensitiveKeys = ['password', 'token', 'secret', 'apiKey', 'authorization']
-  const sanitized = { ...data }
+  // 注意：比较前键已转小写，敏感词列表必须全小写（旧版 'apiKey' 永不命中，存在泄漏）
+  const sensitiveKeys = ['password', 'token', 'secret', 'apikey', 'authorization']
+  const sanitized: Record<string, unknown> = {}
 
-  for (const key of Object.keys(sanitized)) {
+  for (const key of Object.keys(data)) {
     const lowerKey = key.toLowerCase()
     if (sensitiveKeys.some(sensitive => lowerKey.includes(sensitive))) {
       sanitized[key] = '[REDACTED]'
+    } else {
+      const value = data[key]
+      // 递归脱敏嵌套对象/数组，避免深层敏感信息随日志泄漏
+      sanitized[key] = Array.isArray(value)
+        ? value.map(v => (v !== null && typeof v === 'object' ? sanitizeSensitiveData(v as Record<string, unknown>) : v))
+        : value !== null && typeof value === 'object'
+          ? sanitizeSensitiveData(value as Record<string, unknown>)
+          : value
     }
   }
 
@@ -444,7 +453,8 @@ export class ErrorStatistics {
    * Get all error statistics
    */
   getAll(): Record<string, { count: number; lastSeen: number }> {
-    return Object.fromEntries(this.stats)
+    // 返回条目副本，防外部篡改内部计数（旧版浅拷贝共享引用）
+    return Object.fromEntries(Array.from(this.stats, ([key, v]) => [key, { ...v }]))
   }
 
   /**

@@ -217,8 +217,15 @@ export class FilterParser {
     data: T[],
     pagination: PaginationOptions
   ): { data: T[]; total: number; page: number; pageSize: number; totalPages: number } {
-    const page = Math.max(1, pagination.page)
-    const pageSize = Math.max(1, Math.min(pagination.pageSize, 100000))
+    const rawPage = pagination.page
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1
+    // T640 上限收口：100000 → 1000（与全仓导出上限同族：task-repository
+    // FETCH_TASKS_MAX_PAGE_SIZE=1000、data-import-export EXPORT_MAX_ROWS=1000）；
+    // NaN/非有限值回落默认 20（与 query() 缺省 pageSize 一致）
+    const rawPageSize = pagination.pageSize
+    const pageSize = Number.isFinite(rawPageSize)
+      ? Math.max(1, Math.min(1000, Math.floor(rawPageSize)))
+      : 20
     const total = data.length
     const totalPages = Math.ceil(total / pageSize)
 

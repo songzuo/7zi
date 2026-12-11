@@ -3,6 +3,8 @@
  * Helper functions for audio manipulation and validation
  */
 
+import type { AudioAnalysis, TranscriptionSegmentLike } from './types'
+
 export interface AudioMetadata {
   duration: number
   format: string

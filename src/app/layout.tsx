@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Providers } from '@/components/Providers'
 import { ClientAnalytics } from '@/components/ClientAnalytics'
+import { localeToHtmlLang } from '@/lib/i18n/html-lang'
 import './globals.css'
 
 const geistSans = Geist({
@@ -111,13 +113,19 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  // T632: 根 layout 无法接收 [locale] 的 params（Next.js 16 只允许根 layout 渲染 <html>）。
+  // proxy.ts 已在响应头写入 x-locale（请求级），此处通过 next/headers 读取；
+  // 非 [locale] 路由 / 构建期无请求头时由 localeToHtmlLang 回退默认 locale（zh-CN）。
+  const requestHeaders = await headers()
+  const htmlLang = localeToHtmlLang(requestHeaders.get('x-locale'))
+
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang={htmlLang} suppressHydrationWarning>
       <head>
         {/* PWA Meta Tags for iOS */}
         <meta name="apple-mobile-web-app-capable" content="yes" />

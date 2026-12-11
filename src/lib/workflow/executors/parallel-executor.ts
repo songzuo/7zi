@@ -32,6 +32,7 @@ export class ParallelNodeExecutor implements NodeExecutor {
     const startTime = new Date()
 
     addLog(context, 'info', `开始执行并行节点: ${context.node.name}`)
+    addLog(context, 'info', `并行节点标记完成，等待引擎处理分支`)
 
     // 并行节点只是一个标记，实际并行执行由执行引擎处理
     const result: ExecutionResult = {
@@ -40,14 +41,12 @@ export class ParallelNodeExecutor implements NodeExecutor {
         message: '并行分支开始',
         parallelStartedAt: startTime.toISOString(),
       },
-      logs: context.logs,
+      logs: [...context.logs],
       metrics: {
         cpuTime: 0,
         memoryUsage: process.memoryUsage?.().heapUsed,
       },
     }
-
-    addLog(context, 'info', `并行节点标记完成，等待引擎处理分支`)
 
     return result
   }

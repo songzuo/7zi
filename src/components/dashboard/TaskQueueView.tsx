@@ -949,6 +949,8 @@ export const TaskQueueView: FC<TaskQueueViewProps> = ({
             <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           </div>
           <button
+            type="button"
+            aria-label="关闭错误提示 / Dismiss error"
             onClick={clearError}
             className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
           >

@@ -79,7 +79,10 @@ export class HashRing {
    * Get the node responsible for a key
    */
   getNodeForKey(key: string): CacheNode | null {
-    if (this.nodes.size === 0) {
+    // nodes.size>0 但 virtualNodes 为空时（virtualNodes 配置为 0），
+    // virtualNodes[0] 是 undefined，取 .nodeId 会抛 TypeError。
+    // 空环应返回 null（与「无节点」同语义），让上层走未命中路径。
+    if (this.nodes.size === 0 || this.virtualNodes.length === 0) {
       return null
     }
     
@@ -102,7 +105,8 @@ export class HashRing {
    * Get all nodes responsible for a key (for replication)
    */
   getNodesForKey(key: string, replicationFactor: number): CacheNode[] {
-    if (this.nodes.size === 0) {
+    // 同 getNodeForKey：virtualNodes 为空时下方循环会解引用 undefined
+    if (this.nodes.size === 0 || this.virtualNodes.length === 0) {
       return []
     }
     

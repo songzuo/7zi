@@ -181,6 +181,8 @@ export function PWAInstallPrompt() {
               <h3 className="text-sm font-semibold text-white">安装 7zi Studio 应用</h3>
             </div>
             <button
+              type="button"
+              aria-label="关闭 / Close"
               onClick={handleDismiss}
               className="text-cyan-100 transition-colors hover:text-white"
             >
@@ -282,7 +284,7 @@ function IOSInstallGuide({ onClose }: { onClose: () => void }) {
         <div className="bg-gradient-to-r from-cyan-600 to-cyan-700 px-4 py-3">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-white">在 iOS 上安装</h3>
-            <button onClick={onClose} className="text-cyan-100 transition-colors hover:text-white">
+            <button type="button" aria-label="关闭 / Close" onClick={onClose} className="text-cyan-100 transition-colors hover:text-white">
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"

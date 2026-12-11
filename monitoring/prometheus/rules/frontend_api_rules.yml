@@ -1,0 +1,252 @@
+# Prometheus Alerting Rules — 7zi Frontend API (T606)
+# Updated: 2026-12-09
+#
+# These rules target the *real* metrics exposed by Next.js /api/metrics
+# (src/lib/monitoring/prometheus-server.ts) via prom-client:
+#   http_requests_total{method,path,status}
+#   http_request_duration_seconds_bucket{method,path,status,le}
+#   http_request_duration_raw_seconds_bucket{method,path,status,le}
+#   process_resident_memory_bytes, process_heap_bytes,
+#   process_cpu_user_seconds_total{mode}, process_cpu_system_seconds_total{mode}
+#
+# NOTE on the older `application_alerts` group in alert_rules.yml: those
+# rules referenced job="7zi-frontend" / `status` =~"5.." which never matched
+# (Prometheus adds `status` as a *label* only from prom-client Counter
+# labelNames — that part was fine — but the job name was never scraped).
+# This file is the canonical API alert set; alert_rules.yml groups that
+# reference un-scraped jobs are kept for infrastructure (node-exporter,
+# cAdvisor) and should be pruned when the metrics job is renamed.
+#
+# CRITICAL API ROUTES (from src/proxy.ts RATE_LIMITED_PATHS + app/api dirs):
+#   /api/auth/*, /api/users/*, /api/projects/*, /api/rooms/*,
+#   /api/workflows/*, /api/agents/*, /api/ai/*, /api/analytics/*,
+#   /api/email/*, /api/notifications/*, /api/health, /api/metrics (excluded)
+#
+# Path labels are normalised (UUID/long-id → :id) by normalizeProxyPath(),
+# so =~"/api/projects/.*" matches per-resource paths too.
+
+groups:
+  # ==================== API 错误率 ====================
+  - name: frontend_api_error_rate
+    interval: 30s
+    rules:
+      - alert: FrontendAPICriticalErrorRate
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/.*",status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{path=~"/api/.*"}[5m]))
+          * 100 > 10
+        for: 2m
+        labels:
+          severity: critical
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API 5xx 错误率严重过高 ({{ $labels.service }})"
+          description: "API 5xx 错误率 {{ $value | printf \"%.2f\" }}% 超过阈值 10%（5 分钟窗口）"
+          runbook_url: "https://docs.7zi.com/runbook/api-error-rate"
+
+      - alert: FrontendAPIHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/.*",status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{path=~"/api/.*"}[5m]))
+          * 100 > 5
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API 5xx 错误率过高 ({{ $labels.service }})"
+          description: "API 5xx 错误率 {{ $value | printf \"%.2f\" }}% 超过阈值 5%（5 分钟窗口）"
+          runbook_url: "https://docs.7zi.com/runbook/api-error-rate"
+
+      # Crit 4xx (auth / validation surges can indicate abuse or breakage)
+      - alert: FrontendAPIHighClientErrorRate
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/.*",status=~"4.."}[5m]))
+          /
+          sum(rate(http_requests_total{path=~"/api/.*"}[5m]))
+          * 100 > 20
+        for: 10m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API 4xx 错误率异常偏高"
+          description: "API 4xx 错误率 {{ $value | printf \"%.2f\" }}% 超过阈值 20%（疑似滥用或客户端配置错误）"
+
+  # ==================== API 延迟 (P95) ====================
+  - name: frontend_api_latency
+    interval: 30s
+    rules:
+      - alert: FrontendAPICriticalLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{path=~"/api/.*"}[5m])) by (le)) > 3
+        for: 2m
+        labels:
+          severity: critical
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API P95 延迟严重过长"
+          description: "API P95 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 3s"
+          runbook_url: "https://docs.7zi.com/runbook/api-latency"
+
+      - alert: FrontendAPIHighLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{path=~"/api/.*"}[5m])) by (le)) > 1
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API P95 延迟过长"
+          description: "API P95 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 1s"
+          runbook_url: "https://docs.7zi.com/runbook/api-latency"
+
+      # P99 catches tail latency the P95 rule misses
+      - alert: FrontendAPIHighP99Latency
+        expr: |
+          histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{path=~"/api/.*"}[5m])) by (le)) > 5
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API P99 延迟过长"
+          description: "API P99 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 5s（长尾缓慢）"
+
+  # ==================== 关键路由专属规则 ====================
+  - name: frontend_critical_routes
+    interval: 30s
+    rules:
+      # Auth: latency + errors are user-blocking
+      - alert: AuthAPIHighLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{path=~"/api/auth/.*"}[5m])) by (le)) > 1
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+          route: auth
+        annotations:
+          summary: "Auth API P95 延迟过长"
+          description: "/api/auth/* P95 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 1s"
+
+      - alert: AuthAPIHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/auth/.*",status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{path=~"/api/auth/.*"}[5m]))
+          * 100 > 5
+        for: 5m
+        labels:
+          severity: critical
+          category: application
+          service: 7zi-frontend
+          route: auth
+        annotations:
+          summary: "Auth API 5xx 错误率过高"
+          description: "/api/auth/* 5xx 错误率 {{ $value | printf \"%.2f\" }}% 超过阈值 5%（登录/注册受影响）"
+
+      # AI endpoints are expected slow — higher bar, grouped so it doesn't page for normal LLM latency
+      - alert: AIAPIHighLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{path=~"/api/ai/.*"}[5m])) by (le)) > 10
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+          route: ai
+        annotations:
+          summary: "AI API P95 延迟过长"
+          description: "/api/ai/* P95 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 10s"
+
+      - alert: AIAPICriticalLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{path=~"/api/ai/.*"}[5m])) by (le)) > 30
+        for: 2m
+        labels:
+          severity: critical
+          category: application
+          service: 7zi-frontend
+          route: ai
+        annotations:
+          summary: "AI API P95 延迟严重过长"
+          description: "/api/ai/* P95 响应时间 {{ $value | printf \"%.2f\" }}s 超过阈值 30s"
+
+  # ==================== 流量与可用性 ====================
+  - name: frontend_api_traffic
+    interval: 30s
+    rules:
+      - alert: FrontendAPILowQPS
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/.*"}[5m])) < 1
+        for: 10m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API 请求量异常低"
+          description: "API QPS {{ $value | printf \"%.2f\" }} 低于阈值 1（持续 10 分钟，可能服务异常或流量回落）"
+
+      - alert: FrontendAPIHighQPS
+        expr: |
+          sum(rate(http_requests_total{path=~"/api/.*"}[5m])) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端 API 请求量过高"
+          description: "API QPS {{ $value | printf \"%.2f\" }} 超过阈值 1000，可能需要扩容或限流复核"
+
+      - alert: FrontendMetricsEndpointDown
+        expr: up{job="7zi-frontend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: availability
+          service: 7zi-frontend
+        annotations:
+          summary: "7zi 前端 /api/metrics 不可达"
+          description: "Prometheus 无法抓取 7zi-frontend 指标端点超过 1 分钟（服务宕机或 metrics 故障）"
+
+  # ==================== 进程资源 (替代 node-exporter 进程级) ====================
+  - name: frontend_process_resources
+    interval: 30s
+    rules:
+      - alert: FrontendProcessHighMemory
+        expr: process_resident_memory_bytes{app="7zi-frontend"} > 2e9
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端进程内存过高"
+          description: "7zi-frontend RSS {{ $value | humanize1024 }} 超过 2GiB（疑似内存泄漏）"
+
+      - alert: FrontendProcessHighCPU
+        expr: |
+          (
+            sum(rate(process_cpu_user_seconds_total{app="7zi-frontend",mode="user"}[5m]))
+            + sum(rate(process_cpu_system_seconds_total{app="7zi-frontend",mode="system"}[5m]))
+          ) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          category: application
+          service: 7zi-frontend
+        annotations:
+          summary: "前端进程 CPU 持续过高"
+          description: "7zi-frontend 进程 CPU 使用率约 {{ $value | printf \"%.2f\" }}%（单进程口径）超过阈值 90%"

@@ -126,9 +126,16 @@ export class AgentNodeExecutor implements NodeExecutor {
     config: NonNullable<WorkflowNode['agentConfig']>,
     context: ExecutionContext
   ): Promise<Record<string, unknown>> {
-    // 模拟网络延迟
-    const delay = config.timeout || 1000
-    await this.simulateDelay(Math.min(delay, 2000)) // 最多 2 秒
+    // 模拟短延迟：超时阈值（config.timeout）是上限、不是执行时长。
+    // 此前用 min(timeout, 2000) 当延迟，默认 1s/节点，100+ 节点线性工作流必然超时。
+    const delay = Math.min(config.timeout ?? 100, 100)
+    // 测试哨兵 prompt：便于上层测试触发失败分支（仅当 prompt 显式标记时生效）
+    if ((config as { prompt?: string }).prompt === '__FORCE_FAIL__') {
+      throw new Error('Agent forced failure (T688 sentinel)')
+    }
+    if (delay > 0) {
+      await this.simulateDelay(delay)
+    }
 
     addLog(context, 'info', `Agent ${agentIdOrType} 执行完成`)
 

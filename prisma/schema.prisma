@@ -1,0 +1,174 @@
+// ─────────────────────────────────────────────────────────────
+// 7zi 平台核心数据模型（T605-database-migration-scripts）
+// 用户 / 订单 / 支付记录三表初始 Schema
+//
+// 目标数据库：SQLite（与现行 better-sqlite3 运行时一致）。
+// 迁移上车后可通过修改 datasource.provider 平滑切换 PostgreSQL/MySQL。
+//
+// 约定：列名使用 snake_case（@map），与现有 users 表
+// （src/lib/auth/repository.ts）及 001_multi_tenant.sql 保持一致，
+// 避免 Prisma 迁移或既有 SQL 与运行时代码之间的命名漂移。
+// ─────────────────────────────────────────────────────────────
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+/// 平台用户（对应表 `users`）
+/// 字段与既有 `initializeUserTables()` 定义完全对齐（email/password/name/avatar/
+/// role/status/permissions/metadata/last_login_at），仅补充 tenant_id（多租户）。
+model User {
+  id        String   @id @default(cuid()) @map("id")
+  email     String   @unique @map("email")
+  password  String   @map("password")
+  name      String   @map("name")
+  avatar    String?  @map("avatar")
+
+  /// 主角色：owner | admin | member | guest（CHECK 约束在迁移 SQL 中兜底）
+  role      String   @default("member") @map("role")
+  roles     String   @default("[]") @map("roles")
+  status    String   @default("active") @map("status")
+  permissions       String  @default("[]") @map("permissions")
+  customPermissions String  @default("[]") @map("custom_permissions")
+  metadata  String   @default("{}") @map("metadata")
+
+  /// 多租户归属（FK → tenants.id，默认租户 'default'）
+  tenantId  String   @default("default") @map("tenant_id")
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  lastLoginAt DateTime? @map("last_login_at")
+
+  tenant   Tenant?    @relation(fields: [tenantId], references: [id], onDelete: SetDefault)
+  orders   Order[]
+  payments Payment[]
+
+  @@index([status], map: "idx_users_status")
+  @@index([role], map: "idx_users_role")
+  @@index([tenantId], map: "idx_users_tenant_id")
+  @@index([createdAt], map: "idx_users_created_at")
+  @@index([lastLoginAt(sort: Desc)], map: "idx_users_last_login")
+
+  @@map("users")
+}
+
+/// 租户（最小引用模型，仅为 users/orders/payments 的 FK 锚点）
+/// 完整租户表已由 001_multi_tenant.sql 创建；此处仅声明被引用的键。
+model Tenant {
+  id     String    @id @map("id")
+  name   String    @map("name")
+  slug   String    @unique @map("slug")
+  users  User[]
+  orders Order[]
+  payments Payment[]
+
+  @@map("tenants")
+}
+
+/// 平台订单（对应表 `orders`）
+model Order {
+  id          String   @id @default(cuid()) @map("id")
+
+  /// 业务订单号（对外展示/支付对账使用，全局唯一）
+  orderNo     String   @unique @map("order_no")
+
+  userId      String   @map("user_id")
+  tenantId    String   @default("default") @map("tenant_id")
+
+  /// 订单类型：subscription | one_time | usage | refund（CHECK 在迁移 SQL）
+  type        String   @default("one_time") @map("type")
+
+  /// 订单状态机：pending → paid → completed / cancelled / refunded / expired
+  status      String   @default("pending") @map("status")
+
+  /// 金额（分）存储，客户端以元展示；避免浮点误差
+  amountCents Int      @map("amount_cents")
+  currency    String   @default("CNY") @map("currency")
+
+  /// 订单明细 JSON / 扩展元数据
+  items       String   @default("[]") @map("items")
+  metadata    String   @default("{}") @map("metadata")
+
+  /// 关联计划（订阅类订单，FK → plans.id，可空）
+  planId      String?  @map("plan_id")
+
+  paidAt      DateTime? @map("paid_at")
+  cancelledAt DateTime? @map("cancelled_at")
+  expiresAt   DateTime? @map("expires_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant   Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetDefault)
+  payments Payment[]
+
+  @@index([userId], map: "idx_orders_user_id")
+  @@index([tenantId], map: "idx_orders_tenant_id")
+  @@index([status], map: "idx_orders_status")
+  @@index([type], map: "idx_orders_type")
+  @@index([planId], map: "idx_orders_plan_id")
+  @@index([createdAt(sort: Desc)], map: "idx_orders_created_at")
+  @@index([userId, status], map: "idx_orders_user_status")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_orders_user_created")
+  @@index([status, createdAt(sort: Desc)], map: "idx_orders_status_created")
+
+  @@map("orders")
+}
+
+/// 支付记录（对应表 `payment_records`）
+/// 一张订单可有多条支付记录（重试、部分退款等场景）。
+model Payment {
+  id              String   @id @default(cuid()) @map("id")
+
+  /// 支付流水号（对外/渠道对账使用，全局唯一）
+  transactionNo   String   @unique @map("transaction_no")
+
+  orderId         String   @map("order_id")
+  userId          String   @map("user_id")
+  tenantId        String   @default("default") @map("tenant_id")
+
+  /// 支付渠道：alipay | wechat | stripe | card | bank_transfer（CHECK 在迁移 SQL）
+  method          String   @map("method")
+
+  /// 支付状态：pending → processing → succeeded / failed / refunded / closed
+  status          String   @default("pending") @map("status")
+
+  /// 金额（分）存储
+  amountCents     Int      @map("amount_cents")
+  currency        String   @default("CNY") @map("currency")
+
+  /// 第三方渠道交易号（幂等回调对账）
+  channelTxnId    String?  @unique @map("channel_txn_id")
+
+  /// 原始请求/回调报文（JSON 文本）
+  rawPayload      String   @default("{}") @map("raw_payload")
+
+  paidAt          DateTime? @map("paid_at")
+  refundedAt      DateTime? @map("refunded_at")
+  expiresAt       DateTime? @map("expires_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  order  Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetDefault)
+
+  @@index([orderId], map: "idx_payment_records_order_id")
+  @@index([userId], map: "idx_payment_records_user_id")
+  @@index([tenantId], map: "idx_payment_records_tenant_id")
+  @@index([status], map: "idx_payment_records_status")
+  @@index([method], map: "idx_payment_records_method")
+  @@index([createdAt(sort: Desc)], map: "idx_payment_records_created_at")
+  @@index([orderId, status], map: "idx_payment_records_order_status")
+  @@index([userId, status], map: "idx_payment_records_user_status")
+  @@index([status, createdAt(sort: Desc)], map: "idx_payment_records_status_created")
+
+  @@map("payment_records")
+}

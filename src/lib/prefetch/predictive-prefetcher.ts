@@ -149,14 +149,27 @@ export class PredictivePrefetcher {
    */
   private predictFromHistory(currentPath: string): PrefetchPrediction[] {
     const pattern = this.behaviorPatterns.get(currentPath)
-    if (!pattern || pattern.visitCount < 2) {
+    if (!pattern) {
+      return []
+    }
+
+    // Confidence is the empirical transition probability P(next | current):
+    // a recorded navigation frequency divided by all recorded departures
+    // from the current path. Dividing by visitCount instead can produce
+    // probabilities greater than 1 when navigations are recorded without
+    // a separate explicit visit to the source path.
+    const totalTransitions = Array.from(pattern.nextPages.values()).reduce(
+      (sum, frequency) => sum + frequency,
+      0
+    )
+    if (totalTransitions === 0) {
       return []
     }
 
     const predictions: PrefetchPrediction[] = []
 
     for (const [nextPath, frequency] of pattern.nextPages) {
-      const confidence = frequency / pattern.visitCount
+      const confidence = frequency / totalTransitions
       predictions.push({
         path: nextPath,
         confidence,
@@ -233,9 +246,22 @@ export class PredictivePrefetcher {
         // 查看 currentPath 的后续页面
         const currentPattern = this.behaviorPatterns.get(context.currentPath)
         if (currentPattern) {
+          // Match predictFromHistory: the denominator is total recorded departures,
+          // not visits. Repeated navigations can exceed source visitCount, so using
+          // visitCount here can produce a probability above 1.
+          const prevTransitions = Array.from(prevPattern.nextPages.values()).reduce(
+            (sum, count) => sum + count,
+            0
+          )
+          const currentTransitions = Array.from(currentPattern.nextPages.values()).reduce(
+            (sum, count) => sum + count,
+            0
+          )
           for (const [nextPath, frequency] of currentPattern.nextPages) {
             const confidence =
-              (transition / prevPattern.visitCount) * (frequency / currentPattern.visitCount)
+              prevTransitions > 0 && currentTransitions > 0
+                ? (transition / prevTransitions) * (frequency / currentTransitions)
+                : 0
             if (confidence > 0.2) {
               predictions.push({
                 path: nextPath,

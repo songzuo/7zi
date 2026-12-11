@@ -364,6 +364,64 @@ const filtered = data.filter(item =>
 }
 
 /**
+ * ISSUE_FIX_GUIDES 的 key 是「检测到的代码模式」而非 scanner 产出的 issue.type
+ * （scanner 只产出 unsupported-pattern / side-effect / performance-warning / error），
+ * 因此不能直接用 issue.type 查表——否则整张修复指南表永远是死代码。
+ * 这里按「issue.type 直接命中 → 模式关键字命中」的顺序回退解析。
+ */
+const ISSUE_TYPE_TO_GUIDE_KEY: Record<string, string> = {
+  'unsupported-pattern': 'ref.current',
+  'side-effect': 'window-assignment',
+  'performance-warning': 'nested-map',
+}
+
+/** 模式关键字 → ISSUE_FIX_GUIDES key */
+const GUIDE_KEY_PATTERNS: Array<{ key: string; pattern: RegExp }> = [
+  { key: 'ref.current', pattern: /ref\.current/i },
+  { key: 'dangerouslySetInnerHTML', pattern: /dangerouslySetInnerHTML/ },
+  { key: 'createRef', pattern: /\bcreateRef\b/ },
+  { key: 'findDOMNode', pattern: /\bfindDOMNode\b/ },
+  { key: 'string-ref', pattern: /string\s+ref/i },
+  { key: 'window-assignment', pattern: /\bwindow\./i },
+  { key: 'document-assignment', pattern: /\bdocument\./i },
+  { key: 'localStorage', pattern: /localStorage/i },
+  { key: 'nested-map', pattern: /nested\s+\.map/i },
+  { key: 'effect-with-setState', pattern: /empty deps|setState/i },
+  { key: 'chained-filter', pattern: /chained filter|\.filter\(/i },
+]
+
+/**
+ * 为一个 issue 解析对应的修复指南
+ */
+function resolveFixGuide(issue: {
+  type: string
+  message: string
+  suggestion?: string
+}): { key: string; guide: { description: string; fixGuide: string } } | null {
+  // 1) issue.type 直接命中表
+  const direct = ISSUE_FIX_GUIDES[issue.type]
+  if (direct) {
+    return { key: issue.type, guide: direct }
+  }
+
+  // 2) 按 issue 内容匹配具体模式（更精确，优先于类型默认值）
+  const haystack = `${issue.message} ${issue.suggestion || ''}`
+  for (const { key, pattern } of GUIDE_KEY_PATTERNS) {
+    if (pattern.test(haystack) && ISSUE_FIX_GUIDES[key]) {
+      return { key, guide: ISSUE_FIX_GUIDES[key] }
+    }
+  }
+
+  // 3) issue.type → 模式类型默认值
+  const typedKey = ISSUE_TYPE_TO_GUIDE_KEY[issue.type]
+  if (typedKey && ISSUE_FIX_GUIDES[typedKey]) {
+    return { key: typedKey, guide: ISSUE_FIX_GUIDES[typedKey] }
+  }
+
+  return null
+}
+
+/**
  * 计算修复难度
  */
 function calculateDifficulty(report: IncompatibilityReport): 'easy' | 'medium' | 'hard' {
@@ -415,9 +473,9 @@ function generateComponentMigration(report: IncompatibilityReport): ComponentMig
     }
 
     // 添加修复指南
-    const fixGuide = ISSUE_FIX_GUIDES[issue.type]
+    const fixGuide = resolveFixGuide(issue)
     if (fixGuide) {
-      step.notes = [`严重程度: ${issue.severity}`, fixGuide.description, fixGuide.fixGuide]
+      step.notes = [`严重程度: ${issue.severity}`, fixGuide.guide.description, fixGuide.guide.fixGuide]
     }
 
     steps.push(step)
@@ -436,7 +494,12 @@ function generateComponentMigration(report: IncompatibilityReport): ComponentMig
  * 生成整体迁移指南
  */
 export async function generateMigrationGuide(scanResult: ScanResult): Promise<MigrationGuide> {
-  const componentsNeedingMigration = scanResult.reports.filter(r => !r.canCompile)
+  // 需要迁移的组件 = 存在任何待修复问题的组件。
+  // 原实现用 `!r.canCompile` 过滤，而 scanner 的 canCompile 仅在「无 high 严重级别
+  // 问题」时为 true —— 结果是只含 medium/low 问题的组件（典型如
+  // dangerouslySetInnerHTML、localStorage 副作用）完全不会进入迁移指南，
+  // byPriority.medium / byPriority.low 永远是空数组（不可达分支）。
+  const componentsNeedingMigration = scanResult.reports.filter(r => r.issues.length > 0)
   const migrations: ComponentMigration[] = componentsNeedingMigration.map(
     generateComponentMigration
   )
@@ -456,7 +519,7 @@ export async function generateMigrationGuide(scanResult: ScanResult): Promise<Mi
         commonIssues[issue.type] = {
           count: 0,
           description: issue.message,
-          fixGuide: ISSUE_FIX_GUIDES[issue.type]?.fixGuide || '请查阅官方文档',
+          fixGuide: resolveFixGuide(issue)?.guide.fixGuide || '请查阅官方文档',
         }
       }
       commonIssues[issue.type].count++

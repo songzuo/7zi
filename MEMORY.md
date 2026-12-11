@@ -269,3 +269,118 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 主管实测基线（16:09–16:15）：search 59 failed/185 passed(244)；workflow 35/712(747)；monitoring+backup+agents 69/1290(1359)；realtime+perm 3/169(172) —— 合计约 **166 条失败**。
 - 本轮 5 个并行子代理（T320 search / T321 workflow / T322 backup+agents / T323 monitoring / T324 realtime+permissions-v2），**写入路径完全互斥**，任务书 `DEV_TASKS_20261101_1609.md`。
 - 新增铁律 #11：子代理遇 429 立即停止并写报告，不许反复重试烧时间。
+
+### R143 收口 + A2A 评审纠偏（2026-12-10 10:50）
+- R143 四路全绿收口：T796 34/34、T797 26/26（根因：测试文件 mock 掉 useLocalStorage 导致四键合并/零落盘，移除 mock 用真 hook）、T798 26/26、T799 38/38，合计 124/124，双树 diff 干净。
+- A2A 安全评审的 S1「withA2AAuth 未挂载」在 workspace 实际已全量挂载（registry/[id]/heartbeat/jsonrpc/queue 均用 `src/lib/agents/a2a/auth.ts` 的 `withA2AAuth`）；7zi-frontend 树用 `authenticateJWT` 401 先行。vendor 树的旧 route.ts 是过期副本WORK区外。
+- 唯一真实代码缺陷已修：heartbeat 的 load 更新 unregister+register 竞态 → 新增 `updateLoad(agentId, load)`（InMemory + FileAgentRegistry + AgentRegistry 接口 + heartbeat 路由），新增 4 条回归测试 `t804-update-load.test.ts`，双树同步。回归验证：改前 66 failed（493 passed）→ 改后 62 failed（497 passed），净增恰等于 4 条新测试，零退步；其余 62 条均为既存失败（heartbeat 测试 18 条无凭据请求期望 404 但实际 401、jsonrpc 集成 27、task-store 7、boundary 7、route 3）。
+- 文档：`A2A_PROTOCOL_V2_IMPLEMENTATION.md` 描述 `src/lib/a2a/`，但生产路由走 `src/lib/agents/a2a/`，两实现签名/语义不同；`FileAgentRegistry.flush()/load()` 仍为空占位，持久化声明与生产不一致。
+- 未采纳评审其余项：Redis 后端/限流/审计/分页/指标均为大设计变更，建议 owner 定方向后另派。
+
+### R144 收口（2026-12-10 11:0x）
+- T801 performance-waterfall-enhanced：79/79 双树全绿（报告 T801_报告.md）。
+- T802 useCollaboration：70/70 双树全绿（workspace 连跑 2 次稳定；报告 T802_报告.md）。本轮续做修了 9 条与源码行为不一致的断言（未改被测源码）：auth:unauthorized 后状态被 disconnect 覆盖为 disconnected；connect_error 后状态 reconnecting；T802-15/16 缺 connect()；并锁定一个真实 hook 缺陷——重连定时器进 attempting 后守卫永拒后续排程（attempts 恒 1、上限/封顶不可达），最小修复方向见报告第二节第 6 项，建议另派修复任务。
+- T803 api-wrapper（单树，部署树无此文件）：tsc 该文件错误数 0，47/47 通过（报告 T803_报告.md，含 53 条错误五类根因与真实签名核实）。
+- R144 合计 196/196（79+70+47），双树 diff 干净（T803 单树除外，已标注）。
+
+### T802 useCollaboration 死锁已修（2026-12-10 11:0x 续）
+- 根因：重连定时器置 reconnectionStateRef='attempting' 后从不复位（仅 connect 成功复位），connect_error 的 attempting 分支只清 isReconnectingRef 未清 ref，scheduleReconnect 守卫恒拒 ⇒ 第二轮起永不排程，attempts 恒 1、上限/封顶不可达；且 shouldReconnect=false 分支未清 isReconnectingRef。
+- 修复 2 处（+6 行，双树同步）：attempting 分支转发前复位 ref='idle'；禁用重连分支落定 error 时清 isReconnectingRef。
+- 验证：stash 修复后 T802-48/53/54/69 恰 4 条失败；恢复后 71/71 连跑 3 次稳定；新增 T802-71（auth_error 落定后手动 reconnect 回归）。R144 合计更新为 197/197（79+71+47），部署树 T801+T802 150/150。T802_报告.md 第六节已更新。
+
+### A2A heartbeat 测试鉴权修复 + 剩余失败定性（2026-12-10 11:1x）
+- heartbeat route.test.ts 18 failed → 22/22 passed：根因是测试从未带凭据（路由有 withA2AAuth 守门）。采用真实校验路径（beforeEach 设 A2A_API_KEYS、请求带 x-api-key、afterEach 还原），不 mock 鉴权；新增 1 条无凭据 401 回归。双树同步。
+- A2A 域剩余 44 失败已定性（非鉴权套件缺口）：jsonrpc 三套件 37 条（21× 期望 200 实得 401——其 withA2AAuth mock 形态与真实签名不符，另有 500/解析错误码 -32700 vs -32600 等契约漂移）；task-store-priority-async 7 条中至少 2 类为真实源码缺陷（deleteTask 未清 priority/async-status 辅助索引、注入 clock 未被 create/markCompleted 使用）。
+- 建议另派：A) task-store 两缺陷小修+测试；B) jsonrpc 三套件契约对齐（先以 route.ts 源码为准统一 mock 形态再逐条核）。
+- 附带发现：部署树 `/root/7zi-project` 此前缺 `src/lib/agents/a2a/auth.ts`（heartbeat route 引用 withA2AAuth 无法解析，测试 0 用例收集失败 Failed Suites）；已同步该文件（其依赖 `@/lib/auth/service`、`@/lib/logger` 部署树均存在），部署树 heartbeat 22/22 通过。此前「双树 diff OK」结论未覆盖该文件的缺失，现已补正。
+
+### A2A task-store 两缺陷已修（2026-12-10 11:2x，承接上一条）
+- `src/lib/agents/a2a/task-store.ts`（+22/-3，双树同步）：① deleteTask 未清 taskWithPriority/asyncTaskStatus，删除后按优先级/异步状态仍可查到已删任务（cleanupOldTasks 经 deleteTask 连带受影响）；② 无注入时钟，create/markCompleted 用墙钟 new Date()、cleanupOldTasks 用 Date.now()，与注入时钟不一致导致边界用例全灭。修复：可选构造参数 `now: () => number = Date.now`（兼容既有 new InMemoryTaskStore() 单例与 getTaskStore），nowIso()/cleanup 全走该时钟；deleteTask 补清两索引。
+- 验证：stash 修复后恰 7 failed|19 passed（即原 7 条），恢复后 26/26；tsc 该文件 0 错误；部署树任务套件 26/26（该测试文件此前仅 workspace 未跟踪，本次一并同步）。A2A 域现 37 failed|523 passed，剩余全部为 jsonrpc 三套件契约漂移（mock 形态/错误码/500），待另派对齐。
+
+### A2A jsonrpc 契约对齐收口（2026-12-10 11:3x，承接上一条 B 派）
+- 三套件 37 failed → 全绿（70/70 jsonrpc，连跑 3 次稳定）。根因分四类并逐项修：
+  1) route：空/空白 body 先于 JSON.parse 拦截为 -32600/400（原 SyntaxError 落 -32700）；畸形 JSON 才 -32700；批量改逐项独立校验（混合批次不再整批塌陷）；确定状态码映射统一——仅 -32700/-32600→400、-32603→500，其余应用错误（-32601/-32602/-32001 等）留在 200 信封内（原 -32601→404、typed 错经 route catch 塌成 500）。
+  2) handler：catch 保留 typed A2A 码（-32001/-32002/-32004 原样透传），Missing required field → -32602 INVALID_PARAMS；原先全部塌成 -32603 是远端 500 的根源。
+  3) 集成套件鉴权：由名不副实的 validation mock 改走真实 A2A_API_KEYS + X-API-Key（36 处请求头，beforeAll/afterAll 还原环境变量）；未动 auth 层。
+  4) 旧契约锁定更新：route.test 状态期望（404/400→200）、boundary T10（-32603→-32001）、handler 单测 4 处 typed 码、task-store 测试 createdAt→status.timestamp（既存 tsc 错误）；cancel 成功用例改为直接播种非终态任务（经 message/send 的任务被真实 executor 同步跑完 completed，取消正确返回 NOT_CANCELABLE）。
+- 同步中发现并收敛部署树分叉：registry/queue/registry-[id] 三路由在部署树为无鉴权旧版（无 withA2AAuth、无 scoped 可见性过滤、无数组校验、无 id 回显、无覆盖守卫），且 auth.ts 此前缺失——已同步 workspace 实现。双树 A2A 域最终：workspace 560/560、部署树 447/447（部署树少 3 个 workspace-only 测试文件，测试数差异属文件缺失非失败）；tsc 触及文件 0 错误。
+
+### R145 收口（2026-12-10 11:49，双树 190/190）
+- T804 pipeline 52、T805 budget-parser 57、T806 useTaskRealtime 43、T807 useFormValidation 38；workspace 连跑 2 次稳定、部署树全绿。
+- T804 发现：部署树缺整模块 `src/lib/data-pipeline`（仅剩 __tests__ 空目录）——已补拷 7 源文件收敛；且 workspace 中 pipeline.ts 本身未被 git 跟踪，待主人裁决是否纳管。
+- 锁定源码缺陷（未修，待排期）：pipeline dryRun 仍真实调 sink.quarantine、resolveConfig 浅展开 undefined 覆盖默认；budget-parser NaN/Infinity 穿透校验、strict 仅影响 tolerance>1；useTaskRealtime subscribeToUser 无过滤+assignedTo 无守卫抛错、maxUpdates:0 被 || 吞成 50、无 unmount 清理；useFormValidation 初始不校验、 validateOnChange=false 时残留旧错误、异步校验不支持。
+
+### R146 收口（2026-12-10 11:5x，双树 162/162）
+- T808 event-builder 51、T809 LogParser 32、T810 prometheus 30、T811 notification-hooks 49；双树全绿。
+- 部署树四源文件均为旧版（LogParser 657 行 nginx 残缺版等），已同步 workspace 实现；T810 另有编译产物 prometheus.js 遮蔽 .ts（CJS require 无法解析 @/ 别名）——主 Agent 已移出该 .js（备份 /tmp/deploy-stale-backup/），建议后续全树巡检同类 .js/.ts 双胞胎。
+- 锁定怪癖（未修）：event-builder clone/peek 浅拷贝共享引用、criticalSeverity 无条件覆写 level；LogParser apache 行被 nginx detect 误判、Application 对空/垃圾仍返对象(confidence 0.6)、CustomRegex 纯位置捕获 fields 恒 {}；prometheus 无注册表/无 histogram 产出、eventloop_lag 写死 0、带标签指标 HELP/TYPE 逐样本重复。
+
+### R147 收口（2026-12-10 12:15，双树 204/204）
+- T812 analytics 47、T813 compliance 62、T814 memory-optimizer 52、T815 AnalysisEngine 43；双树全绿。
+- 部署树 8 源文件旧版已收敛（audit 两件 + memory-optimizer/lru-cache + AnalysisEngine/LogStorage/types）。
+- 锁定怪癖（未修）：analytics limit=0 不截断、趋势桶 [point,point+dur) 丢边界事件、未知 level 使 byLevel=NaN；compliance 安全事件无风险因子、sanitizeReport 旧版改入参；memory-optimizer **evictOneEntry 空实现+快照条件可致死循环**（非空超限 setWithSize）、覆盖双计内存；AnalysisEngine error_rate 分支双重不可达、kmeans 恒报 score=10、extends EventEmitter 却从不 emit。
+- T815 覆盖率：Stmts 98.88% / Funcs 100%；T813 compliance 100%/100%/95.7% branch；T814 99.13%。
+
+### 心跳降级根因定性（2026-12-10 12:16）
+- heartbeat degraded（连续错误 3→）根因：主模型 MiniMax-M2.7-highspeed 与 OR-fallback-nemotron **同时**日配额耗尽 429（`free-models-per-day-high-balance`，1000/日 remaining=0），failover-switch 检测正常但无处可切（probes 均为 429）。日重置 **2026-12-11 08:00 CST**。对策：给主会话配不可达日配额外的付费/第三通道，或接受至明晨的降级窗口（网关心跳端点本身 200，仅心跳 LLM 路径断）。期间 R148 等直测工作不受影响（OpenClaw 主会话通道在）。
+
+### R148 收口（2026-12-10 12:2x，双树 196/196）
+- T816 SearchApi 48、T817 alert-manager 47、T818 metrics-collector 64、T819 LogAggregator 37；双树全绿。部署树 6 源文件旧版已收敛。
+- T819 端到端真链路结果与锁定怪癖详见 T819_报告.md。
+- 心跳仍因双通道日配额 429 降级（重置 2026-12-11 08:00 CST），与测试工作无关。
+
+### R149 收口（2026-12-10 12:4x，双树 173/173）
+- T820 LogStorage 38、T821 LogCollector 46、T822 web-vitals 37、T823 realtime-dashboard 52；workspace 与部署树总验全绿，相关源文件 SYNC-OK。
+- T821 定性包含 Q1 无内容去重、Q2 Stdout stop 不还原 console 拦截、Q3 Http 硬编码 3000 且无鉴权/批量上限、Q4 tail 语义、Q5 截断后不采集；另有 1 次未留名间歇失败，主 Agent 连续多轮隔离复跑全绿，定性为端口/fs.watch 时序 flake，不应当作确定性逻辑失败。
+- 既有 collector 测试复核 32/32（20+5+7）。
+
+### R150 收口（2026-12-10 12:5x，双树 208/208）
+- T824 audit query-service 63、T825 db/index-unified 48、T826 collaboration-handlers 53、T827 useRealtimeNotifications 44；workspace 与部署树总验全绿。部署树四份被测源及 db-performance 依赖已按 workspace 权威版收敛（收敛前 204/208，4 例失败均因部署树旧源码：mergeOptions、leave catch、性能日志包装×2）；原件备份 /tmp/r150-source-backup/。
+- 锁定怪癖摘要：query-service 分页无校验（pageSize=0 → totalPages=Infinity、负 pageSize 尾切）、QueryBuilder.first() 永久改写分页；db prepare().get() 无行返回 undefined 与类型声明不符、batch 同步语义与 Promise 声明不符、UNIQUE 409 分支因 message 匹配错误恒不可达、prepare 编译错误原生逸出；collaboration create_session 不 join 房间、disconnect 清理循环为空、畸形 payload 零校验；useRealtimeNotifications 无去重、markAsRead 无条件 -1、部分 handler 解构畸形 payload 直接抛 TypeError。
+
+### R151 收口（2026-12-10 13:1x，双树 199/199）
+- T828 notification-provider 54、T829 sentry 46、T830 utils/dom 51、T831 use-performance 48；workspace 与部署树总验全绿（收敛前后均绿）。部署树四份源码已按 workspace 权威版收敛复核，备份 /tmp/r151-source-backup/。
+- 锁定怪癖摘要：notification-provider 对 null 消息及 member 缺 payload 直接抛 TypeError、`enableBrowserNotifications` props 未被使用；sentry captureMessage 忽略 context.user、startTransaction 在 v10+ 为空壳仅 warn 返回 null；dom addClassWithDelay 的 cleanup 在触发后会移除已添加类；use-performance 的 useRenderPerformance 因 effect 顺序 duration 恒为 0、重渲染后不再记录。
+
+### R152 收口（2026-12-10 13:3x，双树 216/216）
+- T832 anomaly-detector 46、T833 monitoring-wrapper 53、T834 api-error-logging 73、T835 inp-optimization 44；workspace 与部署树总验全绿（收敛前后均绿）。部署树五份源码已按 workspace 权威版收敛复核，备份 /tmp/r152-source-backup/。
+- 锁定怪癖摘要：anomaly-detector 的 checkAnomalyZScore 不可导入（仅 detectAnomalyZScore）、baseline 缓存后永不重算、常数数据 stdDev 被 ||1 强制为 1、stdDev=0 永不异常；monitoring-wrapper 慢请求阈值参数硬编码 2000、所有错误恒告警、checkErrorRate 在 try 内可升级为 handler 错误；api-error-logging 的 logApiError 未 await response.json()（context.error 为未决 Promise）、getRetryDelay 无上限无钳制、sanitizeBody 不进数组、capture 恒新建 ApiError 丢弃原 message；inp-optimization 的 runInIdle 每次 yield 重跑整个任务、initINPOptimizations 非幂等、batchDOMUpdates 单个抛错中断后续。
+### R153 收口（2026-12-10 13:59，双树 194/194）
+- T836 lcp-optimization 40、T837 query-analytics 47、T838 task-parser-integration 60、T839 useWorkflowDraft 47；workspace 总验 194/194。部署树初验 188/194（T837 六例红，源于部署树 query-analytics/query-builder 陈旧，缺纯列解析/JOIN 别名/空白归一化修复）；五份题目源码按 workspace 权威版收敛（备份 /tmp/r153-source-backup/）后部署树复验 194/194。
+- 锁定怪癖摘要：lcp-optimization 在 jsdom 下 link.as 不反射致 dedup 选择器永不命中（重复调用增殖）、preconnect/fonts/init 无 dedup、markLCPElement 忽略入参只取最后一条 entry、loadJSWhenIdle 回退恰 2000ms；query-analytics 的 getRecommendedIndexHint 文案与 createSql 不一致（省 _join_/_order 段，指向不存在的索引名）、不可解析条件静默跳过、GROUP BY 带点列整列丢弃、withIndexHint 覆盖非累积且空串被 build 吞掉；task-parser-integration 的 parseWithCodeGeneration 全占位（忽略 input、建议恒 []、analysis 分支不可达）、WorkflowCodeGenerator 持 CodeEnhancer 从不使用、fillTemplate 对内置模板无效、generateFixes 缺 location 抛 TypeError、nodeType 大小写敏感未知回落 default；useWorkflowDraft 零 localStorage（走 IndexedDB DraftStorage 内存 fake）、autoSaveInterval=0 不禁用（直传 setInterval(fn,0)）、triggerAutoSave 仅暂存、autosave 触发 onAutoSave 不触发 onDraftChange、loadDraft 吞错返 null 而 save/delete/clear 重抛、存储不可用时 refreshDraftList 静默 no-op、init 不自动恢复 currentDraft。
+### R154 收口（2026-12-10 14:05，双树 191/191）
+- T840 performance-monitor 40、T841 global-error-handlers 38、T842 number-i18n 49、T843 breakpoints 64；workspace 与部署树总验均 191/191。部署树 performance-monitor 仅 catch 参数名差异（e vs _e），已按 workspace 权威版收敛（备份 /tmp/r154-source-backup/），其余三份源码双树一致。
+- 锁定怪癖摘要：performance-monitor 的 getMetricRating 未知名（含 INP）恒 good 且阈值用 <=、areAllMetricsGood([])=true、getPerformanceSummary 的 CLS issue 文案误拼 ms 且 INP 计 poor 不生成 issue、observe() 抛错时 observer 不入列、FID 不注册；global-error-handlers 的 dev 下 unhandledRejection 直接 process.exit(1)（与注释意图矛盾）、uncaughtException 延迟 1000ms 退出、仅手动清标志后可重复注册（handler 累积）、无清理函数导出、浏览器 error 对跨域 "Script error." 捕获新 Error 且不 preventDefault；number-i18n 的 formatCurrency options.currency 静默覆盖参数 currency、formatFileSize 临界值显示「1,024 KB」不升位且 PB 封顶、formatNumberShort 的 999.6→「1,000」与 999950→「1,000K」取整溢出、±Infinity 落入最大档（∞ PB / ∞T）；breakpoints 无 xs 档（<640 时 getCurrentBreakpoint 返回 sm 兜底）、SSR 下 isBelow/isAtLeast 双 false 且 getCurrentBreakpoint 兜底 'md'、未知键双谓词均 false。
+### R155 收口（2026-12-10 14:19，双树 194/194）
+- T844 web-vitals-db 51、T845 data-import-export 47、T846 useResponsive 62、T847 useGitHubData 34；workspace 总验 194/194。部署树初验 186/194（T845 八例红：常量与参数化 LIMIT 缺失、parseCSV 空行收口差异——部署树源码陈旧）；三份源码（data-import-export/useResponsive/useGitHubData）已按 workspace 权威版收敛（备份 /tmp/r155-source-backup/）后部署树复验 194/194。web-vitals-db 双树一致。
+- 锁定怪癖摘要：web-vitals-db 的 data/ 目录不存在时 init 抛错（仅打日志称自动创建）、重复 init 替换旧连接泄漏旧 handle、只传 offset 无 limit 拼出非法 SQL 抛错、getStats 的 avgValue 实为字母序末位 rating 组的均值（poor 组）、avgScore 按指标而非记录平均、非法 rating 字符串无校验原样落库；data-import-export 的 tables=undefined 记错后 for-of 抛 TypeError、batchSize=0/NaN 因 falsy 短路判合法、parseCSV 短行 undefined.startsWith 抛 TypeError、getSupportedTables 返回副本、未知表 getTableSchema 返回 {}；useResponsive 的 swipe 严格大于阈值才触发且 absX===absY 平局不触发、touchTarget 只给 minSize 时输出 'undefinedpx'、longPress 重复按下不清旧定时器致双触发、onTouchMove 只清定时器不调 onPressEnd、useIsTouchDevice 仅挂载时读一次；useGitHubData 的 refresh 内三端点各自 .catch 吞错使 error 恒 null、lastUpdated 仍设置（外层 setError 分支不可达）、token falsy 时无 Authorization 头、mergeActivities 的 issue 作者取 assignee 而非 author。
+### R156 收口（2026-12-10 14:31，双树 169/169）
+- T848 websocket-manager 45、T849 useBatchSelection 36、T850 query-cache 44、T851 query-executor 44；workspace 总验 169/169。部署树初验 164/169（T850 四例 + T851 一例红：query-cache 旧版 _getCacheKey 仅放值类型不放值本身、having 仅文本、同毫秒淘汰失效；query-executor 结果缓存淘汰受害者错误——淘汰最新而非最旧）；三份源码（useBatchSelection/query-cache/query-executor）已按 workspace 权威版收敛（备份 /tmp/r156-source-backup/）后部署树复验 169/169。websocket-manager 双树一致。
+- 锁定怪癖摘要：websocket-manager 为 37 行存根——getState 恒 'disconnected'（状态机纯装饰）、connect/disconnect/send 全为 no-op 不发事件、url 参数完全未用、emit 中 handler 抛错中断后续且活迭代（emit 期间新注册者同次被调用）；useBatchSelection 的 toggleItem 超 max 时状态不变但仍通知、deselectAll/selectAll 重复调用每次通知、exitSelectionMode 已退出时仍清空并通知、未知 id 进入 selectedIds/count 但不进入 selectedItems、items 收缩后过期 id 留在计数中；query-cache 的 DEFAULT_TTL 从未被读取（条目永不因 TTL 过期）、满容时对已有 key 再 set 也先淘汰致 size 先 99、subqueries 不进 _getCacheKey、get/set 完全忽略 db 参数；query-executor 的 offset=0/limit=0 经 falsy 判定不拼 LIMIT/OFFSET 子句、select 空数组拼出 'SELECT FROM t'、batchUpdate/batchDelete 空 conditionColumns 拼出尾随 'WHERE '、batchInsert 列序取首行且后续行多余列被忽略、prepare 失败时 errors 每行同一错误实例、stmt.all 抛错时不写结果缓存、TTL 边界 now-ts===ttl 判过期。
+### R157 收口（2026-12-10 14:47，双树 194/194）
+- T852 service-unified 62、T853 bundle-optimizer 51、T854 useNotifications 37、T855 metrics-aggregator 44；workspace 总验 194/194。部署树初验 193/194（仅 T852 一例红：部署树 service-unified 缺 dummy-hash 防枚举调用且独有访客升级导出）；收敛 service-unified/useNotifications 后部署树 T852 整文件因缺 ./password 模块无法加载，补齐 password.ts（部署树原缺此文件）后复验 194/194（备份 /tmp/r157-source-backup/）。
+- 锁定怪癖摘要：service-unified 的 verifyJwtToken 缺 JWT_SECRET 时 catch-all 吞为 null 不打日志、hasAll([]) 恒 true 与 hasAny([]) 恒 false（真空值）、loginUser 非 active 状态先于密码校验、refreshToken 轮换返回 null 时 UnifiedAppError 直抛不包装、authenticateToken 对 inactive 用户先 revoke 再返 null、resetPassword 的 token 校验先于密码强度；bundle-optimizer 的失败 Promise 被永久缓存不驱逐（同步抛错则相反未占槽位）、low 优先级的重复调度靠 Promise 缓存才去重、injectPreloadLink 无去重重复追加、font 不设 crossOrigin 外其余类型亦不设、failedChunks 硬编码恒 0、collectBundleMetrics 只收 .js 且路径含 /_next/static/chunks/ 的条目；useNotifications 的空 title/message 原样保留、运行时 options.type 覆盖快捷函数的 type 字面量、max 减小不立即截断下一次 add 才生效、max=0 恒为空、损坏 JSON 与非数组 JSON 均走 catch 空列表、写入错误时状态仍更新；metrics-aggregator 的 percentiles 越界 p 钳制值但保留原始键、standardDeviation 对单元素+错误预计算均值时 sample=0 而 population>0、预计算均值 0 被 honoured、负 stdDev 使 zScore 符号翻转无守卫、stdDev=0 时 zScore 恒 0 永不异常。
+- 排除注记：agent-cli.ts（import 即执行 program.parse 的 CLI 入口、无导出面）与 collab-types.ts（纯类型文件零运行时代码）经核实不可直测，未派发。
+### R158 收口（2026-12-10 14:59，双树 191/191）
+- T856 error-enhanced 53、T857 ProjectCard 55、T858 PerformanceCharts 46、T859 CompilerDashboard 37；workspace 总验 191/191。部署树初验 188/191（T856 三例红：部署树 error-enhanced 的回首页用 window.location 而非 router.push）；三份源码（error-enhanced/PerformanceCharts/CompilerDashboard）已按 workspace 权威版收敛（备份 /tmp/r158-source-backup/）后部署树复验 191/191。ProjectCard 双树一致。
+- 锁定怪癖摘要：error-enhanced 恢复成功页全为硬编码中文不走翻译（错误页走 next-intl）、error.message/digest 不泄漏进可见 DOM、空 digest 等同无 digest、恢复态按钮同样 push('/')、dev 环境才 console.error 且顺序为横幅→信息→堆栈→摘要；ProjectCard 语言严格 locale==='zh'（zh-CN 等回退英文）、slug 不经 encodeURIComponent 且 href 无 locale 前缀、未知分类徽章类名含字面量 undefined、空 viewDetails 经 || 回退、重复 tech 名双 chip 且 key 警告；PerformanceCharts 的 chartType='line'/'bar' 仅渲染 ResponsiveContainer 空壳（未实现）、Tooltip.formatter 对字符串入参产出 'NaN'（parseFloat+toFixed）、非数非串入参产出 ['0.00','Value']、gradientId 在 name 缺省时为 gradient-default；CompilerDashboard 的 mode='all' 无对应 option 但 banner 仍现、点击开关只翻转 state 不重调 getReactCompilerConfig、扫描为 2000ms 硬编码模拟延迟且扫描中按钮 disabled 仅靠属性（handler 无守卫）。
+- 排除注记：agent-cli.ts、collab-types.ts 及各 example(s) 文件经核实不可直测/非生产面，未派发。
+### R159 收口（2026-12-10 16:05，双树 177/177）
+- T860 CategoryFilter+CategoryFilterWrapper 81、T861 PortfolioGrid 43、T862 server-init/bootstrap/SchedulerClient 68（20+48）；workspace 与部署树均全绿，源码双树一致，未同步任何源码。
+- 锁定怪癖摘要：CategoryFilterWrapper 的 onCategoryChange 是死代码（未挂事件也未透传给 CategoryFilter，CategoryFilter 本身不收回调）→ startTransition 永不执行 → isPending 恒 false → 外层 opacity-50 分支不可达；locale==='zh' 为严格等号（zh-CN/zh-TW/空串全落英文）；未知 activeCategory 无兜底（5 项全为非激活样式）；labels[labelKey] 无兜底（空串渲染空链接）；CategoryFilter href：all→/portfolio 无 query，其余→/portfolio?category=<key>。PortfolioGrid：空数组且无 emptyMessage 时渲染空网格而非空态（分支条件为 length===0 && emptyMessage）；有项目时 emptyMessage 被忽略；labels 缺省时以 undefined 下发；key 取 project.id 重复即 React same key 警告；空态分支与 locale 无关。server-init：副作用发生在模块求值期（import 前计数 0），同注册表只求值一次，vi.resetModules 后再次触发。SchedulerClient：locale 参数被解构为 _locale 丢弃，不透传给 Dashboard。
+- 重大源码缺陷锁定：bootstrap.ts 的 sentry 动态导入路径 '@/../../sentry.server.config' 在仓库 '@'→src 别名下解析到仓库上级目录（真实文件在仓库根），vite transform 期即报解析失败 → bootstrap.ts 在 vitest 下无法直接 import；且 bootstrap.ts 未被任何 layout 引用（死代码），故生产也不暴露。T862 以「源码契约断言 + 报告标注缺陷」方式锁定，未改源码。
+### R160 收口（2026-12-10 16:05，双树 221/221）
+- T863 audit-websocket 55、T864 environment 53、T865 StarRating 57（components 根目录那个，与 components/rating/StarRating.tsx 是两个不同文件）、T866 redis-client 41；workspace 与部署树均全绿。
+- 部署树源码差异（已记录，未同步）：components/rating/ 下 RatingList.tsx（部署树有 useCallback 包裹 effect、fetch 带 headers、perPage 依赖）、RatingStats.tsx（多 FC import）、ReviewItem.tsx（多 Reply 接口/Input/HelpfulVote）、StarRating.tsx（`stars` vs `_stars` 变量名）——工作区为新版，部署树为旧版；本轮 T865 测的是 components/StarRating.tsx，不受影响。
+- 锁定怪癖摘要：environment 的 PORT 非数值 → api.port 为 NaN（无 NaN 校验）、DATABASE_URL 被 dev/test/prod 三份配置共用；redis-client 未配置 REDIS_URL/REDIS_HOST 时 getRedisClient() 返回 undefined 且每次调用都重复 logger.warn（不缓存 undefined）、URL 分支 options 不含 host/port/password/db；audit-websocket 同 id 重复 addSubscriber 覆盖旧 send（Map.set）、removeSubscriber 不存在 id 为 no-op、60s 归零 recentLogs 但 totalLogs 不变、10s 推 stats_update、recentLogs 默认上限 100 且总队列上限 1000、shutdown 后单例可重新获取且状态干净；StarRating 恒渲染 5 个 button、aria-pressed === (rating >= starNumber)、type=button 不误触提交。
+### T867 补派收口（2026-12-10 16:10，双树 64/64）
+- T867 db/feedback 64 例（参数化 16），workspace 与部署树均全绿，源码双树一致（未同步源码）。
+- 锁定源码现状（12 条，只锁不改）：initializeFeedbackTables 实际 db.exec 调用 24 次（6 表 + 18 索引，任务书原述 2 次有误）；getFeedbackStatistics/getRatingStatistics 对 queryRows 结果 [0].count 无空数组保护 → 空表直接抛 TypeError；AVG 为 0 与 null 走同一 falsy 分支无法区分「无数据」与「真实 0 分」；rating_distribution 出现 1..5 之外的 rating（如 6）会被原样追加，键数不再固定为 5；无 filters 时 SQL 为 'FROM ratings ' 带尾随空格，与有 filters 时的拼接方式不统一；by_target_type 无 WHERE 时用 'WHERE true' 兜底且 params 传 undefined 而非 []；只传 target_id 而不传 target_type 时 target_id 过滤被静默丢弃；helpful_ratio 分母走 helpful_votes 全表不受 filters 影响。
+### R161 收口（2026-12-10 16:50，双树 451/451）
+- T868 event-builder 87、T869 log-aggregator helpers 202、T870 AlertManager 78、T871 RoomList 84；workspace 与部署树均全绿。被测源码四者中仅 helpers.ts 有差异（仅类型 import 行：部署树多 LogEntry/AggregateResult/AggregateBucket，无行为差），未同步源码。
+- 覆盖方法论转向：全量 coverage 扫描 1500s 超时未完成，改用 **import 图谱扫描**（解析所有测试文件的 import specifier 与源码集合求差集）→ 找出 102 个 ≥40 行的零直接 import 测试文件，按规模与双树一致性筛出本轮 4 个。
+- 锁定怪癖摘要（只锁不改）：event-builder 的 setter 全部用 truthiness 守卫（null/'' 被当未提供）、withMessage('')/withId('') 抛错、无运行时枚举校验（非法值原样透传）、clone() 不拷贝 user/request/resource/error（共享引用）、只给 resourceId 时 type 落 'unknown'。helpers 22 条缺陷：formatBytes 负数→'NaN undefined'、≥1024^6 下标越界→'1 undefined'；formatDuration 边界不连续（59999→'60.00s'）与秒位进位溢出（3599999→'59m 60s'）、NaN→'NaNh NaNm'、负数不归一化；formatNumber 无千分位（123456→'123.5K'）、Infinity→'InfinityB'、负数不参与阈值分支；parseTimeRange 大小写敏感（'LAST 1 HOUR' 抛错）、单日期走本地时区与 formatTimeRange 的 UTC 口径不一致、相对时间跨月溢出（3-31 'last 1 month'→3-02）；parseLogLevel 不 trim；getLogLevelWeight 非法级别返 undefined；createAggregation 的 ...options 展开在最后可覆盖必填字段；calculatePercentile 为 ceil(p/100*n)-1 上偏无插值；retry(attempts=0) 会 throw undefined；throttle/debounce 返回值被丢弃恒 undefined 且无尾沿/取消；truncate 在 maxLength<suffix.length 时输出长度反超；deepMerge 数组整体覆盖而非合并。AlertManager：字符串字段+比较型 operator 恒不匹配、非数字阈值恒 false、非数字 value 兜底为 0 永不触发、正则带 g 标志 lastIndex 残留致重复命中漏计、同毫秒同 ruleId 重复（哈希仅 ruleId+Date.now()）、getAlertHistory 的 limit=0 被当 falsy 忽略。RoomList：遮罩点击不关闭（未绑 onClick）、房间卡片是 div+onClick 无 role/tabIndex/键盘事件（不可键盘访问）。
+### R162 收口（2026-12-10 18:03，双树 352/352）
+- T872 LogParser 102、T873 SearchApi 124、T874 LogCollector 66、T875 LogAggregator 60；workspace 与部署树均全绿，被测源码四者双树逐字节一致，未同步任何源码。log-aggregator 子系统六块（helpers/alerting/parser/search/collector/aggregator）至此全部有直测。
+- 锁定怪癖摘要（只锁不改）：LogParser 的 extractLevelFromJson 未映射即返 undefined（与 extractLevel 的回退不一致）、detectFormat 把 nginx combined 判成 apache、工厂探测顺序 json→nginx→apache 致 apache common 行走 nginx 解析器后返回 null（对 apache common 行完全失效）、config.pattern 自定义正则字段固定绑定 match[1..9]（组数不足时 message 拼出 'undefined undefined - undefined'）、ApplicationLogParser 兜底 confidence=0.6>0.5 被 validate 判有效、CustomRegexParser 非法正则构造期不校验而 parse 时抛 SyntaxError。SearchApi 继承 EventEmitter 却从不 emit（事件只走私有 _listeners 数组，api.on 永收不到）、highlightEntry 传空搜索词使高亮完全失效、缓存命中时 took 被改写为 0、pagination.limit 不做 maxResults 上限钳制、matchFilter 未实现 notin/exists/missing/startswith/endswith/regex、评分只用 request.filters 而查询串解析出的 level 过滤不参与打分。LogCollector 的 id 不去重、listen(3000) 硬编码（httpEndpoint/bufferSize 配置未用）、文件缺失时建空文件+tail 语义、截断不采集、doStop 不还原 console.*、工厂未知类型抛错、error 事件无监听时抛错；三子类 collect() 异步生成器在 fake timers 下悬挂未覆盖（同构 Base 生成器逻辑已覆盖）。LogAggregator 的 getHealth().checks.storage 硬编码 true（故障分支不可达）、stored===0 时跳告警评估但仍派发 log_stored(count=0)、parseEntries 就地 mutate 后返回原引用、storage 的 batch 转发依赖 instanceof EventEmitter、start() 的 already-running 幂等保护在函数最前不重复注册。

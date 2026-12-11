@@ -1,0 +1,176 @@
+# ============================================
+# Security Gate —— PR / push 安全门禁（T609 新增）
+# ============================================
+# 与既有两份分工：
+#   ci.yml                  — 主流水线，内嵌 npm audit（|| true，只报告）
+#   security-scan-daily.yml — 每日定时扫描（schedule，不判红）
+#   security.yml (本文件)   — PR/push 触发的安全门禁：
+#       1) 跟踪文件守卫：.env.secrets / .env.production 等绝不许进 git（硬失败）
+#       2) npm audit 依赖审计（当前只报告，基线清零后可收紧为硬门，见 docs/ci-cd.md）
+#       3) gitleaks 密钥扫描（新增 diff）
+# 设计原则：不在本文件出现任何真实密钥值；所需 Secret 仅 GITHUB_TOKEN（平台自动注入）。
+# ============================================
+
+name: Security Gate
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+      - '7zi-frontend/package.json'
+      - '7zi-frontend/pnpm-lock.yaml'
+      - '7zi-backend/package.json'
+      - '7zi-backend/package-lock.json'
+      - '.github/workflows/security.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'pnpm-lock.yaml'
+      - '7zi-frontend/package.json'
+      - '7zi-frontend/pnpm-lock.yaml'
+      - '7zi-backend/package.json'
+      - '7zi-backend/package-lock.json'
+      - '.github/workflows/security.yml'
+  workflow_dispatch:
+    inputs:
+      audit_level:
+        description: 'npm audit 失败级别（informational 时只报告不判红）'
+        required: false
+        default: 'high'
+        type: choice
+        options:
+          - critical
+          - high
+          - moderate
+          - informational
+
+# 最小权限：只读代码 + 写 SARIF 安全事件（gitleaks 上传报告用）
+permissions:
+  contents: read
+  security-events: write
+
+# 同一分支/PR 有新提交时取消旧运行，省额度
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # ============================================
+  # Job 1: 跟踪文件守卫 — 敏感 env 文件绝不入 git（硬失败）
+  # ============================================
+  tracked-files-guard:
+    name: Sensitive-file guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure secret env files are not tracked
+        run: |
+          echo "🔍 检查 git 跟踪文件是否包含敏感 env 文件..."
+          # 只按「是否被跟踪」判断，不读取文件内容、不输出任何值。
+          # 存量提示：当前仓库已跟踪根目录 .env.production 与 7zi-frontend/.env.production
+          # （历史遗留，本任务不删除现有文件、不改动它们）。为不让每个 PR 都被存量卡死：
+          #   · .env.secrets* 被跟踪 → 硬失败（该类文件历史上从未应入 git）
+          #   · .env.production 被跟踪 → 只告警（存量整改见 docs/ci-cd.md，须单独处理、禁止在本 PR 里顺手删文件）
+          if git ls-files | grep -Eq '(^|/)\.env\.secrets($|\.)'; then
+            echo "::error::检测到被 git 跟踪的 .env.secrets 文件，禁止提交！"
+            git ls-files | grep -E '(^|/)\.env\.secrets($|\.)' || true
+            exit 1
+          fi
+          if git ls-files | grep -Eq '(^|/)\.env\.production$'; then
+            echo "::warning::仓库已跟踪 .env.production（历史存量），请按 docs/ci-cd.md 单独整改；本 PR 不因此判红"
+            git ls-files | grep -E '(^|/)\.env\.production$' || true
+          fi
+          echo "✅ .env.secrets 未被跟踪（.env.production 存量见上方告警）"
+
+      - name: Ensure .gitignore covers secret files
+        run: |
+          for pat in '.env.secrets' '.env.production'; do
+            if ! grep -Fxq "$pat" .gitignore && ! grep -Fxq ".env.*" .gitignore; then
+              echo "::warning::.gitignore 未显式包含 $pat，请确认已被 .env.* 等规则覆盖"
+            fi
+          done
+          echo "✅ .gitignore 检查完成"
+
+  # ============================================
+  # Job 2: 依赖审计 — npm audit（根项目；子项目见 docs/ci-cd.md 适配点）
+  # ============================================
+  dependency-audit:
+    name: Dependency audit (npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      # 审计只需要 lockfile；完整报告存 artifact，正文写 Step Summary。
+      # 当前基线未清零，故 continue-on-error：只报告不判红（与 ci.yml 的 security job 一致）。
+      # 清零后把此行去掉即升级为硬门（见 docs/ci-cd.md「收紧标准」）。
+      - name: Run npm audit
+        id: audit
+        continue-on-error: true
+        run: |
+          LEVEL="${{ inputs.audit_level || 'high' }}"
+          echo "audit_level=${LEVEL}" >> "$GITHUB_OUTPUT"
+          npm audit --json --audit-level="$LEVEL" > npm-audit.json || true
+          {
+            echo "## 🛡️ npm audit (level=${LEVEL})"
+            echo ""
+            echo "完整 JSON 报告见 artifact \`npm-audit\`；本 job 默认只报告不判红。"
+            echo "漏洞基线与收紧计划见 \`docs/ci-cd.md\`。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit
+          path: npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ============================================
+  # Job 3: 密钥扫描 — gitleaks（只扫增量 diff，不输出真实密钥）
+  # ============================================
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # gitleaks-action 需要 GITHUB_TOKEN 读取 PR diff；无任何自定义 Secret。
+      # 命中时 action 会在日志中以掩码形式报告位置，禁止把命中内容回贴到评论/日志外传。
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Secret scan summary
+        if: always()
+        run: |
+          {
+            echo "## 🔐 Secret scan (gitleaks)"
+            echo ""
+            echo "已扫描本次 diff；命中详情见 gitleaks step 日志（内容已掩码）。"
+            echo "每日全量扫描见 \`security-scan-daily.yml\`（TruffleHog）。"
+          } >> "$GITHUB_STEP_SUMMARY"

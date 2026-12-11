@@ -1,12 +1,13 @@
 /**
  * Utility functions for collaboration system
  */
+import { deepClone as utilsDeepClone } from '@/lib/utils/clone';
 
 /**
  * Generate unique ID
  */
 export function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
 /**
@@ -64,10 +65,13 @@ export function throttle<T extends (...args: unknown[]) => unknown>(
 }
 
 /**
- * Deep clone object
+ * Deep clone object.
+ * Delegates to the shared implementation in `@/lib/utils/clone`, which
+ * (unlike the previous JSON round-trip) preserves Date/RegExp/Map/Set,
+ * undefined values and circular references.
  */
 export function deepClone<T>(obj: T): T {
-  return JSON.parse(JSON.stringify(obj));
+  return utilsDeepClone(obj);
 }
 
 /**

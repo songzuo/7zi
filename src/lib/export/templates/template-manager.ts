@@ -365,9 +365,12 @@ export class TemplateManager {
       // 根据模板类型执行导出
       switch (template.type) {
         case 'pdf':
-          return this.exportWithPDFTemplate(template, data, options)
+          // 必须 await：直接 return promise 时，其 rejection 不会被本方法
+          // 的 try/catch 捕获（async 函数里 return promise 不会把 rejection
+          // 纳入 try 块），导出器抛错会变成未捕获的 unhandled rejection。
+          return await this.exportWithPDFTemplate(template, data, options)
         case 'html':
-          return this.exportWithHTMLTemplate(template, data, options)
+          return await this.exportWithHTMLTemplate(template, data, options)
         default:
           throw new Error(`Unsupported template type: ${template.type}`)
       }
@@ -488,8 +491,10 @@ export class TemplateManager {
     }
 
     // 验证模板内容语法
+    // 注意：Handlebars.compile() 是惰性的 —— 语法错误要到「渲染时」才会抛出，
+    // 因此这里必须用 precompile()（立即解析并抛错）才能真正检测出语法错误。
     try {
-      this.compileTemplate(template.content)
+      Handlebars.precompile(template.content)
     } catch (error) {
       errors.push(`Template syntax error: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }

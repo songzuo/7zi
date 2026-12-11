@@ -1,4 +1,15 @@
-# 7zi 监控系统部署文档 v1.9.1
+# 7zi 监控系统部署文档 v1.9.5 (T606)
+
+> **T606 变更（2026-12-09）**：前端 `7zi-frontend` 已接入真实 Prometheus 指标暴露：
+> - 新增服务端指标模块 `src/lib/monitoring/prometheus-server.ts`（prom-client）
+> - 新增端点 `GET /api/metrics`（Bearer 鉴权，`METRICS_TOKEN`）
+> - Edge 代理 `src/proxy.ts` 通过 `metrics-bridge.ts` 环形缓冲记录每次请求，
+>   `/api/metrics` 抓取时 drain 进 registry
+> - Prometheus 新增 `7zi-frontend` scrape job（15s，Bearer）
+> - 新增告警规则 `prometheus/rules/frontend_api_rules.yml`（错误率/延迟/关键路由/进程资源）
+> - 新增 Grafana 仪表盘 `grafana/dashboards/7zi-api-dashboard.json`（自动 provisioning）
+>
+> 详见下方「T606 前端指标集成」章节。
 
 ## 概述
 
@@ -205,7 +216,107 @@ groups:
 3. 配置告警条件
 4. 设置通知渠道
 
-## 应用集成
+## T606 前端指标集成（7zi-frontend → Prometheus）
+
+### 架构
+
+```
+浏览器/客户端
+     │
+     ▼
+┌─────────────────────────────┐      ┌──────────────────┐
+│ 7zi-frontend (Next.js :3000) │      │  Prometheus :9090 │
+│ ┌─────────────────────────┐ │ grab │ ┌──────────────┐ │
+│ │ proxy.ts (Edge)         │ │◄─────│ │ 7zi-frontend │ │
+│ │  → metrics-bridge 缓冲   │ │ 15s  │ │    job       │ │
+│ └──────────┬──────────────┘ │      │ └──────┬───────┘ │
+│            │ drain          │      └────────┴──────────┘
+│ ┌──────────▼──────────────┐ │             │
+│ │ /api/metrics (Node)     │ │             ▼
+│ │ prometheus-server.ts    │ │      ┌──────────────┐
+│ │  prom-client registry   │ │      │  Grafana /   │
+│ └─────────────────────────┘ │      │  AlertManager│
+└─────────────────────────────┘      └──────────────┘
+```
+
+### 指标清单（`GET /api/metrics`）
+
+| 指标 | 类型 | 标签 | 说明 |
+|------|------|------|------|
+| `http_requests_total` | Counter | method, path, status | 请求总数 |
+| `http_request_duration_seconds` | Histogram | method, path, status | 请求延迟（秒），buckets 0.01–10s |
+| `http_request_duration_raw_seconds` | Histogram | method, path, status | 原始秒级延迟（备用口径） |
+| `process_resident_memory_bytes` | Gauge | — | 进程 RSS 内存 |
+| `process_heap_bytes` | Gauge | — | 堆已用内存 |
+| `process_cpu_user_seconds_total` | Counter | mode=user | 用户态 CPU 累计秒 |
+| `process_cpu_system_seconds_total` | Counter | mode=system | 系统态 CPU 累计秒 |
+
+> `path` 标签在记录前经 `normalizeProxyPath()` 归一化：UUID / 长数字 ID / 长 hex → `:id`，并截断 64 字符，防止基数爆炸。
+
+### 鉴权（METRICS_TOKEN）
+
+`/api/metrics` 支持两种鉴权头，任选其一：
+
+```bash
+# 1) Bearer（Prometheus authorization 头，推荐）
+curl -H "Authorization: Bearer $METRICS_TOKEN" http://localhost:3000/api/metrics
+
+# 2) Query 参数（仅调试）
+curl "http://localhost:3000/api/metrics?token=$METRICS_TOKEN"
+```
+
+- 未配置 `METRICS_TOKEN` 时：开发环境放行，**生产环境返回 401**（fail-closed）。
+- Prometheus 侧通过 `credentials_file: /etc/prometheus/secrets/metrics_token` 读取（挂载自 `monitoring/prometheus/secrets/`，已 gitignore）。
+- 前端通过 env `METRICS_TOKEN` 读取，两边必须同值。
+
+### 部署步骤
+
+```bash
+# 1) 生成 token（两边同值）
+TOKEN=$(openssl rand -hex 32)
+echo "$TOKEN" > monitoring/prometheus/secrets/metrics_token   # 已 gitignore
+echo "METRICS_TOKEN=$TOKEN" >> .env.production                 # 前端读取
+
+# 2) 重启前端与监控栈（compose 已预置 env 与挂载）
+docker compose up -d --build          # 或既有 deploy 脚本
+cd monitoring && docker compose up -d prometheus grafana alertmanager
+
+# 3) 验证抓取
+curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/metrics | head
+curl "http://localhost:9090/api/v1/targets?state=active" | grep 7zi-frontend
+```
+
+> **网络打通**：Prometheus 需能解析 `7zi-frontend:3000`。`monitoring/docker-compose.yml`
+> 已通过 `external_links: 7zi-frontend:7zi-frontend` 连接前端容器；若前端独立部署，
+> 请把两者放同一 Docker network，或把 scrape target 改为可达地址（见 prometheus.yml 注释）。
+
+### 告警规则（frontend_api_rules.yml）
+
+| 规则 | 阈值 | 持续 | 级别 |
+|------|------|------|------|
+| FrontendAPICriticalErrorRate | 5xx > 10% | 2m | critical |
+| FrontendAPIHighErrorRate | 5xx > 5% | 5m | warning |
+| FrontendAPIHighClientErrorRate | 4xx > 20% | 10m | warning |
+| FrontendAPICriticalLatency | P95 > 3s | 2m | critical |
+| FrontendAPIHighLatency | P95 > 1s | 5m | warning |
+| FrontendAPIHighP99Latency | P99 > 5s | 5m | warning |
+| AuthAPIHighLatency | auth P95 > 1s | 5m | warning |
+| AuthAPIHighErrorRate | auth 5xx > 5% | 5m | critical |
+| AIAPIHighLatency / Critical | ai P95 > 10s / 30s | 5m / 2m | warning / critical |
+| FrontendAPILowQPS / HighQPS | <1 / >1000 | 10m / 5m | warning |
+| FrontendMetricsEndpointDown | up==0 | 1m | critical |
+| FrontendProcessHighMemory | RSS > 2GiB | 5m | warning |
+| FrontendProcessHighCPU | CPU > 90% | 5m | warning |
+
+### Grafana 仪表盘
+
+- `7zi-api-dashboard.json`（前端 API 错误率/P95/P99/QPS/按路由拆分/进程资源）— 通过 provisioning 自动加载到 `/var/lib/grafana/dashboards`
+- `7zi-main-dashboard.json`（基础设施：CPU/内存/磁盘/负载）
+- `7zi-subagent-dashboard.json`（子代理执行）
+
+## 应用集成（旧版/参考）
+
+> 以下为 v1.9.1 的旧版示例，已被 T606 的实现替代，保留作参考。
 
 ### Next.js 应用指标导出
 

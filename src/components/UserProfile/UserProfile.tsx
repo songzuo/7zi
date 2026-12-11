@@ -50,6 +50,12 @@ export default function UserProfile({ userId }: { userId: string }) {
   const loadUser = useCallback(async () => {
     try {
       const response = await fetch(`/api/users/${userId}`)
+      // 先判 ok 再解析 body：非 JSON 错误页（如当前无 [id] 路由的 404 HTML）会让
+      // .json() 抛错被笼统吞掉，掩盖真实的路由缺失
+      if (!response.ok) {
+        console.error('Failed to load user: HTTP', response.status)
+        return
+      }
       const data: ApiResponse<UserProfile> = await response.json()
 
       if (data.success && data.data) {
@@ -120,6 +126,10 @@ export default function UserProfile({ userId }: { userId: string }) {
         body: formData,
       })
 
+      if (!response.ok) {
+        throw new Error(`上传失败（HTTP ${response.status}）`)
+      }
+
       const data: ApiResponse<{ avatarUrl: string }> = await response.json()
 
       if (data.success && data.data) {
@@ -147,6 +157,10 @@ export default function UserProfile({ userId }: { userId: string }) {
       const response = await fetch(`/api/users/${userId}/avatar`, {
         method: 'DELETE',
       })
+
+      if (!response.ok) {
+        throw new Error(`删除失败（HTTP ${response.status}）`)
+      }
 
       const data: ApiResponse<Record<string, unknown>> = await response.json()
 
@@ -194,6 +208,10 @@ export default function UserProfile({ userId }: { userId: string }) {
           name: editedFields.name.trim(),
         }),
       })
+
+      if (!response.ok) {
+        throw new Error(`更新失败（HTTP ${response.status}）`)
+      }
 
       const data: ApiResponse<UserProfile> = await response.json()
 

@@ -48,8 +48,12 @@ export function parseDbTimestamp(value: string | null | undefined): number {
   const sqliteLike = trimmed.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})/)
   if (sqliteLike) {
     const isoLike = `${sqliteLike[1]}T${sqliteLike[2]}`
-    const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(isoLike)
-    const parsed = Date.parse(hasZone ? isoLike : `${isoLike}Z`)
+    // Zone must be detected on the ORIGINAL string: the offset (e.g.
+    // +08:00) never survives into isoLike, so testing isoLike always
+    // reported "no zone" and offset timestamps were silently reparsed
+    // as UTC (off by the offset, 8h in Asia/Shanghai).
+    const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(trimmed)
+    const parsed = Date.parse(hasZone ? trimmed : `${isoLike}Z`)
     if (!Number.isNaN(parsed)) return parsed
   }
 
@@ -63,8 +67,11 @@ export function parseDbTimestamp(value: string | null | undefined): number {
  * This helper degrades to 0 instead.
  */
 export function extractCount(rows: unknown): number {
-  if (!Array.isArray(rows) || rows.length === 0) return 0
-  const row = rows[0]
+  // Real db returns an array of rows. Test doubles may return a bare
+  // { count: N } object for aggregate queries, and empty results come back
+  // as []. All three shapes are accepted; anything else degrades to 0.
+  if (rows === null || rows === undefined) return 0
+  const row = Array.isArray(rows) ? rows[0] : (rows as { count?: unknown })
   if (!row || typeof row !== 'object') return 0
   const value = (row as { count?: unknown }).count
   const num = typeof value === 'number' ? value : Number(value)

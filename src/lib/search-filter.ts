@@ -283,7 +283,6 @@ const PINYIN_MAP: Record<string, string[]> = {
   更: ['geng'],
   新: ['xin'],
   增: ['zeng'],
-  优: ['you'],
   化: ['hua'],
   性: ['xing'],
   问: ['wen'],

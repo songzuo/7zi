@@ -85,6 +85,10 @@ const CLASSIFICATION_RULES: ClassificationRule[] = [
     severity: 'high',
     patterns: [
       /Missing (?:bracket|parentheses|brace|closing)/i,
+      // V8 真实句式："Missing ')' after argument list"、'Missing "}" ...'，
+      // 引号里可能是任意标点（) } ] " ' 等），旧模式只认 )}] 且在引号外，
+      // 实际永远匹配不上，被降级成 unexpected-token 的 nameOnly 兜底。
+      /Missing\s+['"`][^'"`]*['"`]/i,
       /Missing\s*[)}\]]/,
       /Unterminated/,
       // 只匹配解析器真正会抛出的 "Expected ..." 句式，避免把普通文案里的

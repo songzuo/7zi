@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArticleSchema } from '@/components/SEO'
+import { NewsletterSubscribeForm } from '@/components/blog/NewsletterSubscribeForm'
 
 const baseUrl = 'https://7zi.studio'
 
@@ -161,7 +162,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       />
       <div className="min-h-screen bg-zinc-50 dark:bg-black">
         {/* Navigation */}
-        <nav className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-zinc-900/80">
+        <nav
+          aria-label="Primary navigation / 主导航"
+          className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-zinc-900/80"
+        >
           <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
             <Link href="/" className="text-2xl font-bold text-zinc-900 dark:text-white">
               7zi<span className="text-cyan-500">Studio</span>
@@ -196,13 +200,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         </nav>
 
         {/* Article Header */}
-        <section className="bg-gradient-to-br from-zinc-900 via-zinc-800 to-black px-6 pt-32 pb-12">
+        <main>
+          <section className="bg-gradient-to-br from-zinc-900 via-zinc-800 to-black px-6 pt-32 pb-12">
           <article className="mx-auto max-w-3xl">
             <Link
               href="/blog"
-              className="mb-8 inline-flex items-center gap-2 text-zinc-400 transition-colors hover:text-white"
+              className="mb-8 inline-flex items-center gap-2 rounded-sm text-zinc-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
             >
-              <span>←</span> 返回博客
+              <span aria-hidden="true">←</span> 返回博客
             </Link>
 
             <div className="mb-6 flex items-center gap-4 text-sm text-zinc-400">
@@ -211,8 +216,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               >
                 {post.category}
               </span>
-              <span>{post.date}</span>
-              <span>·</span>
+              <time dateTime={post.date}>{post.date}</time>
+              <span aria-hidden="true">·</span>
               <span>{post.readTime}阅读</span>
             </div>
 
@@ -223,7 +228,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             <p className="mb-8 text-xl text-zinc-300">{post.excerpt}</p>
 
             <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 text-2xl">
+              <div
+                aria-hidden="true"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 text-2xl"
+              >
                 {post.authorEmoji}
               </div>
               <div>
@@ -259,20 +267,34 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
               {/* Share */}
               <div className="mt-8 flex items-center justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">分享这篇文章</span>
-                <div className="flex gap-4">
-                  <button className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-cyan-500 hover:text-white dark:bg-zinc-800">
-                    <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                <span id="blog-share-label" className="text-zinc-600 dark:text-zinc-300">
+                  分享这篇文章
+                </span>
+                <div role="group" aria-labelledby="blog-share-label" className="flex gap-4">
+                  <button
+                    type="button"
+                    aria-label="分享到 Twitter / Share on Twitter"
+                    className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-cyan-500 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-800"
+                  >
+                    <svg aria-hidden="true" className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z" />
                     </svg>
                   </button>
-                  <button className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-green-500 hover:text-white dark:bg-zinc-800">
-                    <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                  <button
+                    type="button"
+                    aria-label="分享到 LinkedIn / Share on LinkedIn"
+                    className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-green-500 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-800"
+                  >
+                    <svg aria-hidden="true" className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
                     </svg>
                   </button>
-                  <button className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-zinc-600 hover:text-white dark:bg-zinc-800">
-                    <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                  <button
+                    type="button"
+                    aria-label="分享到 GitHub / Share on GitHub"
+                    className="rounded-full bg-zinc-100 p-3 transition-colors hover:bg-zinc-600 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-800"
+                  >
+                    <svg aria-hidden="true" className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
                     </svg>
                   </button>
@@ -291,7 +313,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <Link
                   key={relatedPost.id}
                   href={`/blog/${relatedPost.id}`}
-                  className="group rounded-2xl bg-zinc-50 p-6 transition-all hover:shadow-lg dark:bg-zinc-800"
+                  className="group rounded-2xl bg-zinc-50 p-6 transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none dark:bg-zinc-800"
                 >
                   <div className="mb-3 flex items-center gap-2 text-xs text-zinc-500">
                     <span
@@ -320,21 +342,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               订阅我们的更新
             </h2>
             <p className="mb-8 text-zinc-600 dark:text-zinc-400">获取更多 AI 洞察和数字化趋势</p>
-            <form className="mx-auto flex max-w-md flex-col gap-4 sm:flex-row">
-              <input
-                type="email"
-                placeholder="输入您的邮箱"
-                className="flex-1 rounded-full border border-zinc-300 bg-white px-6 py-4 text-zinc-900 focus:border-cyan-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-              />
-              <button
-                type="submit"
-                className="rounded-full bg-cyan-500 px-8 py-4 font-semibold text-white transition-colors hover:bg-cyan-600"
-              >
-                订阅
-              </button>
-            </form>
+            {/* T632: 含 label/required/校验的客户端订阅表单 */}
+            <NewsletterSubscribeForm />
           </div>
         </section>
+
+        </main>
 
         {/* Footer */}
         <footer className="bg-zinc-900 px-6 py-12 text-zinc-400">

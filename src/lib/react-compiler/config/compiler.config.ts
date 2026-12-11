@@ -30,9 +30,22 @@ export interface ReactCompilerConfig {
 /**
  * 获取 React Compiler 配置
  */
+const VALID_MODES: ReactCompilerConfig['mode'][] = ['opt-in', 'opt-out', 'all']
+
+/**
+ * 解析并校验编译模式，非法值回退到 'opt-out'
+ */
+export function resolveCompilerMode(raw: string | undefined): ReactCompilerConfig['mode'] {
+  if (!raw) return 'opt-out'
+  const normalized = raw.trim().toLowerCase()
+  return (VALID_MODES as string[]).includes(normalized)
+    ? (normalized as ReactCompilerConfig['mode'])
+    : 'opt-out'
+}
+
 export function getReactCompilerConfig(): ReactCompilerConfig {
   const enabled = process.env.ENABLE_REACT_COMPILER === 'true'
-  const mode = (process.env.REACT_COMPILER_MODE as ReactCompilerConfig['mode']) || 'opt-out'
+  const mode = resolveCompilerMode(process.env.REACT_COMPILER_MODE)
 
   const config: ReactCompilerConfig = {
     enabled,

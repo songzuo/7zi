@@ -577,6 +577,8 @@ class RealTimeDashboardService {
    * 获取最近的告警
    */
   getRecentAlerts(count: number = 10): PerformanceAlert[] {
+    // slice(-0) === slice(0) would return ALL alerts for count=0; guard <=0 explicitly.
+    if (count <= 0) return []
     return this.alertsHistory.slice(-count).reverse()
   }
 

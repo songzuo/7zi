@@ -47,7 +47,15 @@ export function isAllowedFileType(mimetype: string): boolean {
  * Validate file size
  */
 export function isAllowedFileSize(size: number): boolean {
-  return size <= MAX_FILE_SIZE
+  return Number.isFinite(size) && size >= 0 && size <= MAX_FILE_SIZE
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
 }
 
 /**
@@ -67,7 +75,11 @@ export async function uploadFile(file: File): Promise<UploadedFile> {
   ensureUploadDir()
 
   const id = randomUUID()
-  const ext = path.extname(file.name) || '.jpg'
+  // Derive the stored extension from the validated MIME type, never from
+  // the user-supplied filename: `path.extname(file.name)` would let an
+  // attacker store e.g. `x.html` (image/png content) under /uploads/feedback
+  // and get it served as HTML from the app origin (stored XSS).
+  const ext = MIME_TO_EXT[file.type.toLowerCase()] || '.jpg'
   const filename = `${id}${ext}`
   const filepath = path.resolve(process.cwd(), UPLOAD_DIR, filename)
 

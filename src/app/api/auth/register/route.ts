@@ -146,8 +146,9 @@ import {
   setAuthCookies,
 } from '@/lib/api/utils'
 import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/api-logger'
+import { withAuthSecurity } from '@/lib/middleware/security'
 
-export async function POST(request: NextRequest) {
+async function handler(request: NextRequest) {
   const startTime = Date.now()
   const metadata = logRequestStart(request)
 
@@ -231,4 +232,9 @@ export async function POST(request: NextRequest) {
     logRequestError(metadata, error, startTime)
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
+}
+
+export async function POST(request: NextRequest) {
+  // Apply auth security middleware (rate limit, brute-force, sanitization, headers)
+  return withAuthSecurity(handler)(request)
 }

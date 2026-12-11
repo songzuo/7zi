@@ -53,7 +53,9 @@ export function ContactForm({ locale = 'zh' }: ContactFormProps) {
         const response = await fetch('/api/csrf-token')
         if (response.ok) {
           const data = await response.json()
-          setCsrfToken(data.csrfToken)
+          // csrf-token 路由返回 { success, data: { csrfToken, expiresAt } }，
+          // 之前直接读 data.csrfToken 永远是 undefined，CSRF 头从未带上
+          setCsrfToken(data.data?.csrfToken ?? data.csrfToken ?? null)
         }
       } catch (error) {
         // Silently handle error in production

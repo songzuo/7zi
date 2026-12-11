@@ -5,7 +5,7 @@
  * @description 为 GitHub Issues 任务板提供搜索、过滤、排序功能
  */
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useCallback } from 'react'
 import Image from 'next/image'
 import { GitHubIssue } from '@/types'
 import { SearchFilter } from '@/components/SearchFilter'
@@ -64,13 +64,15 @@ export const TaskBoardSearch: React.FC<TaskBoardSearchProps> = ({
   }, [labelOptions, assigneeOptions])
 
   // 处理搜索过滤结果变化
-  const handleResultsChange = (results: SearchFilterResult<object>) => {
+  // useCallback 稳定引用：SearchFilter 的 effect 依赖 onResultsChange，
+  // 若每次渲染新建函数会触发「渲染→effect→setState→渲染」无限循环（T778 真跑发现）
+  const handleResultsChange = useCallback((results: SearchFilterResult<object>) => {
     setFilteredIssues((results.items ?? []) as GitHubIssue[])
     setSearchResults({
       total: results.totalResults ?? 0,
       filtered: results.filteredResults ?? 0,
     })
-  }
+  }, [])
 
   // 计算进度
   const progress =

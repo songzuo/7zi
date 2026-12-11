@@ -147,9 +147,17 @@ export interface PaginatedResponse<T> {
 // ============================================================================
 
 /**
- * 初始化 tasks 表
+ * 初始化 tasks 表（进程内一次性）
+ *
+ * T631 性能修复：此前每次 GET/POST 都重跑建表 + 索引 DDL。用模块级布尔
+ * 标记保证同进程只跑一次；标记在全部 DDL 成功后才置位，失败时保持未
+ * 初始化状态，允许下次调用重试。
  */
+let tasksTableInitialized = false
+
 function ensureTasksTable(): void {
+  if (tasksTableInitialized) return
+
   const db = getDatabase()
 
   db.exec(`
@@ -178,6 +186,8 @@ function ensureTasksTable(): void {
     CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON tasks(created_at);
   `)
+
+  tasksTableInitialized = true
 }
 
 /**
@@ -417,9 +427,11 @@ export async function GET(request: NextRequest) {
       const db = getDatabase()
       const searchParams = request.nextUrl.searchParams
 
-      // 解析查询参数
-      const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
-      const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20')))
+      // 解析查询参数（T638：非数字字符串 parseInt 得 NaN，Math.max(1, NaN)=NaN 会打进 LIMIT/OFFSET）
+      const rawPage = parseInt(searchParams.get('page') || '1', 10)
+      const page = Math.max(1, Number.isFinite(rawPage) ? rawPage : 1)
+      const rawLimit = parseInt(searchParams.get('limit') || '20', 10)
+      const limit = Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 20))
       const offset = (page - 1) * limit
 
       const params: TaskQueryParams = {

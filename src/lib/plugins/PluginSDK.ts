@@ -547,19 +547,22 @@ export class PluginBuilder<T extends Plugin = Plugin> {
   }
 
   build(): T {
-    return {
-      metadata: {
-        id: this.id,
-        name: this.name,
-        version: this.version,
-        description: this.description,
-      },
-      config: {
-        id: this.id,
-        enabled: true,
-        ...this.config,
-      },
-      ...new this.pluginClass(),
-    } as T;
+    // 直接在实例上赋值并返回：展开 {...instance} 不会拷贝原型方法，
+    // 且原实现把实例展开放在 builder metadata/config 之后，后者被整体覆盖失效。
+    const instance = new this.pluginClass();
+    instance.metadata = {
+      ...instance.metadata,
+      id: this.id || instance.metadata?.id,
+      name: this.name || instance.metadata?.name,
+      version: this.version || instance.metadata?.version,
+      description: this.description || instance.metadata?.description,
+    };
+    instance.config = {
+      enabled: true,
+      ...instance.config,
+      ...this.config,
+      id: this.config.id || this.id || instance.config?.id,
+    };
+    return instance;
   }
 }

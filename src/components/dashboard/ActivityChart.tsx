@@ -8,7 +8,7 @@
  * 支持响应式设计和移动端友好
  */
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -133,35 +133,40 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({
 }) => {
   const [selectedMetric, setSelectedMetric] = useState<string | null>(null)
 
-  // 过滤显示的指标
-  const activeMetrics = metrics.filter(metric => {
-    if (selectedMetric === null) return true
-    return metric === selectedMetric
-  })
+  // 过滤显示的指标（仅依赖 metrics/selectedMetric，避免点击卡片时重算统计与数据映射）
+  const activeMetrics = useMemo(() => {
+    if (selectedMetric === null) return metrics
+    return metrics.filter(metric => metric === selectedMetric)
+  }, [metrics, selectedMetric])
 
-  // 计算统计信息
-  const stats = metrics.reduce<Record<string, { total: number; avg: number; max: number }>>(
-    (acc, metric) => {
-      const values = data.map(d => d[metric]).filter((v): v is number => v !== undefined)
-      const total = values.reduce((sum, v) => sum + v, 0)
-      const avg = values.length > 0 ? Math.round(total / values.length) : 0
-      const max = Math.max(...values, 0)
-      acc[metric] = { total, avg, max }
-      return acc
-    },
-    {}
+  // 计算统计信息（memo：data/metrics 不变时不重复遍历全量数据）
+  const stats = useMemo(
+    () =>
+      metrics.reduce<Record<string, { total: number; avg: number; max: number }>>((acc, metric) => {
+        const values = data.map(d => d[metric]).filter((v): v is number => v !== undefined)
+        const total = values.reduce((sum, v) => sum + v, 0)
+        const avg = values.length > 0 ? Math.round(total / values.length) : 0
+        const max = Math.max(...values, 0)
+        acc[metric] = { total, avg, max }
+        return acc
+      }, {}),
+    [data, metrics]
   )
 
-  // 转换数据格式用于图表
-  const chartData = data.map(item => ({
-    ...item,
-    displayDate:
-      item.date ||
-      new Date(item.timestamp).toLocaleDateString(locale, {
-        month: 'short',
-        day: 'numeric',
-      }),
-  }))
+  // 转换数据格式用于图表（memo：避免每次渲染重复 toLocaleDateString）
+  const chartData = useMemo(
+    () =>
+      data.map(item => ({
+        ...item,
+        displayDate:
+          item.date ||
+          new Date(item.timestamp).toLocaleDateString(locale, {
+            month: 'short',
+            day: 'numeric',
+          }),
+      })),
+    [data, locale]
+  )
 
   // 格式化数值
   const formatValue = (value: number, _metric: string) => {

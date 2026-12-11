@@ -19,8 +19,8 @@ import { ApprovalRequest, ApprovalType } from './types'
 /**
  * 检查操作是否需要审批
  */
-export function requiresApproval(type: ApprovalType, _permission?: Permission): boolean {
-  return ApprovalWorkflowService.requiresApproval(type)
+export function requiresApproval(type: ApprovalType, permission?: Permission): boolean {
+  return ApprovalWorkflowService.requiresApproval(type, permission)
 }
 
 /**

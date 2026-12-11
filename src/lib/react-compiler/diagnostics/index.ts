@@ -242,6 +242,7 @@ export class ReactCompilerDiagnostics {
   }> {
     const scanResult = await this.scanIncompatibleComponents()
     const totalIssues = scanResult.reports.reduce((sum, r) => sum + r.issues.length, 0)
+    const totalFiles = scanResult.totalFiles
 
     // 找出最常见的问题
     let maxCount = 0
@@ -253,11 +254,14 @@ export class ReactCompilerDiagnostics {
       }
     }
 
+    // totalFiles 为 0 时避免 0/0 产生 NaN
+    const safeRatio = (value: number) => (totalFiles > 0 ? (value / totalFiles) * 100 : 0)
+
     return {
-      totalComponents: scanResult.totalFiles,
-      compatiblePercentage: (scanResult.compatibleFiles / scanResult.totalFiles) * 100,
-      incompatiblePercentage: (scanResult.incompatibleFiles / scanResult.totalFiles) * 100,
-      averageIssuesPerComponent: totalIssues / scanResult.totalFiles,
+      totalComponents: totalFiles,
+      compatiblePercentage: safeRatio(scanResult.compatibleFiles),
+      incompatiblePercentage: safeRatio(scanResult.incompatibleFiles),
+      averageIssuesPerComponent: totalFiles > 0 ? totalIssues / totalFiles : 0,
       mostCommonIssue: {
         type: mostCommonType,
         count: maxCount,

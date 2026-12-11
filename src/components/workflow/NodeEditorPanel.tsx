@@ -312,6 +312,8 @@ export function NodeEditorPanel({
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-900">编辑节点</h2>
             <button
+              type="button"
+              aria-label="关闭 / Close"
               onClick={handleClose}
               className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
             >

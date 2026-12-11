@@ -30,6 +30,13 @@ export interface ExportOptions {
   includeSchema?: boolean
 }
 
+/**
+ * 导出行数上限（T633）：默认 100 / 上限 1000，对齐 auth/repository.ts
+ * getAllUsersPaginated 口径，避免无 LIMIT 全表读入内存。
+ */
+export const EXPORT_DEFAULT_LIMIT = 100
+export const EXPORT_MAX_ROWS = 1000
+
 export interface ImportOptions {
   format: ImportFormat
   mode: ImportMode
@@ -218,9 +225,16 @@ export async function _exportData(options: ExportOptions): Promise<ExportResult>
         }
       }
 
-      if (filter?.limit) {
-        query += ` LIMIT ${filter.limit}`
-      }
+      // T633：默认上限 + 参数化 LIMIT，避免无 LIMIT 全表读入内存。
+      // 数值口径对齐 auth/repository.ts getAllUsersPaginated（默认 100 / 上限 1000）；
+      // 调用方显式传 limit 时在其不超过上限的前提下仍生效，超出上限截断到 1000。
+      const requestedLimit = filter?.limit
+      const effectiveLimit =
+        requestedLimit && Number.isFinite(requestedLimit) && requestedLimit > 0
+          ? Math.min(Math.floor(requestedLimit), EXPORT_MAX_ROWS)
+          : EXPORT_DEFAULT_LIMIT
+      query += ' LIMIT ?'
+      params.push(effectiveLimit)
 
       // Execute query
       const rows = db.queryRows(query, params)
@@ -329,14 +343,8 @@ export function parseCSV(csv: string): Record<string, unknown[]> {
   for (const line of lines) {
     const trimmedLine = line.trim()
 
-    // Skip empty lines
+    // Skip truly empty lines (between tables or trailing)
     if (!trimmedLine) {
-      // Save current table if any
-      if (currentTable && headers.length > 0) {
-        result[currentTable] = [...rows]
-        rows.length = 0
-        headers = []
-      }
       continue
     }
 
@@ -345,10 +353,17 @@ export function parseCSV(csv: string): Record<string, unknown[]> {
       // Save previous table if any
       if (currentTable && headers.length > 0) {
         result[currentTable] = [...rows]
-        rows.length = 0
       }
 
-      currentTable = trimmedLine.replace('# Table:', '').trim()
+      // Extract table name, stripping " (empty)" suffix if present
+      let tableName = trimmedLine.replace('# Table:', '').trim()
+      const emptySuffix = ' (empty)'
+      if (tableName.endsWith(emptySuffix)) {
+        tableName = tableName.slice(0, -emptySuffix.length)
+      }
+      currentTable = tableName
+      headers = []
+      rows.length = 0
       continue
     }
 
@@ -387,6 +402,9 @@ export function parseCSV(csv: string): Record<string, unknown[]> {
 
   // Don't forget the last table
   if (currentTable && headers.length > 0) {
+    result[currentTable] = [...rows]
+  } else if (currentTable) {
+    // Save table even if empty (headers never set, e.g. "# Table: agents (empty)")
     result[currentTable] = [...rows]
   }
 

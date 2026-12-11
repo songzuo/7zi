@@ -408,7 +408,7 @@ export class SevenZiMcpServer {
     method: string
     params?: Record<string, unknown>
   }): Promise<unknown> {
-    const id = request.id || null
+    const id = request.id ?? null
 
     // Validate JSON-RPC version
     if (request.jsonrpc !== '2.0') {
@@ -444,6 +444,28 @@ export class SevenZiMcpServer {
               jsonrpc: '2.0',
               id,
               error: { code: -32601, message: `Method not found: ${name}` },
+            }
+          }
+
+          // Validate arguments against the tool's declared input schema.
+          // Previously args were passed to the handler verbatim: a call with
+          // missing/wrong-typed required arguments silently reached the
+          // handler (e.g. read_file with undefined path) and surfaced as a
+          // misleading -32603 Internal error. JSON-RPC defines -32602
+          // (Invalid params) for exactly this case.
+          if (tool.inputSchema) {
+            const parsed = tool.inputSchema.safeParse(args ?? {})
+            if (!parsed.success) {
+              return {
+                jsonrpc: '2.0',
+                id,
+                error: {
+                  code: -32602,
+                  message: `Invalid params for tool "${name}": ${parsed.error.issues
+                    .map(i => `${i.path.join('.')}: ${i.message}`)
+                    .join('; ')}`,
+                },
+              }
             }
           }
 

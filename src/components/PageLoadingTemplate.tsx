@@ -30,16 +30,17 @@ import { LoadingSpinner } from '@/components/LoadingSpinner'
  */
 export default function PageLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       {/* Navigation Skeleton */}
       <nav className="sticky top-0 z-50 border-b border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           {/* Logo */}
-          <Skeleton variant="circle" className="w-10 h-10 rounded-lg" />
+          <Skeleton aria-hidden="true" variant="circle" className="w-10 h-10 rounded-lg" />
           {/* Nav items */}
           <div className="flex items-center gap-4">
             {[1, 2, 3, 4].map(i => (
-              <Skeleton key={i} variant="text" className="h-8 w-20 rounded-lg" />
+              <Skeleton aria-hidden="true" key={i} variant="text" className="h-8 w-20 rounded-lg" />
             ))}
           </div>
         </div>
@@ -49,7 +50,7 @@ export default function PageLoading() {
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-8">
-          <Skeleton variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
+          <Skeleton aria-hidden="true" variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
           <SkeletonText lines={2} className="max-w-2xl" />
         </div>
 
@@ -87,7 +88,8 @@ export default function PageLoading() {
  */
 export function MinimalPageLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <LoadingSpinner
         variant="spin"
         size="xl"
@@ -106,7 +108,8 @@ export function MinimalPageLoading() {
  */
 export function DashboardPageLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Stats Grid */}
         <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -119,7 +122,7 @@ export function DashboardPageLoading() {
         <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {[1, 2].map(i => (
             <div key={i} className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
-              <Skeleton variant="text" className="mb-4 h-6 w-1/3" />
+              <Skeleton aria-hidden="true" variant="text" className="mb-4 h-6 w-1/3" />
               <div className="flex h-64 items-center justify-center">
                 <LoadingSpinner variant="spin" size="lg" />
               </div>
@@ -129,7 +132,7 @@ export function DashboardPageLoading() {
 
         {/* Recent Activity */}
         <div className="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
-          <Skeleton variant="text" className="mb-4 h-6 w-1/4" />
+          <Skeleton aria-hidden="true" variant="text" className="mb-4 h-6 w-1/4" />
           <SkeletonList items={5} hasAvatar />
         </div>
       </main>
@@ -144,11 +147,12 @@ export function DashboardPageLoading() {
  */
 export function BlogPageLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-8">
-          <Skeleton variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
+          <Skeleton aria-hidden="true" variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
           <SkeletonText lines={2} className="max-w-2xl" />
         </div>
 
@@ -170,35 +174,36 @@ export function BlogPageLoading() {
  */
 export function TablePageLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-6 flex items-center justify-between">
-          <Skeleton variant="text" className="h-8 w-1/3" />
+          <Skeleton aria-hidden="true" variant="text" className="h-8 w-1/3" />
           <div className="flex gap-2">
-            <Skeleton variant="rounded" className="h-10 w-24" />
-            <Skeleton variant="rounded" className="h-10 w-24" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-24" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-24" />
           </div>
         </div>
 
         {/* Filters */}
         <div className="mb-6 flex gap-4">
-          <Skeleton variant="rounded" className="h-10 w-48" />
-          <Skeleton variant="rounded" className="h-10 w-32" />
-          <Skeleton variant="rounded" className="h-10 w-32" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-48" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-32" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-32" />
         </div>
 
         {/* Table */}
         <div className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
           <div className="flex gap-4 border-b border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800">
             {[1, 2, 3, 4, 5].map(i => (
-              <Skeleton key={i} variant="text" className="h-4 flex-1" />
+              <Skeleton aria-hidden="true" key={i} variant="text" className="h-4 flex-1" />
             ))}
           </div>
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
             <div key={i} className="flex gap-4 border-b border-zinc-100 p-4 dark:border-zinc-700">
               {[1, 2, 3, 4, 5].map(j => (
-                <Skeleton key={j} variant="text" className="h-4 flex-1" />
+                <Skeleton aria-hidden="true" key={j} variant="text" className="h-4 flex-1" />
               ))}
             </div>
           ))}
@@ -215,11 +220,12 @@ export function TablePageLoading() {
  */
 export function SettingsPageLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-4xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-8">
-          <Skeleton variant="text" className="mb-4 h-10 w-1/3" />
+          <Skeleton aria-hidden="true" variant="text" className="mb-4 h-10 w-1/3" />
           <SkeletonText lines={2} className="max-w-xl" />
         </div>
 
@@ -227,13 +233,13 @@ export function SettingsPageLoading() {
         <div className="space-y-6 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
           {[1, 2, 3, 4, 5].map(i => (
             <div key={i} className="space-y-2">
-              <Skeleton variant="text" className="h-4 w-32" />
-              <Skeleton variant="rounded" className="h-10 w-full max-w-md" />
+              <Skeleton aria-hidden="true" variant="text" className="h-4 w-32" />
+              <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-full max-w-md" />
             </div>
           ))}
           <div className="flex gap-3 pt-4">
-            <Skeleton variant="rounded" className="h-10 w-24" />
-            <Skeleton variant="rounded" className="h-10 w-20" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-24" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-20" />
           </div>
         </div>
       </main>
@@ -248,11 +254,12 @@ export function SettingsPageLoading() {
  */
 export function CardGridLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-8">
-          <Skeleton variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
+          <Skeleton aria-hidden="true" variant="text" className="mb-4 h-12 w-1/2 rounded-lg" />
           <SkeletonText lines={2} className="max-w-2xl" />
         </div>
 
@@ -274,7 +281,8 @@ export function CardGridLoading() {
  */
 export function DashboardLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Stats Grid */}
         <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -307,22 +315,23 @@ export function DashboardLoading() {
  */
 export function TasksLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+    <div aria-busy="true" className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <span className="sr-only">加载中… Loading…</span>
       <main className="mx-auto max-w-7xl px-4 py-8">
         {/* Page Header */}
         <div className="mb-6 flex items-center justify-between">
-          <Skeleton variant="text" className="h-8 w-1/3" />
+          <Skeleton aria-hidden="true" variant="text" className="h-8 w-1/3" />
           <div className="flex gap-2">
-            <Skeleton variant="rounded" className="h-10 w-24" />
-            <Skeleton variant="rounded" className="h-10 w-24" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-24" />
+            <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-24" />
           </div>
         </div>
 
         {/* Filters */}
         <div className="mb-6 flex gap-4">
-          <Skeleton variant="rounded" className="h-10 w-48" />
-          <Skeleton variant="rounded" className="h-10 w-32" />
-          <Skeleton variant="rounded" className="h-10 w-32" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-48" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-32" />
+          <Skeleton aria-hidden="true" variant="rounded" className="h-10 w-32" />
         </div>
 
         {/* Task List */}
@@ -330,9 +339,9 @@ export function TasksLoading() {
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
             <div key={i} className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
               <div className="flex items-center gap-3">
-                <Skeleton variant="circle" className="h-5 w-5" />
-                <Skeleton variant="text" className="h-4 flex-1" />
-                <Skeleton variant="rounded" className="h-6 w-16" />
+                <Skeleton aria-hidden="true" variant="circle" className="h-5 w-5" />
+                <Skeleton aria-hidden="true" variant="text" className="h-4 flex-1" />
+                <Skeleton aria-hidden="true" variant="rounded" className="h-6 w-16" />
               </div>
             </div>
           ))}

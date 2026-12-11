@@ -188,6 +188,8 @@ export function QuickTaskModal({ isOpen, onClose, onCreate, className }: QuickTa
             </p>
           </div>
           <button
+            type="button"
+            aria-label="关闭 / Close"
             onClick={onClose}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
           >

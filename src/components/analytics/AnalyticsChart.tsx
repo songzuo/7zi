@@ -391,7 +391,7 @@ export const AnalyticsChart: React.FC<AnalyticsChartProps> = ({
           {/* Export Button */}
           {onExport && (
             <div className="group relative">
-              <button className="rounded-lg bg-zinc-100 p-2 transition-colors hover:bg-zinc-200 dark:bg-zinc-700 dark:hover:bg-zinc-600">
+              <button type="button" aria-label="导出数据 / Export data" className="rounded-lg bg-zinc-100 p-2 transition-colors hover:bg-zinc-200 dark:bg-zinc-700 dark:hover:bg-zinc-600">
                 <Download className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
               </button>
               <div className="invisible absolute right-0 mt-2 w-32 rounded-lg border border-zinc-200 bg-white opacity-0 shadow-lg transition-all group-hover:visible group-hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800">

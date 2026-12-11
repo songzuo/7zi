@@ -104,9 +104,10 @@ await enhancedNotificationService.initialize()
 - **Throws:** None (warns if already initialized)
 - **Thread Safety:** Not thread-safe (Node.js is single-threaded)
 
-#### `notify(notification: Omit<Notification, 'id' | 'read' | 'createdAt'>): Promise<string>`
+#### `notify(notification: Omit<Notification, 'id' | 'createdAt'> & { read?: boolean }): Promise<string>`
 
 - **Purpose:** Create and broadcast a notification
+- **Initial read state:** Defaults to unread (`read: false`). A caller may explicitly pass `read: true` when seeding/importing an already-read notification; that state is preserved and excludes the item from unread counts. (T543: implementation previously discarded the supplied value.)
 - **Returns:** Notification ID
 - **Async:** Yes (for future expansion)
 - **Channels Broadcasted To:**
@@ -478,3 +479,87 @@ If you need to scale beyond SQLite or use multiple server instances:
 ## Support
 
 For issues or questions about the notification system, please refer to the test files for usage examples or consult the main documentation.
+
+---
+
+## T543 更新（2026-12-09，红区归零 + 覆盖补齐）
+
+> 本节由 T543 任务补充，记录本轮实跑确认的契约。凡与上文冲突，以本节为准。
+
+### `NotificationService.notify()` 的初始已读状态
+
+- 签名：`notify(notification: Omit<Notification, 'id' | 'createdAt'> & { read?: boolean })`
+- `read` 省略时默认 `false`（未读）；调用方显式传 `read: true` 时，通知以已读状态创建，不计入未读数。
+- `getUnreadCount(filter)` 永远统计未读：会把 `filter.read` 强制为 `false`，即使调用方传 `{ read: true }`。
+
+### `NotificationStorage` 错误语义
+
+- 未初始化（或已 `close()`）时所有读写抛 `Error('Database not initialized')`。
+- `getUserPreferences` 无记录时返回 `null`（不是 `undefined`）。
+- `setUserPreferences` 的布尔字段以 1/0 落库；未提供的字段经 upsert 的 `COALESCE` 保留原值。
+- 插入重复主键会被 SQLite 以抛错拒绝（调用方需捕获）。
+
+### `EmailService` 错误语义与环境变量
+
+- 未配置 `apiKey` 时 `isEnabled()` 为 `false`，`sendEmail` 返回 `{ success: false, error: '...not enabled...' }` 且不发请求。
+- 收件人为空 → `'Recipient is required'`；主题为空 → `'Subject is required'`；html/text 都缺失 → `'HTML or text content is required'`。
+- Resend 返回非 2xx 时，`error` 取响应体 `message`（缺失时回退到原始文本）。
+- 环境变量：`RESEND_API_KEY`、`FROM_EMAIL`（缺省回退 `CONTACT_EMAIL`，再缺省 `noreply@7zi.studio`）、`CONTACT_EMAIL`、`NEXT_PUBLIC_APP_URL`。
+
+### 测试入口
+
+```bash
+npx vitest run src/lib/services src/lib/prefetch --reporter=json --outputFile=/tmp/t543.json
+```
+
+## T543 Contract Updates (2026-12-09)
+
+### NotificationService initial-read semantics
+
+`notify()` accepts an optional initial `read` flag. Omitting it preserves the historical default: newly created notifications are unread. Passing `read: true` creates an already-read notification (used by imports/tests/replays), so `getNotifications({ read: ... })`, combined filters, and `getUnreadCount()` agree with one another. `getUnreadCount(filter)` always counts unread items: a supplied `filter.read` is overridden to `false` by design, while other filters (user/team/task/type/priority/since) are honored.
+
+### Service/environment inventory
+
+| Module | Role | External configuration / boundary |
+| --- | --- | --- |
+| `notification.ts` | In-memory Socket.IO notifications | HTTP server passed to `initialize()`; no env vars read directly |
+| `notification-enhanced.ts` | Coordinates storage, push, and email | `RESEND_API_KEY`, `FROM_EMAIL` (fallback `CONTACT_EMAIL`, then `noreply@7zi.studio`), `CONTACT_EMAIL`, `NEXT_PUBLIC_APP_URL` |
+| `notification-storage.ts` | SQLite persistence/preferences/delivery log | Optional DB path constructor argument; default `process.cwd()/data/notifications.db` |
+| `email.ts` | Resend HTTP delivery | `EmailConfig.apiKey`, `fromEmail`, optional `replyTo`/`contactEmail`; `NEXT_PUBLIC_APP_URL` is used in template links |
+| `../prefetch/*` | Behavior prediction/resource/route prefetch | No service env vars in the modules covered by T543; DOM/router/localStorage are external boundaries in browser-like environments |
+
+### Error semantics
+
+- `NotificationStorage`: database methods throw `Database not initialized` before `initialize()` and after `close()`. SQLite constraint errors (for example duplicate notification IDs) propagate to the caller. `deleteNotification`, `markAsRead`, and `markEmailSent` report whether a row changed; `markAllAsRead` and `cleanupExpired` return affected-row counts.
+- `EmailService`: when disabled/unconfigured, `sendEmail()` returns `{ success: false, error: 'Email service not enabled or not configured' }` without calling fetch. Validation failures (recipient/subject/body) and Resend/network failures are returned as `{ success: false, error }`, not thrown to callers.
+- `NotificationService`: duplicate `initialize()` calls are idempotent and warn `[NotificationService] Already initialized`; `markAsRead`/`deleteNotification` on unknown IDs are no-ops.
+
+### Usage examples
+
+```typescript
+import { NotificationType, NotificationPriority, notificationService } from './notification'
+
+await notificationService.notify({
+  type: NotificationType.TASK_ASSIGNED,
+  priority: NotificationPriority.HIGH,
+  title: 'Task assigned',
+  message: 'A task was assigned to you.',
+  userId: 'user-1',
+})
+
+import { NotificationStorage } from './notification-storage'
+const storage = new NotificationStorage(':memory:')
+storage.initialize()
+storage.insertNotification({
+  id: 'notif-1', type: 'info', priority: 'high', title: 'Hi', message: 'Body', userId: 'user-1',
+})
+storage.setUserPreferences('user-1', { quietHoursStart: '22:00' })
+storage.close()
+```
+
+### Known technical debt recorded by T543
+
+1. `EmailService.sendEmail()` currently places the first available notification/config `replyTo` value in the Resend request's `from` field. This is pre-existing behavior locked by a characterization test; separating sender identity from Reply-To semantics should be a dedicated change.
+2. `NotificationStorage.getNotifications()` treats falsy `limit`/`offset` values (notably `0`) as absent because the checks are truthiness-based. Callers should omit pagination fields or use positive values until this API is tightened.
+3. Prefetch transition probabilities are empirical frequencies over recorded departures. They are intentionally bounded to `(0, 1]`, but a single observed departure therefore yields probability `1`; downstream consumers should still apply their own confidence thresholds.
+

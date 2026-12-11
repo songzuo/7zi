@@ -40,7 +40,12 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/rules:/etc/prometheus/rules:ro
+      - ./prometheus/secrets:/etc/prometheus/secrets:ro
       - prometheus_data:/prometheus
+    # Join the application network so prometheus can resolve 7zi-frontend:3000
+    # (see monitoring/README.md "网络打通"). External name keeps stacks decoupled.
+    external_links:
+      - 7zi-frontend:7zi-frontend
     ports:
       - "9090:9090"
     networks:

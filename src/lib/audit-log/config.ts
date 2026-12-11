@@ -266,15 +266,16 @@ export class AuditConfigManager {
       errors.push('retentionDays must be at least 1');
     }
 
-    if (this.config.batchSize && this.config.batchSize < 1) {
+    // 用 != null 判断是否存在：数值 0 是「已设置的非法值」，真值守卫会漏判后放行
+    if (this.config.batchSize != null && this.config.batchSize < 1) {
       errors.push('batchSize must be at least 1');
     }
 
-    if (this.config.batchInterval && this.config.batchInterval < 100) {
+    if (this.config.batchInterval != null && this.config.batchInterval < 100) {
       errors.push('batchInterval must be at least 100ms');
     }
 
-    if (this.config.maxStorageSize && this.config.maxStorageSize < 1024 * 1024) {
+    if (this.config.maxStorageSize != null && this.config.maxStorageSize < 1024 * 1024) {
       errors.push('maxStorageSize must be at least 1MB');
     }
 

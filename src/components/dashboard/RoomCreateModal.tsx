@@ -171,6 +171,20 @@ export const RoomCreateModal: React.FC<RoomCreateModalProps> = ({
     }
   }, [isOpen, resetForm])
 
+  // Esc 关闭（键盘可访问性）：仅在打开时监听，卸载/关闭时清理
+  React.useEffect(() => {
+    if (!isOpen) {
+      return
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
+
   // 提交表单
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

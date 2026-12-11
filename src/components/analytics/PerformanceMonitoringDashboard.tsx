@@ -10,12 +10,21 @@
  * - PageLoadWaterfall (瀑布流)
  */
 
-import React, { useState } from 'react'
+import React, { Suspense, lazy, useState } from 'react'
 import { Activity, RefreshCw, Settings, Download, AlertCircle } from 'lucide-react'
 import { useWebVitals } from '@/lib/hooks/useWebVitals'
 import { PerformanceMetrics } from './PerformanceMetrics'
-import { RealTimeCharts } from './RealTimeCharts'
-import { PageLoadWaterfall } from './PageLoadWaterfall'
+
+// RealTimeCharts / PageLoadWaterfall both pull in recharts (heavy).
+// Lazy-load them so recharts is split into its own chunk and only fetched
+// when the corresponding panel is actually shown (showComponents toggles).
+// The metrics cards stay eager — they render the Web Vitals summary.
+const RealTimeCharts = lazy(() =>
+  import('./RealTimeCharts').then(mod => ({ default: mod.RealTimeCharts }))
+)
+const PageLoadWaterfall = lazy(() =>
+  import('./PageLoadWaterfall').then(mod => ({ default: mod.PageLoadWaterfall }))
+)
 
 // ============================================
 // Type Definitions
@@ -234,26 +243,46 @@ export const PerformanceMonitoringDashboard: React.FC<PerformanceMonitoringDashb
         <PerformanceMetrics metrics={metrics} locale={locale} showRating={true} />
       )}
 
-      {/* Real-time Charts */}
+      {/* Real-time Charts (lazy: recharts code-split) */}
       {showComponents.charts && (
-        <RealTimeCharts
-          history={history}
-          metrics={metrics}
-          locale={locale}
-          chartType="line"
-          maxDataPoints={20}
-        />
+        <Suspense
+          fallback={
+            <div className="flex h-48 animate-pulse items-center justify-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+              <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                {locale === 'zh' ? '图表加载中...' : 'Loading charts...'}
+              </span>
+            </div>
+          }
+        >
+          <RealTimeCharts
+            history={history}
+            metrics={metrics}
+            locale={locale}
+            chartType="line"
+            maxDataPoints={20}
+          />
+        </Suspense>
       )}
 
-      {/* Page Load Waterfall */}
+      {/* Page Load Waterfall (lazy: recharts code-split) */}
       {showComponents.waterfall && (
-        <PageLoadWaterfall
-          metrics={metrics}
-          history={history}
-          locale={locale}
-          showDetails={true}
-          maxResources={15}
-        />
+        <Suspense
+          fallback={
+            <div className="flex h-48 animate-pulse items-center justify-center rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+              <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                {locale === 'zh' ? '瀑布流加载中...' : 'Loading waterfall...'}
+              </span>
+            </div>
+          }
+        >
+          <PageLoadWaterfall
+            metrics={metrics}
+            history={history}
+            locale={locale}
+            showDetails={true}
+            maxResources={15}
+          />
+        </Suspense>
       )}
 
       {/* Warning if no data */}

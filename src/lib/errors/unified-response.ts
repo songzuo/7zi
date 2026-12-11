@@ -321,12 +321,12 @@ export function withUnifiedErrorHandling(
  *
  * 从 NextResponse 中提取数据或错误信息。
  */
-export function parseUnifiedResponse<T>(
+export async function parseUnifiedResponse<T>(
   response: NextResponse<UnifiedSuccessResponse<T> | UnifiedErrorResponse>
-): { success: true; data: T } | { success: false; error: UnifiedErrorInfo } {
+): Promise<{ success: true; data: T } | { success: false; error: UnifiedErrorInfo }> {
   try {
     const clonedResponse = response.clone()
-    const data = clonedResponse.json() as unknown
+    const data = (await clonedResponse.json()) as unknown
 
     if (typeof data === 'object' && data !== null) {
       if ('success' in data && data.success === true && 'data' in data) {

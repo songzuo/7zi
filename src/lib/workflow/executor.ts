@@ -345,6 +345,12 @@ export class EnhancedWorkflowExecutor {
           ...instance.data.variables,
           [`node_${nodeId}_output`]: executionResult.output,
         }
+        // 同时发布到共享 outputs 桶：END 节点的 finalOutputs 收集的是它，
+        // 此前只有 variables 桶被更新，END 的 finalOutputs 恒为空（真实 bug）。
+        instance.data.outputs = {
+          ...instance.data.outputs,
+          [nodeId]: executionResult.output,
+        }
       }
 
       // 更新进度
@@ -371,15 +377,13 @@ export class EnhancedWorkflowExecutor {
         await this.executeConditionBranch(instance, workflow, node, finalResult, inputs, variables)
       } else if (node.type === NodeType.PARALLEL) {
         // 并行节点，并行执行所有下一个节点
+        // branches 收到同一份入参/变量（上游结果并入 inputs），而 EndNode 仍能通过
+        // instance.data.outputs 看到各分支发布结果（在此处已落盘）。
+        const branchInputs = { ...inputs, ...finalResult.output }
+        const branchVars = { ...variables }
         await Promise.all(
           nextNodeIds.map(nextNodeId =>
-            this.executeNode(
-              instance,
-              workflow,
-              nextNodeId,
-              { ...inputs, ...finalResult.output },
-              { ...variables }
-            )
+            this.executeNode(instance, workflow, nextNodeId, branchInputs, branchVars)
           )
         )
       } else {

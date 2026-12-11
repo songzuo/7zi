@@ -293,7 +293,9 @@ export class CachePlugin implements Plugin {
    * Invalidate keys by pattern
    */
   private async invalidate(pattern: string): Promise<{ count: number }> {
-    const regex = new RegExp(pattern.replace(/\*/g, '.*'));
+    // 先转义正则元字符（保留 * 的通配语义），避免 pattern 中的 '.' 等字符被当作正则误删无关 key
+    const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\*/g, '.*');
+    const regex = new RegExp(escaped);
     let count = 0;
 
     for (const key of this.cache.keys()) {

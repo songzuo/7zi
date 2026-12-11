@@ -94,6 +94,7 @@ export interface UpdateUserInput {
   email?: string;
   password?: string;
   roles?: string[];
+  permissions?: string[];
 }
 
 export interface DeleteUserInput {
@@ -248,11 +249,9 @@ export class AuthPlugin implements Plugin {
         return (await this.refresh(input as RefreshInput)) as TOutput;
 
       case 'getUser':
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         return (await this.getUser(input as GetUserInput)) as TOutput;
 
       case 'updateUser':
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         return (await this.updateUser(input as UpdateUserInput)) as TOutput;
 
       case 'deleteUser':
@@ -422,23 +421,80 @@ export class AuthPlugin implements Plugin {
   /**
    * Get user
    */
-  private async getUser(data: { userId: string }): Promise<User | undefined> {
-    return this.users.get(data.userId);
+  private async getUser(data: { userId?: string; token?: string }): Promise<User | undefined> {
+    if (data.userId) {
+      return this.users.get(data.userId);
+    }
+
+    // 支持按 token 解析用户（GetUserInput 同时允许 userId 与 token）
+    if (data.token) {
+      const session = Array.from(this.sessions.values()).find((s) => s.token === data.token);
+      if (!session) {
+        return undefined;
+      }
+      if (session.expiresAt < new Date()) {
+        this.sessions.delete(session.id);
+        this.metrics.sessionsExpired++;
+        return undefined;
+      }
+      return this.users.get(session.userId);
+    }
+
+    return undefined;
   }
 
   /**
    * Update user
+   *
+   * UpdateUserInput 为平铺结构（{ userId, username?, email?, password?, roles? }），
+   * execute() 直接把平铺入参传进来；早期实现只读 data.updates，导致平铺字段被
+   * 静默丢弃（调用方拿到 success:true 却什么都没改）。这里同时兼容平铺与
+   * { updates: {...} } 两种形态。
    */
   private async updateUser(data: {
     userId: string;
-    updates: Partial<User>;
-  }): Promise<{ success: boolean }> {
+    updates?: Partial<User>;
+    username?: string;
+    email?: string;
+    password?: string;
+    roles?: string[];
+    permissions?: string[];
+  }): Promise<{ success: boolean; error?: string }> {
     const user = this.users.get(data.userId);
     if (!user) {
       return { success: false };
     }
 
-    Object.assign(user, data.updates);
+    const updates: Partial<User> & { password?: string } = {
+      ...(data.updates || {}),
+    };
+
+    if (data.username !== undefined) updates.username = data.username;
+    if (data.email !== undefined) updates.email = data.email;
+    if (data.roles !== undefined) updates.roles = data.roles;
+    if (data.permissions !== undefined) updates.permissions = data.permissions;
+    if (data.password !== undefined) updates.password = data.password;
+
+    const newPassword = updates.password;
+    delete updates.password;
+
+    // 密码策略先校验，失败则不落任何字段（避免半更新）
+    if (newPassword !== undefined) {
+      const passwordError = this.validatePassword(newPassword);
+      if (passwordError) {
+        return { success: false, error: passwordError };
+      }
+    }
+
+    Object.assign(user, updates);
+
+    if (newPassword !== undefined) {
+      await this.context?.storage.set(
+        `password:${user.id}`,
+        this.hashPassword(newPassword),
+      );
+    }
+
     return { success: true };
   }
 

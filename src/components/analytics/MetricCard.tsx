@@ -215,27 +215,30 @@ export const MetricCard = memo(MetricCardBase, (prevProps, nextProps) => {
   // 比较 loading 状态
   if (prevProps.loading !== nextProps.loading) return false
 
-  // 如果 loading 为 true 或 false 都需要比较更多
+  // 比较 props 的其他部分
+  // 注意：prevRest 解构会漏掉 icon —— 组件按 icon 渲染图标，
+  // 漏比较会导致图标变更时仍跳过渲染（显示陈旧图标）。此处显式补齐。
   const { statistic: prevStat, ...prevRest } = prevProps
   const { statistic: nextStat, ...nextRest } = nextProps
 
-  // 比较 props 的其他部分
   if (
     prevRest.color !== nextRest.color ||
     prevRest.size !== nextRest.size ||
+    prevRest.icon !== nextRest.icon ||
     prevRest.onClick !== nextRest.onClick ||
     prevRest.className !== nextRest.className
   ) {
     return false
   }
 
-  // 比较 statistic 的关键字段
+  // 比较 statistic 的关键字段（含 change.type：决定趋势文案/颜色倾向）
   if (
     prevStat.label !== nextStat.label ||
     prevStat.value !== nextStat.value ||
     prevStat.format !== nextStat.format ||
     prevStat.change?.value !== nextStat.change?.value ||
-    prevStat.change?.period !== nextStat.change?.period
+    prevStat.change?.period !== nextStat.change?.period ||
+    prevStat.change?.type !== nextStat.change?.type
   ) {
     return false
   }

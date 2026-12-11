@@ -20,6 +20,8 @@ junit-results.xml
 
 # Logs
 logs/
+!src/app/api/audit/logs/
+!src/app/api/audit/logs/**
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -160,3 +162,42 @@ src/lib/agents.backup/
 *.pfx
 id_rsa
 id_ed25519
+
+# ── T614: 防复发 —— worker 临时/过程产物不入库 ────────────────
+# 一次性 scratch 脚本（worker 临时实验用）
+.scratch-*.mjs
+.scratch-*.js
+.scratch-*.ts
+.scratch-*.py
+.scratch-*.sh
+# 根目录隐藏临时文件（.tNNN_fail.txt / .tNNN_notes.md 等）
+.t*_fail.txt
+.t*_fails.md
+.t*_notes.md
+.t*.txt
+# 基线/日志快照目录（vitest 输出等）
+.baseline/
+*.baseline/
+# 测试失败输出快照（根目录）
+*_fail.txt
+*_fails.md
+*_notes.md
+# 备份文件（本地快照，禁止入库；历史 .bak 一律是本地遗留）
+*.bak
+*.bak.*
+*.bak-*
+# Python 编译缓存
+__pycache__/
+*.pyc
+# worker 派生的临时调试脚本 / 探针
+zz-*.test.ts
+zz-*.test.tsx
+tmp-*.test.ts
+tmp-*.test.tsx
+__dbg.test.ts
+*_dbg.test.ts
+# 根目录散落的进程文档（统一归档到 docs/process/）
+# 注意：docs/process/ 本身入库，保留可追溯性
+# 归档区例外：docs/process/ 是唯一允许存放过程文档的地方，必须入库（可追溯）
+!docs/process/
+!docs/process/**

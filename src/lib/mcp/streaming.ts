@@ -294,10 +294,10 @@ export class MCPStreamServer extends EventEmitter {
    */
   async sendError(streamId: string, error: Error | string): Promise<void> {
     const stream = this.streams.get(streamId)
-    if (stream) {
-      stream.state = 'error'
-    }
 
+    // 必须先发送 error 事件再置 state='error'：sendEvent 的状态闸门对
+    // 'error' 状态会抛 INVALID_STATE，原实现先置状态再发送 → 错误事件
+    // 永远发不出去，调用方只收到那个 INVALID_STATE 异常。
     await this.sendEvent(streamId, {
       event: 'error',
       data: {
@@ -305,6 +305,10 @@ export class MCPStreamServer extends EventEmitter {
         timestamp: new Date().toISOString(),
       },
     })
+
+    if (stream) {
+      stream.state = 'error'
+    }
   }
 
   /**
@@ -313,6 +317,13 @@ export class MCPStreamServer extends EventEmitter {
   async closeStream(streamId: string, reason?: string): Promise<void> {
     const stream = this.streams.get(streamId)
     if (!stream) return
+    // 幂等：已关闭流必须直接返回。否则第二次调用时 sendEvent 的状态
+    // 闸门会抛 INVALID_STATE 被下面 catch 吞掉（close 事件发不出——这
+    // 正是 B-01 的场景在重复调用下的残余形态），且末尾的
+    // emit('stream:closed') 还会重复通知监听者，破坏 cleanupOldStreams
+    // 「已 notified 不再通知」的假设。stop() 遍历所有流调用本方法时
+    // 若流已被外部关闭，也会触发这个重复通知。
+    if (stream.state === 'closed') return
 
     // 必须在置 state='closed' **之前**发 close 事件。
     // sendEvent 对 state 为 'closed'/'error' 的流会抛 INVALID_STATE，
@@ -626,11 +637,18 @@ export class StreamingToolExecutor {
     } catch (error) {
       if (abortController.signal.aborted) {
         cancelled = true
-        await reportProgress({
-          current: 0,
-          percentage: 0,
-          message: `Cancelled ${toolName}`,
-        })
+        // 取消路径的进度上报本身不能再抛：reportProgress 检查到 aborted
+        // 会 throw 'Execution aborted'，若不吞掉，executeWithStreaming
+        // 会以异常拒绝而不是返回 cancelled=true 的结果。
+        try {
+          await reportProgress({
+            current: 0,
+            percentage: 0,
+            message: `Cancelled ${toolName}`,
+          })
+        } catch {
+          // already aborted — ignore
+        }
       } else {
         throw error
       }
@@ -788,7 +806,10 @@ export class SSEParser {
       } else if (line.startsWith('event:')) {
         this.currentEvent.event = line.slice(6).trim() as SSEEventType
       } else if (line.startsWith('data:')) {
-        this.currentEvent.data += (this.currentEvent.data ? '\n' : '') + line.slice(5)
+        // SSE 规范：冒号后恰一个前导空格不属于数据。原实现 slice(5) 保留
+        // 了分隔空格，解析回来的 data 凭空多个空格，与 formatSSE 不对称。
+        const value = line.slice(5).replace(/^ /, '')
+        this.currentEvent.data += (this.currentEvent.data ? '\n' : '') + value
       } else if (line.startsWith('retry:')) {
         this.currentEvent.retry = parseInt(line.slice(6).trim(), 10)
       }

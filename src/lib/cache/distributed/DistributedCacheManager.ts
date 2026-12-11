@@ -197,7 +197,11 @@ export class DistributedCacheManager implements ICache {
     }
     
     const results = await Promise.allSettled(promises)
-    const success = results.every(r => r.status === 'fulfilled' && r.value)
+    // 无任何已连接客户端时 promises 为空，[].every() === true 会谎报成功：
+    // 调用方以为值已落盘到分布式层，实际只写了本进程 localCache。
+    // 没有一次真实写入成功就必须返回 false。
+    const success =
+      promises.length > 0 && results.every(r => r.status === 'fulfilled' && r.value)
     
     if (success) {
       this.emit({ type: 'set', key, timestamp: Date.now() })

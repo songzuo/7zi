@@ -36,6 +36,8 @@ export class StartNodeExecutor implements NodeExecutor {
       output: {
         message: '工作流开始执行',
         startedAt: startTime.toISOString(),
+        // workflow inputs 快照（独立拷贝，不回写 context.inputs）
+        inputs: { ...context.inputs },
       },
       logs: [
         {

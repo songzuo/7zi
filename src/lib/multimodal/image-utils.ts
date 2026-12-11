@@ -4,6 +4,7 @@
  */
 
 import sharp from 'sharp'
+import type { ImageAnalysisResult } from './types'
 
 export interface ImageDimensions {
   width: number

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useId, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 
 export type ErrorVariant = 'default' | 'compact' | 'fullscreen'
@@ -136,6 +136,9 @@ export function ErrorDisplay({
   const [isRetrying, setIsRetrying] = useState(false)
   const [copied, setCopied] = useState(false)
 
+  // T639: 详情区稳定唯一 id，供展开按钮 aria-controls 引用
+  const detailsId = useId()
+
   const errorStyle = getErrorStyle(errorType)
 
   const handleReset = useCallback(async () => {
@@ -194,7 +197,10 @@ export function ErrorDisplay({
   // 紧凑变体
   if (variant === 'compact') {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
+      <div
+        role="alert"
+        className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20"
+      >
         <div className={`h-5 w-5 flex-shrink-0 ${errorStyle.iconColor}`}>{errorStyle.icon}</div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm text-red-700 dark:text-red-300">{message}</p>
@@ -215,7 +221,10 @@ export function ErrorDisplay({
   // 全屏变体
   if (variant === 'fullscreen') {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-950 dark:to-zinc-900">
+      <div
+        role="alert"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-950 dark:to-zinc-900"
+      >
         <div className="mx-4 w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl dark:bg-zinc-900">
           {/* 错误图标 */}
           <div
@@ -285,7 +294,7 @@ export function ErrorDisplay({
 
   // 默认变体
   return (
-    <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
+    <div role="alert" className="flex min-h-[400px] flex-col items-center justify-center p-8">
       <div className="w-full max-w-lg text-center">
         {/* 错误图标 */}
         <div
@@ -304,6 +313,8 @@ export function ErrorDisplay({
         {errorDigest && (
           <button
             onClick={() => setShowDetails(!showDetails)}
+            aria-expanded={showDetails}
+            aria-controls={detailsId}
             className="mb-4 font-mono text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"
           >
             {showDetails ? '隐藏' : '显示'}错误详情
@@ -311,7 +322,7 @@ export function ErrorDisplay({
         )}
 
         {showDetails && errorDigest && (
-          <div className="mb-6 overflow-x-auto rounded-lg bg-zinc-100 p-3 text-left dark:bg-zinc-800">
+          <div id={detailsId} className="mb-6 overflow-x-auto rounded-lg bg-zinc-100 p-3 text-left dark:bg-zinc-800">
             <code className="text-xs break-all text-zinc-600 dark:text-zinc-400">
               {errorDigest}
             </code>

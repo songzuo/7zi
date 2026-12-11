@@ -42,7 +42,8 @@ export class LRUCache<T> {
    */
   constructor(maxSize: number = 100) {
     this.store = new Map()
-    this.maxSize = maxSize
+    // 负容量与 0 同样归一为「禁用」（Math.floor 避免小数名额语义含糊）
+    this.maxSize = Math.max(0, Math.floor(maxSize))
   }
 
   /**
@@ -52,6 +53,11 @@ export class LRUCache<T> {
    * @param {number} ttl - Time-to-live in milliseconds (default: 5 minutes)
    */
   set(key: string, value: T, ttl: number = 5 * 60 * 1000): void {
+    // 容量 <=0 的缓存是「禁用」语义：任何写入都不落地。
+    // 否则 size>=maxSize(0) 恒成立、evictLRU 对空 Map 无操作后仍会 set 进去，
+    // 容量约束被彻底绕过。
+    if (this.maxSize <= 0) return
+
     const now = Date.now()
     const expiresAt = now + ttl
 
@@ -164,6 +170,10 @@ export class LRUCache<T> {
     }
 
     if (this.store.size === 0) return
+
+    // 清扫过期条目后若已腾出名额，就不要再淘汰有效条目：
+    // 否则一次 set 会无谓地多删一个仍在有效期内的 LRU 条目（见 T555 回归）。
+    if (this.store.size < this.maxSize) return
 
     // Map preserves insertion order, so the first key is the LRU
     const lruKey = this.store.keys().next().value

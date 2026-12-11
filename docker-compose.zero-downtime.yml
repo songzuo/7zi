@@ -1,0 +1,190 @@
+# ============================================
+# 7zi-frontend 零停机部署 (production) —— 蓝绿槽位
+# 由 deploy.sh 的 get_compose_file() 在 ENVIRONMENT=production 时选中。
+#
+# 与 deploy.sh 的契约（改此文件前请先核对）:
+#   1. 必须定义服务 7zi-frontend-blue 与 7zi-frontend-green（步骤6 按服务名 build）
+#   2. green 必须在 profile "green" 下（步骤7 启动 green 时带 --profile green，
+#      启动 blue 时不带 profile）—— 否则 blue 也会带 profile 导致 `up` 行为不一致
+#   3. 容器名必须是 7zi-frontend-blue / 7zi-frontend-green
+#      （deploy.sh 用 docker ps --filter name=<槽位容器> 做槽位判定与健康检查）
+#   4. nginx 容器名必须是 7zi-nginx（deploy.sh 用 docker exec 7zi-nginx nginx -s reload）
+#   5. nginx 必须挂载 nginx/nginx-zero-downtime.conf 为主配置，
+#      且该配置在 http 块内 include /etc/nginx/conf.d/upstream.conf
+#      —— deploy.sh 每次切换都改写该文件里的 upstream 后再 reload
+#   6. 两个槽位加入同一网络 7zi-network；nginx 靠 upstream 里的服务名解析到槽位
+#      （容器到容器走 Docker 服务名，公网用户仍只看到 80/443）
+#   7. 不映射宿主机应用端口（同 deploy 指南 §2.8: 源站 3000 不是对外入口）
+#
+# 已知限制（与现行应用行为一致，非本文件可修）:
+#   - SQLite 数据经 /data 卷挂载；蓝绿双槽位同时存活时各自写同一数据库文件，
+#     存在写竞争风险。零停机窗口内为可接受的取舍；长期应迁到集中式 DB。
+# ============================================
+
+services:
+  # ---- 蓝槽位（默认无 profile，deploy.sh 启动 blue 时不带 --profile） ----
+  7zi-frontend-blue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=production
+    image: 7zi-frontend:blue
+    container_name: 7zi-frontend-blue
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # 统计服务
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
+      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
+      - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
+      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
+      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
+      # 邮件服务
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
+      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
+      # Prometheus 指标端点鉴权（与 monitoring/prometheus/secrets/metrics_token 同值）
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+
+    volumes:
+      - ./data:/data
+
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+  # ---- 绿槽位（必须在 profile green 下） ----
+  7zi-frontend-green:
+    profiles:
+      - green
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=production
+    image: 7zi-frontend:green
+    container_name: 7zi-frontend-green
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # 统计服务
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
+      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
+      - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
+      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
+      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
+      # 邮件服务
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
+      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
+      # Prometheus 指标端点鉴权（与 monitoring/prometheus/secrets/metrics_token 同值）
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+
+    volumes:
+      - ./data:/data
+
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+  # ---- Nginx（容器名必须为 7zi-nginx，主配置走蓝绿版） ----
+  nginx:
+    image: nginx:alpine
+    container_name: 7zi-nginx
+    restart: unless-stopped
+
+    ports:
+      - '80:80'
+      - '443:443'
+
+    volumes:
+      # 主配置：蓝绿版（http 块内 include conf.d/upstream.conf，upstream 名 frontend_backend）
+      - ./nginx/nginx-zero-downtime.conf:/etc/nginx/nginx.conf:ro
+      # deploy.sh 每次切换改写的文件（reload 生效）
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/logs:/var/log/nginx
+
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+    networks:
+      - 7zi-network
+
+networks:
+  7zi-network:
+    driver: bridge

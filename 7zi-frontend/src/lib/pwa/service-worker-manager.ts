@@ -31,6 +31,8 @@ export class ServiceWorkerManager {
   private registration: ServiceWorkerRegistration | null = null
   private updateCallbacks: Set<(registration: ServiceWorkerRegistration) => void> = new Set()
   private messageCallbacks: Set<(message: SWMessage) => void> = new Set()
+  private listenersAttached = false
+  private updateCheckTimer: ReturnType<typeof setInterval> | null = null
 
   private constructor() {}
 
@@ -61,23 +63,29 @@ export class ServiceWorkerManager {
 
       logger.debug('Service Worker registered:', this.registration)
 
-      // Listen for updates
-      this.registration.addEventListener('updatefound', () => {
-        const newWorker = this.registration?.installing
-        if (newWorker) {
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              // New version available
-              this.notifyUpdateAvailable(this.registration!)
-            }
-          })
-        }
-      })
+      // Don't attach duplicate listeners / intervals on re-initialize.
+      if (!this.listenersAttached) {
+        this.listenersAttached = true
+        const registration = this.registration
 
-      // Listen for messages
-      navigator.serviceWorker.addEventListener('message', (event) => {
-        this.handleMessage(event.data)
-      })
+        // Listen for updates
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing
+          if (newWorker) {
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                // New version available
+                this.notifyUpdateAvailable(registration)
+              }
+            })
+          }
+        })
+
+        // Listen for messages
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          this.handleMessage(event.data)
+        })
+      }
 
       // Check for updates periodically
       this.startUpdateCheck()
@@ -100,7 +108,7 @@ export class ServiceWorkerManager {
    * Check if Service Worker is supported
    */
   isSupported(): boolean {
-    return 'serviceWorker' in navigator
+    return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
   }
 
   /**
@@ -209,10 +217,11 @@ export class ServiceWorkerManager {
    */
   async getCacheSize(): Promise<number> {
     try {
-      const response = await fetch('/api/pwa/cache-size')
+      const response = await fetch('/api/pwa?action=cache-size')
       if (response.ok) {
         const data = await response.json()
-        return data.size || 0
+        // 服务端是 createSuccessResponse 包装：{ success, data: { size } }
+        return data.data?.size ?? data.size ?? 0
       }
     } catch (error) {
       logger.error('Failed to get cache size:', error)
@@ -224,23 +233,38 @@ export class ServiceWorkerManager {
    * Notify update available
    */
   private notifyUpdateAvailable(registration: ServiceWorkerRegistration): void {
-    this.updateCallbacks.forEach(callback => callback(registration))
+    // Snapshot + isolate: an un/subscribe during dispatch, or one throwing
+    // callback, must not break dispatch to the rest.
+    for (const callback of [...this.updateCallbacks]) {
+      try {
+        callback(registration)
+      } catch (error) {
+        logger.error('Service Worker update callback failed:', error)
+      }
+    }
   }
 
   /**
    * Handle message from Service Worker
    */
   private handleMessage(message: SWMessage): void {
-    this.messageCallbacks.forEach(callback => callback(message))
+    for (const callback of [...this.messageCallbacks]) {
+      try {
+        callback(message)
+      } catch (error) {
+        logger.error('Service Worker message callback failed:', error)
+      }
+    }
   }
 
   /**
    * Start periodic update check
    */
   private startUpdateCheck(): void {
+    if (this.updateCheckTimer !== null) return
     // Check for updates every hour
-    setInterval(() => {
-      this.checkForUpdates()
+    this.updateCheckTimer = setInterval(() => {
+      void this.checkForUpdates()
     }, 60 * 60 * 1000)
   }
 }

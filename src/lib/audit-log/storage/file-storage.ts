@@ -381,11 +381,21 @@ export class FileAuditStorage implements AuditLogStorage {
         content = await readFile(filePath, 'utf8');
       }
 
-      return content
-        .trim()
-        .split('\n')
-        .filter((line) => line.length > 0)
-        .map((line) => parseJSON<AuditEvent>(line, null!));
+      const events: AuditEvent[] = []
+      for (const line of content.trim().split('\n')) {
+        if (line.length === 0) continue
+        const parsed = parseJSON<AuditEvent | null>(line, null)
+        // 坏行（截断/非法 JSON）会解析成 null。
+        // 原实现直接把 null 放进事件数组 → 后续排序访问 event.timestamp
+        // 抛 "Cannot read properties of null"，整个查询 500。
+        // 正确行为：跳过坏行，只保留可解析事件。
+        if (parsed && typeof parsed === 'object') {
+          events.push(parsed)
+        } else {
+          console.error(`Skipping malformed audit log line in ${filePath}`)
+        }
+      }
+      return events;
     } catch (error) {
       console.error(`Error reading audit log file ${filePath}:`, error);
       return [];
