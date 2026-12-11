@@ -163,6 +163,10 @@ src/lib/agents.backup/
 id_rsa
 id_ed25519
 
+# Jest/Vitest JSON 测试报告（生成产物，勿入库；历史 7zi-frontend/test-results.json 已 rm --cached）
+test-results.json
+**/test-results.json
+
 # ── T614: 防复发 —— worker 临时/过程产物不入库 ────────────────
 # 一次性 scratch 脚本（worker 临时实验用）
 .scratch-*.mjs
