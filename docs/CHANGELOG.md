@@ -1,3 +1,5 @@
+> **Canonical 入口（2026-12-12 定版）**：本文件为历史副本，内容停留在 2026-10-23。当前唯一现行版本为根目录 [`CHANGELOG.md`](../CHANGELOG.md)；版本口径以根 `package.json` 为准。请勿以本文件内容为现行事实。
+
 # Changelog
 
 All notable changes to the 7zi project will be documented in this file.
