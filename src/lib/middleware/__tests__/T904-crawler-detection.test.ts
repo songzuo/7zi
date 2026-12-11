@@ -252,6 +252,22 @@ describe('IP 信誉与客户端 IP 解析', () => {
     expect(res.status).toBe(403)
   })
 
+  it('私有 IP 不在黑名单时放行（10./172.16-31./127./::1 同样是私有段）', async () => {
+    const handler = okHandler()
+    for (const ip of ['10.0.0.5', '172.16.0.5', '172.31.0.5', '127.0.0.1', '::1']) {
+      const res = await withCrawlerDetection(handler, { mode: 'block' })(makeRequest({ ip }))
+      expect(res.status).toBe(200)
+    }
+  })
+
+  it('172.15.x / 172.32.x 不属于私有段（正则边界）', async () => {
+    const handler = okHandler()
+    for (const ip of ['172.15.0.5', '172.32.0.5']) {
+      const res = await withCrawlerDetection(handler, { mode: 'block' })(makeRequest({ ip }))
+      expect(res.status).toBe(200)
+    }
+  })
+
   it('checkIpReputation=false 时不做 IP 检查', async () => {
     const handler = okHandler()
     const ip = nextIp()
@@ -469,6 +485,23 @@ describe('频率统计工具函数', () => {
     const handler = okHandler()
     await withCrawlerDetection(handler, { mode: 'block' })(makeRequest({ ip }))
     expect(getCrawlerDetectionStats().highFrequencyIPs).toContain(ip)
+    clearFrequencyData(ip)
+  })
+
+  it('getCrawlerDetectionStats 把 alerts>0 的 IP 归为 suspicious', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_700_000_000_000)
+    const ip = nextIp()
+    const handler = okHandler()
+    const mw = withCrawlerDetection(handler, {
+      mode: 'block',
+      checkUserAgent: false,
+      maxRequestsPerSecond: 1,
+    })
+    await mw(makeRequest({ ip }))
+    await mw(makeRequest({ ip }))
+    expect(getFrequencyStats(ip)!.alerts).toBeGreaterThan(0)
+    expect(getCrawlerDetectionStats().suspiciousIPs).toContain(ip)
     clearFrequencyData(ip)
   })
 
