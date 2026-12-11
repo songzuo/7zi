@@ -254,19 +254,34 @@ test.describe('可访问性', () => {
   test('应该支持键盘导航', async ({ page, user }) => {
     await page.goto('/login')
 
-    // Tab 键导航（焦点从 body 出发：skip-link → 用户名框；
-    // 先点击页面空白处确保焦点回到 body，避免 goto 后焦点位置不确定）
-    await page.mouse.click(10, 10)
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(page.getByLabel(/用户名|邮箱/)).toBeFocused()
+    // Tab 键导航：正向从 body 出发需穿过 skip-link 与 Next.js dev portal
+    // （portal 有多个动态停靠点、且 Tab 跨 portal 边界行为不稳定），
+    // 故从提交按钮反向 Shift+Tab 校验同等顺序关系：登录 → 密码切换 → 密码框 → 用户名框
+    const submit = page.getByRole('button', { name: /^登录$/ })
+    const password = page.getByLabel('密码', { exact: true })
+    const username = page.getByLabel(/用户名|邮箱/)
 
-    await page.keyboard.press('Tab')
-    await expect(page.getByLabel('密码', { exact: true })).toBeFocused()
+    // 提交按钮初始 disabled（空表单不可提交），须先填入合法凭据使其可聚焦
+    await username.fill(user.email)
+    await password.fill(user.password)
+    await submit.focus()
+    await expect(submit).toBeFocused()
 
-    // 下一个 Tab 落点是密码可见性切换按钮，其后才是提交按钮
+    // DOM 顺序：密码切换 → 记住我 → 提交，故反向先落记住我再落切换按钮
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByLabel(/记住我/)).toBeFocused()
+
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('button', { name: '显示密码' })).toBeFocused()
+
+    await page.keyboard.press('Shift+Tab')
+    await expect(password).toBeFocused()
+
+    await page.keyboard.press('Shift+Tab')
+    await expect(username).toBeFocused()
+
+    // 正向 Tab 一致性：用户名 → 密码
     await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('button', { name: /^登录$/ })).toBeFocused()
+    await expect(password).toBeFocused()
   })
 })

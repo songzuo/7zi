@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import '@testing-library/jest-dom'
 import LoginPage from '../page'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -37,30 +38,30 @@ describe('LoginPage', () => {
     const { password } = renderPage()
 
     fireEvent.change(password, { target: { value: '123456' } })
-    expect(password).toHaveAttribute('aria-invalid', 'true')
+    expect(password.getAttribute('aria-invalid')).toBe('true')
 
     fireEvent.change(password, { target: { value: 'Test123456!' } })
-    expect(password).toHaveAttribute('aria-invalid', 'false')
+    expect(password.getAttribute('aria-invalid')).toBe('false')
   })
 
   it('不足 6 位密码被实时标记无效', () => {
     const { password } = renderPage()
     fireEvent.change(password, { target: { value: '12345' } })
-    expect(password).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText(/至少6位/)).toBeInTheDocument()
+    expect(password.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(/至少6位/)).toBeTruthy()
   })
 
   it('密码可见性切换：带 aria-label 且类型正确切换', () => {
     const { password } = renderPage()
     const toggle = screen.getByRole('button', { name: '显示密码' })
 
-    expect(password).toHaveAttribute('type', 'password')
+    expect(password.getAttribute('type')).toBe('password')
     fireEvent.click(toggle)
-    expect(password).toHaveAttribute('type', 'text')
-    expect(screen.getByRole('button', { name: '隐藏密码' })).toBeInTheDocument()
+    expect(password.getAttribute('type')).toBe('text')
+    expect(screen.getByRole('button', { name: '隐藏密码' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '隐藏密码' }))
-    expect(password).toHaveAttribute('type', 'password')
+    expect(password.getAttribute('type')).toBe('password')
   })
 
   it('网络失败时显示可读的网络错误提示（非 Failed to fetch）', async () => {
@@ -72,7 +73,7 @@ describe('LoginPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '登录' }))
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/网络连接失败/)
+      expect(screen.getByRole('alert').textContent).toContain('网络连接失败')
     )
     expect(useAuthStore.getState().error).toContain('网络连接失败')
     expect(useAuthStore.getState().error).not.toContain('Failed to fetch')
