@@ -161,7 +161,9 @@
       "esbuild": ">=0.28.1",
       "braces@>=3.0.0": ">=3.0.3",
       "micromatch@>=0.2.0": ">=4.0.8",
-      "body-parser": ">=2.4.0"
+      "body-parser": ">=2.4.0",
+      "glob": ">=14.0.6",
+      "minimatch": ">=11.0.8"
     }
   },
   "overrides": {
