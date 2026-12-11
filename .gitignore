@@ -43,6 +43,13 @@ lerna-debug.log*
 # Bare-suffix env files (prod.env / staging.env) are also secrets
 *.env
 !*.env.example
+# Defense-in-depth for the botmem submodule: parent .gitignore rules do not
+# automatically apply inside a submodule, so ignore nested real env files
+# here too (2026-12-12 audit: botmem/*/.env was visible to the parent repo).
+botmem/**/.env
+botmem/**/.env.*
+!botmem/**/.env.example
+!botmem/**/.env.*.example
 # Secret credentials (never commit)
 .env.secrets
 .env.secrets.*
