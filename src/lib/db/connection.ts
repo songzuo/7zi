@@ -400,7 +400,16 @@ export function getDatabase(): DatabaseConnection {
           const statements = sql
             .split(';')
             .map(stmt => stmt.trim())
-            .filter(stmt => stmt.length > 0 && !stmt.startsWith('--'))
+            .map(stmt => {
+              let rest = stmt
+              while (rest.startsWith('--')) {
+                const nl = rest.indexOf('\n')
+                if (nl < 0) return ''
+                rest = rest.slice(nl + 1).trimStart()
+              }
+              return rest
+            })
+            .filter(stmt => stmt.length > 0)
 
           if (statements.length > 1) {
             let changes = 0
