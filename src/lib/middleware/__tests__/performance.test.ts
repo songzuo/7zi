@@ -1,6 +1,6 @@
 // @ts-nocheck - Test file with complex type issues
-/**
 // @ts-expect-error - Mock type compatibility issues
+/**
  * Performance Monitoring Tests
  * Tests for API and database performance tracking
  */
@@ -154,18 +154,29 @@ describe('Database Performance Wrapper', () => {
 })
 
 describe('Performance Decorators', () => {
-  it('should track API calls with decorator', () => {
+  it('should track API calls with decorator', async () => {
+    // 原用例用 `@trackApiCall('test.method')` 方法装饰器语法。
+    // vitest 4 的 oxc 转换器不支持装饰器（TS 侧靠 experimentalDecorators 才能过），
+    // 导致整个测试文件解析失败。这里改为**手工套用装饰器**：
+    // 装饰器工厂返回的函数体与 `trackApiCall` 实现等价（包装 descriptor.value），
+    // 断言语义保持不变（返回原结果 + 记录一次调用）。
     class TestService {
-      @trackApiCall('test.method')
       async testMethod() {
         return { result: 'test' }
       }
     }
 
-    const service = new TestService()
-    const result = service.testMethod()
+    const descriptor: PropertyDescriptor = {
+      value: TestService.prototype.testMethod,
+      writable: true,
+      configurable: true,
+    }
+    trackApiCall('test.method')(TestService.prototype, 'testMethod', descriptor)
 
-    expect(result).resolves.toEqual({ result: 'test' })
+    const service = new TestService()
+    const result = await (descriptor.value as () => Promise<unknown>).call(service)
+
+    expect(result).toEqual({ result: 'test' })
   })
 })
 

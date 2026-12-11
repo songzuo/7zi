@@ -38,7 +38,7 @@ function makeFakeManager() {
     // programmable results
     joinResult: { success: true, participant: { id: 'u1' } },
     leaveResult: { success: true },
-    getSessionResult: undefined as AnyObj, // undefined => "no session" branch; set to session to hit existing branch
+    getSessionResult: undefined as unknown as AnyObj, // undefined => "no session" branch; set to session to hit existing branch
     updateNodeResult: { success: true },
     deleteNodeResult: { success: true },
     moveNodeResult: { success: true },
@@ -101,6 +101,7 @@ import {
   getCollaborationStats,
 } from '../collaboration-handlers'
 import { logger } from '@/lib/logger'
+import type { AuthenticatedSocket } from '../types'
 
 // ---------------------------------------------------------------------------
 // Hand-written fake socket
@@ -145,7 +146,7 @@ function setup(over: AnyObj = {}) {
   fakeManager = makeFakeManager(); hoisted.state.current = fakeManager
   getCollaborationManager.mockClear()
   const socket = makeFakeSocket(over)
-  setupCollaborationHandlers(socket)
+  setupCollaborationHandlers(socket as unknown as AuthenticatedSocket)
   return { socket, mgr: fakeManager }
 }
 
@@ -600,21 +601,21 @@ describe('T826 collaboration-handlers', () => {
   describe('handleCollaborationDisconnect', () => {
     it('with rooms present: logs info with user id/name (QUIRK: loop body is empty, no manager leave calls)', () => {
       const { socket, mgr } = setup()
-      expect(() => handleCollaborationDisconnect(socket)).not.toThrow()
+      expect(() => handleCollaborationDisconnect(socket as unknown as AuthenticatedSocket)).not.toThrow()
       expect(logger.info).toHaveBeenCalledWith('Collaboration disconnect handled', expect.objectContaining({ userId: 'u1', userName: 'Alice' }))
       expect(mgr.calls.filter((c: any) => c[0] === 'leaveCollaboration')).toEqual([])
     })
 
     it('without rooms (undefined): early return, no log, no manager access', () => {
       const { socket } = setup({ data: { user: { id: 'u1', name: 'Alice' }, lastHeartbeat: 0, rooms: undefined } })
-      handleCollaborationDisconnect(socket)
+      handleCollaborationDisconnect(socket as unknown as AuthenticatedSocket)
       expect(logger.info).not.toHaveBeenCalledWith('Collaboration disconnect handled', expect.anything())
       expect(getCollaborationManager).not.toHaveBeenCalled()
     })
 
     it('with empty rooms set: still logs (QUIRK: guard is only `if (!userRooms)` truthiness)', () => {
       const { socket } = setup({ data: { user: { id: 'u1', name: 'Alice' }, lastHeartbeat: 0, rooms: new Set() } })
-      handleCollaborationDisconnect(socket)
+      handleCollaborationDisconnect(socket as unknown as AuthenticatedSocket)
       expect(logger.info).toHaveBeenCalledWith('Collaboration disconnect handled', expect.anything())
     })
   })
