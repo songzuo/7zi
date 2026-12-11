@@ -38,6 +38,8 @@ function sectionEl(container: HTMLElement, id: string) {
 describe('T797 new test additions', () => {
   beforeEach(() => {
     localStorage.clear()
+    // T890: 页面挂载即拉 /api/user/settings、保存走真实 PATCH。默认桩=401 回落本地
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ success: false, error: 'Authorization required' }) })))
     storeState.theme = 'light'
     storeState.setTheme.mockClear()
     storeState.setNotifications.mockClear()
@@ -86,7 +88,7 @@ describe('T797 new test additions', () => {
     fireEvent.change(bio, { target: { value: 'x'.repeat(200) } })
     fireEvent.click(screen.getByRole('button', { name: '保存更改' }))
     expect(screen.getByText('保存中...')).toBeInTheDocument()
-    await act(async () => { vi.advanceTimersByTime(500) })
+    await act(async () => { await Promise.resolve() })
     expect(screen.getByText('已保存')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('user-profile')!)).toMatchObject({
       nickname: '新用户', bio: expect.stringMatching('^x{200}$'),
@@ -139,17 +141,18 @@ describe('T797 new test additions', () => {
     expect(screen.getByText('密码需要包含至少一个数字')).toBeInTheDocument()
   })
 
-  it('update password with empty currentPassword proceeds (current pwd not validated)', async () => {
+  it('update password with empty currentPassword hits API 400 and does not fake-save', async () => {
     renderPage()
     // leave currentPassword empty, set new password valid, confirm matches
     fireEvent.change(screen.getByPlaceholderText('请输入新密码'), { target: { value: 'Abcdef12' } })
     fireEvent.change(screen.getByPlaceholderText('请再次输入新密码'), { target: { value: 'Abcdef12' } })
+    // T890：空 currentPassword 现在打真实 API（服务端 400 required），不再假成功
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ success: false, error: 'Current password is required' }) })))
     fireEvent.click(screen.getByRole('button', { name: '更新密码' }))
-    await act(async () => { vi.advanceTimersByTime(500) })
-    expect(screen.getByText('已保存')).toBeInTheDocument()
-    // form should clear
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByText('已保存')).toBeNull()
     const newPwd = screen.getByPlaceholderText('请输入新密码') as HTMLInputElement
-    expect(newPwd.value).toBe('')
+    expect(newPwd.value).toBe('Abcdef12')
   })
 
   it('2FA toggle off→on→off sequence persists storage state correctly', () => {
@@ -161,19 +164,19 @@ describe('T797 new test additions', () => {
     expect(screen.queryByText(/两步验证已启用/)).toBeNull()
   })
 
-  it('valid password change clears all 3 form fields and sets lastPasswordChange in storage', async () => {
+  it('password change 400 keeps form values and does not write lastPasswordChange', async () => {
     renderPage()
     fireEvent.change(screen.getByPlaceholderText('请输入当前密码'), { target: { value: 'OldPass1' } })
     fireEvent.change(screen.getByPlaceholderText('请输入新密码'), { target: { value: 'Abcdef12' } })
     fireEvent.change(screen.getByPlaceholderText('请再次输入新密码'), { target: { value: 'Abcdef12' } })
+    // T890：桩 400 锁定“当前密码错误不写本地成功态”
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ success: false, error: 'Current password is incorrect' }) })))
     fireEvent.click(screen.getByRole('button', { name: '更新密码' }))
-    await act(async () => { vi.advanceTimersByTime(500) })
-    // form cleared
-    expect((screen.getByPlaceholderText('请输入新密码') as HTMLInputElement).value).toBe('')
-    expect((screen.getByPlaceholderText('请再次输入新密码') as HTMLInputElement).value).toBe('')
-    // storage updated
-    expect(JSON.parse(localStorage.getItem('user-security')!).lastPasswordChange).toBeTruthy()
-    expect(screen.getByText('已保存')).toBeInTheDocument()
+    await act(async () => { await Promise.resolve() })
+    expect((screen.getByPlaceholderText('请输入新密码') as HTMLInputElement).value).toBe('Abcdef12')
+    expect((screen.getByPlaceholderText('请再次输入新密码') as HTMLInputElement).value).toBe('Abcdef12')
+    expect(JSON.parse(localStorage.getItem('user-security') ?? 'null')?.lastPasswordChange ?? null).toBeNull()
+    expect(screen.queryByText('已保存')).toBeNull()
   })
 
   // ----- Privacy section: new boundary tests -----

@@ -31,6 +31,10 @@ function sectionEl(container: HTMLElement, id: string) {
 
 beforeEach(() => {
   localStorage.clear()
+  // T890: 页面挂载即拉 /api/user/settings、保存走真实 PATCH。
+  // 默认桩 = 未登录 401 -> 回落 localStorage（与旧模拟语义一致）；各用例可覆盖。
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ success: false, error: 'Authorization required' }) })))
+
   storeState.theme = 'light'
   storeState.setTheme.mockClear(); storeState.setNotifications.mockClear()
   vi.useFakeTimers()
@@ -193,16 +197,17 @@ describe('security section', () => {
     expect(screen.getByText('密码至少需要 8 个字符')).toBeInTheDocument()
     expect(screen.getByText('请确认密码')).toBeInTheDocument()
   })
-  it('valid password change: clears form, sets lastPasswordChange in storage, saved indicator', async () => {
+  it('password change 400 (wrong current) does NOT fall back to fake local success', async () => {
     renderPage()
     fireEvent.change(screen.getByPlaceholderText('请输入当前密码'), { target: { value: 'OldPass1' } })
     fireEvent.change(screen.getByPlaceholderText('请输入新密码'), { target: { value: 'Abcdef12' } })
     fireEvent.change(screen.getByPlaceholderText('请再次输入新密码'), { target: { value: 'Abcdef12' } })
+    // T890：改密走真实 API；桩 400 锁定“错误不回落本地假成功”
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ success: false, error: 'Current password is incorrect' }) })))
     fireEvent.click(screen.getByRole('button', { name: '更新密码' }))
-    await act(async () => { vi.advanceTimersByTime(500) })
-    expect((screen.getByPlaceholderText('请输入新密码') as HTMLInputElement).value).toBe('')
-    expect(JSON.parse(localStorage.getItem('user-security')!).lastPasswordChange).toBeTruthy()
-    expect(screen.getByText('已保存')).toBeInTheDocument()
+    await act(async () => { await Promise.resolve() })
+    expect((screen.getByPlaceholderText('请输入新密码') as HTMLInputElement).value).toBe('Abcdef12')
+    expect(screen.queryByText('已保存')).toBeNull()
   })
 })
 
