@@ -12,7 +12,7 @@ module.exports = {
       // 环境变量
       env_production: {
         NODE_ENV: 'production',
-        PORT: 3000,
+        PORT: 3006,
         HOSTNAME: '0.0.0.0',
       },
 
