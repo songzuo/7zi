@@ -14,6 +14,9 @@ import React from 'react'
 import { Card } from '@/components/ui/Card'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { useRouter } from 'next/navigation'
+
+
 import {
   Plus,
   UserPlus,
@@ -126,7 +129,7 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'Create a new task',
     icon: Plus,
     color: 'blue',
-    onClick: () => console.log('Create task clicked'),
+    href: '/tasks',
   },
   {
     id: 'invite-member',
@@ -136,7 +139,7 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'Invite a new member',
     icon: UserPlus,
     color: 'purple',
-    onClick: () => console.log('Invite member clicked'),
+    href: '/team',
   },
   {
     id: 'start-agent',
@@ -146,7 +149,7 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'Start an AI agent',
     icon: Zap,
     color: 'cyan',
-    onClick: () => console.log('Start agent clicked'),
+    href: '/agent-dashboard',
   },
   {
     id: 'learning-resources',
@@ -156,7 +159,7 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'View docs and tutorials',
     icon: BookOpen,
     color: 'green',
-    onClick: () => console.log('Learning resources clicked'),
+    href: '/knowledge-lattice',
   },
   {
     id: 'analytics',
@@ -166,10 +169,12 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'View team analytics',
     icon: BarChart3,
     color: 'orange',
-    onClick: () => console.log('Analytics clicked'),
+    href: '/analytics',
   },
   {
     id: 'notifications',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    disabled: true,
     label: '通知中心',
     labelEn: 'Notifications',
     description: '查看最新通知',
@@ -177,7 +182,7 @@ export const defaultActions: QuickAction[] = [
     icon: Bell,
     color: 'red',
     badge: 3,
-    onClick: () => console.log('Notifications clicked'),
+    onClick: () => undefined,
   },
   {
     id: 'settings',
@@ -187,17 +192,19 @@ export const defaultActions: QuickAction[] = [
     descriptionEn: 'Configure settings',
     icon: Settings,
     color: 'slate',
-    onClick: () => console.log('Settings clicked'),
+    href: '/settings',
   },
   {
     id: 'help',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    disabled: true,
     label: '帮助中心',
     labelEn: 'Help',
     description: '获取帮助和支持',
     descriptionEn: 'Get help and support',
     icon: HelpCircle,
     color: 'slate',
-    onClick: () => console.debug('QuickAction: Help'),
+    onClick: () => undefined,
   },
 ]
 
@@ -217,6 +224,11 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = React.memo(
     const config = colorConfig[action.color]
     const Icon = action.icon
     const disabled = action.disabled
+    const router = useRouter()
+    const handleClick = () => {
+      if (disabled || action.onClick) { action.onClick?.(); return }
+      if (action.href) router.push(action.href)
+    }
 
     const displayLabel = locale === 'en' && action.labelEn ? action.labelEn : action.label
     const displayDescription =
@@ -256,7 +268,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = React.memo(
       return (
         <button
           className={cn(baseClasses, 'aspect-square items-center justify-center')}
-          onClick={action.onClick}
+          onClick={handleClick}
           disabled={disabled}
         >
           <div className={cn('relative', config.text)}>
@@ -275,7 +287,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = React.memo(
       return (
         <button
           className={cn(baseClasses, 'group flex-row items-center justify-between')}
-          onClick={action.onClick}
+          onClick={handleClick}
           disabled={disabled}
         >
           <div className="flex items-center gap-3">
@@ -299,7 +311,7 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = React.memo(
     return (
       <button
         className={cn(baseClasses, 'relative overflow-hidden')}
-        onClick={action.onClick}
+        onClick={handleClick}
         disabled={disabled}
       >
         <div className="absolute top-2 right-2">

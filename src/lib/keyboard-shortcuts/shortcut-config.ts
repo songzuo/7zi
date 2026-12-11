@@ -5,6 +5,14 @@
  */
 
 import type { KeyboardShortcut } from './shortcut-types'
+function navigateTo(pathname: string): void {
+  if (typeof window === 'undefined') return
+  const seg = window.location.pathname.split('/')[1]
+  const base = seg && /^[a-z]{2}$/.test(seg) ? seg : 'zh'
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- plain config module has no router hook; internal navigation fallback
+  window.location.assign(`/${base}${pathname}`)
+}
+
 
 // Re-export types for backward compatibility
 export type { KeyboardShortcut, ShortcutContext } from './shortcut-types'
@@ -16,26 +24,25 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== GLOBAL SHORTCUTS ==========
   {
     id: 'global.command-palette',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'k',
     context: 'global',
     ctrl: true,
     meta: true, // Cmd on macOS
     description: 'Open command palette',
     category: 'navigation',
-    action: () => {
-      // Command palette action - to be implemented
-      console.log('Open command palette')
-    },
+    action: () => undefined,
   },
   {
     id: 'global.search',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: '/',
     context: 'global',
     description: 'Open search',
     category: 'navigation',
-    action: () => {
-      console.log('Open search')
-    },
+    action: () => undefined,
   },
   {
     id: 'global.escape',
@@ -44,30 +51,31 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Close modal/dropdown',
     category: 'ui',
     action: () => {
-      console.log('Close all modals')
-    },
+        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        void import('@/stores/uiStore').then(m => m.useUIStore.getState().closeAllModals())
+      },
   },
   {
     id: 'global.help',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: '?',
     context: 'global',
     shift: true,
     description: 'Show keyboard shortcuts help',
     category: 'help',
-    action: () => {
-      console.log('Show shortcuts help')
-    },
+    action: () => undefined,
   },
   {
     id: 'global.focus-search',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'f',
     context: 'global',
     ctrl: true,
     description: 'Focus search input',
     category: 'navigation',
-    action: () => {
-      console.log('Focus search')
-    },
+    action: () => undefined,
   },
 
   // ========== DASHBOARD SHORTCUTS ==========
@@ -79,19 +87,20 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Go to tasks (g + t)',
     category: 'navigation',
     action: () => {
-      console.log('Navigate to tasks')
-    },
+        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        navigateTo('/tasks')
+      },
   },
   {
     id: 'dashboard.go-calendar',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'c',
     context: 'dashboard',
     shift: true,
     description: 'Go to calendar (g + c)',
     category: 'navigation',
-    action: () => {
-      console.log('Navigate to calendar')
-    },
+    action: () => undefined,
   },
   {
     id: 'dashboard.go-settings',
@@ -101,187 +110,190 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Go to settings (g + s)',
     category: 'navigation',
     action: () => {
-      console.log('Navigate to settings')
-    },
+        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        navigateTo('/settings')
+      },
   },
   {
     id: 'dashboard.go-notifications',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'n',
     context: 'dashboard',
     shift: true,
     description: 'Go to notifications (g + n)',
     category: 'navigation',
-    action: () => {
-      console.log('Navigate to notifications')
-    },
+    action: () => undefined,
   },
   {
     id: 'dashboard.refresh',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'r',
     context: 'dashboard',
     description: 'Refresh dashboard',
     category: 'actions',
-    action: () => {
-      console.log('Refresh dashboard')
-    },
+    action: () => undefined,
   },
   {
     id: 'dashboard.new-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'n',
     context: 'dashboard',
     description: 'Create new task',
     category: 'actions',
-    action: () => {
-      console.log('Create new task')
-    },
+    action: () => undefined,
   },
 
   // ========== TASKS SHORTCUTS ==========
   {
     id: 'tasks.new-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'c',
     context: 'tasks',
     description: 'Create new task',
     category: 'actions',
-    action: () => {
-      console.log('Create new task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.edit-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'e',
     context: 'tasks',
     description: 'Edit selected task',
     category: 'actions',
-    action: () => {
-      console.log('Edit selected task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.delete-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'Backspace',
     context: 'tasks',
     description: 'Delete selected task',
     category: 'actions',
-    action: () => {
-      console.log('Delete selected task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.archive-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'a',
     context: 'tasks',
     description: 'Archive selected task',
     category: 'actions',
-    action: () => {
-      console.log('Archive selected task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.complete-task',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'Enter',
     context: 'tasks',
     description: 'Toggle task completion',
     category: 'actions',
-    action: () => {
-      console.log('Toggle task completion')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.up',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'ArrowUp',
     context: 'tasks',
     description: 'Move to previous task',
     category: 'navigation',
-    action: () => {
-      console.log('Previous task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.down',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'ArrowDown',
     context: 'tasks',
     description: 'Move to next task',
     category: 'navigation',
-    action: () => {
-      console.log('Next task')
-    },
+    action: () => undefined,
   },
   {
     id: 'tasks.select-all',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'a',
     context: 'tasks',
     ctrl: true,
     description: 'Select all tasks',
     category: 'actions',
-    action: () => {
-      console.log('Select all tasks')
-    },
+    action: () => undefined,
   },
 
   // ========== EDITOR SHORTCUTS ==========
   {
     id: 'editor.save',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 's',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Save content',
     category: 'actions',
-    action: () => {
-      console.log('Save content')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.bold',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'b',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Bold text',
     category: 'formatting',
-    action: () => {
-      console.log('Toggle bold')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.italic',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'i',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Italic text',
     category: 'formatting',
-    action: () => {
-      console.log('Toggle italic')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.underline',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'u',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Underline text',
     category: 'formatting',
-    action: () => {
-      console.log('Toggle underline')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.undo',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'z',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Undo',
     category: 'actions',
-    action: () => {
-      console.log('Undo')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.redo',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'z',
     context: 'editor',
     ctrl: true,
@@ -289,105 +301,103 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     meta: true,
     description: 'Redo',
     category: 'actions',
-    action: () => {
-      console.log('Redo')
-    },
+    action: () => undefined,
   },
   {
     id: 'editor.fullscreen',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'f',
     context: 'editor',
     ctrl: true,
     meta: true,
     description: 'Toggle fullscreen',
     category: 'ui',
-    action: () => {
-      console.log('Toggle fullscreen')
-    },
+    action: () => undefined,
   },
 
   // ========== CALENDAR SHORTCUTS ==========
   {
     id: 'calendar.today',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 't',
     context: 'calendar',
     description: 'Go to today',
     category: 'navigation',
-    action: () => {
-      console.log('Go to today')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.day-view',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'd',
     context: 'calendar',
     description: 'Switch to day view',
     category: 'ui',
-    action: () => {
-      console.log('Day view')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.week-view',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'w',
     context: 'calendar',
     description: 'Switch to week view',
     category: 'ui',
-    action: () => {
-      console.log('Week view')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.month-view',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'm',
     context: 'calendar',
     description: 'Switch to month view',
     category: 'ui',
-    action: () => {
-      console.log('Month view')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.new-event',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'n',
     context: 'calendar',
     description: 'Create new event',
     category: 'actions',
-    action: () => {
-      console.log('Create new event')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.previous',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'ArrowLeft',
     context: 'calendar',
     description: 'Previous period',
     category: 'navigation',
-    action: () => {
-      console.log('Previous period')
-    },
+    action: () => undefined,
   },
   {
     id: 'calendar.next',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'ArrowRight',
     context: 'calendar',
     description: 'Next period',
     category: 'navigation',
-    action: () => {
-      console.log('Next period')
-    },
+    action: () => undefined,
   },
 
   // ========== NOTIFICATIONS SHORTCUTS ==========
   {
     id: 'notifications.mark-read',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'r',
     context: 'notifications',
     description: 'Mark as read',
     category: 'actions',
-    action: () => {
-      console.log('Mark as read')
-    },
+    action: () => undefined,
   },
   {
     id: 'notifications.mark-all-read',
@@ -397,31 +407,32 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Mark all as read',
     category: 'actions',
     action: () => {
-      console.log('Mark all as read')
-    },
+        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        void import('@/lib/notifications/store').then(m => m.useNotificationStore.getState().markAllAsRead())
+      },
   },
   {
     id: 'notifications.delete',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 'Delete',
     context: 'notifications',
     description: 'Delete notification',
     category: 'actions',
-    action: () => {
-      console.log('Delete notification')
-    },
+    action: () => undefined,
   },
 
   // ========== SETTINGS SHORTCUTS ==========
   {
     id: 'settings.save',
+    // TODO: 待实现 — 对应功能尚未实现，暂未启用
+    enabled: false,
     key: 's',
     context: 'settings',
     ctrl: true,
     description: 'Save settings',
     category: 'actions',
-    action: () => {
-      console.log('Save settings')
-    },
+    action: () => undefined,
   },
   {
     id: 'settings.reset',
@@ -431,8 +442,9 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Reset to defaults',
     category: 'actions',
     action: () => {
-      console.log('Reset settings')
-    },
+        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        void import('@/stores/preferencesStore').then(m => m.usePreferencesStore.getState().resetSettings())
+      },
   },
 ]
 
