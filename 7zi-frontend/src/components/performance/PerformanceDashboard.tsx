@@ -5,7 +5,7 @@
 
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Progress } from '@/components/ui/Progress'
@@ -26,6 +26,23 @@ import { webVitalsMonitor, calculateWebVitalsScore } from '@/lib/performance/web
 import { customMetricsTracker } from '@/lib/performance/custom-metrics'
 import { budgetManager } from '@/lib/performance/budget-manager'
 import type { WebVitalsMetrics, CustomMetrics, BudgetViolation, AlarmNotification, PerformanceBudgetReport } from '@/lib/performance'
+
+/**
+ * Run `fn` immediately on mount, then poll every `intervalMs`.
+ * Shared by the three dashboard sections below (previously each inlined
+ * an identical useEffect + setInterval/clearInterval block).
+ */
+function usePolling(fn: () => void, intervalMs: number): void {
+  const fnRef = useRef(fn)
+  fnRef.current = fn
+
+  useEffect(() => {
+    const tick = () => fnRef.current()
+    tick()
+    const interval = setInterval(tick, intervalMs)
+    return () => clearInterval(interval)
+  }, [intervalMs])
+}
 
 /**
  * 性能指标卡片
@@ -103,18 +120,11 @@ function WebVitalsDashboard(): React.ReactElement {
   const [metrics, setMetrics] = useState<WebVitalsMetrics>({})
   const [score, setScore] = useState(0)
 
-  useEffect(() => {
-    const updateMetrics = () => {
-      const currentMetrics = webVitalsMonitor.getMetrics()
-      setMetrics(currentMetrics)
-      setScore(calculateWebVitalsScore(currentMetrics))
-    }
-
-    updateMetrics()
-    const interval = setInterval(updateMetrics, 5000)
-
-    return () => clearInterval(interval)
-  }, [])
+  usePolling(() => {
+    const currentMetrics = webVitalsMonitor.getMetrics()
+    setMetrics(currentMetrics)
+    setScore(calculateWebVitalsScore(currentMetrics))
+  }, 5000)
 
   const getMetricStatus = (name: keyof WebVitalsMetrics): 'good' | 'warning' | 'poor' => {
     if (webVitalsMonitor.isMetricGood(name)) return 'good'
@@ -206,16 +216,9 @@ function WebVitalsDashboard(): React.ReactElement {
 function CustomMetricsDashboard(): React.ReactElement {
   const [metrics, setMetrics] = useState<CustomMetrics>({})
 
-  useEffect(() => {
-    const updateMetrics = () => {
-      setMetrics(customMetricsTracker.getMetrics())
-    }
-
-    updateMetrics()
-    const interval = setInterval(updateMetrics, 5000)
-
-    return () => clearInterval(interval)
-  }, [])
+  usePolling(() => {
+    setMetrics(customMetricsTracker.getMetrics())
+  }, 5000)
 
   return (
     <div className="space-y-6">
@@ -305,23 +308,13 @@ function PerformanceBudgetDashboard(): React.ReactElement {
   const [report, setReport] = useState<PerformanceBudgetReport | null>(null)
   const [notifications, setNotifications] = useState<AlarmNotification[]>([])
 
-  useEffect(() => {
-    const updateReport = () => {
-      const webVitals = webVitalsMonitor.getMetrics()
-      const customMetrics = customMetricsTracker.getMetrics()
+  usePolling(() => {
+    const webVitals = webVitalsMonitor.getMetrics()
+    const customMetrics = customMetricsTracker.getMetrics()
 
-      const budgetReport = budgetManager.calculateBudgetReport(webVitals, customMetrics)
-      setReport(budgetReport)
-
-      const activeNotifications = budgetManager.getActiveNotifications()
-      setNotifications(activeNotifications)
-    }
-
-    updateReport()
-    const interval = setInterval(updateReport, 10000)
-
-    return () => clearInterval(interval)
-  }, [])
+    setReport(budgetManager.calculateBudgetReport(webVitals, customMetrics))
+    setNotifications(budgetManager.getActiveNotifications())
+  }, 10000)
 
   if (!report) {
     return <div className="text-center text-gray-500">Loading performance budget...</div>

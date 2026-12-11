@@ -1,4 +1,25 @@
 /**
+ * Serialize JSON-LD safely for inline <script> embedding.
+ * Escapes `<`, `>`, `&` and JS line separators so a value containing
+ * `</script>` (or `<!--`) cannot break out of the script element —
+ * plain JSON.stringify does not prevent that.
+ */
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
+function JsonLdScript({ data }: { data: unknown }) {
+  return (
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />
+  )
+}
+
+/**
  * 结构化数据 JSON-LD 组件
  * 支持 Organization, WebSite, BreadcrumbList, SoftwareApplication
  */
@@ -26,7 +47,7 @@ export function OrganizationJsonLd({ name, url, logo, description }: Organizatio
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <JsonLdScript data={data} />
   )
 }
 
@@ -61,7 +82,7 @@ export function WebSiteJsonLd({ name, url, description, potentialAction }: WebSi
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <JsonLdScript data={data} />
   )
 }
 
@@ -85,7 +106,7 @@ export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <JsonLdScript data={data} />
   )
 }
 
@@ -125,6 +146,6 @@ export function SoftwareApplicationJsonLd({
   }
 
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <JsonLdScript data={data} />
   )
 }
