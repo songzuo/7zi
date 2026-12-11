@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, memo } from 'react'
+import { useState, useCallback, useEffect, memo, useRef } from 'react'
 import { useTheme } from '@/stores/preferencesStore'
 import { useNotificationPreferences as useStoreNotificationPreferences } from '@/stores/preferencesStore'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
@@ -24,6 +24,15 @@ import {
   validatePassword,
   validateConfirmPassword,
 } from './validation'
+
+import {
+  fetchUserSettings,
+  patchUserSettings,
+  changePassword as changePasswordApi,
+  SettingsApiError,
+  SettingsUnavailableError,
+  type ServerSettings,
+} from './user-settings-api'
 
 // Import sub-components
 import ToggleSwitch from './ToggleSwitch'
@@ -129,6 +138,110 @@ export const UserSettingsPage = memo(function UserSettingsPage({
   useEffect(() => {
     setProfile(storedProfile)
   }, [storedProfile])
+  // Sync profile with local storage
+  useEffect(() => {
+    setProfile(storedProfile)
+  }, [storedProfile])
+
+  // --- 服务端同步（/api/user/settings）---
+  // 挂载后拉取聚合设置并覆盖本地状态；401/404/5xx/网络失败时回落 localStorage（保持现状）。
+  // serverAvailableRef 记住本会话后端是否可用，避免每次切换都先白等一次 401。
+  const serverAvailableRef = useRef<boolean | null>(null)
+  const settingsRef = useRef<{ security: SecuritySettings; privacy: PrivacySettings }>({
+    security: { twoFactorEnabled: false, lastPasswordChange: null },
+    privacy: {
+      profileVisibility: 'public',
+      showEmail: false,
+      showActivity: true,
+      allowMessages: true,
+      dataCollection: true,
+    },
+  })
+  useEffect(() => {
+    settingsRef.current.security = security
+  }, [security])
+  useEffect(() => {
+    settingsRef.current.privacy = privacy
+  }, [privacy])
+
+  const applyServerSettings = useCallback(
+    (settings: ServerSettings) => {
+      serverAvailableRef.current = true
+      if (settings.username || settings.email || settings.bio || settings.avatar) {
+        const nextProfile: UserProfile = {
+          nickname: settings.username ?? '',
+          avatar: settings.avatar ?? '',
+          bio: settings.bio ?? '',
+          email: settings.email ?? '',
+        }
+        setProfile(nextProfile)
+        setStoredProfile(nextProfile)
+      }
+      if (settings.theme === 'light' || settings.theme === 'dark' || settings.theme === 'system') {
+        setTheme(settings.theme)
+      }
+      if (settings.privacy) {
+        const nextPrivacy: PrivacySettings = {
+          profileVisibility:
+            settings.privacy.profileVisibility === 'public' ||
+            settings.privacy.profileVisibility === 'private' ||
+            settings.privacy.profileVisibility === 'friends'
+              ? settings.privacy.profileVisibility
+              : settingsRef.current.privacy.profileVisibility,
+          showEmail: settings.privacy.showEmail ?? settingsRef.current.privacy.showEmail,
+          showActivity: settings.privacy.showActivity ?? settingsRef.current.privacy.showActivity,
+          allowMessages: settings.privacy.allowMessages ?? settingsRef.current.privacy.allowMessages,
+          dataCollection: settings.privacy.dataCollection ?? settingsRef.current.privacy.dataCollection,
+        }
+        setPrivacy(nextPrivacy)
+      }
+      if (settings.security && typeof settings.security.twoFactorEnabled === 'boolean') {
+        setSecurity(prev => ({ ...prev, twoFactorEnabled: settings.security!.twoFactorEnabled! }))
+      }
+    },
+    [setStoredProfile, setTheme, setPrivacy, setSecurity]
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    fetchUserSettings()
+      .then(settings => {
+        if (!cancelled) applyServerSettings(settings)
+      })
+      .catch(() => {
+        // 未登录(401)/不存在(404)/后端未就绪(5xx)/网络失败：回落 localStorage 现状
+        if (!cancelled) serverAvailableRef.current = false
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [applyServerSettings])
+
+  // 防抖 PATCH（隐私/2FA 切换用）：本地立即更新，后台同步；失败不回滚 UI（回落语义）
+  const patchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingPatchRef = useRef<Record<string, unknown>>({})
+  const schedulePatch = useCallback((patch: Record<string, unknown>) => {
+    if (serverAvailableRef.current === false) return
+    pendingPatchRef.current = { ...pendingPatchRef.current, ...patch }
+    if (patchTimerRef.current) clearTimeout(patchTimerRef.current)
+    patchTimerRef.current = setTimeout(() => {
+      const body = pendingPatchRef.current
+      pendingPatchRef.current = {}
+      patchTimerRef.current = null
+      patchUserSettings(body as never)
+        .then(applyServerSettings)
+        .catch(err => {
+          if (err instanceof SettingsUnavailableError) serverAvailableRef.current = false
+          // SettingsApiError（400/403）：本地已更新但服务端拒绝，不回滚；下次保存/挂载以服务端为准
+        })
+    }, 300)
+  }, [applyServerSettings])
+  useEffect(
+    () => () => {
+      if (patchTimerRef.current) clearTimeout(patchTimerRef.current)
+    },
+    []
+  )
 
   // Handlers
   const handleProfileChange = useCallback((field: keyof UserProfile, value: string) => {
@@ -173,8 +286,27 @@ export const UserSettingsPage = memo(function UserSettingsPage({
     setSaveStatus('saving')
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (serverAvailableRef.current !== false) {
+        try {
+          const settings = await patchUserSettings({
+            nickname: profile.nickname,
+            bio: profile.bio,
+            avatar: profile.avatar || null,
+          })
+          applyServerSettings(settings)
+        } catch (err) {
+          if (err instanceof SettingsApiError) {
+            // 400 校验细节 / 403：以错误信息提示，不回落本地冒充成功
+            if (err.details?.nickname) setErrors(prev => ({ ...prev, nickname: err.details!.nickname }))
+            if (err.details?.bio) setErrors(prev => ({ ...prev, bio: err.details!.bio }))
+            setSaveStatus('error')
+            setTimeout(() => setSaveStatus('idle'), 2000)
+            return
+          }
+          // 401/404/5xx/网络失败：回落本地（页面离线/未登录仍可用）
+          serverAvailableRef.current = false
+        }
+      }
       setStoredProfile(profile)
       setSaveStatus('saved')
       setTimeout(() => setSaveStatus('idle'), 2000)
@@ -182,7 +314,7 @@ export const UserSettingsPage = memo(function UserSettingsPage({
       setSaveStatus('error')
       setTimeout(() => setSaveStatus('idle'), 2000)
     }
-  }, [profile, setStoredProfile])
+  }, [profile, setStoredProfile, applyServerSettings])
 
   const handleChangePassword = useCallback(async () => {
     // Validate passwords
@@ -200,21 +332,34 @@ export const UserSettingsPage = memo(function UserSettingsPage({
     setSaveStatus('saving')
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await changePasswordApi({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      })
+      // 服务端已撤销全部 token（含当前会话）：本地不再冒充“已保存”，回登录页重新登录
       setSecurity(prev => ({ ...prev, lastPasswordChange: new Date().toISOString() }))
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
       setSaveStatus('saved')
-      setTimeout(() => setSaveStatus('idle'), 2000)
-    } catch (_error_) {
+      if (typeof window !== 'undefined') window.location.href = '/login'
+    } catch (err) {
+      if (err instanceof SettingsApiError) {
+        setErrors(prev => ({
+          ...prev,
+          currentPassword: err.message,
+        }))
+      }
       setSaveStatus('error')
       setTimeout(() => setSaveStatus('idle'), 2000)
     }
   }, [passwordForm, setSecurity])
 
   const handleToggle2FA = useCallback(() => {
-    setSecurity(prev => ({ ...prev, twoFactorEnabled: !prev.twoFactorEnabled }))
-  }, [setSecurity])
+    setSecurity(prev => {
+      const next = { ...prev, twoFactorEnabled: !prev.twoFactorEnabled }
+      schedulePatch({ security: { twoFactorEnabled: next.twoFactorEnabled } })
+      return next
+    })
+  }, [setSecurity, schedulePatch])
 
   const _handleNotificationChange = useCallback(
     (key: keyof NotificationPreferences) => {
@@ -225,12 +370,14 @@ export const UserSettingsPage = memo(function UserSettingsPage({
 
   const handlePrivacyChange = useCallback(
     (key: keyof PrivacySettings, value?: boolean | string) => {
-      setPrivacy(prev => ({
-        ...prev,
-        [key]: value !== undefined ? value : !prev[key],
-      }))
+      setPrivacy(prev => {
+        const nextValue = value !== undefined ? value : !prev[key]
+        const next = { ...prev, [key]: nextValue }
+        schedulePatch({ privacy: next })
+        return next
+      })
     },
-    [setPrivacy]
+    [setPrivacy, schedulePatch]
   )
 
   return (
@@ -425,8 +572,15 @@ export const UserSettingsPage = memo(function UserSettingsPage({
                           value={passwordForm.currentPassword}
                           onChange={e => handlePasswordChange('currentPassword', e.target.value)}
                           placeholder="请输入当前密码"
-                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-zinc-900 transition-colors focus:border-cyan-500 focus:outline-none dark:border-zinc-600 dark:bg-zinc-700 dark:text-white"
+                          className={`w-full rounded-xl border bg-zinc-50 px-4 py-3 text-zinc-900 transition-colors focus:outline-none dark:border-zinc-600 dark:bg-zinc-700 dark:text-white ${
+                            errors.currentPassword
+                              ? 'border-red-500 focus:border-red-500'
+                              : 'border-zinc-200 focus:border-cyan-500'
+                          }`}
                         />
+                        {errors.currentPassword && (
+                          <p className="mt-2 text-sm text-red-500">{errors.currentPassword}</p>
+                        )}
                       </div>
                       <div>
                         <label className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
