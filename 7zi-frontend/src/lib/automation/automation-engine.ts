@@ -6,7 +6,9 @@
 
 import * as vm from 'vm'
 import { logger } from '@/lib/logger'
-import { generateSecureId } from '@/lib/utils'
+// 用相对路径而非 '@/lib/utils'：根 src/ 通过 re-export 引入了本文件，
+// 根上下文的 '@/' 指向根 src/lib/utils.ts（不导出 generateSecureId），会解析错位。
+import { generateSecureId } from '../utils'
 
 // ============================================================================
 // Types & Interfaces
@@ -488,21 +490,48 @@ export class RuleValidator {
       return false
     }
 
-    const patterns = [
-      // 分钟: 0-59
-      /^(\*|([0-5]?\d)(-([0-5]?\d))?([0-5]?\d\/[0-5]?\d)?(,([0-5]?\d)(-([0-5]?\d))?([0-5]?\d\/[0-5]?\d)?)*)$/,
-      // 小时: 0-23
-      /^(\*|([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?([01]?\d|2[0-3]\/[01]?\d|2[0-3])?(,([01]?\d|2[0-3])(-([01]?\d|2[0-3]))?([01]?\d|2[0-3]\/[01]?\d|2[0-3])?)*)$/,
-      // 日期: 1-31
-      /^(\*|([12]?\d|3[01])(-([12]?\d|3[01]))?([12]?\d|3[01]\/[12]?\d|3[01])?(,([12]?\d|3[01])(-([12]?\d|3[01]))?([12]?\d|3[01]\/[12]?\d|3[01])?)*)$/,
-      // 月份: 1-12
-      /^(\*|([1]?[0-2])(-([1]?[0-2]))?([1]?[0-2]\/[1]?[0-2])?(,([1]?[0-2])(-([1]?[0-2]))?([1]?[0-2]\/[1]?[0-2])?)*)$/,
-      // 星期: 0-7
-      /^(\*|([0-7])(-([0-7]))?([0-7]\/[0-7])?(,([0-7])(-([0-7]))?([0-7]\/[0-7])?)*)$/,
+    // 每个字段允许：`*` / 数字 / `a-b` / `*/N` / `a-b/N` / 逗号列表组合。
+    // 原实现各字段的正则互不统一（分钟字段甚至不支持 `*/N`），
+    // 导致 `*/5 * * * *` 这类最常见的调度被误判为无效。
+    // 这里用纯字符串解析实现，避免正则分支遗漏。
+    const field = (min: number, max: number) => (value: string): boolean => {
+      if (value.length === 0) return false
+      return value.split(',').every((item) => {
+        const segments = item.split('/')
+        if (segments.length > 2) return false
+        const rangePart = segments[0]
+        const stepPart = segments[1]
+
+        if (stepPart !== undefined) {
+          if (!/^[0-9]+$/.test(stepPart)) return false
+          const step = Number(stepPart)
+          if (!Number.isInteger(step) || step <= 0) return false
+        }
+
+        if (rangePart === '*') return true
+
+        const bounds = rangePart.split('-')
+        if (bounds.length > 2) return false
+        for (const bound of bounds) {
+          if (!/^[0-9]+$/.test(bound)) return false
+          const n = Number(bound)
+          if (!Number.isInteger(n) || n < min || n > max) return false
+        }
+        if (bounds.length === 2 && Number(bounds[1]) < Number(bounds[0])) return false
+        return true
+      })
+    }
+
+    const validators = [
+      field(0, 59), // 分钟
+      field(0, 23), // 小时
+      field(1, 31), // 日期
+      field(1, 12), // 月份
+      field(0, 7), // 星期
     ]
 
-    for (let i = 0; i < 5; i++) {
-      if (!patterns[i].test(parts[i])) {
+    for (let i = 0; i < parts.length; i++) {
+      if (!validators[i](parts[i])) {
         return false
       }
     }
@@ -1143,7 +1172,7 @@ export class AutomationEngine {
    */
   private setDataPath(path: string, value: unknown): void {
     // 简化实现
-    logger.debug(`设置数据路径: ${path} =`, value)
+    logger.debug(`设置数据路径: ${path} =`, { value })
   }
 
   /**
