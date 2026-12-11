@@ -140,7 +140,11 @@ function renderBlock(data) {
   L.push(
     `> 统计：**${data.total}** 个文档文件（.md/.yaml）；其中 **${data.totalUntracked.length}** 个尚未纳入 git 跟踪。`,
   )
-  L.push('> 生成日期：' + new Date().toISOString().slice(0, 10))
+  // Local date (Asia/Shanghai deploy context); UTC slice showed the previous
+  // day during 00:00-08:00 local time and looked like drift (2026-12-12 audit).
+  const now = new Date()
+  const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  L.push('> 生成日期：' + localDate)
   L.push('')
   L.push('#### 根目录文档（docs/*.md）')
   L.push('')
