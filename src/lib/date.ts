@@ -22,15 +22,23 @@ function getCachedDate(daysOffset: number): Date {
  * @param date - 日期字符串或 Date 对象
  * @returns 格式化后的相对时间字符串
  */
+const MS_PER_MINUTE = 60_000
+const MS_PER_HOUR = 60 * MS_PER_MINUTE
+const MS_PER_DAY = 24 * MS_PER_HOUR
+
 export function formatTimeAgo(date: Date | string, now?: Date): string {
   const nowDate = now || new Date()
   const then = new Date(date)
   const diffMs = nowDate.getTime() - then.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  const diffHours = Math.floor(diffMs / 3600000)
-  const diffDays = Math.floor(diffMs / 86400000)
-
-  if (diffMins < 1) return '刚刚'
+  // Covers <1 minute ago and any future dates (negative diff), matching the
+  // old `diffMins < 1` branch exactly.
+  if (diffMs < MS_PER_MINUTE) return '刚刚'
+  // Derive smaller units from larger ones instead of 3 divisions of diffMs.
+  // Valid here because diffMs >= 0 after the early return above.
+  const diffDays = Math.floor(diffMs / MS_PER_DAY)
+  const diffHours = diffDays * 24 + Math.floor((diffMs - diffDays * MS_PER_DAY) / MS_PER_HOUR)
+  const diffMins =
+    diffHours * 60 + Math.floor((diffMs - diffHours * MS_PER_HOUR) / MS_PER_MINUTE)
   if (diffMins < 120) return `${diffMins}分钟前` // Show minutes up to < 2 hours
   if (diffHours <= 24) return `${diffHours}小时前` // Show hours up to and including 24 hours
   if (diffDays <= 7) return `${diffDays}天前`

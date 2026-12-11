@@ -18,8 +18,11 @@
  * const threshold = getTimeThreshold(30) // 30 minutes ago
  * const oldItems = items.filter(item => item.timestamp < threshold)
  */
+const MS_PER_MINUTE = 60_000
+const MS_PER_SECOND = 1_000
+
 export function getTimeThreshold(minutes: number): number {
-  return Date.now() - minutes * 60 * 1000
+  return Date.now() - minutes * MS_PER_MINUTE
 }
 
 /**
@@ -60,22 +63,22 @@ export function formatDuration(ms: number): string {
 
   // Microseconds (less than 1ms)
   if (ms < 1) {
-    const us = ms * 1000
+    const us = ms * MS_PER_SECOND
     return us < 1 ? '0μs' : `${us.toFixed(0)}μs`
   }
 
   // Milliseconds (less than 1000ms)
-  if (ms < 1000) {
+  if (ms < MS_PER_SECOND) {
     return `${ms.toFixed(ms < 10 ? 2 : 1)}ms`
   }
 
   // Seconds (less than 60s)
-  if (ms < 60000) {
-    const secs = ms / 1000
+  if (ms < MS_PER_MINUTE) {
+    const secs = ms / MS_PER_SECOND
     return `${secs.toFixed(secs < 10 ? 2 : 1)}s`
   }
 
   // Minutes
-  const mins = ms / 60000
+  const mins = ms / MS_PER_MINUTE
   return `${mins.toFixed(1)}min`
 }
