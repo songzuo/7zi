@@ -7,14 +7,14 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { FilterParser } from '../filter-parser'
 import type { FilterCondition } from '../filter-parser'
 
-interface Row {
+type Row = {
   id: number
   name: string
   age: number
   score: number | null
   tags: string[]
   createdAt: Date
-}
+} & Record<string, unknown>
 
 const ROWS: Row[] = [
   { id: 1, name: 'Alice', age: 30, score: 90, tags: ['a', 'b'], createdAt: new Date('2026-01-01') },

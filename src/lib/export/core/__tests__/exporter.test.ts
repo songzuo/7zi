@@ -7,12 +7,12 @@ import { describe, it, expect } from 'vitest'
 import { DataExporter, downloadExport } from '../exporter'
 import type { ExportConfig, ExportField } from '../exporter'
 
-interface Row {
+type Row = {
   id: number
   name: string
   amount: number
   note: string | null
-}
+} & Record<string, unknown>
 
 const FIELDS: ExportField<Row>[] = [
   { key: 'id', label: 'ID' },
@@ -230,7 +230,7 @@ describe('export/core/exporter', () => {
         filename: 'f',
         format: 'json',
         fields: [
-          { key: 'amount', label: '金额', formatter: () => undefined },
+          { key: 'amount', label: '金额', formatter: () => null },
         ],
       })
       const parsed = JSON.parse(await blobText(res.blob!))
@@ -254,7 +254,7 @@ describe('export/core/exporter', () => {
     })
 
     it('Date 值默认应输出 ISO 字符串', async () => {
-      interface D { d: Date }
+      type D = { d: Date } & Record<string, unknown>
       const res = await new DataExporter<D>().export(
         [{ d: new Date('2026-01-01T00:00:00Z') }],
         { filename: 'f', format: 'json', fields: [{ key: 'd', label: 'D' }] }
@@ -264,7 +264,7 @@ describe('export/core/exporter', () => {
     })
 
     it('numFmt=unix 时 Date 应输出毫秒时间戳', async () => {
-      interface D { d: Date }
+      type D = { d: Date } & Record<string, unknown>
       const d = new Date('2026-01-01T00:00:00Z')
       const res = await new DataExporter<D>().export([{ d }], {
         filename: 'f',
@@ -276,7 +276,7 @@ describe('export/core/exporter', () => {
     })
 
     it('对象值应被 JSON 序列化', async () => {
-      interface O { o: { a: number } }
+      type O = { o: { a: number } } & Record<string, unknown>
       const res = await new DataExporter<O>().export([{ o: { a: 1 } }], {
         filename: 'f',
         format: 'json',
@@ -337,7 +337,7 @@ describe('export/core/exporter', () => {
       const res = await new DataExporter<Row>().export(DATA, {
         filename: 'f',
         format: 'csv',
-        fields: [{ key: 'id', label: 'ID', validator: v => v > 100 }],
+        fields: [{ key: 'id', label: 'ID', validator: v => typeof v === 'number' && v > 100 }],
       })
       expect(res.validationErrors).toHaveLength(2)
     })
