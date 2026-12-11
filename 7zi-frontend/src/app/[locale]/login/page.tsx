@@ -12,15 +12,18 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAuthStore } from '@/stores/auth-store'
+import { useShallow } from 'zustand/react/shallow'
 import { trackLogin, identifyUser } from '@/lib/analytics/ga4'
 
 export default function LoginPage() {
   const router = useRouter()
   // 使用细粒度选择器，避免不必要的重渲染
-  const { login } = useAuthStore(state => ({
-    login: state.login,
-    logout: state.logout,
-  }))
+  const { login } = useAuthStore(
+    useShallow(state => ({
+      login: state.login,
+      logout: state.logout,
+    }))
+  )
   const isLoading = useAuthStore(state => state.isLoading)
   const error = useAuthStore(state => state.error)
 
@@ -47,7 +50,8 @@ export default function LoginPage() {
     return true
   }, [])
 
-  // 验证密码
+  // 验证密码：实时反馈（空 / 不足6位 / 纯数字弱密码），提交时复用
+  // 注意：单现有用户密码也可能较弱，但输入时 aria-invalid 需反映强度，故实时校验与提交一致
   const validatePassword = useCallback((value: string) => {
     if (!value) {
       setPasswordError('请输入密码')
@@ -55,6 +59,10 @@ export default function LoginPage() {
     }
     if (value.length < 6) {
       setPasswordError('密码长度至少6位')
+      return false
+    }
+    if (/^\d+$/.test(value)) {
+      setPasswordError('密码强度不足，请包含字母')
       return false
     }
     setPasswordError('')
@@ -72,7 +80,9 @@ export default function LoginPage() {
   const handlePasswordChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setPassword(value)
-    if (passwordError) validatePassword(value)
+    // 实时校验：有错误时持续校验直至通过；无错误时仅在输入非空后校验，
+    // 使弱密码在键入时即显示 aria-invalid（原实现需提交/失焦后才反馈）
+    if (passwordError || value) validatePassword(value)
   }, [passwordError, validatePassword])
 
   // 检查表单是否可以提交

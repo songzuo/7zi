@@ -125,7 +125,14 @@ export const useAuthStore = create<AuthState>()(
             error: null,
           })
         } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : '登录失败'
+          // fetch 本身抛 TypeError 表示网络失败（区别于服务端返回的业务错误），
+          // 给用户可读提示而非裸 "Failed to fetch"
+          const errorMessage =
+            error instanceof TypeError
+              ? '网络连接失败，请检查网络后重试'
+              : error instanceof Error
+                ? error.message
+                : '登录失败'
           set({
             error: errorMessage,
             isLoading: false,

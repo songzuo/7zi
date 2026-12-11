@@ -121,8 +121,9 @@ const PasswordToggle = memo<PasswordToggleProps>(({ visible, onToggle }) => {
     <button
       type="button"
       onClick={onToggle}
+      aria-label={visible ? '隐藏密码' : '显示密码'}
+      aria-pressed={visible}
       className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 transition-colors duration-200 hover:text-gray-600 focus:outline-none"
-      tabIndex={-1}
     >
       {visible ? (
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
