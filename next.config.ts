@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: false },
   reactStrictMode: true,
 
+  // v1.14.5: 服务端外部包
+  // unzipper@0.12.5 在函数体内 `require('@aws-sdk/client-s3')`（上游可选 S3 路径，
+  // 该包从未进入依赖树）。Turbopack 静态分析仍会解析这处 require 并导致构建失败：
+  //   Error: Module not found: Can't resolve '@aws-sdk/client-s3'
+  //   import trace: src/app/api/import/route.ts -> exceljs -> unzipper
+  // 这些包只在 Node 运行时按需加载，不应参与打包解析，声明为服务端外部包。
+  serverExternalPackages: [
+    'unzipper',
+    'exceljs',
+  ],
+
   // 输出配置
   output: 'standalone',
 
