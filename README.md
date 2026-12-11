@@ -264,21 +264,19 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 
 ```
 src/lib/search/advanced-search.ts           # 高级搜索模块
-src/lib/workflow/versioning.ts              # 工作流版本管理
 src/lib/audit/audit-logger.ts              # 审计日志系统
-src/middleware/rate-limit.ts                # 速率限制中间件
+src/lib/middleware/rate-limit.ts           # 速率限制中间件（原 src/middleware/rate-limit.ts，已迁移）
 src/lib/automation/                        # 自动化工作流引擎
 src/lib/automation/automation-engine.ts    # 规则引擎核心
-src/lib/automation/default-templates.ts    # 默认规则模板
-src/lib/automation/automation-hooks.ts     # React Hooks
-src/lib/automation/automation-storage.ts   # IndexedDB 存储
-src/lib/webhook/                          # Webhook 事件系统
-src/lib/webhook/types.ts                  # Webhook 类型定义
-src/lib/webhook/WebhookManager.ts          # Webhook 管理器核心
-src/lib/webhook/delivery.ts               # Webhook 交付服务
-src/hooks/useWebhooks.ts                  # React Hooks
+src/lib/webhook/                          # Webhook 事件系统（现仅 index.ts）
 src/components/webhook/                    # UI 组件
 ```
+
+> 注（2026-12-12 文档审计订正）：v1.12.2 清单中以下路径在后续重构中已删除/合并，不再存在：
+> `src/lib/workflow/versioning.ts`、`src/lib/automation/default-templates.ts`、
+> `src/lib/automation/automation-hooks.ts`、`src/lib/automation/automation-storage.ts`、
+> `src/lib/webhook/types.ts`、`src/lib/webhook/WebhookManager.ts`、`src/lib/webhook/delivery.ts`、
+> `src/hooks/useWebhooks.ts`。
 
 ### 📊 v1.12.0 核心亮点 (2026-04-03)
 
@@ -2364,6 +2362,13 @@ Authorization: Bearer <token>
 [⭐ Star on GitHub](https://github.com/songzuo/7zi/stargazers)
 | [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
 | [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
+
+**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
+
+**v1.14.4 Released**
+
+</div>
+github.com/songzuo/7zi/fork)
 
 **Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
 

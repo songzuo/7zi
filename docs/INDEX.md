@@ -973,7 +973,7 @@ docs/
 
 - ✅ 更新 README.md - 版本更新到 v1.3.0
 - ✅ 更新 CHANGELOG.md - 完整的 v1.3.0 变更日志
-- ✅ 创建 V140_PLANNING_20260329.md - v1.4.0 规划文档
+- ✅ 创建 V140_PLANNING_20260329.md - v1.4.0 规划文档（现归档于 `archive/reports-2026-10/V140_PLANNING_20260329.md`）
 
 ### v1.1.0 (2026-03-22)
 
