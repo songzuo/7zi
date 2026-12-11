@@ -14,16 +14,13 @@
 import React, { useState, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import { WorkflowNode, WorkflowEdge, WorkflowDefinition, NodeType, EdgeType, WorkflowStatus } from '@/types/workflow'
-import {
-  NodePalette,
-  getDefaultNodeConfig,
-  WorkflowToolbar,
-  WorkflowCanvas,
-  WorkflowCanvasRef,
-  NodeContextMenu,
-  NodeEditorPanel,
-  useNodeContextMenu,
-} from './index'
+// 直引真实来源文件（勿从 barrel './index' 导入：barrel 反向重导出本文件会成环）
+import { NodePalette, getDefaultNodeConfig } from './NodePalette'
+import { WorkflowToolbar } from './WorkflowToolbar'
+import { WorkflowCanvas } from './WorkflowCanvas.enhanced'
+import type { WorkflowCanvasRef } from './WorkflowCanvas.enhanced'
+import { NodeContextMenu, useNodeContextMenu } from './NodeContextMenu'
+import { NodeEditorPanel } from './NodeEditorPanel'
 
 /**
  * 编辑器状态

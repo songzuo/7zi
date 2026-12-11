@@ -19,7 +19,9 @@ const H = vi.hoisted(() => ({
   menuState: { isOpen: false, x: 10, y: 20, nodeId: '' } as any,
 }))
 
-vi.mock('../index', () => {
+// 按真实来源文件 mock（与 WorkflowEditorEnhanced.tsx 的直引表一一对应；
+// 拆环后组件不再从 '../index' barrel 导入，mock 桶文件将不再命中）。
+vi.mock('../WorkflowCanvas.enhanced', () => {
   const Canvas = React.forwardRef((props: any, ref: any) => {
     H.canvasProps = props
     React.useImperativeHandle(ref, () => ({
@@ -34,69 +36,79 @@ vi.mock('../index', () => {
       </div>
     )
   })
-  return {
-    WorkflowCanvas: Canvas,
-    NodePalette: (props: any) => {
-      H.paletteProps = props
-      return (
-        <div data-testid="mock-palette">
-          <span>disabled:{String(props.disabled)}</span>
-          <button onClick={() => props.onNodeClick(NodeType.AGENT)}>palette-add</button>
-        </div>
-      )
-    },
-    getDefaultNodeConfig: (type: string) => ({
-      name: `默认-${type}`, description: 'desc', config: { foo: 1 },
-    }),
-    WorkflowToolbar: (props: any) => {
-      H.toolbarProps = props
-      return (
-        <div data-testid="mock-toolbar">
-          <span>zoom:{props.zoom}</span><span>snap:{String(props.snapToGrid)}</span>
-          <span>ro:{String(props.readOnly)}</span>
-          <button onClick={props.onZoomIn}>zoom-in</button>
-          <button onClick={props.onZoomOut}>zoom-out</button>
-          <button onClick={props.onResetView}>reset-view</button>
-          <button onClick={props.onFitToContent}>fit</button>
-          <button onClick={props.onToggleSnapToGrid}>toggle-snap</button>
-          <button onClick={props.onSave}>save</button>
-          <button onClick={props.onUndo}>undo</button>
-          <button onClick={props.onRedo}>redo</button>
-          <button onClick={props.onExportJson}>export</button>
-          <button onClick={props.onFullscreen}>fullscreen</button>
-          <button onClick={props.onImportTemplate}>import-template</button>
-        </div>
-      )
-    },
-    NodeContextMenu: (props: any) => {
-      H.menuProps = props
-      return (
-        <div data-testid="mock-menu">
-          <span>start:{String(props.isStartNode)}</span><span>end:{String(props.isEndNode)}</span>
-          <span>xy:{props.x},{props.y}</span>
-          <button onClick={() => props.onItemClick({ id: 'delete' })}>menu-delete</button>
-          <button onClick={() => props.onItemClick({ id: 'copy' })}>menu-copy</button>
-          <button onClick={() => props.onItemClick({ id: 'set-as-start' })}>menu-set-start</button>
-          <button onClick={() => props.onItemClick({ id: 'unknown' })}>menu-unknown</button>
-          <button onClick={props.onClose}>menu-close</button>
-        </div>
-      )
-    },
-    NodeEditorPanel: (props: any) => {
-      H.editorProps = props
-      if (!props.isOpen) return <div data-testid="mock-editor-closed" />
-      return (
-        <div data-testid="mock-editor">
-          <span>editor-node:{props.node?.id || ''}</span>
-          <button onClick={() => props.onUpdate(props.node.id, { name: '已更新节点' })}>editor-save</button>
-          <button onClick={props.onClose}>editor-close</button>
-          <button onClick={() => props.onDelete?.(props.node.id)}>editor-delete</button>
-        </div>
-      )
-    },
-    useNodeContextMenu: () => ({ menuState: H.menuState, openMenu: H.openMenu, closeMenu: H.closeMenu }),
-  }
+  return { WorkflowCanvas: Canvas }
 })
+
+vi.mock('../NodePalette', () => ({
+  NodePalette: (props: any) => {
+    H.paletteProps = props
+    return (
+      <div data-testid="mock-palette">
+        <span>disabled:{String(props.disabled)}</span>
+        <button onClick={() => props.onNodeClick(NodeType.AGENT)}>palette-add</button>
+      </div>
+    )
+  },
+  getDefaultNodeConfig: (type: string) => ({
+    name: `默认-${type}`, description: 'desc', config: { foo: 1 },
+  }),
+}))
+
+vi.mock('../WorkflowToolbar', () => ({
+  WorkflowToolbar: (props: any) => {
+    H.toolbarProps = props
+    return (
+      <div data-testid="mock-toolbar">
+        <span>zoom:{props.zoom}</span><span>snap:{String(props.snapToGrid)}</span>
+        <span>ro:{String(props.readOnly)}</span>
+        <button onClick={props.onZoomIn}>zoom-in</button>
+        <button onClick={props.onZoomOut}>zoom-out</button>
+        <button onClick={props.onResetView}>reset-view</button>
+        <button onClick={props.onFitToContent}>fit</button>
+        <button onClick={props.onToggleSnapToGrid}>toggle-snap</button>
+        <button onClick={props.onSave}>save</button>
+        <button onClick={props.onUndo}>undo</button>
+        <button onClick={props.onRedo}>redo</button>
+        <button onClick={props.onExportJson}>export</button>
+        <button onClick={props.onFullscreen}>fullscreen</button>
+        <button onClick={props.onImportTemplate}>import-template</button>
+      </div>
+    )
+  },
+}))
+
+vi.mock('../NodeContextMenu', () => ({
+  NodeContextMenu: (props: any) => {
+    H.menuProps = props
+    return (
+      <div data-testid="mock-menu">
+        <span>start:{String(props.isStartNode)}</span><span>end:{String(props.isEndNode)}</span>
+        <span>xy:{props.x},{props.y}</span>
+        <button onClick={() => props.onItemClick({ id: 'delete' })}>menu-delete</button>
+        <button onClick={() => props.onItemClick({ id: 'copy' })}>menu-copy</button>
+        <button onClick={() => props.onItemClick({ id: 'set-as-start' })}>menu-set-start</button>
+        <button onClick={() => props.onItemClick({ id: 'unknown' })}>menu-unknown</button>
+        <button onClick={props.onClose}>menu-close</button>
+      </div>
+    )
+  },
+  useNodeContextMenu: () => ({ menuState: H.menuState, openMenu: H.openMenu, closeMenu: H.closeMenu }),
+}))
+
+vi.mock('../NodeEditorPanel', () => ({
+  NodeEditorPanel: (props: any) => {
+    H.editorProps = props
+    if (!props.isOpen) return <div data-testid="mock-editor-closed" />
+    return (
+      <div data-testid="mock-editor">
+        <span>editor-node:{props.node?.id || ''}</span>
+        <button onClick={() => props.onUpdate(props.node.id, { name: '已更新节点' })}>editor-save</button>
+        <button onClick={props.onClose}>editor-close</button>
+        <button onClick={() => props.onDelete?.(props.node.id)}>editor-delete</button>
+      </div>
+    )
+  },
+}))
 
 import { WorkflowEditorEnhanced } from '../WorkflowEditorEnhanced'
 

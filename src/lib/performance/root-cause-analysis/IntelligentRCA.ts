@@ -9,17 +9,17 @@
  * - Automated diagnostic workflow
  */
 
-import { 
-  RootCause, 
-  RootCauseType, 
-  Severity, 
+// 直引真实来源文件（勿从 barrel './index' 导入：barrel 重导出会与实现文件成环）
+import type {
+  RootCause,
+  RootCauseType,
+  Severity,
   SeverityLevel,
-  CorrelationEngine,
-  CausalityAnalyzer,
-  CausalChain,
-  TimeSeriesPoint,
-  CallChainTracer,
-} from './index'
+} from './types'
+import type { CausalChain, TimeSeriesPoint } from './causality-analyzer'
+import { CorrelationEngine } from './correlation-engine'
+import { CausalityAnalyzer } from './causality-analyzer'
+import { CallChainTracer } from './call-chain-tracer'
 import { IncrementalZScore } from '../anomaly-detection'
 
 // ============================================================================
