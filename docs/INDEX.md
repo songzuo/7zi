@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**731** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
+> 统计：**731** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -497,7 +497,7 @@ docs/
 - `DEVELOPER_GUIDE.md`
 - `DEVELOPMENT.md`
 - `DEV_QUICK_START.md`
-- `DEV_TASK_INDEX.md` ⚠️未跟踪
+- `DEV_TASK_INDEX.md`
 - `DIRECTOR.md`
 - `DOCKER_DEPLOYMENT.md`
 - `DOCUMENTATION-AUDIT.md`
@@ -682,7 +682,7 @@ docs/
 - `mobile-responsive-spec.md`
 - `monitoring-plan.md`
 - `multi-agent-collab-improvement.md`
-- `optimization-audit-2026-12-11.md` ⚠️未跟踪
+- `optimization-audit-2026-12-11.md`
 - `performance-analysis-0512.md`
 - `performance-analysis-2026-05-08.md`
 - `performance-analysis.md`
@@ -776,8 +776,8 @@ docs/
   - `components/monitoring.md`
   - `components/permissions.md`
   - `components/workflow.md`
-- **`dev/`** — 开发过程记录 — 1 篇（1 个未跟踪）
-  - `dev/DEV_TASK_R87.md` ⚠️未跟踪
+- **`dev/`** — 开发过程记录 — 1 篇
+  - `dev/DEV_TASK_R87.md`
 - **`dev-tasks/`** — 开发任务拆解 — 3 篇
   - `dev-tasks/2026-12-09-task1-code-optimization.md`
   - `dev-tasks/2026-12-09-task2-new-feature.md`

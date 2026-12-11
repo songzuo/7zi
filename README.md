@@ -2119,7 +2119,7 @@ npm run dev
 
 ### 📂 文档统计
 
-- **总文档数**: 以 `docs/INDEX.md` 自动清单区块为准（`node scripts/gen-docs-index.mjs --check` 校验，2026-12-11 实测 729 个 `.md/.yaml`；文件持续增减，不在此硬编码易过期的总数）
+- **总文档数**: 以 `docs/INDEX.md` 自动清单区块为准（`node scripts/gen-docs-index.mjs --check` 校验，2026-12-11 实测 731 个 `.md/.yaml`；文件持续增减，不在此硬编码易过期的总数）
 - **按角色分类**: 开发者、运维人员、产品经理、测试工程师
 
 ### 📄 v1.3.0 专项文档
