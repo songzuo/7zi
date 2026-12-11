@@ -5,6 +5,7 @@
  */
 
 import { LRUCache, createCache } from './cache'
+import { retry as retryWithOptions } from './retry'
 
 /**
  * Debounce function with cancel and flush capabilities
@@ -331,35 +332,18 @@ export function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Retry a function with exponential backoff - 优化版本
- * 
- * ⚠️ DEPRECATED: 请使用 @/lib/utils/retry 中的完整实现
- * 
- * 简化版仅保留基础功能，如需更多特性请使用 retry.ts:
- * - 指数退避（Exponential Backoff）
- * - 抖动（Jitter）避免惊群效应
- * - 条件重试（基于错误类型或响应状态）
- * - 进度回调和超时控制
+ * Retry a function with exponential backoff - 兼容转发层
  *
- * 优化点:
- * 1. 使用位运算优化指数计算（2^i => 1 << i）
- * 2. 减少不必要的错误对象创建
- * 3. 简化逻辑流程
+ * 唯一实现位于 ./retry（对象参数版，支持抖动/条件重试/超时/进度回调）。
+ * 本函数保留旧的位置参数签名仅为向后兼容，语义逐项等价于旧内联实现：
+ * - `maxRetries` 是总尝试次数（含首次），转 retry.ts 的 maxRetries=总尝试-1
+ *   （retry.ts 的 maxRetries 是"首次失败后最多再试次数"）
+ * - 旧实现对任何失败都无条件重试（不按错误类型/状态码过滤）
+ * - 旧实现延迟为确定性 delay * 2^attempt（无抖动），转发时关闭 jitter
+ * - 旧 onRetry 签名为 (error, attempt)，retry.ts 为 (attempt, error, delay)，
+ *   这里按旧顺序回调；延迟仅在确实会重试时计算/等待（与旧实现同）
  *
- * @template T - Return type
- * @param {Function} fn - Async function to retry
- * @param {number} maxRetries - Maximum number of retries (default: 3)
- * @param {number} delay - Initial delay in milliseconds (default: 1000)
- * @param {number} maxDelay - Maximum delay cap in milliseconds (default: 30000)
- * @param {Function} onRetry - Optional callback on each retry
- * @returns {Promise<T>} Function result
- * @example
- * const data = await retry(
- *   () => fetchData(),
- *   3,
- *   1000
- * );
- * @deprecated 请使用 @/lib/utils/retry
+ * @deprecated 请直接使用 @/lib/utils/retry 的对象参数版 retry
  */
 export async function retry<T>(
   fn: () => Promise<T>,
@@ -368,26 +352,28 @@ export async function retry<T>(
   maxDelay: number = 30000,
   onRetry?: (error: Error, attempt: number) => void
 ): Promise<T> {
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      return await fn()
-    } catch (error) {
-      if (attempt === maxRetries - 1) {
-        throw error // 最后一次失败，直接抛出
-      }
+  const totalAttempts = Math.max(1, Math.floor(maxRetries) || 1)
 
-      const currentDelay = Math.min(delay * (1 << attempt), maxDelay)
-
-      if (onRetry) {
-        onRetry(error as Error, attempt + 1)
-      }
-
-      await sleep(currentDelay)
-    }
-  }
-
-  // 理论上不会到达这里，但 TypeScript 需要
-  throw new Error('Retry failed')
+  return retryWithOptions(fn, {
+    // retry.ts: while (attempt <= maxRetries) -> 共 maxRetries+1 次尝试
+    maxRetries: totalAttempts - 1,
+    initialDelay: delay,
+    maxDelay,
+    backoffFactor: 2,
+    // 旧实现无抖动：确定性延迟 delay * 2^(attempt-1)，与 retry.ts 的
+    // initialDelay * backoffFactor^(attempt-1) 在 jitter=false 时一致
+    jitter: false,
+    shouldRetry: (error, attempt) => {
+      // 旧实现无条件重试（attempt 为当前次序，1 起）；上限由 maxRetries 控制，
+      // 这里再兜底防止 attempt 超界时继续
+      return attempt < totalAttempts
+    },
+    onRetry: onRetry
+      ? (attempt, error) => {
+          onRetry(error as Error, attempt)
+        }
+      : undefined,
+  })
 }
 
 // Re-export cache utilities for backward compatibility
