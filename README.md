@@ -1636,7 +1636,7 @@ npm start              # 同时拉起两个服务（入口见 7zi-backend/websoc
 
 ### `prisma/`（Prisma 数据库层，**尚未安装 prisma**）
 
-包含 `schema.prisma`、`migrations/20261209000000_init_users_orders_payments/`（up/down SQL）、
+包含 `schema.prisma`、`prisma/migrations/20261209000000_init_users_orders_payments/`（up/down SQL）、
 `prisma/seed.ts`、`prisma/seed.sql`、`prisma/verify-t605.cjs` 及本目录 README。
 
 > ⚠️ **前置条件（重要）**

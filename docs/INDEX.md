@@ -1022,3 +1022,45 @@ docs/
 - [架构文档](./ARCHITECTURE.md)
 - [API 参考](./API.md)
 - [开发指南](./DEVELOPMENT.md)
+
+---
+
+## 📁 顶层目录登记表
+
+> 2026-12-12 补充：以下为**仓库根目录下的顶层目录**（非 `docs/` 子目录），
+> 用于消除「未在 docs/INDEX.md 登记 → 被误判为无用/残留」的歧义。
+> 完整的 `docs/` 内文档清单见上方 [AUTO-DOCS-INDEX] 自动区块（由 `node scripts/gen-docs-index.mjs --write` 生成）。
+>
+> 「是否可改」说明：
+> - ✅ 可改：属本仓源码/脚本/文档，改动安全（仍需遵守 AGENTS.md 铁律）。
+> - ⚠️ 谨慎：生成物、缓存或外部依赖，改动易丢失或影响构建。
+> - ❌ 勿改：外部镜像 / 嵌套独立仓 / 子模块，内容来自其他仓。
+
+| 目录 | 用途简述 | 是否可改 | 与 docs/ 索引的关系与备注 |
+| --- | --- | --- | --- |
+| `botmem/` | Bot 记忆库（外部独立仓，含嵌套 `.git`，本仓以 submodule 引用） | ❌ 勿改 | 外部镜像仓，remote 指向 `songzuo/botmem`；内容不在本仓文档索引范围内，变更需在其自身仓内提交 |
+| `vendor/szspd-ecommerce/` | 电商站第三方/供应商代码（vendored，含 `node_modules/`） | ⚠️ 谨慎 | 已随本仓跟踪（2056 个文件）；不属 `docs/` 索引，文档以 `vendor/szspd-ecommerce/docs/` 为准 |
+| `skills/` | OpenClaw AgentSkill 技能包目录（如 academic-figures、aesthete-agent 等） | ✅ 可改 | 技能自带 `SKILL.md`，由技能系统按需加载；不属于 `docs/` 文档索引 |
+| `memory/` | 按日期归档的长期记忆/复盘 Markdown（2026-04-xx.md 等） | ✅ 可改 | 历史记忆快照，非正式文档；如需长期引用应另建 `docs/` 条目 |
+| `deploy-scripts/` | 部署脚本与部署清单（Dockerfile 模板、QUICKSTART、检查清单） | ✅ 可改 | 部署相关文档以本目录 `README.md` 为准；与根 README「部署」章节配合 |
+| `workflow-engine/` | 工作流引擎服务（服务端代码 + 部署说明） | ✅ 可改 | 服务代码目录；其 `README.md`/`QUICKSTART.md`/`DEPLOYMENT.md` 为本目录内文档 |
+| `websocket-manager/` | WebSocket 连接管理器模块与测试 | ✅ 可改 | 源码目录；`README.md` 与 `.test.ts` 为本目录内文档 |
+| `bot6/` | bot6 机器的 OpenClaw 工作副本（projects/skills/claw-mesh-deploy 等） | ⚠️ 谨慎 | 本机运行时目录，多为环境态内容；不作为本仓正式文档索引对象 |
+| `claw-mesh-deploy/` | Claw Mesh 部署脚本（logrotate、scripts） | ✅ 可改 | 部署脚本目录，与 `bot6/` 同属运维侧内容 |
+| `openclaw-kb/` | OpenClaw 知识库（commands/config/skills/subagents 等） | ⚠️ 谨慎 | 知识库快照，多为复制内容；建议改动前确认是否为同步产物 |
+| `nginx/` | Nginx 配置与优化配置（7zi-ssr.conf、零停机发布等） | ⚠️ 谨慎 | 部署树配置，**改动会影响线上服务**，须走部署流程；不含文档索引 |
+| `db-optimization-patches/` | 数据库/后端性能优化补丁与说明 | ⚠️ 谨慎 | 补丁草案，需人工评审后合入 `src/`；勿直接替换生产代码 |
+| `patches/` | 文本补丁集（.patch，按编号命名） | ⚠️ 谨慎 | 一次性修复补丁存档，多为历史留档；应用前确认对应基线版本 |
+| `subagents/` | 子代理角色定义（architect/consultant/executor 等 .md） | ✅ 可改 | 角色说明文档，非 `docs/` 索引内容，但会影响子代理行为 |
+| `agent-results/` | 子代理历史产出结果（评审、日志分析、测试计划等） | ✅ 可改 | 历史产出存档，参考性质；新增条目不必进入正式索引 |
+| `config/` | 项目级配置（rate-limit.yaml 等） | ⚠️ 谨慎 | 运行时配置，修改影响服务行为 |
+| `configs/` | 其他配置（haproxy.cfg 等） | ⚠️ 谨慎 | 运行时/网关配置，改动须评审 |
+| `cron/` | 定时任务定义与报告（health-check-cron.json、dev-task-report） | ⚠️ 谨慎 | 调度配置，改动会影响自动任务触发 |
+| `messages/` | i18n 文案资源（zh/en/react-compiler-verify 等） | ✅ 可改 | 文案数据文件（JSON），与前端 i18n 加载路径对应 |
+| `html/` | 静态 HTML 产物与资源（index.html、assets、favicon） | ⚠️ 谨慎 | 构建/导出产物，多为自动生成，勿手改 |
+| `blog/` | 博客文章（product-story、quick-start、use-cases） | ✅ 可改 | 站点内容源文件；发布流程以外部渠道为准 |
+| `DailyDevelopmentReports/` | 按日期归档的开发日报 | ✅ 可改 | 历史日报存档，可查阅但不必全部纳入 `docs/` 索引 |
+
+> 备注：`docs/` 目录本身已由上方 `AUTO-DOCS-INDEX` 自动区块完整登记，本表不重复列举。
+> `docs/archive/` 在本仓**不存在**（已在 `docs/INDEX.md` 中声明），无需登记。
+- 历史 DEV_TASKS 流水账归档见 [`reports/archive-2026/`](../reports/archive-2026/)（按 `reports/archive-<YYYY>/` 约定，2026-12-12 起迁入，根目录仅保留近批次）。
