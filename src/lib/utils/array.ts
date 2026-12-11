@@ -14,18 +14,20 @@
  * batch([1, 2, 3, 4, 5], 2) // [[1, 2], [3, 4], [5]]
  */
 export function batch<T>(array: T[], size: number): T[][] {
+  // Guard against size <= 0 / fractional sizes: i += size would never advance.
+  const chunkSize = Math.max(1, Math.floor(size))
   const batches: T[][] = []
-  for (let i = 0; i < array.length; i += size) {
-    batches.push(array.slice(i, i + size))
+  for (let i = 0; i < array.length; i += chunkSize) {
+    batches.push(array.slice(i, i + chunkSize))
   }
   return batches
 }
 
 /**
- * Shuffle array in place
+ * Shuffle a copy of the array (input is left unchanged, Fisher-Yates)
  * @template T - Array item type
  * @param {Array<T>} array - Array to shuffle
- * @returns {Array<T>} Shuffled array
+ * @returns {Array<T>} New shuffled array
  * @example
  * shuffle([1, 2, 3, 4, 5]) // [3, 1, 5, 2, 4] (random order)
  */
@@ -82,9 +84,12 @@ export function groupBy<T, K extends string | number>(
   const groups = new Map<K, T[]>()
   for (const item of array) {
     const key = keyFn(item)
-    const group = groups.get(key) || []
+    let group = groups.get(key)
+    if (group === undefined) {
+      group = []
+      groups.set(key, group)
+    }
     group.push(item)
-    groups.set(key, group)
   }
   return groups
 }
@@ -120,9 +125,11 @@ export function pick<T extends object, K extends keyof T>(obj: T, keys: K[]): Pi
  * omit({ a: 1, b: 2, c: 3 }, ['b']) // { a: 1, c: 3 }
  */
 export function omit<T, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> {
-  const result = { ...obj }
-  keys.forEach(key => {
-    delete result[key]
-  })
-  return result
+  if (keys.length === 0) return { ...obj }
+  const excluded = new Set<PropertyKey>(keys)
+  const result = {} as Record<string, unknown>
+  for (const key of Object.keys(obj)) {
+    if (!excluded.has(key)) result[key] = (obj as Record<string, unknown>)[key]
+  }
+  return result as Omit<T, K>
 }
