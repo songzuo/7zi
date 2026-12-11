@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**730** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
+> 统计：**731** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -643,7 +643,7 @@ docs/
 - `audit-T643-test-gaps.md`
 - `audit-api-openapi-diff-20261210.md`
 - `backup-dr-plan.md`
-- `bug-report-2026-12-11.md` ⚠️未跟踪
+- `bug-report-2026-12-11.md`
 - `ci-cd.md`
 - `cicd-optimization.md`
 - `cicd-pipeline.md`
@@ -682,6 +682,7 @@ docs/
 - `mobile-responsive-spec.md`
 - `monitoring-plan.md`
 - `multi-agent-collab-improvement.md`
+- `optimization-audit-2026-12-11.md` ⚠️未跟踪
 - `performance-analysis-0512.md`
 - `performance-analysis-2026-05-08.md`
 - `performance-analysis.md`
