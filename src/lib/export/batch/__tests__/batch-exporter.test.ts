@@ -14,10 +14,10 @@ import {
 import { registerTemplate, clearTemplates } from '../../utils/template-registry'
 import type { ExportField } from '../../core/exporter'
 
-interface Row {
+type Row = {
   id: number
   name: string
-}
+} & Record<string, unknown>
 
 const FIELDS: ExportField<Row>[] = [
   { key: 'id', label: 'ID' },
