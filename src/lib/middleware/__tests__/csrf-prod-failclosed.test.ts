@@ -52,15 +52,18 @@ async function loadModule() {
 }
 
 function setEnv(nodeEnv: string | undefined, csrfSecretKey: string | undefined): void {
+  // process.env.NODE_ENV is typed readonly in @types/node → mutate via a
+  // writable view instead of assigning/deleting the property directly.
+  const env = process.env as Record<string, string | undefined>
   if (nodeEnv === undefined) {
-    delete process.env.NODE_ENV
+    delete env.NODE_ENV
   } else {
-    process.env.NODE_ENV = nodeEnv
+    env.NODE_ENV = nodeEnv
   }
   if (csrfSecretKey === undefined) {
-    delete process.env.CSRF_SECRET_KEY
+    delete env.CSRF_SECRET_KEY
   } else {
-    process.env.CSRF_SECRET_KEY = csrfSecretKey
+    env.CSRF_SECRET_KEY = csrfSecretKey
   }
 }
 
