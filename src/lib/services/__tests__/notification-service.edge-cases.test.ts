@@ -37,6 +37,15 @@ vi.mock('socket.io', () => ({
 describe('NotificationService Edge Cases', () => {
   let service: NotificationService
 
+  /**
+   * Edge-case inputs are intentionally ill-typed (null/undefined/non-string).
+   * Funnel them through `unknown` + `read: false` so the call satisfies
+   * Omit<Notification,'id'|'createdAt'> without `any` casts;
+   * runtime behaviour is unchanged (notify() only reads the fields verbatim).
+   */
+  const notifyBad = (input: unknown) =>
+    service.notify({ read: false, ...(input as Record<string, unknown>) } as unknown as Parameters<NotificationService['notify']>[0])
+
   beforeEach(() => {
     service = new NotificationService()
     vi.clearAllMocks()
@@ -49,10 +58,10 @@ describe('NotificationService Edge Cases', () => {
   describe('Null/Undefined Input Handling', () => {
     it('should handle null title gracefully', async () => {
       await expect(
-        service.notify({
+        notifyBad({
           type: NotificationType.INFO,
           priority: NotificationPriority.LOW,
-          title: null as any,
+          title: null as unknown,
           message: 'Test message',
         })
       ).resolves.toBeDefined()
@@ -60,22 +69,22 @@ describe('NotificationService Edge Cases', () => {
 
     it('should handle undefined message gracefully', async () => {
       await expect(
-        service.notify({
+        notifyBad({
           type: NotificationType.INFO,
           priority: NotificationPriority.LOW,
           title: 'Test',
-          message: undefined as any,
+          message: undefined as unknown,
         })
       ).resolves.toBeDefined()
     })
 
     it('should handle null data field', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'Test',
         message: 'Message',
-        data: null as any,
+        data: null as unknown,
       })
 
       expect(notificationId).toBeDefined()
@@ -84,19 +93,19 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle undefined userId', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
         message: 'Message',
-        userId: undefined as any,
+        userId: undefined as unknown,
       })
 
       expect(notificationId).toBeDefined()
     })
 
     it('should handle empty string title', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: '',
@@ -112,7 +121,7 @@ describe('NotificationService Edge Cases', () => {
   describe('Extremely Long Strings', () => {
     it('should handle very long title (10000+ chars)', async () => {
       const longTitle = 'A'.repeat(10000)
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: longTitle,
@@ -126,7 +135,7 @@ describe('NotificationService Edge Cases', () => {
 
     it('should handle very long message (50000+ chars)', async () => {
       const longMessage = 'B'.repeat(50000)
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -140,7 +149,7 @@ describe('NotificationService Edge Cases', () => {
 
     it('should handle long userId string', async () => {
       const longUserId = 'user-'.repeat(1000)
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -154,7 +163,7 @@ describe('NotificationService Edge Cases', () => {
 
   describe('Special Characters and Unicode', () => {
     it('should handle emojis in title and message', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'Test 🎉🎊🎁',
@@ -168,7 +177,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle Chinese characters', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: '测试通知',
@@ -181,7 +190,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle RTL text (Arabic/Hebrew)', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'مرحبا بالعالم',
@@ -192,7 +201,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle HTML-like content', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: '<script>alert("xss")</script>',
@@ -205,7 +214,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle SQL injection-like content', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: "'; DROP TABLE notifications; --",
@@ -216,7 +225,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle null bytes and control characters', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'Test\x00Null\x01Byte',
@@ -229,10 +238,10 @@ describe('NotificationService Edge Cases', () => {
 
   describe('Invalid Data Types', () => {
     it('should handle numeric title', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
-        title: 12345 as any,
+        title: 12345 as unknown,
         message: 'Message',
       })
 
@@ -240,10 +249,10 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle object as title', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
-        title: { nested: 'object' } as any,
+        title: { nested: 'object' } as unknown,
         message: 'Message',
       })
 
@@ -251,19 +260,19 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle array as message', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
-        message: ['item1', 'item2'] as any,
+        message: ['item1', 'item2'] as unknown,
       })
 
       expect(notificationId).toBeDefined()
     })
 
     it('should handle invalid notification type', async () => {
-      const notificationId = await service.notify({
-        type: 'INVALID_TYPE' as any,
+      const notificationId = await notifyBad({
+        type: 'INVALID_TYPE' as unknown,
         priority: NotificationPriority.LOW,
         title: 'Test',
         message: 'Message',
@@ -273,9 +282,9 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle invalid priority', async () => {
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
-        priority: 'ULTRA_HIGH' as any,
+        priority: 'ULTRA_HIGH' as unknown,
         title: 'Test',
         message: 'Message',
       })
@@ -291,7 +300,7 @@ describe('NotificationService Edge Cases', () => {
       const circularData: CircularData = { name: 'test' }
       circularData.self = circularData
 
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'Test',
@@ -307,7 +316,7 @@ describe('NotificationService Edge Cases', () => {
   describe('Concurrent Operations', () => {
     it('should handle concurrent notification creation', async () => {
       const promises = Array.from({ length: 100 }, (_, i) =>
-        service.notify({
+        notifyBad({
           type: NotificationType.INFO,
           priority: NotificationPriority.LOW,
           title: `Concurrent ${i}`,
@@ -324,7 +333,7 @@ describe('NotificationService Edge Cases', () => {
       // Create multiple notifications
       const ids = await Promise.all(
         Array.from({ length: 10 }, (_, i) =>
-          service.notify({
+          notifyBad({
             type: NotificationType.INFO,
             priority: NotificationPriority.LOW,
             title: `Test ${i}`,
@@ -346,7 +355,7 @@ describe('NotificationService Edge Cases', () => {
       // Start multiple read and write operations
       for (let i = 0; i < 50; i++) {
         operations.push(
-          service.notify({
+          notifyBad({
             type: NotificationType.INFO,
             priority: NotificationPriority.LOW,
             title: `Test ${i}`,
@@ -370,7 +379,7 @@ describe('NotificationService Edge Cases', () => {
     it('should handle large number of notifications', async () => {
       const count = 1000
       for (let i = 0; i < count; i++) {
-        await service.notify({
+        await notifyBad({
           type: NotificationType.INFO,
           priority: NotificationPriority.LOW,
           title: `Notification ${i}`,
@@ -397,7 +406,7 @@ describe('NotificationService Edge Cases', () => {
         })),
       }
 
-      const notificationId = await service.notify({
+      const notificationId = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.MEDIUM,
         title: 'Large Data',
@@ -423,7 +432,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle multiple delete of same notification', async () => {
-      const id = await service.notify({
+      const id = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -439,7 +448,7 @@ describe('NotificationService Edge Cases', () => {
 
   describe('Filtering Edge Cases', () => {
     it('should filter with empty filter object', async () => {
-      await service.notify({
+      await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -451,7 +460,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should filter with conflicting conditions', async () => {
-      await service.notify({
+      await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -469,7 +478,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle filter with null values', async () => {
-      await service.notify({
+      await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -477,9 +486,9 @@ describe('NotificationService Edge Cases', () => {
       })
 
       const notifications = service.getNotifications({
-        userId: null as any,
-        taskId: null as any,
-      })
+        userId: null,
+        taskId: null,
+      } as unknown as Parameters<NotificationService['getNotifications']>[0])
 
       expect(notifications).toBeDefined()
     })
@@ -487,7 +496,7 @@ describe('NotificationService Edge Cases', () => {
 
   describe('ExpiresAt Edge Cases', () => {
     it('should handle notification with past expiry', async () => {
-      const id = await service.notify({
+      const id = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -502,7 +511,7 @@ describe('NotificationService Edge Cases', () => {
 
     it('should handle very far future expiry', async () => {
       const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000 // 1 year
-      const id = await service.notify({
+      const id = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -516,7 +525,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle zero expiry', async () => {
-      const id = await service.notify({
+      const id = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',
@@ -528,7 +537,7 @@ describe('NotificationService Edge Cases', () => {
     })
 
     it('should handle negative expiry', async () => {
-      const id = await service.notify({
+      const id = await notifyBad({
         type: NotificationType.INFO,
         priority: NotificationPriority.LOW,
         title: 'Test',

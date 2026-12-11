@@ -46,7 +46,7 @@ const OP = { id: 'op_1', role: 'admin' } as const
 let seq = 0
 const uniq = (p: string) => `${p}_${Date.now()}_${++seq}`
 
-function mkPermission(overrides: Parameters<typeof createPermission>[0] = {}) {
+function mkPermission(overrides: Partial<Parameters<typeof createPermission>[0]> = {}): Parameters<typeof createPermission>[0] {
   return {
     name: uniq('perm'),
     description: 'test perm',
@@ -55,10 +55,10 @@ function mkPermission(overrides: Parameters<typeof createPermission>[0] = {}) {
     priority: 1,
     isDeny: false,
     ...overrides,
-  }
+  } as Parameters<typeof createPermission>[0]
 }
 
-function mkRole(overrides: Parameters<typeof createEnhancedRole>[0] = {}) {
+function mkRole(overrides: Partial<Parameters<typeof createEnhancedRole>[0]> = {}): Parameters<typeof createEnhancedRole>[0] {
   return {
     name: uniq('role'),
     permissions: [],
@@ -67,7 +67,7 @@ function mkRole(overrides: Parameters<typeof createEnhancedRole>[0] = {}) {
     isSystem: false,
     level: 1,
     ...overrides,
-  }
+  } as Parameters<typeof createEnhancedRole>[0]
 }
 
 beforeEach(async () => {
@@ -178,7 +178,7 @@ describe('getPermissions 窗口与排序', () => {
 describe('updatePermission', () => {
   it('更新 name/priority/isDeny 后回读一致', async () => {
     const created = await createPermission(mkPermission({ priority: 1 }), OP.id, OP.role)
-    const updated = await updatePermission(created.id, { name: 'renamed', priority: 7, isDeny: true }, OP.id, OP.role)
+    const updated = await updatePermission(created.id, { name: 'renamed', priority: 7, isDeny: true } as unknown as Parameters<typeof updatePermission>[1], OP.id, OP.role)
     expect(updated?.name).toBe('renamed')
     expect(updated?.priority).toBe(7)
     expect(updated?.isDeny).toBe(true)
@@ -186,12 +186,12 @@ describe('updatePermission', () => {
   })
 
   it('不存在的 id 返回 null（不抛错）', async () => {
-    await expect(updatePermission('perm_nope', { name: 'x' }, OP.id, OP.role)).resolves.toBeNull()
+    await expect(updatePermission('perm_nope', { name: 'x' } as unknown as Parameters<typeof updatePermission>[1], OP.id, OP.role)).resolves.toBeNull()
   })
 
   it('只传部分字段时其余字段保持不变', async () => {
     const created = await createPermission(mkPermission({ priority: 3, description: 'keepme' }), OP.id, OP.role)
-    const updated = await updatePermission(created.id, { priority: 4 }, OP.id, OP.role)
+    const updated = await updatePermission(created.id, { priority: 4 } as unknown as Parameters<typeof updatePermission>[1], OP.id, OP.role)
     expect(updated?.priority).toBe(4)
     expect(updated?.description).toBe('keepme')
     expect(updated?.name).toBe(created.name)
@@ -236,14 +236,14 @@ describe('EnhancedRole CRUD', () => {
 
   it('updateEnhancedRole 更新 name/level/permissions', async () => {
     const role = await createEnhancedRole(mkRole({ level: 1 }), OP.id, OP.role)
-    const updated = await updateEnhancedRole(role.id, { name: 'new-name', level: 5, permissions: ['p_new'] }, OP.id, OP.role)
+    const updated = await updateEnhancedRole(role.id, { name: 'new-name', level: 5, permissions: ['p_new'] } as unknown as Parameters<typeof updateEnhancedRole>[1], OP.id, OP.role)
     expect(updated?.name).toBe('new-name')
     expect(updated?.level).toBe(5)
     expect(updated?.permissions).toEqual(['p_new'])
   })
 
   it('updateEnhancedRole 不存在返回 null', async () => {
-    await expect(updateEnhancedRole('role_nope', { name: 'x' }, OP.id, OP.role)).resolves.toBeNull()
+    await expect(updateEnhancedRole('role_nope', { name: 'x' } as unknown as Parameters<typeof updateEnhancedRole>[1], OP.id, OP.role)).resolves.toBeNull()
   })
 
   it('deleteEnhancedRole 删除非系统角色返回 true；系统角色返回 false', async () => {

@@ -52,7 +52,7 @@ const sorts: SortConfig<Row>[] = [
 ]
 
 function setup(extra: Record<string, unknown> = {}) {
-  const onResultsChange = vi.fn<(r: SearchFilterResult<Row>) => void>()
+  const onResultsChange = vi.fn((..._args: [SearchFilterResult<Row>]) => {})
   const utils = render(
     <SearchFilter<Row>
       items={items}
@@ -62,7 +62,7 @@ function setup(extra: Record<string, unknown> = {}) {
       {...extra}
     />
   )
-  const last = () => onResultsChange.mock.calls.at(-1)?.[0]
+  const last = (): SearchFilterResult<Row> => onResultsChange.mock.calls.at(-1)![0]
   return { onResultsChange, last, ...utils }
 }
 

@@ -1,5 +1,17 @@
 import { vi } from 'vitest'
 
+import type { AuthenticatedSocket } from '../../types'
+
+/**
+ * Narrow a fake socket to the handler-facing AuthenticatedSocket type.
+ * Only the socket.io boundary is faked (see createFakeSocket); handler logic
+ * under test is real. The fake provides id/data/on/emit/join/leave/to, which
+ * is the subset the handlers actually touch.
+ */
+export function asSocket(fake: ReturnType<typeof createFakeSocket>): AuthenticatedSocket {
+  return fake as unknown as AuthenticatedSocket
+}
+
 /**
  * Fake authenticated socket capturing registered handlers and emissions.
  * Only the socket.io boundary is faked; handler logic under test is real.
@@ -80,4 +92,25 @@ export const silentLogger = {
   warn: vi.fn(),
   error: vi.fn(),
   debug: vi.fn(),
+}
+
+/**
+ * Read one field from a captured emit payload without `any`.
+ * The fake socket stores payloads as `unknown` (handlers emit heterogeneous
+ * shapes); this narrows a single field access to `unknown` for assertions.
+ */
+export function emitData<T extends Record<string, unknown>>(
+  rec: { data: unknown } | undefined,
+  key: keyof T
+): unknown {
+  if (!rec || rec.data === null || typeof rec.data !== 'object') return undefined
+  return (rec.data as Record<string, unknown>)[key as string]
+}
+
+/** Narrow a broadcast record's payload to a field map for assertions. */
+export function broadcastData(
+  rec: { data: unknown } | undefined
+): Record<string, unknown> {
+  if (!rec || rec.data === null || typeof rec.data !== 'object') return {}
+  return rec.data as Record<string, unknown>
 }

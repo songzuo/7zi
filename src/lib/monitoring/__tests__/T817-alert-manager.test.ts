@@ -19,19 +19,20 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const metricCallbacks: Array<(m: any) => void> = []
-const alertCallbacks: Array<(a: any) => void> = []
+type MetricReading = { name: string; value: number; rating: string; timestamp: number; id: string }
+const metricCallbacks: Array<(m: MetricReading) => void> = []
+const alertCallbacks: Array<(a: unknown) => void> = []
 
 vi.mock('../performance.monitor', () => ({
   performanceCollector: {
-    onMetric: (cb: (m: any) => void) => {
+    onMetric: (cb: (m: MetricReading) => void) => {
       metricCallbacks.push(cb)
       return () => {
         const i = metricCallbacks.indexOf(cb)
         if (i >= 0) metricCallbacks.splice(i, 1)
       }
     },
-    onAlert: (cb: (a: any) => void) => {
+    onAlert: (cb: (a: unknown) => void) => {
       alertCallbacks.push(cb)
       return () => {
         const i = alertCallbacks.indexOf(cb)
@@ -90,7 +91,7 @@ function findAlertFor(metric: string) {
 
 let warnSpy: ReturnType<typeof vi.spyOn>
 let errorSpy: ReturnType<typeof vi.spyOn>
-let realInstance: any
+let realInstance: ReturnType<typeof PerformanceAlertManager.getInstance>
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -98,7 +99,7 @@ beforeEach(() => {
   errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
   // fresh singleton per test via private static (test-only access, source untouched)
-  ;(PerformanceAlertManager as any).instance = undefined
+  ;(PerformanceAlertManager as unknown as { instance?: unknown }).instance = undefined
   realInstance = PerformanceAlertManager.getInstance()
   metricCallbacks.length = 0
   alertCallbacks.length = 0
@@ -116,7 +117,7 @@ describe('singleton & default rules', () => {
   it('getInstance returns same instance; exported alertManager is a PerformanceAlertManager', () => {
     expect(PerformanceAlertManager.getInstance()).toBe(realInstance)
     expect(alertManager).toBeInstanceOf(Object)
-    expect(typeof (alertManager as any).getRules).toBe('function')
+    expect(typeof alertManager.getRules).toBe('function')
   })
 
   it('constructor registers 11 default rules with expected names/thresholds', () => {
@@ -525,7 +526,7 @@ describe('callback firing & payload', () => {
     const rule = makeRule({ level: 'critical', messageTemplate: 'CUSTOM BOOM' })
     realInstance.addRule(rule)
     emit(rule.metricName, 500)
-    expect(errorSpy.mock.calls.some(args => String(args[0]).includes('CUSTOM BOOM'))).toBe(true)
+    expect(errorSpy.mock.calls.some((args: unknown[]) => String(args[0]).includes('CUSTOM BOOM'))).toBe(true)
   })
 })
 

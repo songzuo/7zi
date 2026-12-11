@@ -7,7 +7,7 @@ import {
   setIO,
 } from '../message-handlers'
 import { setIO as setBroadcastIO } from '../../broadcast'
-import { createFakeSocket, createFakeIO } from './helpers'
+import { createFakeSocket, createFakeIO, asSocket, emitData, broadcastData } from './helpers'
 
 const { hoistedLogger } = vi.hoisted(() => ({
   hoistedLogger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -102,7 +102,7 @@ describe('message:send', () => {
     io.sockets.sockets.set('s1', { data: { rooms: new Set(['r1']), user: { id: 'u1' } } })
     io.sockets.sockets.set('s2', { data: { rooms: new Set(['r1']), user: { id: 'u2' } } })
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:send', { roomId: 'r1', content: 'hello room' })
 
     expect(ms.store).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r1', userId: 'u1', content: 'hello room', type: 'text' }))
@@ -115,7 +115,7 @@ describe('message:send', () => {
     pm = makePermManager([])
     setPermissionManager(pm as any)
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:send', { roomId: 'r1', content: 'blocked' })
     expect(socket.lastEmit('system:error')?.data).toMatchObject({ code: 'NO_PERMISSION' })
     expect(ms.store).not.toHaveBeenCalled()
@@ -125,14 +125,14 @@ describe('message:send', () => {
   it('errors when managers are not initialized', () => {
     setMessageStore(null as any)
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:send', { roomId: 'r1', content: 'x' })
-    expect(socket.lastEmit('system:error')?.data.message).toMatch(/not initialized/)
+    expect(emitData(socket.lastEmit('system:error'), 'message')).toMatch(/not initialized/)
   })
 
   it('preserves replyTo/metadata/type on the stored message', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:send', { roomId: 'r1', content: 'reply', type: 'image', replyTo: 'm0', metadata: { url: 'x.png' } })
     expect(ms.store).toHaveBeenCalledWith(expect.objectContaining({ type: 'image', replyTo: 'm0', metadata: { url: 'x.png' } }))
   })
@@ -141,16 +141,16 @@ describe('message:send', () => {
 describe('message:edit', () => {
   it('author edits own message → broadcast message:edited with new content', () => {
     const socket = createFakeSocket() // u1 = author of m1
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:edit', { roomId: 'r1', messageId: 'm1', content: 'edited text' })
     expect(io.broadcasts).toContainEqual(expect.objectContaining({ target: 'r1', event: 'message:edited', data: expect.objectContaining({ content: 'edited text' }) }))
   })
 
   it('non-author without admin:manage_users cannot edit others messages', () => {
     const socket = createFakeSocket({ id: 'u2', name: 'Bob' })
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:edit', { roomId: 'r1', messageId: 'm1', content: 'hijack' })
-    expect(socket.lastEmit('system:error')?.data.message).toMatch(/Cannot edit other/)
+    expect(emitData(socket.lastEmit('system:error'), 'message')).toMatch(/Cannot edit other/)
     expect(ms.edit).not.toHaveBeenCalled()
   })
 
@@ -158,23 +158,23 @@ describe('message:edit', () => {
     pm.hasPermission.mockImplementation((_u: string, _r: string, perm: string) =>
       ['message:edit', 'admin:manage_users'].includes(perm))
     const socket = createFakeSocket({ id: 'u-admin', name: 'Admin' })
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:edit', { roomId: 'r1', messageId: 'm1', content: 'moderated' })
     expect(ms.edit).toHaveBeenCalledWith('m1', 'moderated', 'u-admin')
   })
 
   it('editing a missing message emits Message not found', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:edit', { roomId: 'r1', messageId: 'ghost', content: 'x' })
-    expect(socket.lastEmit('system:error')?.data.message).toBe('Message not found')
+    expect(emitData(socket.lastEmit('system:error'), 'message')).toBe('Message not found')
   })
 
   it('denies edit without message:edit permission', () => {
     pm = makePermManager([])
     setPermissionManager(pm as any)
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:edit', { roomId: 'r1', messageId: 'm1', content: 'x' })
     expect(socket.lastEmit('system:error')?.data).toMatchObject({ code: 'NO_PERMISSION' })
     expect(ms.edit).not.toHaveBeenCalled()
@@ -184,24 +184,24 @@ describe('message:edit', () => {
 describe('message:delete', () => {
   it('author deletes own message → broadcast message:deleted', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:delete', { roomId: 'r1', messageId: 'm1' })
     expect(io.broadcasts).toContainEqual(expect.objectContaining({ target: 'r1', event: 'message:deleted', data: { messageId: 'm1', roomId: 'r1' } }))
   })
 
   it('non-author without admin permission cannot delete others messages', () => {
     const socket = createFakeSocket({ id: 'u2', name: 'Bob' })
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:delete', { roomId: 'r1', messageId: 'm1' })
-    expect(socket.lastEmit('system:error')?.data.message).toMatch(/Cannot delete other/)
+    expect(emitData(socket.lastEmit('system:error'), 'message')).toMatch(/Cannot delete other/)
     expect(ms.delete).not.toHaveBeenCalled()
   })
 
   it('deleting a missing message emits Message not found and never calls delete', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:delete', { roomId: 'r1', messageId: 'ghost' })
-    expect(socket.lastEmit('system:error')?.data.message).toBe('Message not found')
+    expect(emitData(socket.lastEmit('system:error'), 'message')).toBe('Message not found')
     expect(ms.delete).not.toHaveBeenCalled()
   })
 })
@@ -209,17 +209,17 @@ describe('message:delete', () => {
 describe('message:react / message:pin', () => {
   it('reaction broadcasts message:reaction with the updated reactions list', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:react', { roomId: 'r1', messageId: 'm1', emoji: '👍' })
     const b = io.broadcasts.find((x: { event: string }) => x.event === 'message:reaction')
     expect(b).toBeTruthy()
-    expect(b?.data).toMatchObject({ messageId: 'm1', emoji: '👍', userId: 'u1', userName: 'Alice' })
-    expect(b?.data.reactions).toEqual([{ emoji: '👍', userId: 'u1', userName: 'Alice' }])
+    expect(broadcastData(b)).toMatchObject({ messageId: 'm1', emoji: '👍', userId: 'u1', userName: 'Alice' })
+    expect(emitData(b, 'reactions')).toEqual([{ emoji: '👍', userId: 'u1', userName: 'Alice' }])
   })
 
   it('reaction on missing message does not broadcast (store returns false)', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:react', { roomId: 'r1', messageId: 'ghost', emoji: '👍' })
     expect(io.broadcasts.filter((b: { event: string }) => b.event === 'message:reaction')).toHaveLength(0)
     expect(socket.lastEmit('system:error')).toBeUndefined()
@@ -227,16 +227,16 @@ describe('message:react / message:pin', () => {
 
   it('pin broadcasts message:pinned with pinnedBy and the message', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:pin', { roomId: 'r1', messageId: 'm1' })
     const b = io.broadcasts.find((x: { event: string }) => x.event === 'message:pinned')
-    expect(b?.data).toMatchObject({ messageId: 'm1', pinnedBy: 'u1' })
-    expect(b?.data.message).toMatchObject({ id: 'm1' })
+    expect(broadcastData(b)).toMatchObject({ messageId: 'm1', pinnedBy: 'u1' })
+    expect(emitData(b, 'message')).toMatchObject({ id: 'm1' })
   })
 
   it('pinning a missing message does not broadcast', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:pin', { roomId: 'r1', messageId: 'ghost' })
     expect(io.broadcasts.filter((b: { event: string }) => b.event === 'message:pinned')).toHaveLength(0)
   })
@@ -245,18 +245,18 @@ describe('message:react / message:pin', () => {
 describe('message:get_history / message:get_pinned', () => {
   it('history emits message:history with store results and includeDeleted=false options', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:get_history', { roomId: 'r1', limit: 10, offset: 5 })
     expect(ms.getHistory).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r1', limit: 10, offset: 5, includeDeleted: false }))
     expect(socket.lastEmit('message:history')?.data).toMatchObject({ roomId: 'r1' })
-    expect(socket.lastEmit('message:history')?.data.messages).toHaveLength(1)
+    expect(emitData(socket.lastEmit('message:history'), 'messages')).toHaveLength(1)
   })
 
   it('history denied without message:view_history', () => {
     pm = makePermManager(['room:view'])
     setPermissionManager(pm as any)
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:get_history', { roomId: 'r1' })
     expect(socket.lastEmit('system:error')?.data).toMatchObject({ code: 'NO_PERMISSION' })
     expect(ms.getHistory).not.toHaveBeenCalled()
@@ -264,18 +264,18 @@ describe('message:get_history / message:get_pinned', () => {
 
   it('get_pinned emits message:pinned_list', () => {
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:get_pinned', { roomId: 'r1' })
     const emitted = socket.lastEmit('message:pinned_list')
-    expect(emitted?.data.roomId).toBe('r1')
-    expect(emitted?.data.messages).toHaveLength(1)
+    expect(emitData(emitted, 'roomId')).toBe('r1')
+    expect(emitData(emitted, 'messages')).toHaveLength(1)
   })
 
   it('get_pinned denied without room:view', () => {
     pm = makePermManager([])
     setPermissionManager(pm as any)
     const socket = createFakeSocket()
-    setupMessageHandlers(socket)
+    setupMessageHandlers(asSocket(socket))
     socket.trigger('message:get_pinned', { roomId: 'r1' })
     expect(socket.lastEmit('system:error')?.data).toMatchObject({ code: 'NO_PERMISSION' })
     expect(ms.getPinnedMessages).not.toHaveBeenCalled()
@@ -285,7 +285,7 @@ describe('message:get_history / message:get_pinned', () => {
 it('a throwing store is caught: send emits Failed to send message and does not crash', () => {
   ms.store.mockImplementation(() => { throw new Error('store down') })
   const socket = createFakeSocket()
-  setupMessageHandlers(socket)
+  setupMessageHandlers(asSocket(socket))
   expect(() => socket.trigger('message:send', { roomId: 'r1', content: 'boom' })).not.toThrow()
-  expect(socket.lastEmit('system:error')?.data.message).toBe('Failed to send message')
+  expect(emitData(socket.lastEmit('system:error'), 'message')).toBe('Failed to send message')
 })

@@ -61,7 +61,8 @@ function makeError(message = 'Boom!', extra: Record<string, any> = {}): Error & 
   Object.assign(e, extra)
   return e
 }
-const errSpy = () => console.error as ReturnType<typeof vi.spyOn>
+type ErrCall = [unknown, ...unknown[]]
+const errSpy = () => console.error as unknown as { mock: { calls: ErrCall[] } }
 beforeEach(() => {
   h.reset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -281,7 +282,7 @@ describe('T856 error-enhanced — 回首页导航', () => {
     const btn = screen.getByRole('button', { name: /Back Home/ })
     fireEvent.click(btn); fireEvent.click(btn)
     expect(h.push).toHaveBeenCalledTimes(2)
-    expect(h.push.mock.calls.every(c => c[0] === '/')).toBe(true)
+    expect(h.push.mock.calls.every((c: unknown[]) => c[0] === '/')).toBe(true)
   })
 
   it('恢复成功页点击硬编码"返回首页"→ router.push("/")', async () => {
@@ -312,10 +313,11 @@ describe('T856 error-enhanced — 回首页导航', () => {
 
 describe('T856 error-enhanced — useEffect 错误上报通道（console.error，仅 dev）', () => {
   const ORIG_ENV = process.env.NODE_ENV
-  afterEach(() => { process.env.NODE_ENV = ORIG_ENV })
+  const setEnv = (v: string) => { ;(process.env as Record<string, string | undefined>).NODE_ENV = v }
+  afterEach(() => { setEnv(ORIG_ENV) })
 
   it('NODE_ENV=development：输出捕获横幅 + 错误信息 + 堆栈', () => {
-    process.env.NODE_ENV = 'development'
+    setEnv('development')
     const e = makeError('DEV_MSG')
     render(<ErrorPage error={e} reset={vi.fn()} />)
     const calls = errSpy().mock.calls
@@ -326,21 +328,21 @@ describe('T856 error-enhanced — useEffect 错误上报通道（console.error�
   })
 
   it('NODE_ENV=development 且有 digest：额外输出错误摘要', () => {
-    process.env.NODE_ENV = 'development'
+    setEnv('development')
     const e = makeError('m', { digest: 'cafef00d1234' })
     render(<ErrorPage error={e} reset={vi.fn()} />)
     expect(errSpy().mock.calls.some(c => c[0] === '错误摘要:' && c[1] === 'cafef00d1234')).toBe(true)
   })
 
   it.each([['production'], ['test'], ['']])('NODE_ENV=%s：不输出任何捕获日志（以源码条件为准锁定）', (env) => {
-    process.env.NODE_ENV = env as string
+    setEnv(env as string)
     render(<ErrorPage error={makeError('quiet', { digest: 'abc12345' })} reset={vi.fn()} />)
     expect(errSpy().mock.calls.some(c => String(c[0]).includes('捕获到错误'))).toBe(false)
     expect(errSpy().mock.calls.some(c => c[0] === '错误信息:')).toBe(false)
   })
 
   it('dev 日志参数顺序逐项锁定（横幅→信息→堆栈→摘要）', () => {
-    process.env.NODE_ENV = 'development'
+    setEnv('development')
     const e = makeError('ORDER_MSG', { digest: 'd1d1d1d1' })
     render(<ErrorPage error={e} reset={vi.fn()} />)
     const firstArgs = errSpy().mock.calls.map(c => c[0])
@@ -352,7 +354,7 @@ describe('T856 error-enhanced — useEffect 错误上报通道（console.error�
   })
 
   it('rerender 换新 error 对象后 effect 重新触发（依赖 [error]）', () => {
-    process.env.NODE_ENV = 'development'
+    setEnv('development')
     const { rerender } = render(<ErrorPage error={makeError('FIRST')} reset={vi.fn()} />)
     const n1 = errSpy().mock.calls.filter(c => c[0] === '错误信息:').length
     rerender(<ErrorPage error={makeError('SECOND')} reset={vi.fn()} />)
