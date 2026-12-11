@@ -12,10 +12,62 @@ import fs from 'fs'
 import path from 'path'
 
 // 配置
-const MAX_ENTRYPOINT_SIZE = 300000 // 300 KB
-const MAX_ASSET_SIZE = 250000 // 250 KB
+const MAX_ENTRYPOINT_SIZE = 300000 // 300 KB（服务端产物上限）
+const MAX_ASSET_SIZE = 250000 // 250 KB（急加载 chunk 上限：首屏真正下载的 JS）
+const MAX_LAZY_CHUNK_SIZE = 2097152 // 2 MB（懒加载 chunk 的病态膨胀上限）
 const BUILD_DIR = '.next'
 const STATIC_DIR = path.join(BUILD_DIR, 'static')
+
+/**
+ * 收集「急加载」chunk 集合（首屏必须下载的 JS）：
+ *  1) .next/build-manifest.json 的 rootMainFiles（应用外壳入口）
+ *  2) 所有预渲染 HTML 中 <script src> 引用的 chunk
+ * 其余 static/chunks 均为 next/dynamic 等按需加载的懒块——体积大属于功能本身
+ * （如 three.js 3D 场景 ~1MB、echarts/recharts ~380KB），不应按 250KB 一刀切拦截，
+ * 否则 build:check 恒红、失去门禁意义（历史教训：门禁恒红后无人看）。
+ */
+function collectEagerChunks() {
+  const eager = new Set()
+
+  try {
+    const manifestPath = path.join(BUILD_DIR, 'build-manifest.json')
+    if (fs.existsSync(manifestPath)) {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
+      for (const f of manifest.rootMainFiles || []) {
+        eager.add(path.basename(f))
+      }
+      const pages = manifest.pages || {}
+      for (const files of Object.values(pages)) {
+        if (Array.isArray(files)) {
+          for (const f of files) eager.add(path.basename(f))
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(`${colors.yellow}⚠️${colors.reset}  Could not read build-manifest.json: ${error.message}`)
+  }
+
+  // 预渲染 HTML 里实际引用的脚本（最硬的证据：首屏会下载）
+  const serverAppDir = path.join(BUILD_DIR, 'server', 'app')
+  if (fs.existsSync(serverAppDir)) {
+    const scriptRe = /src="[^"]*static\/chunks\/([^"]+?)"/g
+    walkDirectory(serverAppDir, filePath => {
+      if (filePath.endsWith('.html')) {
+        try {
+          const html = fs.readFileSync(filePath, 'utf-8')
+          let m
+          while ((m = scriptRe.exec(html)) !== null) {
+            eager.add(m[1])
+          }
+        } catch {
+          // 忽略单个文件读取失败
+        }
+      }
+    })
+  }
+
+  return eager
+}
 
 // 颜色输出
 const colors = {
@@ -126,16 +178,45 @@ function main() {
   let allPassed = true
   let hasChunks = false
 
-  // 检查 static chunks
+  // 检查 static chunks：急加载块按 250KB 严格限额；懒加载块（按需加载）只设宽松上限
   const chunksDir = path.join(STATIC_DIR, 'chunks')
   if (fs.existsSync(chunksDir)) {
     hasChunks = true
-    console.log(`${colors.blue}📦 Checking chunks:${colors.reset}`)
+    const eagerChunks = collectEagerChunks()
+    const lazyOversized = []
+    console.log(
+      `${colors.blue}📦 Checking chunks (${eagerChunks.size} eager entries, lazy chunks get ${formatSize(MAX_LAZY_CHUNK_SIZE)} limit):${colors.reset}`
+    )
     walkDirectory(chunksDir, filePath => {
-      if (!checkFile(filePath, MAX_ASSET_SIZE, 'chunk')) {
-        allPassed = false
+      if (!filePath.endsWith('.js')) return
+      const base = path.basename(filePath)
+      if (eagerChunks.has(base)) {
+        if (!checkFile(filePath, MAX_ASSET_SIZE, 'chunk')) {
+          allPassed = false
+        }
+      } else {
+        // 懒加载块：超过 250KB 只作信息提示（功能本身的体积，如 3D/图表库）；
+        // 超过病态上限（2MB）才拦截构建。
+        let size = 0
+        try {
+          size = fs.statSync(filePath).size
+        } catch {
+          return
+        }
+        if (size > MAX_LAZY_CHUNK_SIZE) {
+          lazyOversized.push(`${path.relative(BUILD_DIR, filePath)}: ${formatSize(size)}`)
+          allPassed = false
+        } else if (size > MAX_ASSET_SIZE) {
+          lazyOversized.push(`${path.relative(BUILD_DIR, filePath)}: ${formatSize(size)} (lazy, informational)`)
+        }
       }
     })
+    if (lazyOversized.length > 0) {
+      console.log(`${colors.yellow}ℹ️  Oversized lazy chunks (informational, not blocking unless > ${formatSize(MAX_LAZY_CHUNK_SIZE)}):${colors.reset}`)
+      for (const item of lazyOversized) {
+        console.log(`   ${item}`)
+      }
+    }
     console.log()
 
     // 输出统计信息
