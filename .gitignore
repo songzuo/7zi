@@ -40,6 +40,9 @@ lerna-debug.log*
 !.env.example
 !.env.*.example
 !.env.docker.example
+# Bare-suffix env files (prod.env / staging.env) are also secrets
+*.env
+!*.env.example
 # Secret credentials (never commit)
 .env.secrets
 .env.secrets.*
