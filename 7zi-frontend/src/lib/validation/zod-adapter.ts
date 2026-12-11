@@ -12,6 +12,45 @@ import { createResult, getErrorMessage } from './validators'
 // Zod to ValidationRule Converter
 // ============================================================================
 
+/** Minimal structural view of a Zod v4 schema/check definition (internal `_zod.def`). */
+interface ZodCheckDefLike {
+  check?: string
+  format?: string
+  minimum?: number
+  maximum?: number
+  value?: number
+  inclusive?: boolean
+  pattern?: RegExp
+  fn?: unknown
+}
+
+interface ZodSchemaDefLike {
+  type?: string
+  format?: string
+  checks?: readonly { _zod: { def: ZodCheckDefLike } }[]
+  options?: readonly unknown[]
+  innerType?: unknown
+  in?: unknown
+  out?: unknown
+}
+
+interface ZodSchemaLike {
+  _zod: { def: ZodSchemaDefLike }
+}
+
+function getZodDef(schema: unknown): ZodSchemaDefLike {
+  return (schema as ZodSchemaLike)._zod.def
+}
+
+/** Structural subset of Zod's refinement context used by custom rules. */
+interface RefinementContextLike {
+  addIssue: (issue: {
+    code?: string
+    message?: string
+    path?: readonly (string | number)[]
+  }) => void
+}
+
 /** Convert a Zod schema to validation rules */
 export function zodToRules<T = unknown>(
   schema: z.ZodSchema<T>,
@@ -20,86 +59,123 @@ export function zodToRules<T = unknown>(
 ): ValidationRule[] {
   const rules: ValidationRule[] = []
 
-  // Traverse Zod schema to extract validation rules
-  const processZodType = (zodType: z.ZodTypeAny): void => {
-    // Handle refinements
-    if (zodType instanceof z.ZodEffects) {
-      processZodType(zodType._def.schema)
-      return
+  // Traverse Zod schema to extract validation rules.
+  // Zod v4 removed the v3 `_def`/`ZodEffects` API; definitions now live on
+  // `_zod.def` with a `type` discriminator (see interfaces above).
+  const processZodType = (zodType: unknown): void => {
+    const def = getZodDef(zodType)
+
+    // Wrapper types: recurse into the wrapped schema
+    switch (def.type) {
+      case 'union':
+        def.options?.forEach((option) => processZodType(option))
+        return
+      case 'optional':
+      case 'nullable':
+      case 'default':
+      case 'prefault':
+      case 'catch':
+      case 'readonly':
+        if (def.innerType) processZodType(def.innerType)
+        return
+      case 'pipe': {
+        // `.transform()` puts the input schema in `in`; `.preprocess()` puts
+        // the inner schema in `out`. Recurse into whichever side is not the
+        // bare transform so the readable constraints are still extracted.
+        const inputDef = def.in ? getZodDef(def.in) : undefined
+        const outputDef = def.out ? getZodDef(def.out) : undefined
+        const target =
+          inputDef && inputDef.type !== 'transform'
+            ? def.in
+            : outputDef && outputDef.type !== 'transform'
+              ? def.out
+              : undefined
+        if (target) processZodType(target)
+        return
+      }
     }
 
-    // Handle unions
-    if (zodType instanceof z.ZodUnion) {
-      zodType._def.options.forEach(processZodType)
-      return
-    }
+    const checks = def.checks ?? []
 
-    // Handle optional/nullable
-    if (zodType instanceof z.ZodOptional || zodType instanceof z.ZodNullable) {
-      processZodType(zodType._def.innerType)
-      return
-    }
-
-    // Handle default values
-    if (zodType instanceof z.ZodDefault) {
-      processZodType(zodType._def.innerType)
-      return
-    }
-
-    // Extract rules from ZodString
-    if (zodType instanceof z.ZodString) {
-      const checks = zodType._def.checks ?? []
+    // Extract rules from string schemas (incl. top-level formats in Zod v4,
+    // e.g. `z.email()`, which carry `format` on the schema itself)
+    if (def.type === 'string') {
+      if (def.format === 'email') rules.push(createEmailRule(messages, t))
+      else if (def.format === 'url') rules.push(createUrlRule(messages, t))
+      else if (def.format === 'uuid') rules.push(createUuidRule(messages, t))
 
       for (const check of checks) {
-        switch (check.kind) {
-          case 'min':
-            rules.push(createMinLengthRule(check.value, messages, t))
+        const cdef = check._zod.def
+        switch (cdef.check) {
+          case 'min_length':
+            if (typeof cdef.minimum === 'number') {
+              rules.push(createMinLengthRule(cdef.minimum, messages, t))
+            }
             break
-          case 'max':
-            rules.push(createMaxLengthRule(check.value, messages, t))
+          case 'max_length':
+            if (typeof cdef.maximum === 'number') {
+              rules.push(createMaxLengthRule(cdef.maximum, messages, t))
+            }
             break
-          case 'email':
-            rules.push(createEmailRule(messages, t))
-            break
-          case 'url':
-            rules.push(createUrlRule(messages, t))
-            break
-          case 'uuid':
-            rules.push(createUuidRule(messages, t))
-            break
-          case 'regex':
-            rules.push(createPatternRule(check.regex, messages, t))
+          case 'string_format':
+            if (cdef.format === 'email') rules.push(createEmailRule(messages, t))
+            else if (cdef.format === 'url') rules.push(createUrlRule(messages, t))
+            else if (cdef.format === 'uuid') rules.push(createUuidRule(messages, t))
+            else if (cdef.format === 'regex' && cdef.pattern instanceof RegExp) {
+              rules.push(createPatternRule(cdef.pattern, messages, t))
+            }
             break
         }
       }
     }
 
-    // Extract rules from ZodNumber
-    if (zodType instanceof z.ZodNumber) {
-      const checks = zodType._def.checks ?? []
+    // Extract rules from number schemas (`z.int()` carries format on the schema)
+    if (def.type === 'number') {
+      if (def.format === 'safeint' || def.format === 'int') {
+        rules.push(createIntegerRule(messages, t))
+      }
 
       for (const check of checks) {
-        switch (check.kind) {
-          case 'min':
-            rules.push(createMinRule(check.value, messages, t))
+        const cdef = check._zod.def
+        switch (cdef.check) {
+          case 'greater_than':
+            if (cdef.inclusive && typeof cdef.value === 'number') {
+              rules.push(createMinRule(cdef.value, messages, t))
+            }
             break
-          case 'max':
-            rules.push(createMaxRule(check.value, messages, t))
+          case 'less_than':
+            if (cdef.inclusive && typeof cdef.value === 'number') {
+              rules.push(createMaxRule(cdef.value, messages, t))
+            }
             break
-          case 'int':
-            rules.push(createIntegerRule(messages, t))
+          case 'multiple_of':
+            if (typeof cdef.value === 'number') {
+              rules.push(createMultipleOfRule(cdef.value, messages, t))
+            }
             break
-          case 'multipleOf':
-            rules.push(createMultipleOfRule(check.value, messages, t))
+          case 'number_format':
+            if (cdef.format === 'safeint' || cdef.format === 'int') {
+              rules.push(createIntegerRule(messages, t))
+            }
             break
         }
       }
     }
 
-    // Handle refine/custom validations
-    if (zodType instanceof z.ZodEffects && zodType._def.effect.type === 'refinement') {
-      const refinement = zodType._def.effect.refinement
-      rules.push(createCustomRule(refinement, messages, t))
+    // Handle refine/custom validations. In Zod v4 `.refine()`/`.superRefine()`
+    // attach a `custom` check; the callback is only readable for `refine()`
+    // (`fn` on the check def), superRefine callbacks are not exposed this way.
+    for (const check of checks) {
+      const cdef = check._zod.def
+      if (cdef.check === 'custom' && typeof cdef.fn === 'function') {
+        rules.push(
+          createCustomRule(
+            cdef.fn as (value: unknown, ctx: RefinementContextLike) => unknown,
+            messages,
+            t
+          )
+        )
+      }
     }
   }
 
@@ -308,7 +384,7 @@ function createMultipleOfRule(
 
 /** Create a custom rule from Zod refinement */
 function createCustomRule(
-  refinement: (value: unknown, ctx: z.RefinementCtx) => unknown,
+  refinement: (value: unknown, ctx: RefinementContextLike) => unknown,
   messages?: Record<string, string>,
   t?: Translator
 ): ValidationRule {
@@ -316,9 +392,9 @@ function createCustomRule(
     name: 'custom',
     validate: (value: unknown, _context?: ValidationContext) => {
       try {
-        const mockCtx: z.RefinementCtx = {
+        // Zod v4's ctx exposes `addIssue` only (no `path` field)
+        const mockCtx: RefinementContextLike = {
           addIssue: () => {},
-          path: [],
         }
         refinement(value, mockCtx)
         return createResult(true)
