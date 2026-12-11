@@ -1,10 +1,10 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-11（R169-C 文档收口：README 新增「R160–R169 质量收口摘要」R169 增量补充 + CHANGELOG 追加 R169 条目 + 新增 `docs/QUALITY-GATES.md` 质量门禁手册并纳入自动清单；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-12（R171-C 文档收口：README 新增「🛡️ R170–R171 质量收口摘要」章节 + CHANGELOG 追加 `[未发布] / 2026-12-12` 段落 + `docs/QUALITY-GATES.md` 新增「零直测收敛口径 v3」小节；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
-**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-11
+**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-12
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
-**版本口径唯一事实源**: 根 `package.json` 的 `version` 字段（当前 `1.14.4`）。`README.md` 徽章 / README「版本历史」表 / `CHANGELOG.md` / 本文件四处版本号均以此为准；2026-12-10 ~ 12-11 的 R160–R169 收口成果属**未发布**工作，尚未 bump 版本号（见 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 段落与 `docs/QUALITY-GATES.md` 质量门禁运行手册）
+**版本口径唯一事实源**: 根 `package.json` 的 `version` 字段（当前 `1.14.4`）。`README.md` 徽章 / README「版本历史」表 / `CHANGELOG.md` / 本文件四处版本号均以此为准；2026-12-10 ~ 12-12 的 R160–R171 收口成果属**未发布**工作，尚未 bump 版本号（见 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、「🛡️ R170–R171 质量收口摘要」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落与 `docs/QUALITY-GATES.md` 质量门禁运行手册）
 
 ---
 
@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**733** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
+> 统计：**733** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -672,7 +672,7 @@ docs/
 - `feature-roadmap.md`
 - `future-roadmap.md`
 - `git-workflow-2026-05-08.md`
-- `history-env-audit-2026-12-12.md` ⚠️未跟踪
+- `history-env-audit-2026-12-12.md`
 - `i18n-fix-report-final.md`
 - `i18n-fix-report.md`
 - `i18n-implementation-plan.md`
@@ -855,6 +855,17 @@ docs/
 - **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——已落地，逐项结论以 `T895_报告.md` 为准。
 - **测试** — R169-B 为 6 个生产面零直测大文件补直测 **167 例**（详见 `T896_报告.md`）；零直测清单口径收紧为 v2（零直测 + ≥120 行），原记 955 已由 T898 复核作废、基数更正为 **56（生产面 40）**，与 R168 三档口径不可直接比较。
 - **门禁手册** — 新增 [`QUALITY-GATES.md`](./QUALITY-GATES.md)：tsc / madge（必带 `--ts-config`）/ eslint / vitest / bundle size 五道门禁的运行口径与假阳性说明。
+
+#### R170–R171 增量（2026-12-12）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 详细条目见根目录 `README.md` 的「🛡️ R170–R171 质量收口摘要（2026-12-11 ~ 2026-12-12）」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-12` 段落与 `docs/QUALITY-GATES.md` 的「零直测收敛口径 v3」小节。
+
+- **红灯归零** — `src/lib/utils-core.test.ts` 的过期断言（`statusCode` 断言 `undefined` → 实为 `500`）已对齐 `UnifiedAppError` 推导链；`npx vitest run src/lib/utils-core.test.ts` → **70 passed / 0 failed**。
+- **错误体系收敛** — `createAppError` / `formatErrorMessage` / `getUserFriendlyMessage` 收敛到 `@/lib/error/core/error-factory` 唯一事实源；`isNetworkError` / `getErrorCode` **同名不同义、保留不合并**（已加交叉 JSDoc 标注）。
+- **lint 现状** — `npx eslint src` → **0 errors / 1 warning**（唯一残留为示例文件 `api-route-examples.ts` 的 `@ts-nocheck`，与 R169 终值一致）。
+- **零直测清单 v3（当日实测）** — `S`=1268、`T∩S`=1103、`Z`=144、`Z∩活`=38、**`Z∩≥120行`=39**、**`Z∩活∩≥120行`=15**；历史数字（`186/39/20`、`56`、`955`）口径不同，**不可直接比较**，排期基线只用 v3 数字。
+- **文档** — README 新增「🛡️ R170–R171 质量收口摘要」章节与「版本历史」新行；CHANGELOG 新增 `[未发布] / 2026-12-12` 段落；本文件「最后更新 / 审查日期」与「🆕 最新更新」同步至 2026-12-12。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

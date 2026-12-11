@@ -78,6 +78,42 @@
 - **Tests — R169-B 新增直测（详见 `T896_报告.md`）** — 为 6 个生产面零直测大文件各 ≥15 例真 import 直测（外部 db/redis/日志/定时器优先 mock，禁止固定 sleep、必须 fake timers；只锁现状、发现缺陷仅记录不改源码）：`src/lib/monitoring/root-cause/bottleneck-detector.ts`（1395 行）、`src/lib/workflow/triggers.ts`（1221 行）、`src/lib/realtime/notification-service.ts`（1065 行）、`src/lib/utils/validation.ts`（1001 行，25 个导出）、`src/lib/performance/root-cause-analysis/analyzer.ts`（1245 行）、`src/lib/monitoring/alert-manager.ts`（909 行）。测试文件命名 `T896-<name>.test.ts(x)`，放各模块 `__tests__/` 下；最终用例数与连跑结果以 `T896_报告.md` 实测为准。
 - **Docs — 新增 `docs/QUALITY-GATES.md` 质量门禁运行手册** — 收纳 tsc / madge / eslint / vitest / bundle size 五道门禁的「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」；README 新增「R169 补充」小节（lint 47 → 1、零直测方法论 v2（955 已由 T898 复核作废，基数更正为 56/生产面 40）、utils 第一批落地项）；docs/INDEX 更新版本口径与最新更新并纳入新文档。
 
+## [未发布] / 2026-12-12（R171：红灯归零 + 错误体系收敛 + 零直测补测）
+
+> 本段落由 **📚 文档子代理（R171-C）** 追加，日期 **2026-12-12 (Asia/Shanghai)**。
+> 版本口径：以根 `package.json` 的 `version`（**1.14.4**）为唯一事实源；本轮改动均为未发布工作，**未 bump 版本号**。
+> 事实来源：`npx eslint src`、`npx vitest run src/lib/utils-core.test.ts`、R171-C 的 import 图谱扫描（2026-12-12 当日实测，脚本口径见 `docs/QUALITY-GATES.md`「零直测收敛口径 v3」）。
+> 任务书：`DEV_TASKS_20261212_0014_R171.md`；本路报告：`T905_报告.md`。
+
+### 🔧 Fixed
+
+- **`src/lib/utils-core.test.ts` 过期断言归零（红灯 1 → 0）** — 失败用例 `createAppError > should create error with message only` 断言 `error.statusCode` 为 `undefined`，实际为 `500`。根因是**断言过期、源码行为正确**：`createAppError` 走 `UnifiedAppError`，其 `statusCode = statusCode ?? getDefaultStatusCode(type)`（`src/lib/errors/unified-types.ts:101`），未指定 `code` 时 `type = INTERNAL → 500`，永不为 `undefined`（对齐用例见 `src/lib/__tests__/t412-boundary.test.ts:337`）。修法为**仅改断言为 `toBe(500)` 并补注释**，**未改 `src/lib/errors.ts` 的对外契约**。验证：`npx vitest run src/lib/utils-core.test.ts` → `Test Files 1 passed / Tests 70 passed (70)`。
+
+### 🛠️ Changed
+
+- **错误体系重复实现收敛（`src/lib/errors.ts` → `src/lib/error/core/error-factory.ts` 唯一事实源）** — 两处曾各自实现 `createAppError` / `formatErrorMessage` / `isNetworkError` / `getErrorCode` / `getUserFriendly*`。收敛结果：
+  - **已合并（行为等价或增强）** — `createAppError`（实现逐字等价：`errors.ts` 改为转发核心层，对外签名不变、`instanceof UnifiedAppError` 仍成立）、`formatErrorMessage`（逐字等价）、`getUserFriendlyMessage`（转发核心层文案表；**公共 6 条文案逐字不变**，核心层独有的 `RATE_LIMIT` / `TIMEOUT` / `REGISTRATION_FAILED` / `WEAK_PASSWORD` / `MISSING_TOKEN` / `CONFLICT` 6 条为 legacy 层的**行为增强**）。
+  - **保留不合并（同名不同义，加交叉 JSDoc 标注「勿混用」）** — `isNetworkError`（legacy：message 关键字 + 仅 Error 实例；核心层：只看 unified type + 任意入参）、`getErrorCode`（legacy：HTTP 状态码映射兜底 `UNKNOWN`；核心层：unified type 映射兜底 `SERVER_ERROR`）。
+  - `@/lib/errors` 的 9 处生产调用点**调用方式未做任何变更**。
+
+### 🧪 Tests
+
+- **零直测清单口径升级为 v3 并现场复测** — 解析规则补全（`@/` / `~/` 别名与相对路径全解析；`.js` 后缀回指 `.ts/.tsx`；无后缀试 `.ts/.tsx/.js/.jsx/.mjs`；目录回指 `index.*`），排除规则细化（`src/test/**`、`*examples*`、demo 页、`*.md`、`*.json`、`fixtures|mocks|__mocks__`、以及 `*.manual.*` / `*.test-light.*` / `*.optimized.*` / `*.example.*` 等手工脚本型文件）。
+  - **实测（2026-12-12）**：`S` 非测试业务文件 **1268**、`T ∩ S` 被测试直接 import **1103**、`Z` 零直测（不限行数）**144**、`Z ∩ 活代码` **38**、**`Z ∩ ≥120 行` = 39**、**`Z ∩ 活代码 ∩ ≥120 行` = 15**。
+  - **口径澄清**：R171 任务书背景段列出的 6 个「零直测生产面」文件（`TraceManager.ts` / `DashboardManager.ts` / `repository-optimized-v2.ts` / `crawler-detection.ts` / `sqlite-fts.ts` / `advanced-search.ts`）**在实测时均已有直接 import 的测试文件**，该组数字已过期，实际目标集以 v3 实测表为准（15 个 P0 候选见 README「🛡️ R170–R171 质量收口摘要」第 4 节的 15 行表）。
+  - **历史数字不可直接比较**：R168 的 `186/39/20`（三档口径）、T898 的 `56（生产面 40）`（v2 口径）、更早的 `955`（**已作废**，源于未解析 `@/` 别名）—— 排期基线只用 v3 数字。
+
+### 📚 Docs
+
+- **README 新增「🛡️ R170–R171 质量收口摘要（2026-12-11 ~ 2026-12-12）」章节** — 含 lint 现状（0 errors / 1 warning，附原始输出）、红灯归零前后对比、错误体系重复实现**语义差异对照表**（哪两个合并、哪两个保留及原因）、零直测 v3 口径与实测数字 + 15 个 P0 候选表。
+- **README「版本历史」表新增 `未发布 / 2026-12-12 (R170–R171)` 行**；「版本口径说明」段落同步至 R160–R171。
+- **CHANGELOG 新增本段落**（`[未发布] / 2026-12-12`），位置在 `[未发布] / 2026-12-11` 之后。
+- **`docs/INDEX.md` 更新「最后更新 / 审查日期」与「🆕 最新更新」，并新增 R170–R171 增量小节**；自动清单区块经 `node scripts/gen-docs-index.mjs --check` 校验无漂移。
+- **`docs/QUALITY-GATES.md` 新增「零直测收敛口径 v3」小节** — 收录 import 图谱解析规则、排除规则、实测数字与下一批 P0 优先级，并标注历史数字不可比较的注意事项。
+- **版本口径未变**：根 `package.json` 的 `version` = **1.14.4**（唯一事实源），本轮**未 bump 版本号**，未改 `package.json` / 锁文件。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed
