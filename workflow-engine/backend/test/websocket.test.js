@@ -78,8 +78,24 @@ describe('WebSocketManager', () => {
   });
   
   afterAll((done) => {
-    if (wsManager) wsManager.shutdown();
-    if (server) server.close(done);
+    // Close the WebSocket server, then the underlying HTTP server; calling
+    // done() only after both have closed prevents Jest from hanging on
+    // lingering client sockets ("did not exit").
+    const closeHttp = () => {
+      if (!server) return done();
+      server.close(() => done());
+      // Drop any keep-alive sockets still held open by clients.
+      if (typeof server.closeAllConnections === 'function') {
+        server.closeAllConnections();
+      }
+    };
+    if (wsManager && wsManager.wss) {
+      wsManager.shutdown();
+      // shutdown() closes wss asynchronously; give it a tick, then close HTTP.
+      setTimeout(closeHttp, 50);
+    } else {
+      closeHttp();
+    }
   });
   
   beforeEach(() => {

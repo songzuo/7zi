@@ -183,11 +183,21 @@ class WorkflowEngine extends EventEmitter {
 
     // 超时控制
     const timeout = node.timeout || this.config.defaultTimeout;
-    
-    return Promise.race([
-      executor.execute(node, execution, input),
-      this.createTimeoutPromise(timeout)
-    ]);
+
+    // Clear the timeout timer once execution wins the race; otherwise every
+    // node leaves a live timer behind (keeps Jest/Node processes alive).
+    let timer;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Execution timeout')), timeout * 1000);
+    });
+    try {
+      return await Promise.race([
+        executor.execute(node, execution, input),
+        timeoutPromise
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /**
@@ -458,11 +468,18 @@ class WorkflowEngine extends EventEmitter {
    * 启动检查点定时器
    */
   startCheckpointTimer(execution) {
-    return setInterval(() => {
+    const timer = setInterval(() => {
       if (execution.status === 'running') {
         this.createCheckpoint(execution);
+      } else if (execution.status === 'paused') {
+        // Paused executions keep their promise pending (resume path), but the
+        // checkpoint timer must not leak: stop it here; resumeExecution
+        // semantics are unaffected because runExecution's finally also
+        // clears the timer when the execution eventually finishes.
+        clearInterval(timer);
       }
     }, this.config.checkpointInterval);
+    return timer;
   }
 
   /**
