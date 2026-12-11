@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**732** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
+> 统计：**733** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -647,7 +647,7 @@ docs/
 - `ci-cd.md`
 - `cicd-optimization.md`
 - `cicd-pipeline.md`
-- `cleanup-decision-2026-12-12.md` ⚠️未跟踪
+- `cleanup-decision-2026-12-12.md`
 - `cloudflare-setup.md`
 - `code-quality-analysis.md`
 - `collaboration-graph-design.md`
@@ -672,6 +672,7 @@ docs/
 - `feature-roadmap.md`
 - `future-roadmap.md`
 - `git-workflow-2026-05-08.md`
+- `history-env-audit-2026-12-12.md` ⚠️未跟踪
 - `i18n-fix-report-final.md`
 - `i18n-fix-report.md`
 - `i18n-implementation-plan.md`

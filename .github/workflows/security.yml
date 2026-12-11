@@ -25,6 +25,16 @@ on:
       - '7zi-backend/package.json'
       - '7zi-backend/package-lock.json'
       - '.github/workflows/security.yml'
+      # 以下为 2026-12-12 补充：此前触发路径只含依赖清单，
+      # 导致「新增/修改 .env、源码里写死密钥」这类提交根本不会触发本门禁。
+      - '.env*'
+      - '**/.env*'
+      - 'src/**'
+      - 'app/**'
+      - 'scripts/**'
+      - 'prisma/**'
+      - 'monitoring/**'
+      - 'deploy/**'
   pull_request:
     branches: [main, develop]
     paths:
@@ -36,6 +46,15 @@ on:
       - '7zi-backend/package.json'
       - '7zi-backend/package-lock.json'
       - '.github/workflows/security.yml'
+      # 同上：PR 侧同样需要覆盖源码与 env 变更
+      - '.env*'
+      - '**/.env*'
+      - 'src/**'
+      - 'app/**'
+      - 'scripts/**'
+      - 'prisma/**'
+      - 'monitoring/**'
+      - 'deploy/**'
   workflow_dispatch:
     inputs:
       audit_level:

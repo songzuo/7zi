@@ -144,13 +144,29 @@ jobs:
           path: ./
           extra_args: --only-verified
 
+      # 历史全量扫描：TruffleHog 只认「可验证」的凭据，对已被吊销或
+      # 无法验证的历史值会漏报；而本仓历史中确实存在已被删除的 .env
+      # （见 docs/history-env-audit-2026-12-12.md）。gitleaks 走规则匹配，
+      # 不依赖凭据当前有效性，能覆盖这部分历史暴露面。
+      - name: Full-history secret scan (gitleaks)
+        if: ${{ github.event_name == 'schedule' || inputs.scan_type == 'all' || inputs.scan_type == 'secrets' }}
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source=/repo --no-banner --redact --verbose
+
       - name: Secret scan summary
         if: always()
         run: |
           {
             echo "## 🔐 Secret Scan"
             echo ""
-            echo "TruffleHog（--only-verified）已执行，命中结果见本 job 日志。"
+            echo "| 扫描器 | 范围 | 说明 |"
+            echo "|--------|------|------|"
+            echo "| TruffleHog | 工作区当前内容 | 仅 --only-verified 可验证凭据 |"
+            echo "| gitleaks | 全量 Git 历史 | 规则匹配，覆盖已删除/已吊销的历史值 |"
+            echo ""
+            echo "命中结果见本 job 日志（已掩码）。历史暴露面的处置见 docs/history-env-audit-2026-12-12.md。"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================
