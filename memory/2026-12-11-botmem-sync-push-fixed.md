@@ -73,3 +73,35 @@ git reset --hard origin/main                             # ③ 对齐上游（�
 2. 同步脚本启动时加一道前置检查：存在未完成 rebase → 先 `rebase --abort`（有备份前提下）；
 3. HEARTBEAT §29 的「心跳成功」判据应加一条：**「远端 HEAD 是否真的推进」**——
    本次 4 天里本机每天都有新 commit，但远端 HEAD 纹丝不动。
+
+---
+
+## 巡检记录 2026-12-11 15:41 (bot6)
+
+**结论：五节点全绿，无需处置。**
+
+| 节点 | state | errorCount | lastSync | hb | 磁盘 |
+|---|---|---|---|---|---|
+| bot2 | healthy | 0 | 12:00:37 | healthy | 65% |
+| bot3 | healthy | 0 | 12:45:35 | healthy | 74% |
+| bot4 | healthy | 0 | 12:10:42 | healthy | 65% |
+| bot5 | healthy | 0 | 15:38:52 | healthy | 57% |
+| bot6 | healthy | 0 | 12:31:40 | healthy | 79% |
+
+- 同步槽位（§11.1）全部到位：bot2 :00 / bot3 :45 / bot4 :10 / bot6 :30 / bot5 每 15min ✓
+- OOM 守护（§63）：五台 state 文件均为 15:40 新鲜；基线 epoch 与网关启动时间**逐一相符**；基线值均 < V8 堆上限 ✓
+- 失效 cron：0 MISSING；身份护栏近 24h 跳过数 = 0（五台）
+- 凭据：cron 目录 / var/log 明文 token = 0（五台）
+- 探针：五台均 `probes=[MiniMax-M2.5:200]`（单探针，§38 口径）
+- 共享清单：主清单 64 章 + 归档 104 章，未缩小（§12.1 口径）
+
+### ⚠️ 唯一需要主人知晓的事件（非新故障）
+**00:43–12:13 出现 Token Plan 额度耗尽（2056）窗口**，导致五节点心跳连续失败
+（近 24h 失败数：bot2=11 / bot3=16 / bot4=17 / bot5=8 / bot6=16，每 30 分钟一次）。
+- 失败时段内 **fallback（openrouter 免费层）同样 429** → failover-switch 判定 `no action needed`，
+  **兜底链路在额度窗口内无效**（与 §46 同族：付费池与免费层同时打满）
+- 12:15 之后配额恢复，watcher / failover / cooldown-guard 三套机制按设计工作，
+  五台最后一次 `Heartbeat OK` 均在 15:23–15:43
+- **未做任何自动改动**（额度类故障重启无用，改配置只会污染备份 —— §38/§43 纪律）
+- 建议（需主人决策）：MiniMax Token Plan 为**账户级**，五台 picoclaw + OpenClaw 主会话共用一把 key，
+  根治只有「加额度」或「多 key 分摊到各节点」；单集群优化无法解决
