@@ -35,7 +35,10 @@ describe('lib/errors.ts', () => {
       expect(error).toBeInstanceOf(Error)
       expect(error.message).toBe('Test error')
       expect(error.code).toBeUndefined()
-      expect(error.statusCode).toBeUndefined()
+      // UnifiedAppError.statusCode = statusCode ?? getDefaultStatusCode(type)，
+      // 未指定 code 时 type 为 INTERNAL → 500，永远不是 undefined。
+      // 参见 src/lib/errors/unified-types.ts:101 与 src/lib/__tests__/t412-boundary.test.ts:337。
+      expect(error.statusCode).toBe(500)
     })
 
     it('should create error with code', () => {

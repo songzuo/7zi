@@ -51,6 +51,10 @@ export function createAppError(
   code?: string,
   statusCode?: number
 ): UnifiedAppError {
+  // R171-A 收敛：本函数是错误创建的唯一事实源，
+  // `@/lib/errors` 的 legacy `createAppError` 已改为转发到此处（实现逐字等价）。
+  // 注意：`UnifiedAppError.statusCode = statusCode ?? getDefaultStatusCode(type)`，
+  // 未指定 code 时 type=INTERNAL → statusCode 恒为 500，永远不是 undefined。
   let type = UnifiedErrorType.INTERNAL
 
   if (code === ErrorCodes.NOT_FOUND) {
@@ -87,6 +91,11 @@ export function formatErrorMessage(error: unknown): string {
  * Check if error is network error
  */
 export function isNetworkError(error: unknown): boolean {
+  // R171-A 说明：本函数语义 = 「只看 toUnifiedError() 推导出的 unified type 是否为
+  // NETWORK_ERROR」，对任意入参（含非 Error 值）都做判定。
+  // 另一处 `@/lib/errors` 的 `isNetworkError` 语义不同
+  // （message 关键字 network/fetch/timeout/abort 判定，且仅对 Error 实例生效）。
+  // 两者语义不一致，**禁止合并 / 互相替换**，勿混用。
   const unifiedError = toUnifiedError(error)
   return unifiedError.type === UnifiedErrorType.NETWORK_ERROR
 }
@@ -95,6 +104,11 @@ export function isNetworkError(error: unknown): boolean {
  * Get error type
  */
 export function getErrorCode(error: unknown): string {
+  // R171-A 说明：本函数语义 = 「显式 code 优先，否则按 unified type 映射，
+  // 未知/内部类型兜底 SERVER_ERROR」。
+  // 另一处 `@/lib/errors` 的 `getErrorCode` 语义不同
+  // （legacy HTTP 状态码映射，无法识别时兜底 UNKNOWN）。
+  // 两者语义不一致，**禁止合并 / 互相替换**，勿混用。
   const unifiedError = toUnifiedError(error)
   // If code is explicitly set, use it
   if (unifiedError.code) {
@@ -126,6 +140,9 @@ export function getErrorCode(error: unknown): string {
  * Get user-friendly error message
  */
 export function getUserFriendlyErrorMessage(code: string): string {
+  // R171-A 收敛：本函数是用户友好文案表的唯一事实源，
+  // `@/lib/errors` 的 legacy `getUserFriendlyMessage` 已改为转发到此处。
+  // 注意：表中键为字面量字符串（NOT_FOUND 等），与 ErrorCodes 常量值一致。
   const messages: Record<string, string> = {
     NOT_FOUND: '您请求的资源不存在',
     UNAUTHORIZED: '您需要登录才能访问此资源',

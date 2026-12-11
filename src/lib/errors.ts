@@ -79,33 +79,23 @@ export type ApiError = UnifiedAppError
 
 import { UnifiedErrorType as UET, ErrorCodes as EC } from './errors/unified-types'
 import { UnifiedAppError as UAppError, toUnifiedError as tUnifiedError } from './errors/unified-error'
+import {
+  createAppError as createAppErrorCore,
+  getUserFriendlyErrorMessage,
+} from './error/core/error-factory'
 
 const UnifiedErrorType = UET
 const ErrorCodes = EC
 
 /**
  * @deprecated Use UnifiedAppError.validation() instead
+ *
+ * R171-A 收敛：本实现与 `@/lib/error/core/error-factory` 的 `createAppError` 逐字等价
+ * （同一 code→type 映射表 + 同一 `new UnifiedAppError(...)` 构造），
+ * 现直接转发到核心实现，避免重复实现漂移。对外签名与行为不变。
  */
 export function createAppError(message: string, code?: string, statusCode?: number): UAppError {
-  let type = UnifiedErrorType.INTERNAL
-
-  if (code === ErrorCodes.NOT_FOUND) {
-    type = UnifiedErrorType.NOT_FOUND
-  } else if (code === ErrorCodes.UNAUTHORIZED) {
-    type = UnifiedErrorType.UNAUTHORIZED
-  } else if (code === ErrorCodes.FORBIDDEN) {
-    type = UnifiedErrorType.FORBIDDEN
-  } else if (code === ErrorCodes.VALIDATION_ERROR) {
-    type = UnifiedErrorType.VALIDATION
-  } else if (code === ErrorCodes.NETWORK_ERROR) {
-    type = UnifiedErrorType.NETWORK_ERROR
-  } else if (code === ErrorCodes.SERVER_ERROR) {
-    // UnifiedErrorType 中没有独立的 SERVER_ERROR 类型,
-    // ErrorCodes.SERVER_ERROR 只是国际化用的错误代码, 对应的统一类型是 INTERNAL (500)。
-    type = UnifiedErrorType.INTERNAL
-  }
-
-  return new UAppError(type, message, statusCode, undefined, false, undefined, code)
+  return createAppErrorCore(message, code, statusCode)
 }
 
 /**
@@ -158,6 +148,11 @@ export function formatErrorMessage(error: unknown): string {
  * 同时兼容统一错误体系中的 NETWORK_ERROR 类型。
  */
 export function isNetworkError(error: unknown): boolean {
+  // R171-A 说明：本函数语义 = 「message 关键字（network/fetch/timeout/abort）判定，
+  // 且仅对 Error 实例生效」，并额外兼容统一体系的 NETWORK_ERROR 类型。
+  // 另一处 `@/lib/error/core/error-factory` 的 `isNetworkError` 语义不同
+  // （只看 toUnifiedError() 推导出的 unified type，且对非 Error 值也做判定）。
+  // 两者语义不一致，**禁止合并 / 互相替换**，勿混用。
   if (!(error instanceof Error)) {
     return false
   }
@@ -181,6 +176,11 @@ export function isNetworkError(error: unknown): boolean {
  * 兼容语义: 显式 code > 网络错误判定 > HTTP 状态码映射 > UNKNOWN。
  */
 export function getErrorCode(error: unknown): string {
+  // R171-A 说明：本函数语义 = 「显式 code > 网络错误判定 > legacy HTTP 状态码映射 > UNKNOWN」，
+  // 且只对 Error 实例判定。
+  // 另一处 `@/lib/error/core/error-factory` 的 `getErrorCode` 语义不同
+  // （基于 toUnifiedError() 的 unified type→code 映射，未知类型兜底 SERVER_ERROR 而非 UNKNOWN）。
+  // 两者语义不一致，**禁止合并 / 互相替换**，勿混用。
   if (!(error instanceof Error)) {
     return ErrorCodes.UNKNOWN
   }
@@ -215,14 +215,12 @@ export function getErrorCode(error: unknown): string {
  * @deprecated Use custom error messages or i18n system instead
  */
 export function getUserFriendlyMessage(code: string): string {
-  const messages: Record<string, string> = {
-    [ErrorCodes.NOT_FOUND]: '您请求的资源不存在',
-    [ErrorCodes.UNAUTHORIZED]: '您需要登录才能访问此资源',
-    [ErrorCodes.FORBIDDEN]: '您没有权限访问此资源',
-    [ErrorCodes.VALIDATION_ERROR]: '您提交的数据格式不正确',
-    [ErrorCodes.NETWORK_ERROR]: '网络连接失败，请检查您的网络设置',
-    [ErrorCodes.SERVER_ERROR]: '服务器暂时无法处理您的请求，请稍后重试',
-  }
-
-  return messages[code] || '发生未知错误，请稍后重试'
+  // R171-A 收敛：本函数直接转发到 `@/lib/error/core/error-factory` 的
+  // `getUserFriendlyErrorMessage`（唯一文案事实源）。
+  // - 公共 6 条（NOT_FOUND / UNAUTHORIZED / FORBIDDEN / VALIDATION_ERROR /
+  //   NETWORK_ERROR / SERVER_ERROR）文案逐字不变。
+  // - 新增 factory 独有的 6 条（RATE_LIMIT / TIMEOUT / REGISTRATION_FAILED /
+  //   WEAK_PASSWORD / MISSING_TOKEN / CONFLICT），属行为增强。
+  // - 未知 code 兜底文案 '发生未知错误，请稍后重试' 不变。
+  return getUserFriendlyErrorMessage(code)
 }
