@@ -296,15 +296,20 @@ export async function retryWithResult<T>(
   options: RetryOptions = {}
 ): Promise<RetryResult<T>> {
   const startTime = Date.now()
+  let attempts = 0
+  const countingFn = async (): Promise<T> => {
+    attempts++
+    return fn()
+  }
 
   try {
-    const result = await retry(fn, options)
+    const result = await retry(countingFn, options)
     const totalTime = Date.now() - startTime
 
     return {
       success: true,
       result,
-      attempts: 1,
+      attempts,
       totalTime,
     }
   } catch (error) {
@@ -313,7 +318,8 @@ export async function retryWithResult<T>(
     return {
       success: false,
       error,
-      attempts: options.maxRetries ?? 3,
+      // 真实尝试次数（原实现为 options.maxRetries，少计 1 次）
+      attempts,
       totalTime,
     }
   }

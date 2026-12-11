@@ -104,6 +104,24 @@ export function throttle<T extends (...args: never[]) => void>(
   let timeout: NodeJS.Timeout | null = null
   let lastArgs: Parameters<T> | null = null
 
+  // 窗口结束：若有缓冲参数则尾随执行并开启新窗口（递归处理任意轮次）。
+  // 原实现第二轮回调只置 inThrottle=false、不执行缓冲参数，
+  // 导致第二窗口内缓冲的调用被静默丢弃（T890 锁定）。
+  const onWindowEnd = (): void => {
+    inThrottle = false
+    timeout = null
+
+    if (lastArgs !== null) {
+      const argsToExecute = lastArgs
+      lastArgs = null
+      func(...argsToExecute)
+
+      // Trailing call starts a new throttle window
+      inThrottle = true
+      timeout = setTimeout(onWindowEnd, limit)
+    }
+  }
+
   const throttled = (...args: Parameters<T>): void => {
     // Handle zero limit case - just call the function
     if (limit <= 0) {
@@ -122,25 +140,7 @@ export function throttle<T extends (...args: never[]) => void>(
         clearTimeout(timeout)
       }
 
-      // Schedule end of throttle window
-      timeout = setTimeout(() => {
-        inThrottle = false
-
-        // If we have buffered args, execute trailing call immediately
-        if (lastArgs !== null) {
-          const argsToExecute = lastArgs
-          lastArgs = null
-          func(...argsToExecute)
-
-          // Trailing call starts a new throttle window
-          inThrottle = true
-
-          // Schedule next window end
-          timeout = setTimeout(() => {
-            inThrottle = false
-          }, limit)
-        }
-      }, limit)
+      timeout = setTimeout(onWindowEnd, limit)
     } else {
       // Inside throttle window - buffer latest args for trailing
       lastArgs = args

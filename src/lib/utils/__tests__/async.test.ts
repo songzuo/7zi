@@ -135,15 +135,21 @@ describe('async utilities', () => {
       expect(fn).toHaveBeenCalledTimes(1)
 
       throttled('arg2')
-      expect(fn).toHaveBeenCalledTimes(1) // Not called yet
+      expect(fn).toHaveBeenCalledTimes(1) // 窗口内：仅缓冲，不调用
 
       vi.advanceTimersByTime(100)
 
+      // 尾随调用：窗口结束时以缓冲的最新参数 arg2 触发
+      expect(fn).toHaveBeenCalledTimes(2)
+      expect(fn).toHaveBeenNthCalledWith(1, 'arg1')
+      expect(fn).toHaveBeenNthCalledWith(2, 'arg2')
+
+      // arg3 紧随其后进入尾随窗口并缓冲，窗口结束时尾随触发
       throttled('arg3')
       expect(fn).toHaveBeenCalledTimes(2)
-
-      expect(fn).toHaveBeenNthCalledWith(1, 'arg1')
-      expect(fn).toHaveBeenNthCalledWith(2, 'arg3')
+      vi.advanceTimersByTime(100)
+      expect(fn).toHaveBeenCalledTimes(3)
+      expect(fn).toHaveBeenNthCalledWith(3, 'arg3')
     })
 
     it('should call with first arguments within throttle window', () => {
@@ -426,11 +432,18 @@ describe('async utilities', () => {
       expect(fn).toHaveBeenCalledTimes(1)
 
       throttled('hello')
-      expect(fn).toHaveBeenCalledTimes(1) // Memoized
+      expect(fn).toHaveBeenCalledTimes(1) // 窗口内：throttle 缓冲（尚未进 memoize）
 
       vi.advanceTimersByTime(100)
 
+      // 窗口结束的尾随调用再次进入 memoize('hello')，命中缓存不执行 fn
+      expect(fn).toHaveBeenCalledTimes(1)
+
       throttled('world')
+      // 'world' 在尾随窗口内，仅缓冲
+      expect(fn).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(100)
+      // 尾随调用执行 memoize('world')，fn 第二次执行
       expect(fn).toHaveBeenCalledTimes(2)
 
       vi.useRealTimers()

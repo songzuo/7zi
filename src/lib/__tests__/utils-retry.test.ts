@@ -56,11 +56,11 @@ describe('Retry Utilities', () => {
     })
 
     it('should throw after max retries', async () => {
-      const fn = vi.fn(() => {
-        throw new Error('always fails')
+      const fn = vi.fn(async () => {
+        throw new Error('always fails: network unavailable')
       })
 
-      const promise = retry(fn, { maxRetries: 2 })
+      const promise = retry(fn, { maxRetries: 2, jitter: false })
 
       // Fast-forward through all retries
       await vi.advanceTimersByTimeAsync(1000)
@@ -71,12 +71,12 @@ describe('Retry Utilities', () => {
     })
 
     it('should delay between retries', async () => {
-      const fn = vi.fn(() => {
-        throw new Error('fail')
+      const fn = vi.fn(async () => {
+        throw new Error('network fail')
       })
 
       const startTime = Date.now()
-      const promise = retry(fn, { maxRetries: 1 })
+      const promise = retry(fn, { maxRetries: 1, jitter: false })
 
       await vi.advanceTimersByTimeAsync(1000)
 
@@ -85,11 +85,17 @@ describe('Retry Utilities', () => {
     })
 
     it('should use exponential backoff', async () => {
-      const fn = vi.fn(() => {
-        throw new Error('fail')
+      const fn = vi.fn(async () => {
+        throw new Error('network fail')
       })
 
-      retry(fn, { maxRetries: 2, initialDelay: 1000, backoffFactor: 2 })
+      const promise = retry(fn, {
+        maxRetries: 2,
+        initialDelay: 1000,
+        backoffFactor: 2,
+        jitter: false,
+      })
+      promise.catch(() => undefined)
 
       // First retry after 1s
       await vi.advanceTimersByTimeAsync(1000)
@@ -101,16 +107,18 @@ describe('Retry Utilities', () => {
     })
 
     it('should apply max delay limit', async () => {
-      const fn = vi.fn(() => {
-        throw new Error('fail')
+      const fn = vi.fn(async () => {
+        throw new Error('network fail')
       })
 
-      retry(fn, {
+      const promise = retry(fn, {
         maxRetries: 3,
         initialDelay: 10000,
         maxDelay: 15000,
         backoffFactor: 2,
+        jitter: false,
       })
+      promise.catch(() => undefined)
 
       // First retry after 10s
       await vi.advanceTimersByTimeAsync(10000)
@@ -152,10 +160,10 @@ describe('Retry Utilities', () => {
     it('should support onRetry callback', async () => {
       const onRetry = vi.fn()
       const fn = vi.fn(async () => {
-        throw new Error('fail')
+        throw new Error('network fail')
       })
 
-      const promise = retry(fn, { maxRetries: 1, onRetry })
+      const promise = retry(fn, { maxRetries: 1, jitter: false, onRetry })
 
       await vi.advanceTimersByTimeAsync(1000)
 
@@ -236,11 +244,11 @@ describe('Retry Utilities', () => {
     })
 
     it('should return failed result', async () => {
-      const fn = vi.fn(() => {
-        throw new Error('fail')
+      const fn = vi.fn(async () => {
+        throw new Error('network fail')
       })
 
-      const promise = retryWithResult(fn, { maxRetries: 1 })
+      const promise = retryWithResult(fn, { maxRetries: 1, jitter: false })
 
       await vi.advanceTimersByTimeAsync(1000)
 
@@ -248,7 +256,7 @@ describe('Retry Utilities', () => {
 
       expect(result.success).toBe(false)
       expect(result.error).toBeTruthy()
-      expect(result.attempts).toBe(2) // Initial + 1 retry
+      expect(result.attempts).toBe(2) // Initial + 1 retry（真实尝试次数）
       expect(result.totalTime).toBeGreaterThanOrEqual(0)
     })
   })
@@ -319,7 +327,9 @@ describe('Retry Utilities', () => {
           }) as Response
       )
 
-      await expect(retryFetch('https://api.example.com/data')).rejects.toThrow()
+      // retryFetch 对非重试状态码（404）不抛错、直接返回响应，只调用 fetch 一次
+      const response = await retryFetch('https://api.example.com/data')
+      expect(response.status).toBe(404)
       expect(fetch).toHaveBeenCalledTimes(1)
     })
   })
@@ -339,15 +349,17 @@ describe('Retry Utilities', () => {
 
     it('should cache failed results', async () => {
       const cache = new RetryCache(60000)
-      const fn = vi.fn(() => {
-        throw new Error('fail')
+      const fn = vi.fn(async () => {
+        throw new Error('network fail')
       })
 
-      const promise1 = cache.execute('key1', fn, { maxRetries: 0 })
-      const promise2 = cache.execute('key1', fn, { maxRetries: 0 })
-
-      await expect(promise1).rejects.toThrow()
-      await expect(promise2).rejects.toThrow()
+      // 顺序执行：第一次失败后结果已写入缓存，第二次命中缓存不再调用 fn
+      await expect(
+        cache.execute('key1', fn, { maxRetries: 0, jitter: false })
+      ).rejects.toThrow('network fail')
+      await expect(
+        cache.execute('key1', fn, { maxRetries: 0, jitter: false })
+      ).rejects.toThrow('network fail')
       expect(fn).toHaveBeenCalledTimes(1)
     })
 
