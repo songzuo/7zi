@@ -219,3 +219,6 @@ token*.json
 *.crt
 *.cer
 *-key.pem
+
+# Vitest UI 构建产物（html/index.html 标题为 Vitest、引用 html.meta.json.gz，非应用页面）
+/html/
