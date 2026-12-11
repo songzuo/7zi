@@ -2190,7 +2190,7 @@ npm run dev
 
 > 兜底端口来自代码常量：`7zi-backend/websocket/lib/config.js` → `DEFAULT_PORT = 3002`；
 > `7zi-backend/workflow-service/src/index.js` → 默认 3001。
-> 仓库内**未引入 `dotenv`**，`.env` 仅由 `bin/start-*.sh` 以 shell `export` 方式加载，因此 npm scripts 路径下 `.env` 中的 `WS_PORT`/`WF_PORT` 不生效。
+> 仓库内**未引入 `dotenv`**，`.env` 仅由 `7zi-backend/bin/start-*.sh` 以 shell `export` 方式加载，因此 npm scripts 路径下 `.env` 中的 `WS_PORT`/`WF_PORT` 不生效。
 > 迁移映射表见 [`ARCH_BACKEND_CONSOLIDATION_20261021.md`](./ARCH_BACKEND_CONSOLIDATION_20261021.md)。
 
 ---
@@ -2368,6 +2368,14 @@ Authorization: Bearer <token>
 **v1.14.4 Released**
 
 </div>
+github.com/songzuo/7zi/fork)
+
+**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
+
+**v1.14.4 Released**
+
+</div>
+>
 github.com/songzuo/7zi/fork)
 
 **Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
