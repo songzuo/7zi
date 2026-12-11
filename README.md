@@ -1300,8 +1300,9 @@ EMAIL_ALERTING_ENABLED=true
 ```bash
 cd 7zi-frontend
 pnpm install          # 必须 pnpm；npm install 会与 pnpm 锁文件冲突
-npm run storybook     # Storybook 开发服务器：http://localhost:6006
-npm run build-storybook   # 产出静态 Storybook
+# 以下命令均在 7zi-frontend/ 目录内执行（根 package.json 无这些脚本）
+pnpm run storybook     # Storybook 开发服务器：http://localhost:6006
+pnpm run build-storybook   # 产出静态 Storybook
 npm run test          # Vitest
 npm run lint          # ESLint
 ```
@@ -1317,6 +1318,7 @@ npm run lint          # ESLint
 ```bash
 cd 7zi-backend
 npm ci
+# 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
 npm test               # = test:websocket + test:workflow（Jest）
 npm run test:websocket
 npm run test:workflow
@@ -1707,6 +1709,7 @@ npm run test:e2e
 # 进入后端目录
 cd 7zi-backend
 
+# 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
 # 运行全部后端测试（websocket + workflow-engine）
 npm run test
 
@@ -1858,6 +1861,7 @@ cd 7zi-backend
 # 同时启动两个服务（生产）
 npm start          # = concurrently 跑两个 node 进程，不加载 .env
 
+# 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
 # 同时启动两个服务（推荐，加载 .env 并注入 WS_PORT / WF_PORT）
 ./bin/start-all.sh
 
