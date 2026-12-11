@@ -820,6 +820,108 @@ jobs:
           prerelease: false
 
   # ============================================
+  # Job 12b: 嵌套前端 7zi-frontend（独立应用，报告项）
+  # ============================================
+  # 根目录本身就是一个完整的 7zi-frontend 应用（上方各 job 跑的都是它），
+  # 而 7zi-frontend/ 子目录是另一份独立维护的完整 Next 应用：自带
+  # pnpm-lock.yaml 与 lint / typecheck / test / build 脚本、229 个测试文件，
+  # 此前却没有任何 workflow 构建它 —— ci.yml 只跑根应用，backend-ci.yml
+  # 只覆盖后端，security.yml 的触发路径虽包含它但审计的是根目录。
+  # 本 job 只补 CI 可观测性，沿用仓库既有报告项语义：各检查步失败只写
+  # Step Summary、不判红（与 lint / test-unit 一致）；确认长期绿后，
+  # 去掉对应步骤的 continue-on-error 即可升级为硬门。
+  # 注意：该子应用 package.json 未声明 eslint / @eslint/js / typescript-eslint
+  # 依赖（其 eslint.config.mjs 引用了这些包），本地 node_modules 里存在 eslint
+  # 二进制只是历史安装残留；干净环境按 package.json 安装后 ESLint 步会因
+  # 找不到命令而失败，属依赖声明缺失而非代码问题，汇总步会明确标注。
+  #
+  # 2026-12-12 本机实跑基线（该子应用当前并不健康，故只做报告项）：
+  #   - pnpm run typecheck → 失败（exit 2）：zod v3 → v4 迁移未完成，
+  #     src/lib/validation/zod-adapter.ts 报 $ZodCheck<never>.value、
+  #     ZodEffects 等属性不存在；另有 jest-dom matcher 类型缺失。
+  #   - pnpm run lint → 失败（exit 1）：2 errors / 87 warnings。
+  #   - pnpm install --frozen-lockfile → 直接失败（ERR_PNPM_OUTDATED_LOCKFILE）。
+  # 上述均为该子应用自身的存量问题，本 job 不修改其源码或依赖声明。
+  # E2E 不在此覆盖：与根应用一致，仅手动触发的 test-e2e 跑。
+  test-nested-frontend:
+    name: 嵌套前端 (7zi-frontend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: inputs.skip_tests != true
+    steps:
+      - uses: actions/checkout@v4
+
+      # 该子应用只有 pnpm-lock.yaml（lockfileVersion 9.0 → pnpm 9），
+      # 无 package-lock.json，故用 pnpm 安装。必须排在 setup-node 之前：
+      # setup-node 的 pnpm 缓存需要先拿到 pnpm store 路径。
+      # 与仓库统一口径一致（根 package.json: packageManager=pnpm@10.32.1）。
+      # 注意：该子应用的 pnpm-lock.yaml 目前与 package.json 不同步
+      # （新增 prom-client@^15.1.3、zod 由 ^3.25.76 升至 ^4.6.7），
+      # --frozen-lockfile 会直接报 ERR_PNPM_OUTDATED_LOCKFILE 失败。
+      # 因此此处用 --no-frozen-lockfile，让 CI 重算 lockfile 并把结果带回来，
+      # 由维护者据此更新锁文件；待锁文件同步后再切回 --frozen-lockfile。
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: 7zi-frontend/pnpm-lock.yaml
+
+      - name: 安装 7zi-frontend 依赖
+        run: pnpm install --no-frozen-lockfile
+        working-directory: 7zi-frontend
+
+      - name: ESLint（7zi-frontend）
+        id: nested-lint
+        continue-on-error: true
+        run: pnpm run lint
+        working-directory: 7zi-frontend
+
+      # 该子应用的类型检查脚本名为 typecheck（根应用叫 type-check）。
+      - name: 类型检查（7zi-frontend）
+        id: nested-typecheck
+        continue-on-error: true
+        run: pnpm run typecheck
+        working-directory: 7zi-frontend
+
+      - name: 单元测试（7zi-frontend）
+        id: nested-test
+        continue-on-error: true
+        run: pnpm run test
+        working-directory: 7zi-frontend
+
+      - name: 构建（7zi-frontend）
+        id: nested-build
+        continue-on-error: true
+        run: pnpm run build
+        working-directory: 7zi-frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          NODE_ENV: production
+
+      - name: 汇总 7zi-frontend 结果
+        if: always()
+        run: |
+          {
+            echo "### 7zi-frontend（嵌套应用）检查结果（报告项）"
+            echo ""
+            echo "| 步骤 | 结果 |"
+            echo "|------|------|"
+            echo "| ESLint | ${{ steps.nested-lint.outcome }} |"
+            echo "| 类型检查 | ${{ steps.nested-typecheck.outcome }} |"
+            echo "| 单元测试 | ${{ steps.nested-test.outcome }} |"
+            echo "| 构建 | ${{ steps.nested-build.outcome }} |"
+            echo ""
+            echo "本 job 为报告项：失败不阻断流水线（硬门仍为根应用的类型检查 + 构建）。"
+            echo "若 ESLint 报找不到 eslint，属该子应用未声明依赖，见上方 job 注释。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================
   # Job 13: CI/CD 总结
   # ============================================
   summary:
@@ -831,6 +933,7 @@ jobs:
         lint,
         typecheck,
         test-unit,
+        test-nested-frontend,
         build,
         test-e2e,
         docker,
@@ -857,6 +960,7 @@ jobs:
           echo "| 代码检查 | ${{ needs.lint.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 类型检查 | ${{ needs.typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 单元测试 | ${{ needs.test-unit.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 嵌套前端 7zi-frontend（报告项） | ${{ needs.test-nested-frontend.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 构建 | ${{ needs.build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| E2E 测试 | ${{ needs.test-e2e.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Docker | ${{ needs.docker.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
