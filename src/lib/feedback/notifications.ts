@@ -4,6 +4,7 @@
  */
 
 import { getDatabaseAsync } from '../db/index'
+import { extractCount, toSqliteUtcTimestamp } from './helpers'
 import { logger } from '../logger'
 import { Feedback, FeedbackType, FeedbackStatus, FeedbackPriority } from '@/types/feedback'
 
@@ -32,7 +33,7 @@ export async function createFeedbackNotification(
     const adminId = 'admin'
 
     const notificationId = crypto.randomUUID()
-    const now = new Date().toISOString()
+    const now = toSqliteUtcTimestamp()
 
     // Create notification
     db.exec(
@@ -130,7 +131,7 @@ export async function getUnreadFeedbackNotifications(userId: string): Promise<
 export async function markFeedbackNotificationsAsRead(notificationIds: string[]): Promise<void> {
   const db = await getDatabaseAsync()
 
-  const now = new Date().toISOString()
+  const now = toSqliteUtcTimestamp()
 
   for (const notificationId of notificationIds) {
     db.exec(`UPDATE feedback_notifications SET read_at = ? WHERE id = ?`, [now, notificationId])
@@ -148,7 +149,7 @@ export async function markFeedbackNotificationsAsRead(notificationIds: string[])
 export async function markAllFeedbackNotificationsAsRead(userId: string): Promise<void> {
   const db = await getDatabaseAsync()
 
-  const now = new Date().toISOString()
+  const now = toSqliteUtcTimestamp()
 
   db.exec(
     `UPDATE feedback_notifications SET read_at = ?
@@ -168,14 +169,16 @@ export async function markAllFeedbackNotificationsAsRead(userId: string): Promis
 export async function getUnreadFeedbackNotificationCount(userId: string): Promise<number> {
   const db = await getDatabaseAsync()
 
-  const result = db.queryRows(
-    `SELECT COUNT(*) as count
-     FROM feedback_notifications
-     WHERE recipient_id = ? AND read_at IS NULL`,
-    [userId]
-  )[0] as { count: number }
-
-  return result.count
+  // queryRows returns [] when nothing matches; rows[0].count would throw
+  // TypeError. Degrade to 0 via the shared helper.
+  return extractCount(
+    db.queryRows(
+      `SELECT COUNT(*) as count
+       FROM feedback_notifications
+       WHERE recipient_id = ? AND read_at IS NULL`,
+      [userId]
+    )
+  )
 }
 
 /**
