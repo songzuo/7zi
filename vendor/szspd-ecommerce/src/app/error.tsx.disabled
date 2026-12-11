@@ -1,5 +1,0 @@
-'use client'
-
-import { HomeError } from '@/components/errors'
-
-export default HomeError
