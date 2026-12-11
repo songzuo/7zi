@@ -76,7 +76,7 @@ export function ensureResponseHeaders(response: unknown): {
     | undefined
 
   if (!headers) {
-    headers = {} as typeof headers
+    headers = {} as unknown as typeof headers
     target.headers = headers
   }
 

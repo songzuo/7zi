@@ -65,6 +65,8 @@ export interface DbLayerConnection {
     get(...params: unknown[]): unknown
     all(...params: unknown[]): unknown[]
   }
+  /** 仓库 db 层 DatabaseConnection 的原生 exec（多条语句 DDL / 事务用） */
+  exec(sql: string, params?: unknown[]): unknown
 }
 
 /** 把任意符合 SqliteDatabaseLike 的对象原样返回（已经是目标形状） */
