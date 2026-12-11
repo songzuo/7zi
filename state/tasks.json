@@ -23503,8 +23503,100 @@
       "resume_info": "",
       "source": "bot6",
       "context": {}
+    },
+    {
+      "id": "system-monitoring-1796958005",
+      "description": "系统资源监控和健康检查",
+      "type": "monitoring",
+      "priority": 3,
+      "status": "completed",
+      "created_at": "2026-12-11T11:00:05.784842",
+      "started_at": null,
+      "completed_at": "2026-12-11T11:00:17.937695",
+      "progress": 100,
+      "steps": [
+        {
+          "name": "系统资源收集",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:09.836812"
+        },
+        {
+          "name": "进程监控",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:11.836946"
+        },
+        {
+          "name": "磁盘空间分析",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:13.335349"
+        },
+        {
+          "name": "内存使用分析",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:14.999927"
+        },
+        {
+          "name": "网络连接检查",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:16.189135"
+        },
+        {
+          "name": "生成报告",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:17.781077"
+        }
+      ],
+      "resume_info": "",
+      "source": "bot6",
+      "context": {}
+    },
+    {
+      "id": "system-monitoring-1796958018",
+      "description": "系统资源监控和健康检查",
+      "type": "monitoring",
+      "priority": 3,
+      "status": "completed",
+      "created_at": "2026-12-11T11:00:18.130024",
+      "started_at": null,
+      "completed_at": "2026-12-11T11:00:28.100334",
+      "progress": 100,
+      "steps": [
+        {
+          "name": "系统资源收集",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:20.634023"
+        },
+        {
+          "name": "进程监控",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:22.050406"
+        },
+        {
+          "name": "磁盘空间分析",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:23.605417"
+        },
+        {
+          "name": "内存使用分析",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:24.899215"
+        },
+        {
+          "name": "网络连接检查",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:26.091815"
+        },
+        {
+          "name": "生成报告",
+          "status": "completed",
+          "updated_at": "2026-12-11T11:00:27.513763"
+        }
+      ],
+      "resume_info": "",
+      "source": "bot6",
+      "context": {}
     }
   ],
   "checkpoint": null,
-  "last_update": "2026-12-11T10:45:18.666528"
+  "last_update": "2026-12-11T11:00:28.100361"
 }
