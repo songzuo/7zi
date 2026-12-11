@@ -1,8 +1,8 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-10（断链修复 + 索引结构校正 + 自动清单脚本接入）
-**版本**: 当前根 `package.json` 为 v1.14.2（与 `README.md` 徽章一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
-**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-10
+**最后更新**: 2026-12-11（与根 `package.json` v1.14.4 对齐 + 自动清单重新生成）
+**版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
+**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-11
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
 
 ---
@@ -316,8 +316,9 @@
 
 1. [README.md](../README.md) - 快速了解项目
 2. [ARCHITECTURE.md](./ARCHITECTURE.md) - 理解整体架构
-3. [QUICKSTART.md](./QUICKSTART.md) - 快速部署
-4. [DEVELOPMENT.md](./DEVELOPMENT.md) - 开始开发
+3. [README.md 快速开始](../README.md#-快速开始从-clone-到本地跑起来) - clone→安装→启动主流程（以此为准核对）
+4. [QUICKSTART.md](./QUICKSTART.md) - 5 分钟快速部署
+5. [DEVELOPMENT.md](./DEVELOPMENT.md) - 开始开发
 
 ### 前端开发
 
@@ -427,8 +428,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**724** 个文档文件（.md/.yaml）；其中 **239** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-10
+> 统计：**727** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
 
@@ -489,7 +490,7 @@ docs/
 - `DEPLOYMENT.md`
 - `DESIGN-v190.md`
 - `DESIGN_OPTIMIZATION.md`
-- `DEV-TASKS-2026-12-10.md` ⚠️未跟踪
+- `DEV-TASKS-2026-12-10.md`
 - `DEVELOPER_GUIDE.md`
 - `DEVELOPMENT.md`
 - `DEV_QUICK_START.md`
@@ -636,7 +637,7 @@ docs/
 - `architecture-review.md`
 - `audit-T642-workspace-health.md`
 - `audit-T643-test-gaps.md`
-- `audit-api-openapi-diff-20261210.md` ⚠️未跟踪
+- `audit-api-openapi-diff-20261210.md`
 - `backup-dr-plan.md`
 - `ci-cd.md`
 - `cicd-optimization.md`
@@ -653,9 +654,9 @@ docs/
 - `deployment.md`
 - `deps-upgrade-plan-2026-05-08.md`
 - `design-system.md`
-- `dev-task-20261209-bugs-docs.md` ⚠️未跟踪
-- `dev-task-20261209-opt.md` ⚠️未跟踪
-- `dev-task-20261209-tests.md` ⚠️未跟踪
+- `dev-task-20261209-bugs-docs.md`
+- `dev-task-20261209-opt.md`
+- `dev-task-20261209-tests.md`
 - `development-priority-matrix.md`
 - `disaster-recovery-plan.md`
 - `dockerfile-check-0512.md`
@@ -770,10 +771,10 @@ docs/
   - `components/workflow.md`
 - **`dev/`** — 开发过程记录 — 1 篇（1 个未跟踪）
   - `dev/DEV_TASK_R87.md` ⚠️未跟踪
-- **`dev-tasks/`** — 开发任务拆解 — 3 篇（3 个未跟踪）
-  - `dev-tasks/2026-12-09-task1-code-optimization.md` ⚠️未跟踪
-  - `dev-tasks/2026-12-09-task2-new-feature.md` ⚠️未跟踪
-  - `dev-tasks/2026-12-09-task3-tests-and-docs.md` ⚠️未跟踪
+- **`dev-tasks/`** — 开发任务拆解 — 3 篇
+  - `dev-tasks/2026-12-09-task1-code-optimization.md`
+  - `dev-tasks/2026-12-09-task2-new-feature.md`
+  - `dev-tasks/2026-12-09-task3-tests-and-docs.md`
 - **`developer/`** — 开发者指南 — 3 篇
   - `developer/AGENT_SCHEDULER_GUIDE.md`
   - `developer/PERFORMANCE_MONITORING.md`
@@ -783,7 +784,7 @@ docs/
   - `lib/websocket-monitoring.md`
 - **`performance/`** — 性能与缓存设计 — 1 篇
   - `performance/caching-design.md`
-- **`process/`** — 流水线过程记录（逐任务流水账，按目录索引） — 218 篇（218 个未跟踪）
+- **`process/`** — 流水线过程记录（逐任务流水账，按目录索引） — 218 篇
   - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 218 个文件）
 - **`realtime-collab/`** — 实时协作域 — 2 篇
   - `realtime-collab/ARCHITECTURE.md`
@@ -791,8 +792,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 143 篇（11 个未跟踪）
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 143 个文件）
+- **`reports/`** — 审查/审计报告归档 — 146 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 146 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -932,9 +933,9 @@ docs/
 > （2026-04-03 / v1.10.0 与 2026-03-29 / v1.3.0），现已统一为下面这一份。
 
 - **维护者**: 📚 咨询师 (AI 团队)
-- **最后审查**: 2026-12-10
+- **最后审查**: 2026-12-11
 - **下次审查**: 2027-03-10（下一季度）
-- **文档版本**: v1.14.2（与根 `package.json` 一致）
+- **文档版本**: v1.14.4（与根 `package.json` 一致）
 - **GitHub 仓库**: https://github.com/songzuo/7zi
 - **问题反馈**: https://github.com/songzuo/7zi/issues
 

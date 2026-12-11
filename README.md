@@ -113,6 +113,27 @@ npm run dev:webpack    # Webpack 兼容模式
 npm run type-check && npm run lint && npm run test:run
 ```
 
+#### 生产构建与子项目速启（可选）
+
+```bash
+# 主仓生产模式（先 build 再 start，默认 http://localhost:3000）
+npm run build && npm run start
+# Turbopack / Webpack 变体见「常用命令」表：build:turbo / build:webpack
+
+# Docker（根 compose；另有 dev/staging/zero-downtime 变体）
+docker compose up -d --build
+docker compose -f docker-compose.staging.yml up -d    # 环境变体示例
+
+# 文档索引漂移自检 / 重新生成（修改 docs/ 后运行）
+node scripts/gen-docs-index.mjs --check
+node scripts/gen-docs-index.mjs --write
+
+# 子项目（详细说明见「仓库结构与子项目」）
+cd 7zi-frontend && pnpm install && pnpm run storybook   # http://localhost:6006
+cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉起 WS(3002)+Workflow(3001)
+```
+
+
 ### 常见问题
 
 - **`npm ci` 报锁文件与 `package.json` 不一致**：说明 `package-lock.json` 未同步，用 `npm install` 重新生成后再提交。
@@ -853,7 +874,7 @@ EMAIL_ALERTING_ENABLED=true
   - 使用 alpine 基础镜像减少镜像大小 30-40%
   - 利用 Docker 层缓存优化构建速度
   - 非 root 用户运行，安全加固
-  - 生产环境配置: 多阶段 Dockerfile、docker-compose.prod.yml、健康检查
+  - 生产环境配置: 多阶段 Dockerfile、根目录 `docker-compose.yml`（及 `7zi-frontend/docker-compose.prod.yml`）、健康检查
 
 - **🎯 React Compiler 路线图**
   - ✅ 可行性验证完成: babel-plugin-react-compiler 集成分析
@@ -1239,7 +1260,7 @@ EMAIL_ALERTING_ENABLED=true
   - 并行构建优化
 - **生产环境配置**
   - 多阶段 Dockerfile
-  - docker-compose.prod.yml
+  - 根目录 `docker-compose.yml` ＋ `7zi-frontend/docker-compose.prod.yml`（根目录无 `docker-compose.prod.yml`）
   - 健康检查配置
 - **安全加固**
   - 非 root 用户运行
@@ -1323,7 +1344,7 @@ npm test               # = test:websocket + test:workflow（Jest）
 npm run test:websocket
 npm run test:workflow
 npm run lint
-npm start              # 同时拉起两个服务（当前入口文件缺失，见下方说明）
+npm start              # 同时拉起两个服务（入口见 7zi-backend/websocket/websocket-server.js 与 workflow-engine/server.js）
 ```
 
 测试详见 [`docs/BACKEND_TESTING_GUIDE.md`](./docs/BACKEND_TESTING_GUIDE.md)。
@@ -1850,10 +1871,12 @@ npx jest --selectProjects workflow-engine --coverage
 
 ### 启动服务
 
-> ⚠️ **当前不可直接用**：下列入口脚本引用的 `7zi-backend/websocket/websocket-server.js` 与
-> `7zi-backend/workflow-engine/server.js` **不在仓库中**，直接执行会报 `Cannot find module`。
-> 实际服务实现位于 `7zi-backend/websocket-service/src/index.js` 与 `7zi-backend/workflow-service/src/index.js`
-> （各自独立依赖树，可单独 `npm ci && npm start`）。**入口补齐需真实环境确认。**
+> ✅ **当前可直接启动**（2026-12-11 核对）：下列入口脚本引用的
+> `7zi-backend/websocket/websocket-server.js` 与
+> `7zi-backend/workflow-engine/server.js` **均已在仓库中且被 git 跟踪**；
+> 后者懒加载 `workflow-service/src/index.js` 的真实实现。
+> 另有可独立 Docker 部署的 `websocket-service/src/index.js` 与
+> `workflow-service/src/index.js`（各自独立依赖树，可单独 `npm ci && npm start`）。
 
 ```bash
 cd 7zi-backend
@@ -1942,7 +1965,7 @@ npm run dev
 
 ## 📡 API 简要说明
 
-**版本**: v1.14.2 | **端点总数**: 170+
+**版本**: v1.14.4 | **端点总数**: 170+
 
 ### 🔐 认证
 
@@ -2065,14 +2088,7 @@ Authorization: Bearer <token>
 
 **Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
 
-**v1.14.2 Released**
 
-</div>
-m/songzuo/7zi/issues)
-| [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
-
-**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
-
-**v1.14.2 Released**
+**v1.14.4 Released**
 
 </div>
