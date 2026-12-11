@@ -72,6 +72,9 @@ services:
       - '--storage.path=/alertmanager'
       - '--web.external-url=http://localhost:9093'
       - '--cluster.listen-address='
+    environment:
+      # 真实 SMTP 密码只通过本地 env 文件注入，禁止把密钥写入任何已跟踪文件
+      - ALERTMANAGER_SMTP_PASSWORD=${ALERTMANAGER_SMTP_PASSWORD:-}
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
       - alertmanager_data:/alertmanager

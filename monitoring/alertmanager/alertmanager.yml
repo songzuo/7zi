@@ -4,7 +4,7 @@ global:
   smtp_smarthost: 'smtp.example.com:587'
   smtp_from: 'alertmanager@szspd.cn'
   smtp_auth_username: 'alertmanager@szspd.cn'
-  smtp_auth_password: 'REPLACE_ME'
+  smtp_auth_password: '{{ .Env.ALERTMANAGER_SMTP_PASSWORD }}'  # 由 monitoring/docker-compose.yml 的 environment 注入，真实值只放本地 env 文件，禁止入库
   smtp_require_tls: true
 
 route:

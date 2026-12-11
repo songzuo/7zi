@@ -92,6 +92,8 @@ cp .env.example .env.local
 #       .env.production 与 .env.secrets 属于本地敏感文件，不要提交、也不要复制进文档。
 
 # 4) 数据库迁移
+#    路径口径：本文档中的 `src/lib/...` 默认指仓库根目录 `src/lib/`
+#    （`7zi-frontend/src/lib/` 为子项目副本，勿混淆）。
 #    主仓运行时迁移由 src/lib/db/migrations.ts 驱动（better-sqlite3）。
 #    应用启动时由 src/lib/db/index-unified.ts 调用 migrate() 执行，无需手动跑。
 #    若需查看/手动触发迁移状态，见下方「常用命令」。

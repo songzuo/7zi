@@ -413,15 +413,17 @@ docs/
 
 | 层级 | 规则 | 维护方式 |
 |---|---|---|
-| **L1 入口文档** | 根目录 `README.md` / `INDEX.md` / `QUICKSTART.md` / `ARCHITECTURE.md` / `API.md` / `DEPLOYMENT.md` / `CHANGELOG.md` | 手工维护，任何时候必须存在且被跟踪 |
+| **L1 入口文档** | 根目录 `README.md` / `API.md` / `DEPLOYMENT.md` / `CHANGELOG.md`；`docs/INDEX.md` / `docs/QUICKSTART.md` / `docs/ARCHITECTURE.md` | 手工维护，任何时候必须存在且被跟踪 |
 | **L2 核心域文档** | `adr/`、`api/`、`search/`、`workflow/`、`backup/`、`agents-scheduler/`、`developer/`、`lib/`、`performance/`、`realtime-collab/`、`components/` | 手工维护，逐文件列出 |
 | **L3 报告 / 过程流水账** | `reports/`、`process/`、`dev/`、`dev-tasks/` | **只列目录条目 + 数量，不逐文件硬塞**；单篇文档按 `T<编号>-<主题>-<日期>.md` 命名自解释 |
 | **L4 根目录散落文档** | `docs/*.md` 其余全部 | 自动清单区块覆盖（`scripts/gen-docs-index.mjs`），保证「可查到」但不要求「每篇都写摘要」 |
 | **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
 
-> **为什么不全量硬塞 712 篇**：docs/ 下 700+ 篇里有近半是任务流水账（`T###_报告.md`），
+> **为什么不全量硬塞数百篇**：docs/ 下 700+ 篇（以 `scripts/gen-docs-index.mjs` 自动清单为准）里有近半是任务流水账（`T###_报告.md`），
 > 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
 > 规则是：**核心域逐文件列出 + 流水账按目录索引 + 根目录散落文档由脚本自动兜底**。
+
+> 根映射提示：文档中的 `src/lib/...` 默认指仓库根目录 `src/lib/`（与 `7zi-frontend/src/lib/` 并存，勿混淆）；`prisma/`、`7zi-frontend/`、`7zi-backend/` 为仓库根下子项目/目录，不在 docs/ 自动清单内。
 
 <!-- AUTO-DOCS-INDEX:START -->
 <!-- 本区块由 `node scripts/gen-docs-index.mjs --write` 自动生成，请勿手工编辑。 -->
