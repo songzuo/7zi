@@ -14,7 +14,7 @@ import { z } from 'zod'
  */
 const tokenRequestSchema = z.object({
   grant_type: z.enum(['password', 'api_key', 'client_credentials']),
-  username: z.string().email().optional(),
+  username: z.email().optional(),
   password: z.string().optional(),
   api_key: z.string().optional(),
   agent_id: z.string().optional(),

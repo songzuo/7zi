@@ -172,10 +172,10 @@ export interface BackupNotification {
  */
 export const BackupConfigSchema = z.object({
   name: z.string().min(1).max(100),
-  frequency: z.nativeEnum(BackupFrequency),
+  frequency: z.enum(BackupFrequency),
   retentionDays: z.number().int().min(1).max(3650),
-  compression: z.nativeEnum(CompressionAlgorithm),
-  encryption: z.nativeEnum(EncryptionAlgorithm),
+  compression: z.enum(CompressionAlgorithm),
+  encryption: z.enum(EncryptionAlgorithm),
   encryptionKey: z.string().optional(),
   enabled: z.boolean(),
   tables: z.array(z.string()).optional(),
@@ -192,13 +192,13 @@ export const RestoreOptionsSchema = z.object({
 })
 
 export const ExportOptionsSchema = z.object({
-  format: z.nativeEnum(ExportFormat),
+  format: z.enum(ExportFormat),
   tables: z.array(z.string()).optional(),
   includeMetadata: z.boolean().default(true),
   compress: z.boolean().default(false),
   encryption: z
     .object({
-      algorithm: z.nativeEnum(EncryptionAlgorithm),
+      algorithm: z.enum(EncryptionAlgorithm),
       key: z.string(),
     })
     .optional(),

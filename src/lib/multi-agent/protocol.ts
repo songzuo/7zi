@@ -121,7 +121,7 @@ export const TaskDelegatePayloadSchema = z.object({
   // 使用 z.unknown() 替代 z.any()，使用时需要类型守卫
   input: z.unknown(),
   requiredCapabilities: z.array(z.string()),
-  priority: z.nativeEnum(MessagePriority),
+  priority: z.enum(MessagePriority),
   deadline: z.number().optional(),
   callback: z.string().optional(),
 })

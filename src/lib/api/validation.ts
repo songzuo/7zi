@@ -214,7 +214,7 @@ export const successResponseSchema = <T>(dataSchema: z.ZodType<T>) =>
   z.object({
     success: z.literal(true),
     data: dataSchema,
-    timestamp: z.string().datetime(),
+    timestamp: z.iso.datetime(),
   })
 
 export const paginatedResponseSchema = <T>(itemSchema: z.ZodType<T>) =>

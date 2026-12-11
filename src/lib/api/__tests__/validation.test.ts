@@ -380,7 +380,7 @@ describe('API Validation', () => {
   describe('validateBody', () => {
     it('should validate valid body', () => {
       const schema = z.object({
-        email: z.string().email(),
+        email: z.email(),
         name: z.string(),
       })
       const result = validateBody({ email: 'test@example.com', name: 'John' }, schema)
@@ -393,7 +393,7 @@ describe('API Validation', () => {
 
     it('should reject invalid body', () => {
       const schema = z.object({
-        email: z.string().email(),
+        email: z.email(),
       })
       const result = validateBody({ email: 'invalid' }, schema)
       expect(result.success).toBe(false)
@@ -410,7 +410,7 @@ describe('API Validation', () => {
     it('should format simple validation errors', () => {
       const error = z
         .object({
-          email: z.string().email(),
+          email: z.email(),
           age: z.number().min(18),
         })
         .safeParse({ email: 'invalid', age: 10 })
