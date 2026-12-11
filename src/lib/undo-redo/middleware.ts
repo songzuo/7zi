@@ -144,7 +144,12 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
 
     let skipNextPush = false
 
-    // Load from localStorage if persistence is enabled
+    // Load from localStorage if persistence is enabled.
+    // T698 fix: zustand create() overwrites state with the StateCreator return
+    // value *after* this creator body runs, so calling set(loaded.present)
+    // here is lost (initial values win). Defer the restored present and merge
+    // it on top of the freshly-created store below instead.
+    let pendingRestore: HistoryState | null = null
     if (fullConfig.enablePersistence && typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(fullConfig.persistenceKey)
@@ -154,12 +159,11 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
           if (
             Array.isArray(loaded.past) &&
             Array.isArray(loaded.future) &&
-            typeof loaded.present !== 'undefined'
+            typeof loaded.present !== 'undefined' &&
+            loaded.present !== null
           ) {
             Object.assign(history, loaded)
-            // Restore present state into the store
-            // @ts-expect-error - Type assertion for history state
-            set(loaded.present)
+            pendingRestore = loaded
           }
         }
       } catch (error) {
@@ -314,7 +318,8 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
         if (
           !Array.isArray(imported.past) ||
           !Array.isArray(imported.future) ||
-          typeof imported.present === 'undefined'
+          typeof imported.present === 'undefined' ||
+          imported.present === null
         ) {
           return { success: false, error: 'Invalid history format' }
         }
@@ -424,6 +429,10 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
     // @ts-expect-error - Type assertion for final store creation (Zustand v5 type limitation)
     const store = f(wrappedSet, get, api)
 
+    // T698 fix: zustand assigns the initializer's return value as state AFTER
+    // this body runs, so any set() during init is overwritten. The restored
+    // present is therefore merged into the returned enhanced store below.
+
     // Return the enhanced store with undo-redo actions
     //
     // canUndo / canRedo / pastStatesCount / futureStatesCount 之前是用
@@ -443,6 +452,8 @@ export const undoRedoImpl: UndoRedoImpl = (f, config = {}) => {
 
     const enhancedStore = {
       ...store,
+      // T698 fix: restored present (JSON has no functions, so store's actions win)
+      ...(pendingRestore ? (pendingRestore.present as Record<string, unknown>) : {}),
       undo,
       redo,
       clearHistory,
