@@ -431,7 +431,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**734** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
+> 统计：**734** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-11
 
 #### 根目录文档（docs/*.md）
@@ -711,7 +711,7 @@ docs/
 - `tech-debt-cleanup-report.md`
 - `tech-evolution.md`
 - `test-coverage-analysis-2026-05-08.md`
-- `test-health-review-2026-12-12.md` ⚠️未跟踪
+- `test-health-review-2026-12-12.md`
 - `trace-manager-design.md`
 - `turbopack-deployment.md`
 - `typescript-strict-mode-report.md`
