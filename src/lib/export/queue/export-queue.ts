@@ -8,7 +8,7 @@ import { BullQueue as Queue, Job } from './bull-stub'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { logger } from '../../logger'
-import { ExportRequest } from '../service/export-service'
+import type { ExportRequest } from '../core/types'
 
 // ============================================================================
 // 类型定义

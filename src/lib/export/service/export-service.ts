@@ -8,6 +8,8 @@ import { logger } from '@/lib/logger'
 import { DataExporter, ExportConfig, ExportResult, ExportField } from '../core/exporter'
 import { ExportQueue, ExportJob, ExportJobStatus, ExportJobProgress } from '../queue/export-queue'
 import { FilterParser, FilterCondition, PaginationOptions } from '../utils/filter-parser'
+import type { ExportRequest, DataSourceConfig, ExportServiceExportConfig } from '../core/types'
+export type { ExportRequest, DataSourceConfig, ExportServiceExportConfig } from '../core/types'
 
 // ============================================================================
 // 类型定义
@@ -31,79 +33,6 @@ export interface ExportServiceConfig {
   tempDir?: string
   /** 是否启用任务队列 */
   enableQueue?: boolean
-}
-
-/**
- * 导出请求
- */
-export interface ExportRequest<T = Record<string, unknown>> {
-  /** 唯一请求ID */
-  requestId: string
-  /** 导出格式 */
-  format: 'csv' | 'json' | 'xlsx' | 'excel'
-  /** 数据源类型 */
-  dataSource: 'database' | 'api' | 'memory'
-  /** 数据获取配置 */
-  dataConfig: DataSourceConfig<T>
-  /** 导出配置 */
-  exportConfig: ExportServiceExportConfig<T>
-  /** 分页配置 */
-  pagination?: PaginationOptions
-  /** 过滤条件 */
-  filters?: FilterCondition[]
-  /** 是否后台处理 */
-  background?: boolean
-  /** 用户ID（用于权限控制） */
-  userId?: string
-  /** 回调URL（任务完成后通知） */
-  callbackUrl?: string
-}
-
-/**
- * 数据源配置
- */
-export interface DataSourceConfig<T = Record<string, unknown>> {
-  /** 数据源类型 */
-  type: 'table' | 'query' | 'custom'
-  /** 表名或查询名称 */
-  source: string
-  /** 自定义数据获取函数（仅 custom 类型有效） */
-  dataProvider?: () => Promise<T[]>
-  /** 自定义数据获取函数（分页） */
-  dataProviderPaginated?: (
-    page: number,
-    pageSize: number,
-    filters?: FilterCondition[]
-  ) => Promise<{ data: T[]; total: number }>
-  /** 数据库连接配置 */
-  dbConfig?: {
-    connectionString?: string
-    poolSize?: number
-  }
-}
-
-/**
- * 导出服务导出配置（扩展版）
- */
-export interface ExportServiceExportConfig<T = Record<string, unknown>> {
-  /** 文件名 */
-  filename: string
-  /** 字段配置 */
-  fields: ExportField<T>[]
-  /** 选中的字段 */
-  selectedFields?: (keyof T)[]
-  /** 是否包含表头 */
-  includeHeader?: boolean
-  /** 时间戳格式 */
-  timestampFormat?: 'iso' | 'locale' | 'unix'
-  /** 自定义数据转换 */
-  transform?: (data: T[]) => T[]
-  /** Excel 专用配置 */
-  excelOptions?: {
-    sheetName?: string
-    freezeRows?: number
-    autoFilter?: boolean
-  }
 }
 
 /**
