@@ -89,7 +89,7 @@
 
 ### 🔌 API 文档
 
-- **[API.md](./API.md)** - API 完整文档 ⭐
+- **[API.md](../API.md)** - API 完整文档 ⭐（根目录为唯一现行版，`docs/API.md` 仅为历史副本）
   - 自定义 Hooks
   - 公开组件
   - API 端点列表
@@ -328,18 +328,18 @@
 2. [HOOKS.md](./HOOKS.md) - 使用自定义 Hooks
 3. [LOADING-SYSTEM.md](./LOADING-SYSTEM.md) - 全局加载系统
 4. [WEBSOCKET.md](./WEBSOCKET.md) - 实时通信
-5. [API.md](./API.md) - API 文档
+5. [API.md](../API.md) - API 文档
 
 ### 后端开发
 
-1. [API.md](./API.md) - API 概览
+1. [API.md](../API.md) - API 概览
 2. [API 文档](./api/API-DOCUMENTATION.md) - API 参考
 3. [ARCHITECTURE.md](./ARCHITECTURE.md) - 架构理解
-4. [DEPLOYMENT.md](./DEPLOYMENT.md) - 部署配置
+4. [DEPLOYMENT.md](../DEPLOYMENT.md) - 部署配置
 
 ### DevOps / 运维
 
-1. [DEPLOYMENT.md](./DEPLOYMENT.md) - 部署配置
+1. [DEPLOYMENT.md](../DEPLOYMENT.md) - 部署配置
 2. [MONITORING.md](./MONITORING.md) - 监控系统
 3. [SECURITY-AUDIT-REPORT.md](./SECURITY-AUDIT-REPORT.md) - 安全审计
 4. [CI-CD-SETUP.md](./CI-CD-SETUP.md) - CI/CD 配置
@@ -437,6 +437,10 @@ docs/
 - **[A2A_PROTOCOL_V2_IMPLEMENTATION.md](../A2A_PROTOCOL_V2_IMPLEMENTATION.md)** - A2A 协议 v2 实现说明
 - **[CONTRIBUTING.md](../CONTRIBUTING.md)** - 贡献指南
 - **[RELEASE_NOTES_v1.4.0.md](../RELEASE_NOTES_v1.4.0.md)** - v1.4.0 发布说明
+- **[AGENTS.md](../AGENTS.md)** - 多副本同步铁律（贡献前必读）
+- **[SECURITY.md](../SECURITY.md)** - 安全策略说明
+- **[ARCH_BACKEND_CONSOLIDATION_20261021.md](../ARCH_BACKEND_CONSOLIDATION_20261021.md)** - 后端目录整合迁移映射表
+- **[v1.13.0_ROADMAP_PREVIEW.md](../v1.13.0_ROADMAP_PREVIEW.md)** - v1.13.0 路线图预览（历史规划稿）
 
 <!-- AUTO-DOCS-INDEX:START -->
 <!-- 本区块由 `node scripts/gen-docs-index.mjs --write` 自动生成，请勿手工编辑。 -->
@@ -1033,7 +1037,7 @@ docs/
 - [返回项目根目录](../README.md)
 - [快速开始](./QUICKSTART.md)
 - [架构文档](./ARCHITECTURE.md)
-- [API 参考](./API.md)
+- [API 参考](../API.md)
 - [开发指南](./DEVELOPMENT.md)
 
 ---
