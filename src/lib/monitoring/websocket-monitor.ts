@@ -29,35 +29,9 @@ import {
   DEFAULT_WEBSOCKET_MONITOR_CONFIG,
 } from './types'
 import { recordCustomMetric } from './performance.monitor'
-
-// ============================================
-// 防抖/节流工具函数
-// ============================================
-
-function debounce<T extends (...args: unknown[]) => unknown>(
-  func: T,
-  wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout | null = null
-  return function (this: unknown, ...args: Parameters<T>) {
-    if (timeout) clearTimeout(timeout)
-    timeout = setTimeout(() => func.apply(this, args), wait)
-  }
-}
-
-function throttle<T extends (...args: unknown[]) => unknown>(
-  func: T,
-  limit: number
-): (...args: Parameters<T>) => void {
-  let inThrottle: boolean
-  return function (this: unknown, ...args: Parameters<T>) {
-    if (!inThrottle) {
-      func.apply(this, args)
-      inThrottle = true
-      setTimeout(() => (inThrottle = false), limit)
-    }
-  }
-}
+// 复用仓库统一实现（含 cancel/flush 与尾随调用），避免本地重复维护一份
+// debounce/throttle —— 此前本地 throttle 还会静默丢弃节流窗口内的尾随调用。
+import { debounce, throttle } from '../utils/async'
 
 // ============================================
 // 优化的延迟历史记录（使用环形缓冲区）
@@ -202,16 +176,16 @@ export class WebSocketMonitor {
 
     // 初始化节流/防抖函数
     this.throttledLatencyReport = throttle(
-      (ns: unknown, latency: unknown) => {
+      (ns: string, latency: number) => {
         this.metricBatcher.add({
-          name: `ws_${ns as string}_latency`,
-          value: latency as number,
+          name: `ws_${ns}_latency`,
+          value: latency,
           unit: 'ms',
           timestamp: Date.now(),
         })
       },
       500 // 最多每 500ms 上报一次
-    ) as (namespace: string, latency: number) => void
+    )
 
     this.debouncedStatsReport = debounce(() => {
       this.reportStats()
