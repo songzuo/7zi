@@ -120,22 +120,16 @@ export interface CollaborationStats {
 }
 
 // ============================================================================
-// Re-export
+// Notes
 // ============================================================================
-
-export type {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationSession,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationParticipant,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  EditLock,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationEvent,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationEventType,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationConfig,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationStats,
-}
+//
+// 本文件此前在末尾有一段 `export type { ... }` 自导出列表，把上面已经用
+// `export interface` / `export type` 声明过的 7 个类型又导出了一遍。
+// TypeScript 会把这种写法判定为 TS2484
+// ("Export declaration conflicts with exported declaration of 'X'"),
+// 于是历史代码用 7 处 @ts-expect-error 把错误压掉 —— 这属于"用注释藏错误"。
+//
+// 根因：自导出块与本文件的声明重复（并非循环依赖，也不是类型未导出）。
+// 修复：删除该自导出块。本文件顶部的 `export interface` / `export type`
+// 已经让这 7 个类型成为本模块的公开 API，外部引用
+// (`import type { CollaborationSession } from './collab-types'`) 语义完全不变。
