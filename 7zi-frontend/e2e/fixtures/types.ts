@@ -1,4 +1,5 @@
 import { Page, Locator } from '@playwright/test'
+import { dismissCookieConsent } from '../helpers/test-helpers'
 
 /**
  * User interface
@@ -43,11 +44,13 @@ export class LoginPage {
     this.usernameInput = page.getByLabel(/用户名|邮箱/)
     this.passwordInput = page.getByLabel('密码', { exact: true })
     this.submitButton = page.getByRole('button', { name: /登录|Login/ })
-    this.errorMessage = page.getByRole('alert')
+    // 页面另有 skip-link 的 alert，错误提示须按文本过滤避免严格模式冲突
+    this.errorMessage = page.locator('main form').locator('..').getByRole('alert')
   }
 
   async goto() {
-    await this.page.goto('/login')
+    await this.page.goto('/zh/login')
+    await dismissCookieConsent(this.page)
   }
 
   async login(username: string, password: string) {

@@ -11,10 +11,24 @@ type TestFixtures = {
 }
 
 export const test = base.extend<TestFixtures>({
+  // 预先写入 Cookie 同意（仅必要），避免模态横幅拦截登录表单交互
+  // （Playwright 每次自动提交 fixture 前先于 goto 执行页面脚本）
+  page: async ({ page }, use) => {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem(
+          'cookie-consent-preference',
+          JSON.stringify({ necessary: true, analytics: false, marketing: false })
+        )
+      } catch {}
+    })
+    await use(page)
+  },
+
   // Create authenticated page
   authenticatedPage: async ({ page }, use) => {
     // Perform login
-    await page.goto('/login')
+    await page.goto('/zh/login')
     await page.getByLabel(/用户名|邮箱/).fill('test@example.com')
     await page.getByLabel('密码', { exact: true }).fill('Test123456!')
     await page.getByRole('button', { name: /登录|Login/ }).click()

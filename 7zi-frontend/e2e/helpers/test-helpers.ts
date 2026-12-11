@@ -45,6 +45,15 @@ export async function checkToast(page: Page, message: string) {
 /**
  * Clear local storage
  */
+export async function dismissCookieConsent(page: Page) {
+  // Cookie 同意横幅是模态 dialog，出现时拦截表单交互（fill 假死/Tab 被困）；
+  // 非登录页自身问题，故在测试夹具层点击「仅必要」关闭
+  const btn = page.getByRole('button', { name: '仅必要' })
+  if (await btn.isVisible().catch(() => false)) {
+    await btn.click().catch(() => {})
+  }
+}
+
 export async function clearStorage(page: Page) {
   try {
     await page.evaluate(() => {
