@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { SearchFilter } from '@/components/SearchFilter'
+import { SearchFilter, type SearchFilterProps } from '@/components/SearchFilter'
 import type { FilterConfig, SortConfig, SearchFilterResult } from '@/types/search-filter'
 import { clearAllCaches } from '@/lib/search-filter'
 
@@ -53,15 +53,17 @@ const sorts: SortConfig<Row>[] = [
 
 function setup(extra: Record<string, unknown> = {}) {
   const onResultsChange = vi.fn((..._args: [SearchFilterResult<Row>]) => {})
-  const utils = render(
-    <SearchFilter<Row>
-      items={items}
-      filters={[statusFilter, priorityFilter]}
-      sorts={sorts}
-      onResultsChange={onResultsChange}
-      {...extra}
-    />
-  )
+  // SearchFilter is memo()-wrapped, so JSX generic inference falls back to
+  // `object`; route the props through SearchFilterProps<Row> to pin T=Row.
+  const props: SearchFilterProps<Row> = {
+    items,
+    filters: [statusFilter, priorityFilter],
+    sorts,
+    onResultsChange: (r: SearchFilterResult<Row>) => onResultsChange(r),
+    ...extra,
+  }
+  const TypedSearchFilter = SearchFilter as React.FC<SearchFilterProps<Row>>
+  const utils = render(<TypedSearchFilter {...props} />)
   const last = (): SearchFilterResult<Row> => onResultsChange.mock.calls.at(-1)![0]
   return { onResultsChange, last, ...utils }
 }
