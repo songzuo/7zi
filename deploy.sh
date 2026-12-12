@@ -118,28 +118,92 @@ get_env_file() {
 validate_environment() {
     log_step "验证环境配置: $ENVIRONMENT"
 
-    local required_vars=(
-        "ENVIRONMENT"
-        "SERVER_HOST"
-    )
+    local env_file
+    env_file=$(get_env_file)
 
+    # 环境变量校验只检查“键存在且非空”，绝不输出变量值。
+    # 只阻断真正会静默降级的 5 项（T948 审计确认）：
+    #   - JWT_SECRET / AGENT_ENCRYPTION_SECRET：至少其一（JWT 与 Agent 加密共用同一回退链，两者皆缺则抛错）
+    #   - CSRF_SECRET_KEY：中间件在生产缺失时抛错（fail-closed，但会让服务起不来，故提前拦截）
+    #   - ENCRYPTION_MASTER_KEY：缺失会临时生成，历史密文不可解
+    #   - AUDIT_LOG_SIGNING_KEY：缺失会回落硬编码开发密钥，审计签名形同虚设
+    #   - DATABASE_PATH：不存在时由 Compose 默认 /data/7zi-database.sqlite 兜底；
+    #     若显式设置则必须是容器内 /data 路径（见下方误配拦截），不得指向 /tmp 或宿主机路径
+    # 其余变量（如 NEXT_PUBLIC_*、METRICS_TOKEN、SIGNATURE_SECRET）缺失时或有安全回退、
+    # 或为 fail-closed 401/抛错，不纳入部署阻断；NEXT_PUBLIC_* 仅作告警。
+    local required_vars=()
+    local warning_vars=()
     case "$ENVIRONMENT" in
         dev)
-            required_vars+=("NEXT_PUBLIC_GA_ID")
+            warning_vars+=("NEXT_PUBLIC_GA_ID")
             ;;
         staging)
-            required_vars+=("NEXT_PUBLIC_GA_ID")
+            warning_vars+=("NEXT_PUBLIC_GA_ID")
+            required_vars+=("CSRF_SECRET_KEY" "ENCRYPTION_MASTER_KEY" "AUDIT_LOG_SIGNING_KEY")
             ;;
         production)
-            required_vars+=("NEXT_PUBLIC_GA_ID" "NEXT_PUBLIC_UMAMI_ID")
+            warning_vars+=("NEXT_PUBLIC_GA_ID" "NEXT_PUBLIC_UMAMI_ID")
+            required_vars+=("CSRF_SECRET_KEY" "ENCRYPTION_MASTER_KEY" "AUDIT_LOG_SIGNING_KEY")
             ;;
     esac
 
-    for var in "${required_vars[@]}"; do
-        if ! ssh_cmd "grep -q '^${var}=' $DEPLOY_PATH/$(get_env_file) 2>/dev/null"; then
-            log_warn "环境变量 $ENVIRONMENT 未在 $(get_env_file) 中定义"
+    # 先确认远端 env 文件存在且非空，避免仅因 grep 失败而得到误导性结果。
+    if ! ssh_cmd "test -s $DEPLOY_PATH/$env_file"; then
+        log_error "远端环境文件不存在或为空: $DEPLOY_PATH/$env_file"
+        return 1
+    fi
+
+    local failed=0
+    local var
+    if [ "${#required_vars[@]}" -gt 0 ]; then
+        for var in "${required_vars[@]}"; do
+            if ! ssh_cmd "grep -Eq '^${var}=.+' $DEPLOY_PATH/$env_file"; then
+                log_error "生产必填环境变量缺失或为空: $var（文件: $env_file）"
+                failed=1
+            fi
+        done
+    fi
+
+    if [ "${#warning_vars[@]}" -gt 0 ]; then
+        for var in "${warning_vars[@]}"; do
+            if ! ssh_cmd "grep -Eq '^${var}=.+' $DEPLOY_PATH/$env_file"; then
+                log_warn "可选环境变量缺失或为空: $var（文件: $env_file）"
+            fi
+        done
+    fi
+
+    # JWT 与 Agent 加密共用一条回退链（JWT_SECRET || AGENT_ENCRYPTION_SECRET）：
+    # 两者都缺失时才阻断；只有其一时放行（与代码行为一致，不要误杀）。
+    if [ "$ENVIRONMENT" = "staging" ] || [ "$ENVIRONMENT" = "production" ]; then
+        if ! ssh_cmd "grep -Eq '^JWT_SECRET=.+' $DEPLOY_PATH/$env_file || grep -Eq '^AGENT_ENCRYPTION_SECRET=.+' $DEPLOY_PATH/$env_file"; then
+            log_error "JWT_SECRET 与 AGENT_ENCRYPTION_SECRET 均缺失或为空（文件: $env_file）；至少配置其一"
+            failed=1
         fi
-    done
+    fi
+
+    # DATABASE_PATH 是容器内路径；各 compose 文件已挂 ./data 族目录到 /data。
+    # 不存在该变量时 Compose 以 /data/7zi-database.sqlite 为默认（见 compose 文件），
+    # 不会回落到代码里的 /tmp 默认值。若显式设置则必须是 /data 下的路径，
+    # 宿主机风格 /var/lib/7zi 在容器内不存在、/tmp 重启即丢数据——两者都必须拦截。
+    if [ "$ENVIRONMENT" = "production" ] || [ "$ENVIRONMENT" = "staging" ]; then
+        if ssh_cmd "grep -Eq '^DATABASE_PATH=/var/lib/' $DEPLOY_PATH/$env_file"; then
+            log_error "DATABASE_PATH 不得使用宿主机路径 /var/lib/...；生产容器应指向 /data 下的持久卷路径"
+            failed=1
+        fi
+        if ssh_cmd "grep -Eq '^DATABASE_PATH=/tmp(/|$)' $DEPLOY_PATH/$env_file"; then
+            log_error "DATABASE_PATH 不得指向容器 /tmp（重启会丢失数据）"
+            failed=1
+        fi
+        if ssh_cmd "grep -Eq '^DATABASE_PATH=.+' $DEPLOY_PATH/$env_file" && ! ssh_cmd "grep -Eq '^DATABASE_PATH=/data(/|$)' $DEPLOY_PATH/$env_file"; then
+            log_error "DATABASE_PATH 已设置但不在容器内 /data 下（文件: $env_file）；请改到 /data/*.sqlite 或删除该行使用默认路径"
+            failed=1
+        fi
+    fi
+
+    if [ "$failed" -ne 0 ]; then
+        log_error "环境变量校验失败，已阻断部署：请先在远端 $env_file 补齐必填变量（值不得提交到仓库）"
+        return 1
+    fi
 
     log_info "环境验证通过"
 }

@@ -46,7 +46,7 @@ export const GROUPS = [
     note: 'DATABASE_URL（Prisma/调度器）与 DATABASE_PATH（better-sqlite3）指向不同文件，属预期行为。',
     entries: [
       ['DATABASE_URL', 'Prisma 数据源 / agents-scheduler 数据库连接串（生产调度器启动校验必填）', 'required', 'postgresql://user:password@localhost:5432/agent_scheduler_prod'],
-      ['DATABASE_PATH', 'better-sqlite3 运行时数据库文件路径（src/lib/db/* 实际读取）', 'recommended', '/var/lib/7zi/7zi-database.sqlite'],
+      ['DATABASE_PATH', 'better-sqlite3 运行时数据库文件路径（src/lib/db/* 实际读取）', 'recommended', '/data/7zi-database.sqlite'],
     ],
   },
   {

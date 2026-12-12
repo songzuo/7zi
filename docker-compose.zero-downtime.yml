@@ -35,22 +35,15 @@ services:
     expose:
       - "3000"
 
+    env_file:
+      - ./.env.production
     environment:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
-      # 统计服务
-      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
-      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
       - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
-      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
-      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
-      # 邮件服务
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
-      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
       # Prometheus 指标端点鉴权（与 monitoring/prometheus/secrets/metrics_token 同值）
-      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      - DATABASE_PATH=${DATABASE_PATH:-/data/7zi-database.sqlite}
 
     volumes:
       - ./data:/data
@@ -101,22 +94,15 @@ services:
     expose:
       - "3000"
 
+    env_file:
+      - ./.env.production
     environment:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
-      # 统计服务
-      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
-      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
       - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
-      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
-      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
-      # 邮件服务
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
-      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
       # Prometheus 指标端点鉴权（与 monitoring/prometheus/secrets/metrics_token 同值）
-      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      - DATABASE_PATH=${DATABASE_PATH:-/data/7zi-database.sqlite}
 
     volumes:
       - ./data:/data

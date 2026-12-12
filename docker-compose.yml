@@ -20,22 +20,22 @@ services:
     ports:
       - '${PORT:-3000}:3000'
 
+    # 运行时变量以 .env.production（或宿主机 shell 同名变量）为准。
+    # 注意：Compose 的 environment 会覆盖 env_file，因此这里不要再写
+    # KEY=${KEY:-} 形式的空值透传；会把文件里的真实值覆盖为空。
+    # 该文件必须被 .gitignore 排除且权限 600；compose 不将其内容输出到日志或镜像。
+    env_file:
+      - ./.env.production
     environment:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
-      # 统计服务
-      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
-      - NEXT_PUBLIC_UMAMI_ID=${NEXT_PUBLIC_UMAMI_ID:-}
       - NEXT_PUBLIC_UMAMI_URL=${NEXT_PUBLIC_UMAMI_URL:-https://analytics.umami.is}
-      - NEXT_PUBLIC_PLAUSIBLE_ID=${NEXT_PUBLIC_PLAUSIBLE_ID:-}
-      - NEXT_PUBLIC_BAIDU_ID=${NEXT_PUBLIC_BAIDU_ID:-}
-      # 邮件服务
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      - CONTACT_EMAIL=${CONTACT_EMAIL:-business@7zi.studio}
-      - FROM_EMAIL=${FROM_EMAIL:-noreply@7zi.studio}
-      # Prometheus 指标端点鉴权 (monitoring/prometheus/secrets/metrics_token 同值)
-      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      # METRICS_TOKEN 由 env_file 提供（同名 environment 空透传会覆盖文件值）
+      - DATABASE_PATH=${DATABASE_PATH:-/data/7zi-database.sqlite}
+
+    volumes:
+      - ./data:/data
 
     # 优雅停机: 给在途请求与缓存清理留出窗口 (默认 10s), 与 Dockerfile STOPSIGNAL 对齐
     stop_grace_period: 30s
