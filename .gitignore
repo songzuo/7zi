@@ -19,7 +19,7 @@ coverage/
 junit-results.xml
 
 # Logs
-logs/
+/logs/
 !src/app/api/audit/logs/
 !src/app/api/audit/logs/**
 *.log
@@ -84,8 +84,8 @@ Thumbs.db
 .eslintcache
 
 # Backups and archives
-backups/
-archive/
+/backups/
+/archive/
 *_backup/
 app-backup/
 .backup/
