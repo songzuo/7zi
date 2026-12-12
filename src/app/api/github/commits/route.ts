@@ -94,7 +94,9 @@ export async function GET(request: NextRequest) {
     if (since) apiParams.append('since', since)
     if (until) apiParams.append('until', until)
 
-    const apiUrl = `${GITHUB_API_BASE}/repos/${owner}/${repo}/commits?${apiParams.toString()}`
+    // 纵深防御：schema 已收紧字符集，这里再做路径段编码，确保任何残余
+    // 特殊字符都不可能撑破 /repos/{owner}/{repo}/commits 的路径结构。
+    const apiUrl = `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?${apiParams.toString()}`
 
     // Fetch from GitHub API
     const response = await fetch(apiUrl, { headers })

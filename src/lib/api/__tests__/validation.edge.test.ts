@@ -166,6 +166,42 @@ describe('ownerRepoSchema - defaults & env resolution', () => {
   it('accepts an owner of exactly 100 chars', () => {
     expect(ownerRepoSchema.safeParse({ owner: 'a'.repeat(100) }).success).toBe(true)
   })
+
+  it('accepts documented owner/repo character sets', () => {
+    for (const owner of ['songzuo', 'a', 'a-b', 'A1-2b']) {
+      expect(ownerRepoSchema.safeParse({ owner, repo: 'r' }).success, owner).toBe(true)
+    }
+    for (const repo of ['7zi', 'my-repo.js', 'a_b-c.d', '.github']) {
+      expect(ownerRepoSchema.safeParse({ owner: 'o', repo }).success, repo).toBe(true)
+    }
+  })
+
+  it.each([
+    ['owner', 'a/b'],
+    ['owner', 'a?b'],
+    ['owner', 'a#b'],
+    ['owner', 'a b'],
+    ['owner', 'a%b'],
+    ['owner', '-abc'],
+    ['owner', 'abc-'],
+    ['owner', '..'],
+    ['repo', 'a/b'],
+    ['repo', 'a?b'],
+    ['repo', 'a#b'],
+    ['repo', 'a b'],
+    ['repo', 'a%b'],
+    ['repo', '.'],
+    ['repo', '..'],
+  ])('rejects %s containing path/query structure characters: %s', (field, value) => {
+    const input = field === 'owner' ? { owner: value, repo: 'r' } : { owner: 'o', repo: value }
+    expect(ownerRepoSchema.safeParse(input).success).toBe(false)
+  })
+
+  it('gh schemas inherit the owner/repo character restrictions', () => {
+    expect(githubCommitsQuerySchema.safeParse({ owner: 'a/b', repo: 'r' }).success).toBe(false)
+    expect(githubIssuesQuerySchema.safeParse({ owner: 'o', repo: '../x' }).success).toBe(false)
+    expect(githubCommitsQuerySchema.safeParse({ owner: 'o', repo: 'good-repo.js' }).success).toBe(true)
+  })
 })
 
 describe('githubIssuesQuerySchema - boundaries', () => {

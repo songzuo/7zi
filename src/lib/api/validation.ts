@@ -116,13 +116,30 @@ export const paginationSchema = z.object({
   per_page: perPageField(20),
 })
 
+// GitHub owner/repo 允许字符：owner 为登录名（字母数字与连字符），
+// repo 允许字母、数字、点、下划线与连字符。排除 / ? # % 空格等路径/查询
+// 结构字符，防止拼入上游 URL 时撑破 /repos/{owner}/{repo}/... 结构（#6）。
+export const GITHUB_OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/
+export const GITHUB_REPO_RE = /^[A-Za-z0-9._-]+$/
+
 /**
  * Owner and repository schema. Missing owner/repo fall back to the public
  * defaults resolved at parse time; explicitly empty values are still rejected.
  */
 export const ownerRepoSchema = z.object({
-  owner: z.string().min(1).max(100).default(resolveGitHubOwner),
-  repo: z.string().min(1).max(100).default(resolveGitHubRepo),
+  owner: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(GITHUB_OWNER_RE, 'owner 只允许字母、数字与连字符，且不能以连字符开头或结尾')
+    .default(resolveGitHubOwner),
+  repo: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(GITHUB_REPO_RE, 'repo 只允许字母、数字、点、下划线与连字符')
+    .refine((value) => value !== '.' && value !== '..', { message: 'repo 不能是 . 或 ..' })
+    .default(resolveGitHubRepo),
 })
 
 /**
