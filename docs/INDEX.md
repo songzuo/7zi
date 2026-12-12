@@ -1,6 +1,6 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-12（R172–R173 增量补记：README 新增「R172–R173 增量」小节与版本历史行 + CHANGELOG 新增 `[未发布] / 2026-12-12（R172–R173）` 段落 + 本文件新增 R172–R173 增量条目；此前 R171-C 收口含 README「🛡️ R170–R171 质量收口摘要」、`docs/QUALITY-GATES.md`「零直测收敛口径 v3」小节；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-12（R196-D 文档补记：CHANGELOG 补齐 R186–R195 手工段落 + README「R186–R195 增量」补入 R190–R191 与 R192 复测收口条目 + README「R196 增量」小节与版本历史新行 + 本文件「🆕 最新更新」新增 R196 补记口径；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-12
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
@@ -322,6 +322,8 @@
 > - **[R184-C a11y 审计](../reports/R184-C-a11y-audit.md)** - 无障碍审计（R184-C）
 >
 > **R185 系列（`docs/reports/`；R185-A/B 先行入库已由自动计数覆盖，R185-C 本篇报告见 `docs/reports/R185-C-docs-index-audit.md`）**：[R185-A 性能审计](./reports/R185-A-performance-audit.md)、[R185-B 工作区卫生审计](./reports/R185-B-worktree-hygiene.md)、[R185-C 文档索引完整性审计](./reports/R185-C-docs-index-audit.md)
+>
+> **R186–R191 系列（`docs/reports/`）**：[R186-A 性能门禁修复验收](./reports/R186-A-performance-gate-fix.md)、[R186-A 图片/bundle 修复](./reports/R186-A-image-bundle-fix.md)、[R186-B bundle 门禁黑盒直测](./reports/R186-B-bundle-checker-test.md)、[R186-B standalone env 修复](./reports/R186-B-standalone-env-fix.md)、[R186-C 依赖卫生](./reports/R186-C-dependency-hygiene.md)、[R186-C gitignore/README 修复](./reports/R186-C-gitignore-readme-fixes.md)、[R186-D 仓库治理](./reports/R186-D-repo-governance.md)、[R187-B sleep 统一](./reports/R187-B-sleep-unification.md)、[R187-C 分支治理提案](./reports/R187-C-branch-governance.md)（[附录](./reports/R187-C-branch-governance-appendix.md)）、[R187-D 报告归档迁移](./reports/R187-D-reports-archive-migration.md)、[R191-A 前端性能/CLS](./reports/R191-A-frontend-perf.md)、[R191-B API 鉴权](./reports/R191-B-api-auth.md)、[R191-C 文档与配置一致性](./reports/R191-C-docs-config.md)、[R191-D 错误处理与测试健康](./reports/R191-D-error-test-health.md)、[R196-D CHANGELOG 补记同步](./reports/R196-D-changelog-sync.md)
 
 ---
 
@@ -462,7 +464,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1036** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1037** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -835,8 +837,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 446 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 446 个文件）
+- **`reports/`** — 审查/审计报告归档 — 447 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 447 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -940,6 +942,17 @@ docs/
 - **R189** — 图片 `loading=lazy`/`decoding=async`/`sizes`、workflow-service `SERVICE_API_KEY` 常量时间比较与统一 JSON 错误响应（不泄露堆栈）。
 - **R192–R195 与根 lint** — standalone 追踪/清理续修、gitignore 规则锚定仓库根、middleware barrel 补导出与示例去 `ts-nocheck`、retry 上限只认 `options.maxRetries`；根 lint 脚本收敛为 `eslint src`。
 - **口径已统一（2026-12-12 收口复测）** — `.github/workflows/*.yml` 实测 **9 个**（`backend-ci`、`ci`、`performance-audit`、`preview`、`security-scan-daily`、`security`、`tests`、`v191-e2e-tests`、`version-check`；另含 `README.md`、`tsconfig.src-test.json`、`tsconfig.src-test.tsbuildinfo` 辅助文件不计）。此前「10 个」系计数错误，已在 README 同步回正为 9。
+- **R190–R191 补登记（2026-12-12）** — 日志脱敏保形与循环引用防崩（`45d8cab796`）、workflow-service 鉴权前移/Bearer 大小写不敏感/关 `X-Powered-By`/404·400 不泄露内部错误（`3d9764bd8b`）、API 500 响应不再回吐内部错误（`8f8846644b`）、`GET /api/database/optimize` 补 `withAdmin` 门控（`fc910d4161`）、前端图片懒加载扩至 9 文件（`5f21d5ede9`）、自适应阈值 Tukey IQR 栅栏 + NaN/Infinity 守卫（`118fbb81db`）、`.env.example` 订正 `DATABASE_URL`/`DATABASE_PATH` 为两套独立连接（`e7988996af`）、Node engines 统一 `>=22`（`1eb2343177`）。对应报告：[R191-A](./reports/R191-A-frontend-perf.md)、[R191-B](./reports/R191-B-api-auth.md)、[R191-C](./reports/R191-C-docs-config.md)、[R191-D](./reports/R191-D-error-test-health.md)。
+- **R192 全量复测收口** — 根 Vitest 排除 Playwright 用例目录（`026a0dd2d3`）。
+
+#### R196 增量（2026-12-12，文档补记口径）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。本节为**文档同步登记**，不新增功能口径。
+
+- **CHANGELOG 补齐 R186–R195 手工段落** — `CHANGELOG.md` 此前手工段落停在 R172–R173，本轮新增 `[未发布] / 2026-12-12（R186–R195）` 段落，覆盖性能门禁、依赖卫生、分支治理、前端图片性能、API 鉴权门控、日志脱敏、workflow-service 加固、`utils` retry、middleware barrel、vitest 排除 Playwright 目录、anomaly-detection 自适应阈值等**已提交**内容（不编造未提交功能）。
+- **README / 本文件口径同步** — 根 `README.md`「R186–R195 增量」小节补入 R190–R191 与 R192 全量复测收口条目，并新增「R196 增量」小节与「版本历史」新行 `未发布 / 2026-12-12 (R196-D)`；本文件「🆕 最新更新」同步登记 R196 补记口径。
+- **报告** — 新增 [`docs/reports/R196-D-changelog-sync.md`](./reports/R196-D-changelog-sync.md)（补记清单 + 核对依据 commit）。
+- **验证** — `node scripts/gen-docs-index.mjs --check` 通过（自动区块与磁盘现状一致）；根 `package.json` 的 `version` 仍为 **1.14.4**（未 bump）。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

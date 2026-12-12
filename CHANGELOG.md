@@ -140,6 +140,63 @@
 
 ---
 
+## [未发布] / 2026-12-12（R186–R195：性能门禁 / 依赖卫生 / 分支治理 / 前端图片性能 / API 鉴权门控 / 日志脱敏 / workflow-service 加固 / utils retry / middleware barrel）
+
+> 本段落由 **📚 文档子代理（R196-D）** 追加，日期 **2026-12-12 (Asia/Shanghai)**。
+> 版本口径：以根 `package.json` 的 `version`（**1.14.4**）为唯一事实源；本轮改动均为未发布工作，**未 bump 版本号**。
+> 事实来源：`git log`（2026-12-12 当日 R186–R195 提交）、`docs/reports/R186-*.md`、`R187-*.md`、`R191-A/B/C/D-*.md`。**只登记已提交内容，未提交的在制品不纳入本段落。**
+> 前置口径：根 `README.md` 与 `docs/INDEX.md` 已于 2026-12-12 补过「R186–R195 增量」小节（`reports/dev-doc-20261212.md`），本段落补齐 CHANGELOG 侧的同批登记。
+
+### 🔧 Fixed
+
+- **bundle 门禁不再吞错（R186-A，`46f9dc0247`）** — `scripts/check-bundle-size.mjs` 读不到产物文件时由「告警后放行」改为**计为失败**（此前无法核查的产物被当绿灯放行，等于门禁失效仍通过）；且当 chunks 目录存在却收集不到任何急加载 chunk（`build-manifest.json` 缺失/损坏或 HTML 扫描失效）时**直接 exit 1**，避免急加载上限检查整体落空。
+- **生产环境恢复图片优化（R186-A，`46f9dc0247`）** — `next.config.ts` 的 `unoptimized` 由无条件 `true` 改为 `!isProduction`，此前 v1.15.0 的无条件禁用使 `formats`（avif/webp）与 `minimumCacheTTL` 一并失效；仅开发环境禁用以加快迭代。
+- **bundle 急加载上限上调至可达成的 500KB（R185-A P0-1，`afb53b5254`）** — 同步记录 `2829/vendors` 模块构成的定量结论（react-dom 约 205KB、ICU 约 40KB），并给出 ICU 精简专项「不推荐迁移」的结论（`f010489340`）。
+- **`HEAD /api/health` 不再透传响应体（R188-B，`9744b76734`）** — 保留状态码与响应头，body 置空，并补空 body 直测。
+- **workflow-service 鉴权前移与错误收敛（R189-D/R190-B，`f67a087f64`、`3d9764bd8b`）** — 统一 JSON 错误/404 响应，畸形 JSON 不再泄露堆栈；`/api` 鉴权**前移至 body 解析之前**（此前未授权请求先被解析最长 10mb JSON，畸形体返回 400 而非 401）；Bearer scheme 大小写不敏感（RFC 7235）；`app.disable('x-powered-by')` 不再外泄框架指纹；`execute` 不存在的工作流返回 404、AI 入参 400，内部错误统一不回吐原始信息。
+- **API 500 响应不再泄露内部错误信息（R191-B，`8f8846644b`）** — `a2a/jsonrpc`、`performance/{alerts,cache,queries,stats}`、`reports` 等路由的 500 分支由回吐 `error.message` 改为固定文案 `Internal server error`。
+- **`GET /api/database/optimize` 补 `withAdmin` 门控（R191-B P2 收口，`fc910d4161`）** — 同文件 POST/PUT 均经 `withAdmin`，唯 GET 此前裸奔（无鉴权即可读取连接池状态与慢查询/表分析），现对齐；另修正过期 report 断言。
+- **日志脱敏保形与防崩（R190-D，`45d8cab796`）** — `sanitize` 保持数组形态并**逐元素脱敏**（此前数组被 `Object.entries` 压成 `{0:..,1:..}` 对象，键序/类型失真，数组内敏感字段靠偶然递归才被脱敏）；引入 `WeakSet` 祖先检测，命中循环引用以占位符替代，避免日志系统本身成为 `RangeError` 崩溃源。
+- **自适应阈值假阳性与 NaN 污染（R191-D，`118fbb81db`）** — `computeAdaptiveThreshold` 上界由「取样本自身 p95 分位」改为与下界对称的 **Tukey IQR 栅栏** `q75 + 1.5×IQR`（并以 `max(栅栏, percentile 分位)` 保底，使 `thresholdPercentile` 配置仍生效），消除正常值被按定义判为异常的问题；`SlidingWindow.add` 与 `IncrementalStats.update` 增加 `Number.isFinite` 守卫，防止 Welford 状态被 NaN 污染后永不恢复。
+- **`utils.retry` 上限语义修正（R195，`df10cf0a74`）** — 重试上限改为**只认 `options.maxRetries`**，删除 `defaultShouldRetry` 中硬编码的 `attempt > 3` 吞噬逻辑（此前调用方传入的重试次数被内部默认值覆盖）。
+- **standalone 产物清理与追踪排除修复（R192/R193，`8bd8d7e35d`、`9e84421709`）** — 清理扩为「污染目录名单删除」并修复嵌套 `data/*.db` 漏删（完整构建复核 668M → 392M）；追踪排除收窄以免误伤包内 `data` 目录，并显式包含 css-tree 数据文件，修复 standalone 运行期 500。
+- **`.gitignore` 敏感文件加固与规则锚定（R186-D/R194，`73cbc838e9`、`c1d654142e`）** — 补齐 kubeconfig 变体、`*.tfstate*`、`*.jceks`、`id_*_sk`、`*.pkcs12`、`.aws/credentials`、`.aws/sso/` 等本地密钥物料（并收窄 `*keystore*`→`*keystore`、`*kubeconfig*` 两条过宽式以免误伤源码文件名）；`logs/`、`backups/`、`archive/` 由相对式改为**锚定仓库根**（`/logs/` 等），避免误伤子项目同名源码目录。
+
+### 🛠️ Changed
+
+- **standalone 构建排除 env 文件（R186-B，`5e2dfdf339`）** — `next.config.ts` 与 `scripts/strip-standalone-env.mjs`（根与 `7zi-frontend/` 两份）联动，构建产物不再携带 env 副本，并补直测。
+- **移除未用 lodash 直依赖（R186-C，`746a6bbcf9`）** — 生产代码无真实 lodash import（命中项均为测试字符串夹具与 PluginSecurity 漏洞表），移除 `lodash` / `@types/lodash` 直依赖并同步 `pnpm`/`package` 双锁（无版本漂移）；`lodash-es` 与 `html2canvas` 直依赖已在 `b336bbf035` 移除（`html2canvas` 仅作为 jspdf 的可选传递依赖残留）。
+- **第一批 sleep 实现统一转发 `utils/async`（R187-B，`a62108e911`）** — `src/lib/alerting/EmailAlertService.ts`、`SlackAlertService.ts` 的自实现 sleep 改为转发 `utils/async`。
+- **根 lint 脚本收敛为 `eslint src`（`db5fdc4816`）** — 与 `eslint.config.mjs` 的忽略口径一致，避免裸 `eslint` 扫全仓临时脚本。
+- **Node engines 统一 `>=22`（R190-C/R191-C，`1eb2343177`）** — 根、`7zi-frontend/`、`7zi-backend/`、`7zi-backend/workflow-service/` 的 `engines.node` 统一为 `>=22.0.0`（此前为 18/20 混用，与 `.nvmrc=22` 不一致）。**`version` 字段未改动，仍为 1.14.4。**
+- **中间件 barrel 补导出（R195，`422fc64fe0`）** — `src/lib/middleware/index.ts` 补导出 `crawler-detection` 与 `user-rate-limit`；示例文件 `api-route-examples.ts` 改为直连子模块并去掉 `@ts-nocheck`。
+- **前端图片懒加载扩面（R189-A/R191-A，`771c975f52`、`5f21d5ede9`）** — `ReviewItem`/反馈弹窗列表图与 portfolio 截图、tasks 页头像、`ActivityLog`/`RecentActivity`/`TeamActivityTracker`/`ConnectionStatus`/`ImageUploader` 等 9 文件补 `loading=lazy` + `decoding=async` + `sizes`（防 CLS 与过量下载），`scripts/check-image-loading.mjs` 覆盖范围由 2 → 9 文件。
+- **PWA manifest 图标与主题色对齐（R188-A，`1d84f7dd65`）** — 图标指向真实文件并补 `any` purpose，`theme_color` 对齐 `#06b6d4`。
+- **移动端可访问性修复（R188-D，`2af65dbb9f`）** — 禁用导航项改为真禁用（`disabled` 生效而非仅样式），Header 按钮触控区提升至 44px，装饰性图标补 `aria-hidden`。
+
+### 🧪 Tests
+
+- **Playwright 用例目录从根 Vitest 排除（R192 全量复测收口，`026a0dd2d3`）** — `vitest.config.mts` 增补 `exclude` 排除 `**/e2e/**`、`**/tests/e2e/**`、`**/tests/mobile/**`、`**/src/test/e2e/**`（对应 `playwright*.config.ts` 的 `testDir`），避免 17 个 `*.spec.ts` 被根 Vitest 误收导致「Playwright Test did not expect test.describe() to be called here」套件级失败；同名但属 Vitest 的 `.spec` 文件不在这些目录下，不受影响。
+- **workflow-service 鉴权回归直测（R189-B，`12537dd599`）** — `SERVICE_API_KEY` 改**常量时间比较**（两侧 SHA-256 摘要后 `timingSafeEqual`，摘要恒为 32B，无长度分支泄露）并补鉴权回归直测；R190-B 另补 400/404 JSON 错误处理直测。
+- **前端显式声明 lint 所需依赖（R188-C，`6064b96e10`）** — `7zi-frontend` 显式声明 `eslint@10.1.0` 并补锁文件条目，新增脚本一致性直测。
+- **怪癖直测补测（T955–T960）** — learning 优化器、自适应调度器、限流数据库、通知服务四组怪癖直测（`a147b5f9ae`）；性能根因分析 NETWORK/MEMORY/RENDER 阈值常量锁定直测（T959，`8e53bfbb9f`）；`GET /api/database/optimize` 真实实现直测（T960，`fc910d4161`）。
+- **bundle 门禁黑盒直测（R186-B，`c74fb99b30`）** — 覆盖急加载拦截、懒块提示、无产物退出三种情形。
+- **零依赖冒烟脚本（`05829ec6c2`）** — 归档 `tests/smoke-20261212.py`（2026-12-12 开发巡检三报告配套）。
+
+### 🧹 Cleanup
+
+- **陈旧分支治理仅提案、不执行删除（R187-C，`24374d6e9a`）** — 归档 dependabot 46 条 + `temp-fix-secret` 等陈旧分支的治理提案（报告 `docs/reports/R187-C-branch-governance.md` 及附录），**本轮不执行任何分支删除**。
+- **报告归档迁入 `docs/reports/`（R187-D，`3b2579d552` 等 5 批）** — 根目录存量报告分 5 批 `git mv` 迁入 `docs/reports/`，该目录成为**唯一报告归档目录**（根目录冻结不再新增 `T*_报告.md`），历史可 `git log --follow` 追溯；归档约定见 `docs/reports/README.md`。
+
+### 📚 Docs
+
+- **`docs/UTILS_API.md` 按源码实测重写（`7c8d7b56ff`）** — 解析规则与真实导出集合按源码重新核对，改为实测口径。
+- **`.env.example` 订正（R191-C D5，`e7988996af`）** — 根 `.env.example` 订正 `DATABASE_URL` 与 `DATABASE_PATH` 为**两套独立连接**（此前被写成同一条），并补非全量清单的定位说明（D4）；workflow-service `.env.example` 清理未接线变量、订正 workflows 计数为 9。
+- **报告补记与登记** — `docs/reports/` 新增 R186-A/B/C/D、R187-B/C/D、R191-A/B/C/D 等报告（`docs/reports/README.md` 约定命名）；`docs/INDEX.md`「🆕 最新更新」新增「R186–R195 增量」小节，根 `README.md` 新增同名小节与「版本历史」新行 `未发布 / 2026-12-12 (R186–R195)`。
+- **本段落** — 补齐 CHANGELOG 手工段落此前停在 R172–R173 的缺口（R186–R195 同批登记）；版本口径不变：根 `package.json` 的 `version` = **1.14.4**，**未 bump**。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed
