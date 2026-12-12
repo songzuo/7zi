@@ -130,3 +130,6 @@
 - 仍待：P0-1 splitChunks 收紧需先跑 `build:analyze` 定量拆解；lodash 双份/html2canvas 未用依赖清理需单独窗口验证构建后删除；dashboard chunk 细拆待排期。
 
 - §3-3 依赖清理已落地（R187）：根包移除零引用的 `html2canvas` 与重复的 `lodash-es`（src 内仅 canvas 注释与文档示例提及 html2canvas；lodash 仅测试字符串样本引用名字，运行时真实导入为 0）。`next.config.ts` 删除 lodash→lodash-es 别名与 fallback，utils cacheGroup 收窄为 `lodash|uuid`。双锁已同步；code-analyzer 与 bundle 门禁直测共 30 例通过。锁文件中 html2canvas 仍以传递依赖（react-* 家族 peer 链）残留，非直接依赖。
+
+- standalone 瘦身第一步已落地（R188）：根 `next.config.ts` 增加 `outputFileTracingExcludes`，排除 `backups/`、`exports/`、`data/`、`archive/`、`botmem/`、`vendor/` 与 `*.db/*.sqlite*`——实测现 standalone 722M 中 node_modules 684M（249 个 .pnpm 包，含全平台 sharp-libvips/esbuild 副本），另混入 backups 12M、exports 7.2M 等运行时可写目录（由路径模块在 cwd 自建，无需打包期拷入）。排除后需一次完整 build 复核体积与启动冒烟；多平台二进制副本的子集化（`pnpm` 部署裁剪）另行排期。
+- §3-6 更正：`ActivityChart`/`RevenueChart` 并无生产页面挂载点（仅各自测试引用），dashboard 页面本体已通过 `LazyComponents` 懒加载分析面板，recharts 静态导入点不在首屏急加载路径上——原「dashboard 本体 chunk 细拆」建议不成立，撤回。

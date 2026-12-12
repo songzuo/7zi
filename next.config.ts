@@ -27,6 +27,24 @@ const nextConfig: NextConfig = {
   // 输出配置
   output: 'standalone',
 
+  // R188（R185-A §2 P2/§3-7）：standalone 文件追踪排除运行时可写目录与杂项大目录。
+  // 实测现产物混入 backups/(12M 备份元数据)、exports/(7.2M 导出物)、data/ 及全平台
+  // sharp/esbuild 二进制（各平台副本拖大 node_modules 至 684M）。运行时代码需要这些
+  // 目录时由路径模块在 cwd 下自建（见 src/lib/backup/paths.ts），不需要打包期拷入。
+  outputFileTracingExcludes: {
+    '*': [
+      'backups/**/*',
+      'exports/**/*',
+      'data/**/*',
+      'archive/**/*',
+      'botmem/**/*',
+      'vendor/**/*',
+      '**/*.db',
+      '**/*.sqlite',
+      '**/*.sqlite3',
+    ],
+  },
+
   // ============================================================================
   // Security Headers (P1 Security Enhancement)
   // ============================================================================
