@@ -433,14 +433,25 @@ export class UnifiedSearchManager {
     for (const [type, items] of Object.entries(byType)) {
       const indexId = `${type}s`
 
+      // 合并已有实体：updateIndex 是整体替换语义，若只传更新子集会把同索引
+      // 的其它实体清掉。先按 id 合并既有镜像，再整体写入三层。
+      const updatedIds = new Set(items.map(item => item.id))
+      const existing = this.indexManager
+        .getAllItems()
+        .filter(item => item.type === (type as UnifiedEntity['type']))
+      const merged = [
+        ...existing.filter(item => !updatedIds.has(item.id)),
+        ...items,
+      ]
+
       // Update Fuse.js index
-      this.fuseManager.updateIndex(indexId, items)
+      this.fuseManager.updateIndex(indexId, merged)
 
       // Update FTS index
       this.ftsManager?.upsertItems(indexId, items)
 
       // Update index manager
-      this.indexManager.updateIndex(indexId, items)
+      this.indexManager.updateIndex(indexId, merged)
     }
   }
 
