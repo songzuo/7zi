@@ -475,6 +475,20 @@
   "dashboard": {
     "title": "Dashboard",
     "description": "Project Dashboard - View project progress and data"
+,
+    "titleShort": "Dashboard",
+    "autoRefresh": "Auto Refresh",
+    "updated": "Updated",
+    "refresh": "Refresh",
+    "stats": "Statistics",
+    "quickActions": "Quick Actions",
+    "recentActivity": "Recent Activity",
+    "members": "Team Members",
+    "working": "Working",
+    "busy": "Busy",
+    "idle": "Idle",
+    "offline": "Offline",
+    "footer": "Dashboard powered by 7zi Studio"
   },
   "footer": {
     "copyright": "© 2024 7zi Studio. All rights reserved.",

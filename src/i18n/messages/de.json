@@ -475,6 +475,20 @@
   "dashboard": {
     "title": "Dashboard - 7zi Studio",
     "description": "Projekt-Dashboard - Projektfortschritt und Daten anzeigen"
+,
+    "titleShort": "Dashboard",
+    "autoRefresh": "Automatisch aktualisieren",
+    "updated": "Aktualisiert",
+    "refresh": "Aktualisieren",
+    "stats": "Statistiken",
+    "quickActions": "Schnellaktionen",
+    "recentActivity": "Aktuelle Aktivitäten",
+    "members": "Teammitglieder",
+    "working": "Arbeitet",
+    "busy": "Beschäftigt",
+    "idle": "Leerlauf",
+    "offline": "Offline",
+    "footer": "Dashboard betrieben von 7zi Studio"
   },
   "footer": {
     "copyright": "© 2024 7zi Studio. Alle Rechte vorbehalten.",

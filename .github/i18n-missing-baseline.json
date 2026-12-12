@@ -1,21 +1,8 @@
 {
   "_comment": "scripts/check-i18n-keys.mjs 的基线：这里列出的 i18n 缺失是既有的，CI 只对「不在基线里的新增缺失」报错。补完一批就 --update 一次把基线缩下去。",
-  "generatedAt": "2026-10-26T11:34:16.702Z",
-  "count": 161,
+  "generatedAt": "2026-12-12T13:16:54.800Z",
+  "count": 147,
   "entries": [
-    "src/app/[locale]/dashboard/page.tsx|autoRefresh",
-    "src/app/[locale]/dashboard/page.tsx|busy",
-    "src/app/[locale]/dashboard/page.tsx|footer",
-    "src/app/[locale]/dashboard/page.tsx|idle",
-    "src/app/[locale]/dashboard/page.tsx|members",
-    "src/app/[locale]/dashboard/page.tsx|offline",
-    "src/app/[locale]/dashboard/page.tsx|quickActions",
-    "src/app/[locale]/dashboard/page.tsx|recentActivity",
-    "src/app/[locale]/dashboard/page.tsx|refresh",
-    "src/app/[locale]/dashboard/page.tsx|stats",
-    "src/app/[locale]/dashboard/page.tsx|titleShort",
-    "src/app/[locale]/dashboard/page.tsx|updated",
-    "src/app/[locale]/dashboard/page.tsx|working",
     "src/components/dashboard/RoomCreateModal.tsx|allowGuests",
     "src/components/dashboard/RoomCreateModal.tsx|autoCleanup",
     "src/components/dashboard/RoomCreateModal.tsx|cancel",
@@ -162,7 +149,6 @@
     "src/components/multimodal/ImageUploader.tsx|fileSizeLimit",
     "src/components/multimodal/ImageUploader.tsx|fileTooLarge",
     "src/components/multimodal/ImageUploader.tsx|invalidFileType",
-    "src/components/multimodal/ImageUploader.tsx|uploadPlaceholder",
-    "src/i18n/hooks.ts|common.siteName"
+    "src/components/multimodal/ImageUploader.tsx|uploadPlaceholder"
   ]
 }

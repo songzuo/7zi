@@ -27,9 +27,9 @@ import type { Locale } from './config'
  *
  * @example
  * ```tsx
- * // 使用默认命名空间
- * const t = useTranslations();
- * return <p>{t('common.siteName')}</p>;
+ * // 使用 common 命名空间
+ * const t = useTranslations('common');
+ * return <p>{t('siteName')}</p>;
  * ```
  *
  * @param namespace - 翻译命名空间（可选）
