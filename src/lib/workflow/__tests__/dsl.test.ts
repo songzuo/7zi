@@ -2,7 +2,7 @@
  * 工作流 DSL 解析器测试
  */
 
-import { describe, it, expect, beforeEach } from '@jest/globals'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { WorkflowDSLParser, DSLFormat, createExampleWorkflowDSL } from '../dsl'
 import { WorkflowStatus, NodeType, EdgeType } from '@/types/workflow'
 

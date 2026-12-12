@@ -9,7 +9,7 @@
  * 4. Cleanup old records
  */
 
-import { getWebVitalsDB, closeWebVitalsDB } from '../src/lib/web-vitals-db'
+import { getWebVitalsDB, closeWebVitalsDB } from '../../src/lib/web-vitals-db'
 import { logger } from '../src/lib/logger'
 
 // Mock Web Vitals data

@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { CacheManager, getCacheManager, CachePresets } from '../../src/lib/cache/CacheManager'
+import { CacheManager, getCacheManager, CachePresets } from '../../../src/lib/cache/CacheManager'
 
 // Mock logger to avoid console output during tests
 vi.mock('../../src/lib/logger', () => ({

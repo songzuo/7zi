@@ -872,6 +872,32 @@ vi.mock('../lib/collaboration/manager', () => ({
       }
     }
   ),
+  applyOperationToContent: vi.fn((content: string, operation: Operation) => {
+    // 与 src/lib/collaboration/manager.ts 中真实实现保持一致
+    switch (operation.type) {
+      case 'insert':
+        if (operation.content !== undefined) {
+          return (
+            content.slice(0, operation.position) +
+            operation.content +
+            content.slice(operation.position)
+          )
+        }
+        return content
+      case 'delete':
+        if (operation.length !== undefined && operation.length > 0) {
+          return (
+            content.slice(0, operation.position) +
+            content.slice(operation.position + operation.length)
+          )
+        }
+        return content
+      case 'retain':
+        return content
+      default:
+        return content
+    }
+  }),
   transform: vi.fn((op1: Operation, op2: Operation) => {
     // Simple transformation logic based on test expectations
     if (op2.type === 'retain' && op1.type === 'insert') {

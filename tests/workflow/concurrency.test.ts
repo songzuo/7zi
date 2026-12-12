@@ -446,7 +446,7 @@ describe('WorkflowConcurrency - 并发安全', () => {
         Promise.resolve(orchestrator.getInstance(instance.id)),
         Promise.resolve(orchestrator.getInstance(instance.id)),
         Promise.resolve(orchestrator.getInstance(instance.id)),
-      ]
+      ])
 
       // 所有读取应该返回相同的数据
       results.forEach(retrieved => {

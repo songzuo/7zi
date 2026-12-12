@@ -34,6 +34,15 @@ vi.mock('@/lib/errors', () => ({
     code,
     message,
   })),
+  createValidationErrorResponse: vi.fn((message: string, details?: Record<string, unknown>) => ({
+    success: false,
+    error: {
+      code: 'VALIDATION_ERROR',
+      message,
+      ...(details ? { details } : {}),
+    },
+    status: 400,
+  })),
   ErrorCodes: {
     VALIDATION_ERROR: 'VALIDATION_ERROR',
     SERVER_ERROR: 'SERVER_ERROR',

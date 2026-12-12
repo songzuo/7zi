@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import KnowledgeLattice3D from '../KnowledgeLattice3D'
+import KnowledgeLattice3D from './KnowledgeLattice3D'
 
 // Mock Three.js
 vi.mock('three', () => ({

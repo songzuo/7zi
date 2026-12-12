@@ -1,10 +1,12 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Mock Next.js cache functions
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }))
+
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 import {
   revalidateBlogPost,
@@ -14,7 +16,6 @@ import {
 } from '@/app/actions/revalidate'
 
 describe('Revalidate Actions', () => {
-  const { revalidatePath, revalidateTag } = vi.mocked(require('next/cache'))
 
   beforeEach(() => {
     vi.clearAllMocks()

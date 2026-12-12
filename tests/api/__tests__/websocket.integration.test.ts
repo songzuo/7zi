@@ -18,8 +18,8 @@ class MockWebSocket {
     this.url = url;
     this.readyState = 0; // CONNECTING
     this.id = `client-${Date.now()}-${Math.random()}`;
-    this.connectedRooms: Set<string> = new Set();
-    this.messageQueue: any[] = [];
+    this.connectedRooms = new Set<string>();
+    this.messageQueue = [] as any[];
 
     // Simulate connection
     setTimeout(() => {

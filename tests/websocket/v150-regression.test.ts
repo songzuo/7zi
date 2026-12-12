@@ -1352,8 +1352,3 @@ describe('Regression - Known Issues', () => {
     });
   });
 });
-});
-    });
-  });
-});
-;

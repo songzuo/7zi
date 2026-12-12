@@ -13,7 +13,7 @@ import {
   getRatingWithVotes,
   getFeedbackStatsByStatuses,
   getRatingStatsByValues,
-} from '../src/lib/db/query-optimizations'
+} from '../../../src/lib/db/query-optimizations'
 import type { DatabaseConnection } from '../src/lib/db'
 
 // Mock logger

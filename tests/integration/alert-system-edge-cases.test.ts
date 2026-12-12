@@ -429,11 +429,11 @@ describe('Alert System - Edge Cases', () => {
           });
 
           // Test cases for each operator
-          const testCases: { value: number; shouldTrigger: boolean }[] = {
+          const testCases: { value: number; shouldTrigger: boolean }[] = [
             { value: 49, shouldTrigger: ['<', '<=', '!='].includes(op) },
             { value: 50, shouldTrigger: ['>=', '<=', '=='].includes(op) },
             { value: 51, shouldTrigger: ['>', '>=', '!='].includes(op) },
-          };
+          ];
 
           for (const testCase of testCases) {
             alerter.reset();
@@ -1207,6 +1207,7 @@ describe('Alert System - Edge Cases', () => {
     });
 
     it('should handle multiple aggregations correctly', async () => {
+
       alerter.updateConfig({
         aggregation: {
           enabled: true,
@@ -1221,4 +1222,24 @@ describe('Alert System - Edge Cases', () => {
       });
 
       // Send multiple alerts for same metric/severity
-      for (let i =
+      for (let i = 0; i < 5; i++) {
+        await alerter.sendAlert({
+          id: `agg-${i}`,
+          timestamp: Date.now(),
+          severity: 'warning',
+          metric: 'test',
+          message: `Aggregation alert ${i}`,
+          value: i,
+          threshold: 0,
+          acknowledged: false,
+          resolved: false,
+          suppressed: false,
+        });
+      }
+
+      // 同 metric/severity 在聚合窗口内只应生成一条告警
+      const alerts = alerter.getAlerts();
+      expect(alerts).toHaveLength(1);
+    });
+  });
+});
