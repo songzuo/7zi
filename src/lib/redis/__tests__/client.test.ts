@@ -143,6 +143,9 @@ describe('redis/client — 配置解析', () => {
     process.env.REDIS_URL = 'redis://127.0.0.1:6379'
     const { getRedisClient } = await loadClient()
 
+    // client is lazily constructed as a singleton; must trigger construction
+    // before inspecting the recorded constructor arguments.
+    expect(getRedisClient()).toBeDefined()
     const [, options] = h.state.constructorArgs[0] as [string, Record<string, unknown>]
     const retryStrategy = options.retryStrategy as (times: number) => number
 
