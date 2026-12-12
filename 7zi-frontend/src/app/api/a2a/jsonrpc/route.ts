@@ -217,7 +217,7 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.relaxed, async (request: Ne
       error: {
         code: -32603,
         message: 'Internal error',
-        data: error instanceof Error ? error.message : String(error),
+        data: 'Internal error',
       },
       id: undefined,
     }
