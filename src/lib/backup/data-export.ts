@@ -326,7 +326,7 @@ export async function importFromCSV(
 
     // Import each CSV file
     for (const table of manifest.tables) {
-      const csvPath = path.join(dirPath, `${table}.csv`)
+      const csvPath = path.join(dirPath, table.endsWith('.csv') ? table : `${table}.csv`)
       const csvContent = await fs.readFile(csvPath, 'utf-8')
       const lines = csvContent.split('\n').filter(line => line.trim())
 
