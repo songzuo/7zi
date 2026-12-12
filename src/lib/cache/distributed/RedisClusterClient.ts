@@ -31,6 +31,21 @@ interface RedisClient {
 }
 
 /**
+ * ioredis constructor shape produced by a dynamic import.
+ * The module namespace may expose the constructor as `default`
+ * (ESM interop) or as the module itself (CJS interop), and may
+ * additionally expose a `Cluster` constructor.
+ */
+type IORedisConstructor = new (...args: unknown[]) => RedisClient
+
+interface IORedisModule {
+  default?: IORedisConstructor
+  /** Named-export interop shape (e.g. transpiled CJS mocks). */
+  Redis?: IORedisConstructor
+  Cluster?: IORedisConstructor
+}
+
+/**
  * Redis connection options
  */
 interface RedisOptions {
@@ -210,11 +225,16 @@ export class RedisClusterClient {
       const Redis = await this.loadIORedis()
 
       if (Redis) {
-        const RedisClass = Redis.default || Redis
+        const RedisClass =
+          Redis.default ??
+          Redis.Redis ??
+          (Redis as unknown as IORedisConstructor)
+        if (typeof RedisClass !== 'function') {
+          throw new Error('[RedisCluster] ioredis module exposes no usable constructor')
+        }
         if (this.config.nodes && this.config.nodes.length > 0) {
           // Cluster mode
-          // Type assertion for ioredis Cluster class
-          const RedisCluster = (Redis as unknown as { Cluster?: new (...args: unknown[]) => RedisClient }).Cluster
+          const RedisCluster = Redis.Cluster
           if (RedisCluster) {
             this.client = new RedisCluster(
               this.config.nodes.map(n => ({ host: n.host, port: n.port })),
@@ -501,10 +521,9 @@ export class RedisClusterClient {
   /**
    * Load ioredis module
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async loadIORedis(): Promise<any> {
+  private async loadIORedis(): Promise<IORedisModule | null> {
     try {
-      const Redis = await import('ioredis')
+      const Redis = (await import('ioredis')) as unknown as IORedisModule
       return Redis
     } catch {
       return null
