@@ -35,7 +35,9 @@ describe('formatTimeAgo', () => {
   })
 
   it('should return "X天前" for days ago', () => {
-    expect(formatTimeAgo(new Date('2023-12-31T12:00:00Z'), FIXED_NOW)).toBe('1天前')
+    // 实现契约：diffHours <= 24 显示小时，故恰好 1 天为「24小时前」，2 天起显示「X天前」
+    expect(formatTimeAgo(new Date('2023-12-31T12:00:00Z'), FIXED_NOW)).toBe('24小时前')
+    expect(formatTimeAgo(new Date('2023-12-30T12:00:00Z'), FIXED_NOW)).toBe('2天前')
     expect(formatTimeAgo(new Date('2023-12-29T12:00:00Z'), FIXED_NOW)).toBe('3天前')
     expect(formatTimeAgo(new Date('2023-12-25T12:00:00Z'), FIXED_NOW)).toBe('7天前')
   })
@@ -99,14 +101,18 @@ describe('formatDate', () => {
 })
 
 describe('formatDateTime', () => {
+  // formatDateTime 使用运行时系统时区（toLocaleString 无 timeZone 选项）。
+  // 旧断言写死 Berlin(UTC+1) 结果，服务器在 Asia/Shanghai 时必然漂移；
+  // 这里按运行时本地时区动态计算期望值，不绑定任何固定时区。
+  const localHour = (d: Date) => String(d.getHours()).padStart(2, '0')
+
   it('should format date and time correctly', () => {
     const date = new Date('2024-01-15T14:30:00Z')
     const result = formatDateTime(date)
-    // Berlin UTC+1: 14:30 UTC → 15:30 local
     expect(result).toContain('2024')
     expect(result).toContain('01')
     expect(result).toContain('15')
-    expect(result).toMatch(/15:/)
+    expect(result).toMatch(new RegExp(`${localHour(date)}:`))
   })
 
   it('should format string dates', () => {
@@ -116,22 +122,20 @@ describe('formatDateTime', () => {
   it('should handle different date formats', () => {
     const date1 = new Date('2024-12-31T23:59:59Z')
     const result1 = formatDateTime(date1)
-    // Berlin UTC+1: 23:59 UTC → 00:59 local next day (2025/01/01)
-    expect(result1).toMatch(/2025|01|01|00:59/)
+    expect(result1).toMatch(new RegExp(`${localHour(date1)}:`))
+    expect(result1).toContain(String(date1.getFullYear()))
   })
 
   it('should handle early morning times', () => {
     const date = new Date('2024-01-15T00:00:00Z')
     const result = formatDateTime(date)
-    // Berlin UTC+1: 00:00 UTC → 01:00 local
-    expect(result).toMatch(/01:/)
+    expect(result).toMatch(new RegExp(`${localHour(date)}:`))
   })
 
   it('should handle late night times', () => {
     const date = new Date('2024-01-15T23:59:00Z')
     const result = formatDateTime(date)
-    // UTC 23:59 显示为当地时间 00:59 (Berlin UTC+1, next day)
-    expect(result).toMatch(/00:/)
+    expect(result).toMatch(new RegExp(`${localHour(date)}:`))
   })
 })
 
