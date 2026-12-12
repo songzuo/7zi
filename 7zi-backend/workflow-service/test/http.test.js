@@ -621,4 +621,43 @@ describe('Workflow Service HTTP Integration', () => {
     })
     assert.strictEqual(res.status, 400)
   })
+
+  // ── R189-D: 统一 JSON 错误响应（直测）────────────────────────────────────
+  // 回归目标：修复前畸形 JSON / 未知路由由 Express 默认处理器返回 HTML
+  // 错误页并泄露完整堆栈（含服务器文件路径），与本服务
+  // { success:false, error } 格式不一致。
+
+  test('R189-D malformed JSON returns JSON 400 without stack leak', async () => {
+    const res = await fetch(`${BASE_URL}/api/workflows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'not valid json {',
+    })
+    assert.strictEqual(res.status, 400)
+    assert.ok((res.headers.get('content-type') || '').includes('application/json'))
+    const text = await res.text()
+    const body = JSON.parse(text)
+    assert.strictEqual(body.success, false)
+    assert.strictEqual(typeof body.error, 'string')
+    assert.ok(!text.includes('SyntaxError'), 'response must not leak parser error type/stack')
+    assert.ok(!/\n\s+at\s/.test(text), 'response must not contain stack frames')
+    assert.ok(!text.includes('body-parser'), 'response must not leak internal file paths')
+  })
+
+  test('R189-D unknown API route returns JSON 404', async () => {
+    const res = await fetch(`${BASE_URL}/api/does-not-exist-r189d`)
+    assert.strictEqual(res.status, 404)
+    assert.ok((res.headers.get('content-type') || '').includes('application/json'))
+    const body = await res.json()
+    assert.strictEqual(body.success, false)
+    assert.ok(!JSON.stringify(body).includes('Cannot GET'))
+  })
+
+  test('R189-D unknown non-API route returns JSON 404', async () => {
+    const res = await fetch(`${BASE_URL}/nonexistent-r189d`)
+    assert.strictEqual(res.status, 404)
+    assert.ok((res.headers.get('content-type') || '').includes('application/json'))
+    const body = await res.json()
+    assert.strictEqual(body.success, false)
+  })
 })

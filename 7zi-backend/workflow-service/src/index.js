@@ -668,6 +668,71 @@ function findParallelizableNodes(workflow) {
 }
 
 // ============================================================================
+// 404 + Centralized Error Handling (R189-D)
+// ----------------------------------------------------------------------------
+// 此前本服务没有 Express 错误处理中间件：body-parser 的畸形 JSON 错误及
+// 未被 try/catch 包裹的路由（如 template instantiate / workflow update）
+// 同步抛错都会落到 Express 默认处理器，返回 HTML 错误页并附带完整堆栈
+// （泄露服务器文件路径等内部信息），且与本服务其余接口的
+// { success:false, error } JSON 格式不一致；未知路由同样返回 HTML 404。
+// 现在：统一 JSON 404；错误详情只写入服务端日志，客户端仅收到通用信息。
+// ============================================================================
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: 'Not found'
+  });
+});
+
+// Express 错误处理中间件必须使用 4 参数签名。
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  // body-parser 的解析错误（SyntaxError / entity.parse.failed）携带
+  // status/statusCode 400 与 type；payload 超限为 413 entity.too.large。
+  const status =
+    Number.isInteger(err.status) ? err.status
+    : Number.isInteger(err.statusCode) ? err.statusCode
+    : err.type === 'entity.too.large' ? 413
+    : 500;
+
+  logger.error('Unhandled request error', {
+    method: req.method,
+    url: req.url,
+    status,
+    error: err.message,
+    ...(err.stack ? { stack: err.stack } : {}),
+  });
+
+  if (status === 400 && (err instanceof SyntaxError || err.type === 'entity.parse.failed')) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid JSON in request body'
+    });
+  }
+  if (status === 413) {
+    return res.status(413).json({
+      success: false,
+      error: 'Request payload too large'
+    });
+  }
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({
+      success: false,
+      error: err.message || 'Request failed'
+    });
+  }
+  return res.status(500).json({
+    success: false,
+    error: 'Internal server error'
+  });
+});
+
+// ============================================================================
 // Start Server
 // ============================================================================
 
