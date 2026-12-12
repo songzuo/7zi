@@ -84,11 +84,18 @@ export class CrossTenantAccessControl {
         }
       }
 
-      // 检查用户是否已在目标租户中
-      const existingMember = await db.get<{ id: string }>(
-        'SELECT id FROM tenant_members WHERE tenant_id = ? AND user_id = ?',
-        [request.targetTenantId, inviterContext.userId]
+      // 检查受邀用户（按邮箱）是否已在目标租户中。此前误用空 inviter 的
+      // userId 查询，等于重复确认邀请者本人是成员，邀请流程恒失败。
+      const invitedUser = await db.get<{ id: string }>(
+        'SELECT id FROM users WHERE email = ?',
+        [request.email]
       )
+      const existingMember = invitedUser
+        ? await db.get<{ id: string }>(
+            'SELECT id FROM tenant_members WHERE tenant_id = ? AND user_id = ?',
+            [request.targetTenantId, invitedUser.id]
+          )
+        : null
 
       if (existingMember) {
         return {
