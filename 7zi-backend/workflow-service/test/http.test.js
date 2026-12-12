@@ -73,6 +73,39 @@ describe('Workflow Service HTTP Integration', () => {
     await new Promise((resolve) => httpServer.close(resolve))
   })
 
+  // ── Service auth (R189-B) ─────────────────────────────────────────────
+  // 全局 fetch 包装会自动注入正确密钥，故鉴权用例必须走原始 _fetch。
+
+  test('GET /api/workflows without Authorization returns JSON 401', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`)
+    assert.strictEqual(res.status, 401)
+    const body = await res.json()
+    assert.strictEqual(body.success, false)
+  })
+
+  test('GET /api/workflows with wrong Bearer token returns JSON 401', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`, {
+      headers: { Authorization: 'Bearer wrong-token' },
+    })
+    assert.strictEqual(res.status, 401)
+    const body = await res.json()
+    assert.strictEqual(body.success, false)
+  })
+
+  test('GET /api/workflows with non-Bearer Authorization returns JSON 401', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`, {
+      headers: { Authorization: process.env.SERVICE_API_KEY },
+    })
+    assert.strictEqual(res.status, 401)
+  })
+
+  test('GET /api/workflows with correct Bearer token passes auth', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`, {
+      headers: { Authorization: 'Bearer ' + process.env.SERVICE_API_KEY },
+    })
+    assert.strictEqual(res.status, 200)
+  })
+
   // ── Health checks ───────────────────────────────────────────────────────
 
   test('GET /health returns 200 and healthy status', async () => {

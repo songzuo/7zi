@@ -32,6 +32,8 @@ npm start
 | NODE_ENV | development | Environment mode |
 | LOG_LEVEL | info | Logging level (info, debug) |
 | CORS_ORIGIN | * | CORS origin |
+| ALLOWED_ORIGIN | — | Fallback alias for CORS_ORIGIN when CORS_ORIGIN is unset |
+| SERVICE_API_KEY | — | Required (production): Bearer shared secret gating all /api/* routes; without it /api/* returns 401 (503 in production) |
 | MAX_PARALLEL_TASKS | 10 | Max parallel tasks |
 | CHECKPOINT_INTERVAL | 5000 | Checkpoint interval (ms) |
 | DEFAULT_TIMEOUT | 3600 | Default timeout (s) |

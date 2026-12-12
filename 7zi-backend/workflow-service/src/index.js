@@ -19,6 +19,7 @@
  *   SERVICE_API_KEY - Shared secret required as Bearer token for /api/* (required in production)
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
@@ -97,7 +98,11 @@ function requireServiceAuth(req, res, next) {
   }
   const header = req.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (token !== SERVICE_API_KEY) {
+  // R189-B: 常量时间比较，避免普通字符串比较的时序侧信道泄露密钥前缀。
+  // 先对两侧做 SHA-256 摘要再 timingSafeEqual（摘要恒为 32B，无长度分支泄露）。
+  const tokenDigest = crypto.createHash('sha256').update(token).digest();
+  const keyDigest = crypto.createHash('sha256').update(SERVICE_API_KEY).digest();
+  if (!crypto.timingSafeEqual(tokenDigest, keyDigest)) {
     return res.status(401).json({ success: false, error: 'Unauthorized' });
   }
   return next();
