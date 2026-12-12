@@ -1,6 +1,26 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useLocalStorage, useSessionStorage } from './useLocalStorage'
+import { logger } from '@/lib/logger'
+
+// 实现在存储异常时走 logger.warn（非 console.warn）；mock 后断言真实日志通道。
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    warn: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+    auth: vi.fn(),
+    setContext: vi.fn(),
+    clearContext: vi.fn(),
+    child: vi.fn(() => ({
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    })),
+  },
+}))
 
 describe('useLocalStorage', () => {
   let localStorageMock: { [key: string]: string }
@@ -185,7 +205,7 @@ describe('useLocalStorage', () => {
 
   describe('错误处理', () => {
     it('当 localStorage.getItem 抛出错误时应该返回初始值', () => {
-      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warnSpy = vi.spyOn(logger, 'warn')
 
       Object.defineProperty(window, 'localStorage', {
         value: {
@@ -204,13 +224,12 @@ describe('useLocalStorage', () => {
       const { result } = renderHook(() => useLocalStorage('test-key', 'initial'))
 
       expect(result.current[0]).toBe('initial')
-      expect(consoleSpy).toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalled()
 
-      consoleSpy.mockRestore()
     })
 
     it('当 localStorage.setItem 抛出错误时不应该崩溃', () => {
-      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warnSpy = vi.spyOn(logger, 'warn')
 
       Object.defineProperty(window, 'localStorage', {
         value: {
@@ -233,22 +252,20 @@ describe('useLocalStorage', () => {
       })
 
       expect(result.current[0]).toBe('new-value') // 状态仍然更新
-      expect(consoleSpy).toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalled()
 
-      consoleSpy.mockRestore()
     })
 
     it('当 JSON.parse 失败时应该返回初始值', () => {
-      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const warnSpy = vi.spyOn(logger, 'warn')
 
       localStorageMock['test-key'] = 'invalid-json{{{'
 
       const { result } = renderHook(() => useLocalStorage('test-key', 'initial'))
 
       expect(result.current[0]).toBe('initial')
-      expect(consoleSpy).toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalled()
 
-      consoleSpy.mockRestore()
     })
   })
 
