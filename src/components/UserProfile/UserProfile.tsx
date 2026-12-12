@@ -33,7 +33,12 @@ interface ApiResponse<T> {
  * UserProfile Component
  * Displays user profile with editing functionality
  */
-export default function UserProfile({ userId }: { userId: string }) {
+/**
+ * @param userId 已废弃。资料读取改由 /api/auth/me 按登录令牌主体确定，
+ *   不再由前端拼路径（原先拼出的 /api/users/{id} 从未存在过，且存在路径注入面）。
+ *   保留该 prop 仅为兼容既有调用方，不再参与任何请求。
+ */
+export default function UserProfile({ userId: _userId }: { userId: string }) {
   const _router = useRouter()
   const [user, setUser] = useState<UserProfile | null>(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -49,31 +54,36 @@ export default function UserProfile({ userId }: { userId: string }) {
 
   const loadUser = useCallback(async () => {
     try {
-      const response = await fetch(`/api/users/${userId}`)
-      // 先判 ok 再解析 body：非 JSON 错误页（如当前无 [id] 路由的 404 HTML）会让
-      // .json() 抛错被笼统吞掉，掩盖真实的路由缺失
+      // /api/auth/me 返回 { success, data: { user } }，是当前唯一真实存在的
+      // 「读取当前登录用户」端点（原 /api/users/${userId} 从未存在过）。
+      const response = await fetch('/api/auth/me')
+      // 先判 ok 再解析 body：非 JSON 错误页（404 HTML）会让 .json() 抛错被笼统
+      // 吞掉，掩盖真实的路由缺失
       if (!response.ok) {
         console.error('Failed to load user: HTTP', response.status)
         return
       }
-      const data: ApiResponse<UserProfile> = await response.json()
+      const payload = await response.json()
 
-      if (data.success && data.data) {
-        setUser(data.data)
+      // 兼容两种包裹：{ data: { user } } 与 { data: { ...user } }
+      const raw = payload?.data?.user ?? payload?.data
+      if (payload?.success && raw) {
+        const profile = raw as UserProfile & { bio?: string }
+        setUser(profile)
         setEditedFields({
-          name: data.data.name,
-          bio: '',
+          name: profile.name ?? '',
+          bio: profile.bio ?? '',
         })
-        setAvatarPreview(data.data.avatar || null)
+        setAvatarPreview(profile.avatar || null)
       } else {
-        console.error('Failed to load user:', data.error)
+        console.error('Failed to load user:', payload?.error)
       }
     } catch (error) {
       console.error('Error loading user:', error)
     } finally {
       setIsLoading(false)
     }
-  }, [userId])
+  }, [])
 
   // Load user data
   useEffect(() => {
@@ -121,7 +131,8 @@ export default function UserProfile({ userId }: { userId: string }) {
       const formData = new FormData()
       formData.append('avatar', avatarFile)
 
-      const response = await fetch(`/api/users/${userId}/avatar`, {
+      // /api/user/avatar 接受 multipart 上传（/api/user/settings 只收字符串 avatar）
+      const response = await fetch('/api/user/avatar', {
         method: 'POST',
         body: formData,
       })
@@ -144,7 +155,7 @@ export default function UserProfile({ userId }: { userId: string }) {
     } finally {
       setIsSaving(false)
     }
-  }, [avatarFile, userId, loadUser])
+  }, [avatarFile, loadUser])
 
   // Handle avatar removal
   const handleAvatarRemove = useCallback(async () => {
@@ -154,7 +165,7 @@ export default function UserProfile({ userId }: { userId: string }) {
     setSaveError(null)
 
     try {
-      const response = await fetch(`/api/users/${userId}/avatar`, {
+      const response = await fetch('/api/user/avatar', {
         method: 'DELETE',
       })
 
@@ -174,7 +185,7 @@ export default function UserProfile({ userId }: { userId: string }) {
     } finally {
       setIsSaving(false)
     }
-  }, [user?.avatar, userId, loadUser])
+  }, [user?.avatar, loadUser])
 
   // Handle profile edit
   const handleEdit = useCallback(() => {
@@ -199,13 +210,15 @@ export default function UserProfile({ userId }: { userId: string }) {
     setSaveError(null)
 
     try {
-      const response = await fetch(`/api/users/${userId}`, {
+      // /api/user/settings 是当前真实存在的资料写端点
+      const response = await fetch('/api/user/settings', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           name: editedFields.name.trim(),
+          bio: editedFields.bio.trim(),
         }),
       })
 
@@ -213,20 +226,27 @@ export default function UserProfile({ userId }: { userId: string }) {
         throw new Error(`更新失败（HTTP ${response.status}）`)
       }
 
-      const data: ApiResponse<UserProfile> = await response.json()
+      const payload = await response.json()
 
-      if (data.success && data.data) {
-        setUser(data.data)
+      // /api/user/settings 的 PATCH 返回 { success, settings }（settings 才是资料本体），
+      // 与 { success, data } 的通用包裹不同，这里两种都兼容。
+      const updated = payload?.settings ?? payload?.data
+      if (payload?.success && updated) {
+        setUser((prev) => (prev ? { ...prev, ...updated } : (updated as UserProfile)))
+        setEditedFields({
+          name: updated.name ?? editedFields.name,
+          bio: updated.bio ?? editedFields.bio,
+        })
         setIsEditing(false)
       } else {
-        setSaveError(data.error?.message || 'Failed to update profile')
+        setSaveError(payload?.error?.message || 'Failed to update profile')
       }
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Failed to update profile')
     } finally {
       setIsSaving(false)
     }
-  }, [editedFields, userId])
+  }, [editedFields])
 
   // Handle cancel
   const handleCancel = useCallback(() => {

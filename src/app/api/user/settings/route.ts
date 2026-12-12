@@ -31,7 +31,7 @@ import {
   type UserPreferences,
 } from '@/lib/db/user-preferences'
 import { getUserById, updateUser } from '@/lib/auth/repository'
-import { verify } from '@/lib/auth/jwt'
+import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
 import { locales } from '@/i18n/config'
 import { logger } from '@/lib/logger'
 
@@ -41,23 +41,6 @@ async function ensureDatabaseInitialized() {
     await initializeUserPreferencesTable()
     dbInitialized = true
   }
-}
-
-async function resolveAuthenticatedUserId(request: NextRequest): Promise<
-  | { ok: true; userId: string }
-  | { ok: false; status: number; error: string }
-> {
-  const authHeader = request.headers.get('authorization')
-  const token =
-    authHeader?.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : (request.cookies.get('auth_token')?.value ?? null)
-  if (!token) return { ok: false, status: 401, error: 'Authorization required' }
-  const result = await verify(token)
-  if (!result.valid || !result.payload) return { ok: false, status: 401, error: 'Invalid token' }
-  const userId = result.payload.type === 'agent' ? undefined : result.payload.sub
-  if (!userId) return { ok: false, status: 403, error: 'Token is not associated with a user' }
-  return { ok: true, userId }
 }
 
 interface ExtendedSettings {

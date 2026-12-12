@@ -56,7 +56,8 @@ function okResponse(data: typeof baseUser) {
   return {
     ok: true,
     status: 200,
-    json: async () => ({ success: true, data }),
+    // /api/auth/me 的真实包裹是 { success, data: { user } }
+    json: async () => ({ success: true, data: { user: data } }),
   }
 }
 
@@ -78,12 +79,10 @@ describe('UserProfile 基本渲染', () => {
     expect(screen.getByText('admin')).toBeInTheDocument()
   })
 
-  it('请求 /api/users/{userId} 并携带正确路径', async () => {
+  it('读取当前用户走真实端点 /api/auth/me', async () => {
     renderUserProfile('user-999')
     await waitFor(() => expect(screen.getByText('Alice')).toBeInTheDocument())
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/users/user-999')
-    )
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/auth/me'))
   })
 
   it('头像缺省时渲染姓名首字母大写，无 next/image 真图', async () => {
@@ -99,13 +98,16 @@ describe('UserProfile props 边界', () => {
     const longId = 'a'.repeat(500)
     renderUserProfile(longId)
     await waitFor(() => expect(screen.getByText('Loading...')).toBeInTheDocument())
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(longId))
+    expect(fetchMock).toHaveBeenCalled()
   })
 
-  it('特殊字符 userId 被编码进 URL 路径', async () => {
+  it('特殊字符 userId 不产生非法请求路径', async () => {
     renderUserProfile('user/with#special')
     await waitFor(() => expect(screen.getByText('Loading...')).toBeInTheDocument())
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('user/with#special'))
+    // 端点已固定为 /api/auth/me，userId 不再拼接进路径，避免路径注入
+    for (const call of fetchMock.mock.calls) {
+      expect(String(call[0])).not.toContain('user/with#special')
+    }
   })
 })
 
@@ -129,7 +131,7 @@ describe('UserProfile 交互与回调', () => {
     fireEvent.click(screen.getByText('Save Changes'))
     expect(screen.getByText('Name is required')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalledWith(
-      expect.stringContaining('/api/users/user-123'),
+      expect.stringContaining('/api/user/settings'),
       expect.objectContaining({ method: 'PATCH' })
     )
   })
@@ -139,7 +141,8 @@ describe('UserProfile 交互与回调', () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({ success: true, data: { ...baseUser, name: 'Alice Updated' } }),
+      // /api/user/settings 的 PATCH 返回 { success, settings }
+      json: async () => ({ success: true, settings: { ...baseUser, name: 'Alice Updated' } }),
     })
     renderUserProfile()
     await waitFor(() => expect(screen.getByText('Alice')).toBeInTheDocument())

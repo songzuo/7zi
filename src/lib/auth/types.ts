@@ -180,7 +180,8 @@ export interface CreateUserRequest {
  */
 export interface UpdateUserRequest {
   name?: string
-  avatar?: string
+  /** null 表示清空头像（users.avatar 列可空） */
+  avatar?: string | null
   role?: UserRole
   roles?: Role[]
   status?: UserStatus

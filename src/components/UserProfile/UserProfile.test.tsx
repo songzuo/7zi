@@ -65,9 +65,15 @@ function installFetch(overrides: {
         : okJson({ success: true, data: { avatarUrl: 'https://cdn.example.com/new.png' } })
     }
     if (method === 'PATCH') {
-      return overrides.patch ? overrides.patch() : okJson({ success: true, data: USER })
+      // /api/user/settings 的 PATCH 返回 { success, settings }
+      return overrides.patch
+        ? overrides.patch()
+        : okJson({ success: true, settings: USER })
     }
-    return overrides.getUser ? overrides.getUser() : okJson({ success: true, data: USER })
+    // /api/auth/me 返回 { success, data: { user } }
+    return overrides.getUser
+      ? overrides.getUser()
+      : okJson({ success: true, data: { user: USER } })
   }
   const mock = vi.fn(impl)
   vi.stubGlobal('fetch', mock)
@@ -131,10 +137,10 @@ describe('UserProfile loading states', () => {
 // ===========================================================================
 
 describe('UserProfile rendering', () => {
-  it('requests /api/users/<userId> on mount', async () => {
+  it('requests the real /api/auth/me endpoint on mount', async () => {
     const fetchMock = installFetch()
     await renderLoaded('user-99')
-    expect(fetchMock).toHaveBeenCalledWith('/api/users/user-99')
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/me')
   })
 
   it('renders name heading, email, role, status, user id', async () => {
@@ -330,7 +336,7 @@ describe('UserProfile editing', () => {
   it('saves trimmed name via PATCH and exits edit mode on success', async () => {
     const updated = { ...USER, name: 'Alicia' }
     const fetchMock = installFetch({
-      patch: async () => okJson({ success: true, data: updated }),
+      patch: async () => okJson({ success: true, settings: updated }),
     })
     await renderLoaded()
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
@@ -343,9 +349,10 @@ describe('UserProfile editing', () => {
       ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH',
     )
     expect(patchCall).toBeTruthy()
-    expect(patchCall?.[0]).toBe('/api/users/user-42')
+    expect(patchCall?.[0]).toBe('/api/user/settings')
     expect(JSON.parse((patchCall?.[1] as RequestInit).body as string)).toEqual({
       name: 'Alicia',
+      bio: '',
     })
   })
 

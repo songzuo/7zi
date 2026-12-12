@@ -374,7 +374,7 @@ export async function updateUser(id: string, data: UpdateUserRequest): Promise<U
   }
   if (data.avatar !== undefined) {
     updates.push('avatar = ?')
-    values.push(data.avatar)
+    values.push(data.avatar ?? null)
   }
   if (data.role !== undefined) {
     updates.push('role = ?')
