@@ -109,8 +109,13 @@ function checkFile(filePath, maxSize, type) {
     )
     return true
   } catch (error) {
-    console.warn(`${colors.yellow}⚠️${colors.reset}  Could not read ${filePath}: ${error.message}`)
-    return true // 不阻止构建
+    // R186-A（R185-A P1-3）：读不到文件 = 该产物无法核查，计为失败而不是放行。
+    // 注意竞态：walkDirectory 是在构建结束后对已落盘产物做快照扫描，构建进程已退出，
+    // 扫描期间文件不会再被修改/删除；唯一可能的「被删」来源是人工清理 .next，
+    // 那种情况下门禁报红并提示重建，远好于绿灯放行未知产物。
+    // （无构建产物时 main() 走 !hasChunks 分支 exit 0，不受此影响。）
+    console.error(`${colors.red}❌${colors.reset}  Could not read ${filePath}: ${error.message} (treating as failure — rerun \`npm run build\` if .next was cleaned)`)
+    return false
   }
 }
 
@@ -183,6 +188,15 @@ function main() {
   if (fs.existsSync(chunksDir)) {
     hasChunks = true
     const eagerChunks = collectEagerChunks()
+    // R186-A（R185-A P1-3）：chunks 已存在却收集不到任何 eager，仅两种可能——
+    // build-manifest.json 缺失/损坏，或 HTML 扫描失效。此时急加载 250KB 检查
+    // 会整体落空（所有 chunk 被当懒块放行），等于门禁失效还绿灯，必须报红。
+    if (eagerChunks.size === 0) {
+      console.error(
+        `${colors.red}❌${colors.reset}  Chunks exist but no eager chunks were collected — build-manifest.json missing/corrupt or HTML scan found no <script> chunks. Eager-load check would be a no-op; refusing to pass. Rebuild (\`npm run build\`) and check .next/build-manifest.json.`
+      )
+      process.exit(1)
+    }
     const lazyOversized = []
     console.log(
       `${colors.blue}📦 Checking chunks (${eagerChunks.size} eager entries, lazy chunks get ${formatSize(MAX_LAZY_CHUNK_SIZE)} limit):${colors.reset}`

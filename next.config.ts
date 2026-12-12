@@ -144,8 +144,9 @@ const nextConfig: NextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     dangerouslyAllowSVG: false,
-    // v1.15.0: 禁用图片优化以提升构建速度，生产环境可考虑启用 next/image 优化
-    unoptimized: true,
+    // R186-A（R185-A P0-2）：生产环境恢复图片优化（avif/webp + minimumCacheTTL 生效）；
+    // 仅开发环境禁用优化以加快迭代。原 v1.15.0 无条件 unoptimized:true 使 formats/minimumCacheTTL 失效。
+    unoptimized: !isProduction,
     // v1.8.0: 启用图片压缩, v1.14.3: 缓存时间从60秒提升到1年
     minimumCacheTTL: 31536000,
   },
