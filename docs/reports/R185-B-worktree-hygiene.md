@@ -150,3 +150,7 @@ f05a842a4b fix(deps): 补 typecheck 别名，统一 glob 版本口径至 >=14.0.
 - skip-worktree 文件：0（与 AGENTS.md 描述不符）
 - 本地分支：31（dependabot 陈旧 24）；已合入 HEAD：3
 - .gitignore 实测缺口：7 类路径模式
+
+## 9. 进展补记（2026-12-12，R187）
+
+- R-01 已加固：Next standalone 构建会把已加载的 `.env`/`.env.production` 原样拷入 `.next/standalone/`（`writeStandaloneDirectory` 显式行为）。新增 `scripts/strip-standalone-env.mjs`（根与 `7zi-frontend/scripts/` 各一份），根/前端 `npm run build` 末尾自动清理 standalone 内 env 副本；运行时配置由部署环境变量注入，不受影响。黑盒直测 `tests/unit/scripts/strip-standalone-env.test.ts` 3 例通过；已对现存两处 standalone 产物实测清理（副本删除、源 env 完好）。注意 `build:analyze`/`build:turbo` 等变体脚本未挂清理，产出后分发前需手动跑一次该脚本。

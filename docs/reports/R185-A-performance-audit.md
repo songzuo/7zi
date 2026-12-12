@@ -128,3 +128,5 @@
 - P0-2/P1-3 已落地（提交 `46f9dc0247`）：生产恢复图片优化、`check-bundle-size.mjs` 超限/不可读/空 eager 收集一律 exit 1；黑盒直测 `tests/unit/scripts/check-bundle-size.test.ts` 5 例通过（提交 `c74fb99b30`）。
 - §3-5 部分落地：`src/lib/export/formats/pdf-exporter.ts` 的 jspdf 改为首次 `export()` 时动态加载（`createDocument` 转 async，既有测试已同步 await），不再静态进急加载链；`KnowledgeLatticeScene.tsx` 的 `Vector3` 改为 `three/src/math/Vector3.js` 深层导入。既有 pdf-exporter 与 KnowledgeLatticeScene 测试共 49 例通过，全仓 tsc 无相关报错。
 - 仍待：P0-1 splitChunks 收紧需先跑 `build:analyze` 定量拆解；lodash 双份/html2canvas 未用依赖清理需单独窗口验证构建后删除；dashboard chunk 细拆待排期。
+
+- §3-3 依赖清理已落地（R187）：根包移除零引用的 `html2canvas` 与重复的 `lodash-es`（src 内仅 canvas 注释与文档示例提及 html2canvas；lodash 仅测试字符串样本引用名字，运行时真实导入为 0）。`next.config.ts` 删除 lodash→lodash-es 别名与 fallback，utils cacheGroup 收窄为 `lodash|uuid`。双锁已同步；code-analyzer 与 bundle 门禁直测共 30 例通过。锁文件中 html2canvas 仍以传递依赖（react-* 家族 peer 链）残留，非直接依赖。

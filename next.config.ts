@@ -191,9 +191,7 @@ const nextConfig: NextConfig = {
     config.resolve = config.resolve || {}
     config.resolve.alias = {
       ...config.resolve.alias,
-      // 优化 lodash 导入 - 使用 lodash-es
-      'lodash': require.resolve('lodash-es'),
-      'lodash/': 'lodash-es/',
+      // lodash 仅保留单一运行包（lodash-es 已移除）；不再做 lodash->lodash-es 别名
     }
 
     // bull 库需要特定的 Node.js 模块处理
@@ -204,7 +202,6 @@ const nextConfig: NextConfig = {
         net: false,
         tls: false,
         child_process: false,
-        lodash: require.resolve('lodash-es'),
       }
     }
 
@@ -237,7 +234,7 @@ const nextConfig: NextConfig = {
           },
           // 工具库单独打包
           utils: {
-            test: /[\\/]node_modules[\\/](lodash|date-fns|dayjs|uuid)[\\/]/,
+            test: /[\\/]node_modules[\\/](lodash|uuid)[\\/]/,
             name: 'utils-libs',
             priority: 60,
             reuseExistingChunk: true,
