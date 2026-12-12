@@ -44,6 +44,21 @@ Done in 2.1s using pnpm v10.32.1
 
 这解释了 CI 上「类型检查」与「构建应用」两个 job 的失败：CI 装出来的依赖树与本地不同。
 
+### 5. 构建在 pnpm 树下成功（决定性证据）
+
+```
+$ pnpm run build
+...
+[strip-standalone] removed 22 entries, freed 236.3MB
+build_exit=0
+```
+
+Next.js 完整生产构建（含 standalone 产物与 standalone env 剥离）**在 pnpm 依赖树下
+一次通过**。结合上条「类型检查在 pnpm 树下 exit 0、在 npm 树下失败」，可判定：
+
+> CI 的「构建应用」与「类型检查」两个 job 失败，**根因是依赖树口径不一致，而非代码
+> 本身有缺陷**。统一到 pnpm 即可修复，无需改动任何业务代码。
+
 ## 二、CI 现状（GitHub API 实测）
 
 最近一次 main 的 CI 运行 `49017150129`（commit `9dcba324`）：
