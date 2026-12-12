@@ -52,6 +52,32 @@ export {
 export type { RateLimitEntry, RateLimitConfig } from './rate-limit'
 
 // ============================================
+// Anti-Crawler Detection
+// ============================================
+export {
+  withCrawlerDetection,
+  getFrequencyStats,
+  getCrawlerDetectionStats,
+  blacklistIP,
+  whitelistIP,
+} from './crawler-detection'
+export type { CrawlerDetectionConfig, CrawlerDetectionResult } from './crawler-detection'
+
+// ============================================
+// User-Based Rate Limiting
+// ============================================
+export {
+  getUserIdentifier,
+  getUserRateLimitConfig,
+  checkUserRateLimit,
+  getUserRateLimitStatus,
+  clearUserRateLimit,
+  clearAllUserRateLimits,
+  getUserRateLimitStats,
+} from './user-rate-limit'
+export type { UserRateLimitConfig, UserRateLimitEntry } from './user-rate-limit'
+
+// ============================================
 // CSRF Protection
 // ============================================
 export {

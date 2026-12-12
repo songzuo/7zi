@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues (R169-A: 恢复原压制——文件引用 middleware barrel 不存在的导出，见 T895 报告怪癖 Q）
 /**
  * API Route Tests - Rate Limiting and Anti-Crawler Protection
  *
@@ -6,13 +5,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { withRateLimit } from '@/lib/middleware/rate-limit'
+import { withCrawlerDetection } from '@/lib/middleware/crawler-detection'
 import {
-  withRateLimit,
-  withCrawlerDetection,
   getUserIdentifier,
   checkUserRateLimit,
   clearUserRateLimit,
-} from '@/lib/middleware'
+} from '@/lib/middleware/user-rate-limit'
 import { logger } from '@/lib/logger'
 
 // ============================================
