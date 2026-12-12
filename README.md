@@ -19,6 +19,7 @@
 |------|------|
 | **[ARCHITECTURE_QUICK_REF.md](./ARCHITECTURE_QUICK_REF.md)** | 架构速查（2-3分钟了解全貌）⭐ |
 | **[docs/INDEX.md](./docs/INDEX.md)** | 完整文档索引 |
+| **[docs/reports/README.md](./docs/reports/README.md)** | 📊 报告归档约定（根目录不再放 `T*_报告.md`，新报告一律写入 `docs/reports/`） |
 | **[docs/DEPLOYMENT-GUIDE.md](./docs/DEPLOYMENT-GUIDE.md)** | 完整部署指南（系统要求 / 环境配置 / Docker / CI-CD / 监控 / 排障） |
 | **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** | 部署说明 |
 | **[docs/ci-cd.md](./docs/ci-cd.md)** | CI/CD 流水线现状说明（以仓库 YAML 为准） |

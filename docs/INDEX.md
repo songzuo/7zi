@@ -310,7 +310,9 @@
 - 数据库优化报告
 - 其他临时性报告
 
-> ⚠️ **两处报告目录并存（R185-C 审计登记）**：仓库根 `reports/`（216 篇跟踪文件）与 `docs/reports/`（150 篇，见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**（`docs/reports/` 下按 `R18*` 无任何文件）。R185 起 R185-A/R185-B 已改入 `docs/reports/`，根 `reports/` 下的后续增量需同步登记到此节。
+> 📌 **报告归档唯一目录（R187-D 起）**：`docs/reports/` 是**唯一报告归档目录**，新报告一律写入此目录；**仓库根目录冻结，不再新增 `T*_报告.md`**（R187-D 已用 `git mv` 把根目录存量 280 篇迁入 `docs/reports/`，历史保留可 `git log --follow` 追溯）。归档约定与命名规范见 **[`docs/reports/README.md`](./reports/README.md)**（含轮次后缀规则）。
+>
+> ⚠️ **两处报告目录并存（R185-C 审计登记）**：仓库根 `reports/`（216 篇跟踪文件）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**（`docs/reports/` 下按 `R18*` 无任何文件）。R185 起 R185-A/R185-B 已改入 `docs/reports/`，根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
 >
 > **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
 >
@@ -430,6 +432,7 @@ docs/
 | **L3 报告 / 过程流水账** | `reports/`、`process/`、`dev/`、`dev-tasks/` | **只列目录条目 + 数量，不逐文件硬塞**；单篇文档按 `T<编号>-<主题>-<日期>.md` 命名自解释 |
 | **L4 根目录散落文档** | `docs/*.md` 其余全部 | 自动清单区块覆盖（`scripts/gen-docs-index.mjs`），保证「可查到」但不要求「每篇都写摘要」 |
 | **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
+| **报告归档目录（R187-D）** | 唯一归档目录 = `docs/reports/`；根目录**不再放** `T*_报告.md`；命名与轮次后缀规则见 [`docs/reports/README.md`](./reports/README.md) | 每次新增报告时遵守 |
 
 > **为什么不全量硬塞数百篇**：docs/ 下 700+ 篇（以 `scripts/gen-docs-index.mjs` 自动清单为准）里有近半是任务流水账（`T###_报告.md`），
 > 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
@@ -459,7 +462,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**740** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1032** 个文档文件（.md/.yaml）；其中 **2** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -832,8 +835,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 150 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 150 个文件）
+- **`reports/`** — 审查/审计报告归档 — 442 篇（2 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 442 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
