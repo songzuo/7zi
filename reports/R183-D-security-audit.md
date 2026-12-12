@@ -93,3 +93,15 @@
 2. **升级依赖**：优先处理 `7zi-backend` 与 `workflow-engine/backend` 的 `ws`（直接依赖）与 `cross-spawn`，及 websocket-service 的 `engine.io*`/`socket.io-adapter`；根包 11 个 moderate 可在常规发版窗口一并 `npm audit fix`（升级后跑测试）。为 8 个无 lockfile 包生成 lockfile 并纳入审计。
 3. **加 CI 门禁**：s
 ...[truncated 1109 chars]
+---
+
+## 6. 主代理复核结论（2026-12-12 补记）
+
+对 §4 重点清单逐项脱敏复核（只输出类别/长度/占位标记，未回显值）：
+
+- `deploy/kubernetes/configmap.yaml:77,80,83,86,89`：`POSTGRES_PASSWORD`/`REDIS_PASSWORD`/`JWT_SECRET`/`SESSION_SECRET`/`ENCRYPTION_KEY` 均为含 `CHANGE_ME` 的占位符，且位于同一文件 `kind: Secret` 的 `stringData` 中，不是 ConfigMap 明文秘密。部署前须替换为真实随机值并经 Secret 管理注入；若从未以占位值部署，则无需轮换，仅禁止把真实值写回仓库。
+- `deploy/helm/openclaw/values.yaml:273,275,294,324`、`k8s-auth-deployment.yaml:37,38`：`CHANGE_ME` 类模板占位符，同上处理。
+- `src/lib/middleware/csrf.ts:25`、`7zi-backend/**/jwt-secret.js`：开发回退已确认生产 fail-fast（生产缺失/过短即抛错或退出），无需改动。
+- `useRateLimitApi.ts:373`：演示记录中的 `apiKey` 字段值，非真实凭据；`register/page.tsx:77`：翻译标签键 `password` 的文案值；`src/lib/workflow/examples.ts:316`：示例 bearer token。均无需轮换，建议示例值统一改用显式 `example-token` 命名以便后续扫描区分（非必须）。
+
+结论：§4 重点清单未发现真实凭据，历史轮换事项仍以 `docs/history-env-audit-2026-12-12.md` 的 A/B 类清单为准，与本节无关。
