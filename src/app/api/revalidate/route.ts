@@ -18,7 +18,8 @@ export async function POST(request: NextRequest) {
     const { path, tag, secret } = body
 
     // 验证密钥（防止未授权的缓存刷新）
-    if (secret !== process.env.REVALIDATION_SECRET) {
+    // 显式 undefined 检查：避免 `undefined !== undefined` 通过
+    if (!process.env.REVALIDATION_SECRET || secret !== process.env.REVALIDATION_SECRET) {
       return createUnauthorizedError('Invalid revalidation secret')
     }
 
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     const tag = searchParams.get('tag')
     const secret = searchParams.get('secret')
 
-    if (secret !== process.env.REVALIDATION_SECRET) {
+    if (!process.env.REVALIDATION_SECRET || secret !== process.env.REVALIDATION_SECRET) {
       return createUnauthorizedError('Invalid revalidation secret')
     }
 
