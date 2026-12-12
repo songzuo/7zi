@@ -40,4 +40,7 @@ export {
   getUserPermissionContextV2,
   assignRoleToUser,
   removeRoleFromUser,
+  getRolePermissionIds,
+  assignPermissionToRole,
+  removePermissionFromRole,
 } from './repository-v2'

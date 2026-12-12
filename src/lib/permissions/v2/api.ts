@@ -19,8 +19,16 @@ import {
   removeRoleFromUser,
   getPermissions,
   createPermission,
+  updatePermission,
+  deletePermission,
+  getPermissionById,
+  getRolePermissionIds,
+  assignPermissionToRole,
+  removePermissionFromRole,
   getUserPermissionContextV2,
 } from '../v2/repository-v2'
+import { defaultAuditLogManager } from '../v2/audit'
+import { PermissionChangeType } from '../v2/types'
 
 /**
  * GET /api/v2/permissions/roles
@@ -544,6 +552,578 @@ export async function GET_user_permissions(
           error: {
             code: 'FETCH_USER_PERMISSIONS_ERROR',
             message: 'Failed to fetch user permissions',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * GET /api/v2/permissions/roles/[roleId]/permissions
+ * 获取角色已授予的权限列表
+ */
+export async function GET_role_permissions(
+  request: NextRequest,
+  { params }: { params: { roleId: string } }
+): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.READ,
+    { detailedErrors: true }
+  )(request, async (_req, _userContext) => {
+    try {
+      const role = await getEnhancedRoleById(params.roleId)
+
+      if (!role) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Role not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      const permissionIds = await getRolePermissionIds(params.roleId)
+
+      return NextResponse.json({
+        success: true,
+        data: permissionIds,
+        meta: {
+          timestamp: new Date().toISOString(),
+          count: permissionIds.length,
+        },
+      })
+    } catch (_error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'FETCH_ROLE_PERMISSIONS_ERROR',
+            message: 'Failed to fetch role permissions',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * POST /api/v2/permissions/roles/[roleId]/permissions
+ * 为角色授予权限
+ */
+export async function POST_role_permissions(
+  request: NextRequest,
+  { params }: { params: { roleId: string } }
+): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.MANAGE,
+    { detailedErrors: true }
+  )(request, async (_req, userContext) => {
+    try {
+      const body = await request.json()
+      const { permissionId } = body
+
+      if (!permissionId || typeof permissionId !== 'string') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'permissionId is required',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      const granted = await assignPermissionToRole(
+        params.roleId,
+        permissionId,
+        userContext.userId,
+        userContext.roles[0] || 'admin'
+      )
+
+      if (!granted) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Role or permission not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        meta: {
+          timestamp: new Date().toISOString(),
+        },
+      })
+    } catch (error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'ASSIGN_PERMISSION_ERROR',
+            message:
+              error instanceof Error ? error.message : 'Failed to assign permission',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * DELETE /api/v2/permissions/roles/[roleId]/permissions
+ * 撤销角色的权限
+ */
+export async function DELETE_role_permissions(
+  request: NextRequest,
+  { params }: { params: { roleId: string } }
+): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.MANAGE,
+    { detailedErrors: true }
+  )(request, async (_req, userContext) => {
+    try {
+      const body = await request.json().catch(() => ({}))
+      const { permissionId } = body
+
+      if (!permissionId || typeof permissionId !== 'string') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'permissionId is required',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      const revoked = await removePermissionFromRole(
+        params.roleId,
+        permissionId,
+        userContext.userId,
+        userContext.roles[0] || 'admin'
+      )
+
+      if (!revoked) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Role permission not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        meta: {
+          timestamp: new Date().toISOString(),
+        },
+      })
+    } catch (_error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'REVOKE_PERMISSION_ERROR',
+            message: 'Failed to revoke permission',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * PUT /api/v2/permissions/[permissionId]
+ * 更新权限
+ */
+export async function PUT_permission_by_id(
+  request: NextRequest,
+  { params }: { params: { permissionId: string } }
+): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.MANAGE,
+    { detailedErrors: true }
+  )(request, async (_req, userContext) => {
+    try {
+      const body = await request.json()
+      const { name, description, resourceType, action, priority, isDeny } = body
+
+      if (name !== undefined && (typeof name !== 'string' || name.length > 255)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'name must be a string of at most 255 characters',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      if (
+        description !== undefined &&
+        (typeof description !== 'string' || description.length > 2000)
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'description must be a string of at most 2000 characters',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      const existing = await getPermissionById(params.permissionId)
+      if (!existing) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Permission not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      const permission = await updatePermission(
+        params.permissionId,
+        {
+          name,
+          description,
+          resourceType,
+          action,
+          priority,
+          isDeny,
+        },
+        userContext.userId,
+        userContext.roles[0] || 'admin'
+      )
+
+      if (!permission) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Permission not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: permission,
+        meta: {
+          timestamp: new Date().toISOString(),
+        },
+      })
+    } catch (error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'UPDATE_PERMISSION_ERROR',
+            message:
+              error instanceof Error ? error.message : 'Failed to update permission',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * DELETE /api/v2/permissions/[permissionId]
+ * 删除权限
+ */
+export async function DELETE_permission_by_id(
+  request: NextRequest,
+  { params }: { params: { permissionId: string } }
+): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.MANAGE,
+    { detailedErrors: true }
+  )(request, async (_req, userContext) => {
+    try {
+      const deleted = await deletePermission(
+        params.permissionId,
+        userContext.userId,
+        userContext.roles[0] || 'admin'
+      )
+
+      if (!deleted) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Permission not found',
+            },
+          },
+          { status: 404 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        meta: {
+          timestamp: new Date().toISOString(),
+        },
+      })
+    } catch (_error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'DELETE_PERMISSION_ERROR',
+            message: 'Failed to delete permission',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * GET /api/v2/permissions/audit
+ * 查询权限审计日志
+ */
+export async function GET_audit_logs(request: NextRequest): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.READ,
+    { detailedErrors: true }
+  )(request, async (_req, _userContext) => {
+    try {
+      const searchParams = request.nextUrl.searchParams
+
+      const changeTypeRaw = searchParams.get('changeType')
+      const startDateRaw = searchParams.get('startDate')
+      const endDateRaw = searchParams.get('endDate')
+      const limitRaw = searchParams.get('limit')
+      const offsetRaw = searchParams.get('offset')
+
+      const changeType = changeTypeRaw
+        ? (changeTypeRaw as PermissionChangeType)
+        : undefined
+
+      const startDate = startDateRaw ? new Date(startDateRaw) : undefined
+      const endDate = endDateRaw ? new Date(endDateRaw) : undefined
+
+      if (startDate && Number.isNaN(startDate.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'startDate must be a valid date',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      if (endDate && Number.isNaN(endDate.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'endDate must be a valid date',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      let limit: number | undefined
+      if (limitRaw !== null) {
+        limit = Number(limitRaw)
+        if (!Number.isInteger(limit) || limit <= 0 || limit > 1000) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'limit must be an integer between 1 and 1000',
+              },
+            },
+            { status: 400 }
+          )
+        }
+      }
+
+      let offset: number | undefined
+      if (offsetRaw !== null) {
+        offset = Number(offsetRaw)
+        if (!Number.isInteger(offset) || offset < 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'offset must be a non-negative integer',
+              },
+            },
+            { status: 400 }
+          )
+        }
+      }
+
+      const logs = await defaultAuditLogManager.queryLogs({
+        changeType,
+        startDate,
+        endDate,
+        limit,
+        offset,
+      })
+
+      return NextResponse.json({
+        success: true,
+        data: logs,
+        meta: {
+          timestamp: new Date().toISOString(),
+          count: logs.length,
+        },
+      })
+    } catch (_error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'FETCH_AUDIT_LOGS_ERROR',
+            message: 'Failed to fetch audit logs',
+          },
+        },
+        { status: 500 }
+      )
+    }
+  })
+}
+
+/**
+ * GET /api/v2/permissions/audit/export
+ * 导出权限审计日志
+ */
+export async function GET_audit_export(request: NextRequest): Promise<NextResponse> {
+  return withFineGrainedPermission(
+    ResourceType.SYSTEM,
+    ActionType.EXPORT,
+    { detailedErrors: true }
+  )(request, async (_req, _userContext) => {
+    try {
+      const searchParams = request.nextUrl.searchParams
+
+      const formatRaw = searchParams.get('format') || 'json'
+      if (formatRaw !== 'json' && formatRaw !== 'csv') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'format must be json or csv',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      const changeTypeRaw = searchParams.get('changeType')
+      const startDateRaw = searchParams.get('startDate')
+      const endDateRaw = searchParams.get('endDate')
+
+      const startDate = startDateRaw ? new Date(startDateRaw) : undefined
+      const endDate = endDateRaw ? new Date(endDateRaw) : undefined
+
+      if (startDate && Number.isNaN(startDate.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'startDate must be a valid date',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      if (endDate && Number.isNaN(endDate.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'endDate must be a valid date',
+            },
+          },
+          { status: 400 }
+        )
+      }
+
+      const content = await defaultAuditLogManager.exportLogs(
+        {
+          changeType: changeTypeRaw
+            ? (changeTypeRaw as PermissionChangeType)
+            : undefined,
+          startDate,
+          endDate,
+        },
+        formatRaw
+      )
+
+      return NextResponse.json({
+        success: true,
+        data: content,
+        meta: {
+          timestamp: new Date().toISOString(),
+          format: formatRaw,
+        },
+      })
+    } catch (_error) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'EXPORT_AUDIT_LOGS_ERROR',
+            message: 'Failed to export audit logs',
           },
         },
         { status: 500 }

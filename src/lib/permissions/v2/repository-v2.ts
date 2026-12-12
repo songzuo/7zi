@@ -329,6 +329,110 @@ export async function getPermissionById(permissionId: string): Promise<FineGrain
 }
 
 /**
+ * 获取角色已授予的权限 ID 列表
+ */
+export async function getRolePermissionIds(roleId: string): Promise<string[]> {
+  const db = await getDatabaseAsync()
+  await initializeFineGrainedTables()
+
+  const stmt = db.prepare(
+    'SELECT permission_id FROM fg_role_permissions WHERE role_id = ? ORDER BY created_at ASC'
+  )
+  const rows = stmt.all(roleId) as Array<Record<string, unknown>>
+
+  return rows.map(row => row.permission_id as string)
+}
+
+/**
+ * 为角色授予权限
+ */
+export async function assignPermissionToRole(
+  roleId: string,
+  permissionId: string,
+  operatorId: string,
+  operatorRole: string
+): Promise<boolean> {
+  const db = await getDatabaseAsync()
+  await initializeFineGrainedTables()
+
+  const role = await getEnhancedRoleById(roleId)
+  if (!role) {
+    return false
+  }
+
+  const permission = await getPermissionById(permissionId)
+  if (!permission) {
+    return false
+  }
+
+  const existing = db
+    .prepare('SELECT id FROM fg_role_permissions WHERE role_id = ? AND permission_id = ?')
+    .get(roleId, permissionId) as { id: string } | undefined
+
+  if (!existing) {
+    const now = new Date().toISOString()
+    const id = `rp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+    db.prepare(
+      'INSERT INTO fg_role_permissions (id, role_id, permission_id, created_at) VALUES (?, ?, ?, ?)'
+    ).run(id, roleId, permissionId, now)
+  }
+
+  await auditManager.logChange({
+    changeType: PermissionChangeType.PERMISSION_GRANTED,
+    operatorId,
+    operatorRole,
+    targetType: 'role',
+    targetId: roleId,
+    afterValue: { permissionId },
+    permissionIds: [permissionId],
+    roleIds: [roleId],
+    reason: `Granted permission ${permissionId} to role ${roleId}`,
+  })
+
+  return true
+}
+
+/**
+ * 撤销角色的权限
+ */
+export async function removePermissionFromRole(
+  roleId: string,
+  permissionId: string,
+  operatorId: string,
+  operatorRole: string
+): Promise<boolean> {
+  const db = await getDatabaseAsync()
+  await initializeFineGrainedTables()
+
+  const existing = db
+    .prepare('SELECT id FROM fg_role_permissions WHERE role_id = ? AND permission_id = ?')
+    .get(roleId, permissionId) as { id: string } | undefined
+
+  if (!existing) {
+    return false
+  }
+
+  db.prepare('DELETE FROM fg_role_permissions WHERE role_id = ? AND permission_id = ?').run(
+    roleId,
+    permissionId
+  )
+
+  await auditManager.logChange({
+    changeType: PermissionChangeType.PERMISSION_REVOKED,
+    operatorId,
+    operatorRole,
+    targetType: 'role',
+    targetId: roleId,
+    beforeValue: { permissionId },
+    permissionIds: [permissionId],
+    roleIds: [roleId],
+    reason: `Revoked permission ${permissionId} from role ${roleId}`,
+  })
+
+  return true
+}
+
+/**
  * 获取所有增强角色
  */
 export async function getEnhancedRoles(): Promise<EnhancedRoleDefinition[]> {
