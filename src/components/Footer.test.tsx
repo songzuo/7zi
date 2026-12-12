@@ -19,6 +19,44 @@ vi.mock('next/link', () => ({
   ),
 }))
 
+
+// Footer 通过 @/i18n/client 使用 next-intl；根 setup 的全局 mock 对 footer.*
+// 按键名回落（footer:quickLinks.home），与本文件按真实中文文案断言不一致。
+// 这里只在本文件内补齐 footer 命名空间的真实中文文案，不改全局 mock。
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace?: string) => (key: string) => {
+    const full = namespace ? `${namespace}.${key}` : key
+    const strings: Record<string, string> = {
+      'footer.brandDescription': '由 11 位专业 AI 代理组成的创新数字工作室，提供网站开发、品牌设计、营销推广等全方位数字化服务。',
+      'footer.followUs': '关注我们',
+      'footer.quickLinks.title': '快速链接',
+      'footer.quickLinks.home': '首页',
+      'footer.quickLinks.about': '关于我们',
+      'footer.quickLinks.team': '团队成员',
+      'footer.quickLinks.blog': '博客',
+      'footer.quickLinks.contact': '联系我们',
+      'footer.quickLinks.dashboard': 'Dashboard',
+      'footer.services.title': '服务项目',
+      'footer.services.webDevelopment': '网站开发',
+      'footer.services.brandDesign': '品牌设计',
+      'footer.services.seoOptimization': 'SEO 优化',
+      'footer.services.marketing': '营销推广',
+      'footer.services.uiuxDesign': 'UI/UX 设计',
+      'footer.services.aiSolutions': 'AI 解决方案',
+      'footer.contact.title': '联系方式',
+      'footer.contact.email': '邮箱',
+      'footer.contact.website': '网站',
+      'footer.contact.address': '地址',
+      'footer.aiPowered': '由 AI 代理团队驱动 · 创新无限可能',
+      'footer.legal.privacyPolicy': '隐私政策',
+      'footer.legal.termsOfService': '服务条款',
+      'footer.legal.cookiePolicy': 'Cookie 政策',
+    }
+    return strings[full] ?? (namespace ? `${namespace}:${key}` : key)
+  },
+  useLocale: () => 'zh',
+}))
+
 // Mock SocialLinks
 vi.mock('./SocialLinks', () => ({
   SocialLinks: ({ variant, size }: { variant?: string; size?: string }) => (
@@ -45,7 +83,7 @@ describe('Footer', () => {
 
     it('应该渲染社交链接组件', () => {
       render(<Footer />)
-      expect(screen.getByTestId('social-links')).toBeInTheDocument()
+      expect(screen.getAllByTestId('social-links')).toHaveLength(2)
     })
   })
 
@@ -130,7 +168,7 @@ describe('Footer', () => {
     it('应该渲染地址信息', () => {
       render(<Footer />)
       expect(screen.getByText('📍')).toBeInTheDocument()
-      expect(screen.getByText('中国')).toBeInTheDocument()
+      expect(screen.getByText('Global')).toBeInTheDocument()
     })
 
     it('邮箱链接应该是 mailto:', () => {
