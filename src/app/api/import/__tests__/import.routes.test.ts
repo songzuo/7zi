@@ -165,6 +165,126 @@ describe('POST /api/import', () => {
     expect(h.createTask).not.toHaveBeenCalled()
   })
 
+  it('options 为数组时返回 400', async () => {
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options: '[]' }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toBe('options 字段格式不正确')
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it('fieldMappings 不是数组时返回 400', async () => {
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options: '{"fieldMappings":{}}' }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toBe('options.fieldMappings 必须是非空数组')
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it('fieldMappings 为空数组时返回 400', async () => {
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options: '{"fieldMappings":[]}' }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toBe('options.fieldMappings 必须是非空数组')
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['缺 sourceField', '{"sourceField":"","targetField":"name"}', 'sourceField'],
+    ['缺 targetField', '{"sourceField":"name","targetField":""}', 'targetField'],
+    [
+      'type 不合法',
+      '{"sourceField":"age","targetField":"age","type":"secret"}',
+      'type 不合法',
+    ],
+    [
+      'required 非布尔',
+      '{"sourceField":"age","targetField":"age","required":"yes"}',
+      'required 必须是布尔值',
+    ],
+  ])('fieldMappings 条目%s时返回 400', async (_label, mappingJson, expected) => {
+    const options = `{"fieldMappings":[${mappingJson}]}`
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toContain(expected)
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it('validationRules 不是数组时返回 400', async () => {
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options: '{"validationRules":{}}' }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toBe('options.validationRules 必须是数组')
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['type 不合法', '{"type":"evil","field":"name"}', 'type 不合法'],
+    ['缺 field', '{"type":"required","field":""}', 'field 必须是非空字符串'],
+    [
+      'params 非对象',
+      '{"type":"range","field":"age","params":[1,10]}',
+      'params 必须是对象',
+    ],
+    [
+      'level 不合法',
+      '{"type":"required","field":"name","level":"fatal"}',
+      'level 不合法',
+    ],
+  ])('validationRules 条目%s时返回 400', async (_label, ruleJson, expected) => {
+    const options = `{"validationRules":[${ruleJson}]}`
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(body.error).toContain(expected)
+    expect(h.createTask).not.toHaveBeenCalled()
+  })
+
+  it('fieldMappings 与 validationRules 结构合法时可创建任务', async () => {
+    const options = JSON.stringify({
+      format: 'csv',
+      fieldMappings: [
+        { sourceField: 'name', targetField: 'name', type: 'string', required: true },
+        { sourceField: 'age', targetField: 'age', type: 'number', description: '年龄' },
+      ],
+      validationRules: [
+        { type: 'required', field: 'name', level: 'error' },
+        { type: 'range', field: 'age', params: { min: 0, max: 150 }, message: '年龄越界' },
+      ],
+    })
+
+    const res = await importPOST(
+      postForm('http://localhost/api/import', fileForm({ options }))
+    )
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body.success).toBe(true)
+    expect(h.createTask).toHaveBeenCalledTimes(1)
+    const passed = h.createTask.mock.calls[0][2]
+    expect(passed.fieldMappings).toHaveLength(2)
+    expect(passed.validationRules).toHaveLength(2)
+  })
+
   it('createTask 抛错时返回 500 并透传错误信息', async () => {
     h.createTask.mockRejectedValue(new Error('磁盘写入失败'))
 

@@ -9,6 +9,81 @@ import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
 import type  { ImportOptions, ImportTask } from '@/lib/import/types'
 
+const FIELD_MAPPING_TYPES = ['string', 'number', 'boolean', 'date', 'json']
+const VALIDATION_RULE_TYPES = ['required', 'type', 'format', 'range', 'custom', 'unique']
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+/**
+ * 深层校验 options.fieldMappings / options.validationRules 的内部结构。
+ * 字段缺失（undefined）时不报错，交由 service 的 validateOptions 处理必填语义；
+ * 但一旦提供，必须是结构合法的数组与条目，避免畸形结构进入执行链路后以 500 暴露。
+ * 返回错误消息，无错误时返回 null。
+ */
+function validateDeepOptions(options: ImportOptions): string | null {
+  const fieldMappings: unknown = options.fieldMappings
+  if (fieldMappings !== undefined) {
+    if (!Array.isArray(fieldMappings) || fieldMappings.length === 0) {
+      return 'options.fieldMappings 必须是非空数组'
+    }
+    for (const [i, mapping] of fieldMappings.entries()) {
+      if (!isPlainObject(mapping)) {
+        return `options.fieldMappings[${i}] 必须是对象`
+      }
+      if (!isNonEmptyString(mapping.sourceField)) {
+        return `options.fieldMappings[${i}].sourceField 必须是非空字符串`
+      }
+      if (!isNonEmptyString(mapping.targetField)) {
+        return `options.fieldMappings[${i}].targetField 必须是非空字符串`
+      }
+      if (mapping.type !== undefined && !FIELD_MAPPING_TYPES.includes(mapping.type as string)) {
+        return `options.fieldMappings[${i}].type 不合法，允许：${FIELD_MAPPING_TYPES.join(', ')}`
+      }
+      if (mapping.required !== undefined && typeof mapping.required !== 'boolean') {
+        return `options.fieldMappings[${i}].required 必须是布尔值`
+      }
+      if (mapping.description !== undefined && typeof mapping.description !== 'string') {
+        return `options.fieldMappings[${i}].description 必须是字符串`
+      }
+    }
+  }
+
+  const validationRules: unknown = options.validationRules
+  if (validationRules !== undefined) {
+    if (!Array.isArray(validationRules)) {
+      return 'options.validationRules 必须是数组'
+    }
+    for (const [i, rule] of validationRules.entries()) {
+      if (!isPlainObject(rule)) {
+        return `options.validationRules[${i}] 必须是对象`
+      }
+      if (!VALIDATION_RULE_TYPES.includes(rule.type as string)) {
+        return `options.validationRules[${i}].type 不合法，允许：${VALIDATION_RULE_TYPES.join(', ')}`
+      }
+      if (!isNonEmptyString(rule.field)) {
+        return `options.validationRules[${i}].field 必须是非空字符串`
+      }
+      if (rule.params !== undefined && !isPlainObject(rule.params)) {
+        return `options.validationRules[${i}].params 必须是对象`
+      }
+      if (rule.message !== undefined && typeof rule.message !== 'string') {
+        return `options.validationRules[${i}].message 必须是字符串`
+      }
+      if (rule.level !== undefined && rule.level !== 'error' && rule.level !== 'warning') {
+        return `options.validationRules[${i}].level 不合法，允许：error, warning`
+      }
+    }
+  }
+
+  return null
+}
+
 /**
  * POST /api/import - 创建导入任务
  */
@@ -39,8 +114,13 @@ export async function POST(request: NextRequest) {
     // 解析选项
     const optionsJson = formData.get('options') as string
     const options: ImportOptions = optionsJson ? JSON.parse(optionsJson) : {}
-    if (typeof options !== 'object' || options === null) {
+    if (typeof options !== 'object' || options === null || Array.isArray(options)) {
       return NextResponse.json({ error: 'options 字段格式不正确' }, { status: 400 })
+    }
+
+    const deepError = validateDeepOptions(options)
+    if (deepError) {
+      return NextResponse.json({ error: deepError }, { status: 400 })
     }
 
     // 检测格式（如果未指定）
