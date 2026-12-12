@@ -33,12 +33,12 @@ const nextConfig: NextConfig = {
   // 目录时由路径模块在 cwd 下自建（见 src/lib/backup/paths.ts），不需要打包期拷入。
   outputFileTracingExcludes: {
     '*': [
-      'backups/**/*',
-      'exports/**/*',
-      'data/**/*',
-      'archive/**/*',
-      'botmem/**/*',
-      'vendor/**/*',
+      'backups/**',
+      'exports/**',
+      'data/**',
+      'archive/**',
+      'botmem/**',
+      'vendor/**',
       '**/*.db',
       '**/*.sqlite',
       '**/*.sqlite3',
@@ -53,6 +53,19 @@ const nextConfig: NextConfig = {
       '**/kubeconfig',
       '.env.secrets',
       '.env.secrets.*',
+    ],
+  },
+
+  // R193：jsdom(isomorphic-dompurify 服务端依赖) 外部化后，css-tree 的
+  // data/patch.json 以 require 字面量加载，但 Turbopack nft 未追踪包内
+  // data/*.json（R188 的 'data/**' 全局排除曾误伤此类包内数据目录，已收窄到
+  // 工作区顶层）。此处显式包含，确保 standalone 运行时可加载。
+  outputFileTracingIncludes: {
+    '*': [
+      'node_modules/css-tree/data/*.json',
+      'node_modules/.pnpm/css-tree@*/node_modules/css-tree/data/*.json',
+      'node_modules/@csstools/css-syntax-patches-for-csstree/dist/*.json',
+      'node_modules/.pnpm/@csstools+css-syntax-patches-for-csstree@*/node_modules/@csstools/css-syntax-patches-for-csstree/dist/*.json',
     ],
   },
 
