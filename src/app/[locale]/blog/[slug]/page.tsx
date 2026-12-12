@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArticleSchema } from '@/components/SEO'
 import { NewsletterSubscribeForm } from '@/components/blog/NewsletterSubscribeForm'
 
-const baseUrl = 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 // 博客文章数据
 const blogPosts = [

@@ -13,7 +13,7 @@ import ProjectCard from '../components/ProjectCard'
 
 type Params = Promise<{ locale: string; slug: string }>
 
-const baseUrl = 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 // 禁用静态生成，改用动态渲染
 // export async function generateStaticParams() {

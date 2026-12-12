@@ -18,7 +18,7 @@ vi.mock('next/script', () => ({
   ),
 }))
 
-const BASE = 'https://7zi.studio'
+const BASE = 'https://7zi.com'
 
 function parseScript(id: string) {
   const el = document.getElementById(id)

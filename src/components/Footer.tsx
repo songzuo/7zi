@@ -33,7 +33,7 @@ export function Footer() {
       value: 'business@7zi.studio',
       href: 'mailto:business@7zi.studio',
     },
-    { icon: '🌐', label: t('contact.website'), value: '7zi.studio', href: 'https://7zi.studio' },
+    { icon: '🌐', label: t('contact.website'), value: '7zi.com', href: 'https://7zi.com' },
     { icon: '📍', label: t('contact.address'), value: 'Global', href: '#' },
   ]
 

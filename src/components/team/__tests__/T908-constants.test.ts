@@ -3,13 +3,13 @@ import { TEAM_MEMBERS, COLLABORATION_ITEMS, BASE_URL } from '../constants'
 
 describe('BASE_URL', () => {
   it('is the production studio URL', () => {
-    expect(BASE_URL).toBe('https://7zi.studio')
+    expect(BASE_URL).toBe('https://7zi.com')
   })
 
   it('parses as a valid https URL with studio host', () => {
     const url = new URL(BASE_URL)
     expect(url.protocol).toBe('https:')
-    expect(url.hostname).toBe('7zi.studio')
+    expect(url.hostname).toBe('7zi.com')
     expect(url.pathname).toBe('/')
   })
 

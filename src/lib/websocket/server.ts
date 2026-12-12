@@ -252,7 +252,7 @@ export async function createServer(req: NextRequest): Promise<Response> {
     httpServer = new HTTPServer()
 
     // Get allowed origin from environment variable
-    const allowedOrigin = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+    const allowedOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
     // Initialize Socket.IO
     io = new SocketIOServer(httpServer, {
@@ -279,7 +279,7 @@ export async function createServer(req: NextRequest): Promise<Response> {
     status: 200,
     headers: {
       'Content-Type': 'text/plain',
-      'Access-Control-Allow-Origin': process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio',
+      'Access-Control-Allow-Origin': (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, ''),
     },
   })
 }

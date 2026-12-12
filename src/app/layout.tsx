@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
   preload: true, // 性能优化：预加载字体
 })
 
-const baseUrl = 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),

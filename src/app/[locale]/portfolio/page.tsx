@@ -27,7 +27,7 @@ type Params = Promise<{ locale: string }>
 // ISR: Revalidate every 1 hour
 export const revalidate = 3600 // 1小时
 
-const baseUrl = 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params

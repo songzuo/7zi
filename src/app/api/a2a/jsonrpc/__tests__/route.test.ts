@@ -96,14 +96,14 @@ describe('/api/a2a/jsonrpc route', () => {
       expect(response.status).toBe(204)
     })
 
-    it('should use localhost as fallback for CORS origin', async () => {
+    it('should use unified site fallback for CORS origin when env is empty', async () => {
       process.env.NEXT_PUBLIC_SITE_URL = ''
       const request = new NextRequest('http://localhost:3000/api/a2a/jsonrpc', {
         method: 'OPTIONS',
       })
 
       const response = await OPTIONS()
-      expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://7zi.studio')
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://7zi.com')
     })
   })
 

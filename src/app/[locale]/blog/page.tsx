@@ -6,7 +6,7 @@ import { StructuredData } from '@/components/SEO'
 
 type Params = Promise<{ locale: string }>
 
-const baseUrl = 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale } = await params

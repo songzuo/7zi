@@ -132,9 +132,9 @@ describe('Footer 边界回归', () => {
     render(<Footer />)
 
     const links = screen.getAllByRole('link')
-    const site = links.find(link => link.getAttribute('href') === 'https://7zi.studio')
+    const site = links.find(link => link.getAttribute('href') === 'https://7zi.com')
     expect(site).toBeDefined()
-    expect(site).toHaveTextContent('7zi.studio')
+    expect(site).toHaveTextContent('7zi.com')
   })
 
   it('品牌名应可访问（heading level 2）', () => {

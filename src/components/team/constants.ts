@@ -124,4 +124,4 @@ export const COLLABORATION_ITEMS: Record<string, CollaborationItem> = {
   promotion: { key: 'promotion', color: 'from-amber-500 to-orange-600', emoji: '📈' },
 }
 
-export const BASE_URL = 'https://7zi.studio'
+export const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')

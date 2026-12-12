@@ -28,7 +28,7 @@ import { logger } from '@/lib/logger'
  * Enforces strict origin validation using NEXT_PUBLIC_SITE_URL
  */
 function getCorsHeaders(): Record<string, string> {
-  const allowedOrigin = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const allowedOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
   return {
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -295,7 +295,7 @@ function determineErrorStatusCode(jsonRpcCode: number): number {
  * Enforces strict origin validation using NEXT_PUBLIC_SITE_URL
  */
 export async function OPTIONS() {
-  const allowedOrigin = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const allowedOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
   return new NextResponse(null, {
     status: 204,
     headers: {

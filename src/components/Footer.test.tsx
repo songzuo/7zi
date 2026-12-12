@@ -124,7 +124,7 @@ describe('Footer', () => {
     it('应该渲染网站信息', () => {
       render(<Footer />)
       expect(screen.getByText('🌐')).toBeInTheDocument()
-      expect(screen.getByText('7zi.studio')).toBeInTheDocument()
+      expect(screen.getByText('7zi.com')).toBeInTheDocument()
     })
 
     it('应该渲染地址信息', () => {
@@ -142,12 +142,10 @@ describe('Footer', () => {
     it('网站链接应该指向正确 URL', () => {
       render(<Footer />)
       // 使用更精确的选择器，排除 mailto 链接
-      const websiteLinks = screen.getAllByRole('link', { name: /7zi\.studio/ })
-      const httpsLink = websiteLinks.find(
-        link => link.getAttribute('href') === 'https://7zi.studio'
-      )
+      const websiteLink = screen.getByRole('link', { name: /7zi\.com/ })
+      const httpsLink = websiteLink.getAttribute('href') === 'https://7zi.com' ? websiteLink : undefined
       expect(httpsLink).toBeDefined()
-      expect(httpsLink).toHaveAttribute('href', 'https://7zi.studio')
+      expect(httpsLink).toHaveAttribute('href', 'https://7zi.com')
     })
   })
 

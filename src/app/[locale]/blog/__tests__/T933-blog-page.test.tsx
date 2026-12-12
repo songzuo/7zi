@@ -98,10 +98,10 @@ describe('T933 blog/page', () => {
   it('generateMetadata(zh) 返回中文标题/canonical/OG', async () => {
     const m = await generateMetadata(params('zh'))
     expect(m.title).toContain('博客')
-    expect(m.alternates?.canonical).toBe('https://7zi.studio/zh/blog')
+    expect(m.alternates?.canonical).toBe('https://7zi.com/zh/blog')
     const og = m.openGraph as { locale?: string; url?: string }
     expect(og.locale).toBe('zh_CN')
-    expect(og.url).toBe('https://7zi.studio/zh/blog')
+    expect(og.url).toBe('https://7zi.com/zh/blog')
   })
 
   it('generateMetadata(en) 返回英文标题与 en_US', async () => {

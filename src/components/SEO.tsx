@@ -120,7 +120,7 @@ export function ArticleSchema({
   category,
   wordCount,
 }: ArticleSchemaProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize schema object to prevent recreation on every render
   const schema = useMemo(
@@ -203,7 +203,7 @@ export function ServiceSchema({
   provider,
   locale = 'zh',
 }: ServiceSchemaProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize schema object to prevent recreation on every render
   const schema = useMemo(
@@ -260,7 +260,7 @@ export function ProductSchema({
   priceCurrency = 'CNY',
   availability = 'InStock',
 }: ProductSchemaProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize schema object to prevent recreation on every render
   const schema = useMemo(() => {
@@ -316,7 +316,7 @@ interface BreadcrumbsProps {
 }
 
 export function Breadcrumbs({ items, locale = 'zh' }: BreadcrumbsProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize baseUrl to prevent string recreation on every render
   const _baseUrlMemo = useMemo(() => baseUrl, [baseUrl])
@@ -353,7 +353,7 @@ interface CanonicalUrlProps {
 }
 
 export function CanonicalUrl({ path, locale = 'zh' }: CanonicalUrlProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize canonical URL to prevent string recreation on every render
   const canonicalUrl = useMemo(() => {
@@ -370,7 +370,7 @@ interface HreflangLinksProps {
 }
 
 export function HreflangLinks({ path }: HreflangLinksProps) {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
   // Memoize cleanPath to prevent string recreation
   const cleanPath = useMemo(() => {
