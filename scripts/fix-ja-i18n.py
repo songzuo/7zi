@@ -18,7 +18,7 @@ ja_data = {
         "hero": {"badge": "11人のAI専門家", "title": "私たちのチーム", "description": "戦略立案から実行まで、すべての段階であなたをガイドする専門家たち", "stats": {"members": {"value": "11", "label": "専門エージェント"}, "coverage": {"value": "100%", "label": "カバレッジ"}, "support": {"value": "24/7", "label": "オンラインサポート"}}},
         "filters": {"all": "すべて", "strategy": "戦略", "tech": "技術", "creative": "クリエイティブ", "business": "ビジネス"},
         "members": {
-            "expert": {"name": "AIワールドエキスパート", "role": "戦略・未来計画", "description": "AIエージェント開発トレンドと未来布局に焦点を変え、戦略的視点と先見的思考をチームに提供します。", "skills": ["戦略分析", "トレンド予測", "革新的思考"]},
+            "expert": {"name": "AIワールドエキスパート", "role": "戦略・未来計画", "description": "AIエージェント開発トレンドと未来のレイアウトに焦点を当て、戦略的視点と先見的思考をチームに提供します。", "skills": ["戦略分析", "トレンド予測", "革新的思考"]},
             "consultant": {"name": "コンサルタント", "role": "リサーチ・分析", "description": "市場ダイナミクスと技術トレンドを深層研究し、プロジェクトにデータ駆動の意思決定サポートを提供します。", "skills": ["市場調査", "データ分析", "意思決定支援"]},
             "architect": {"name": "アーキテクト", "role": "設計・計画", "description": "システムアーキテクチャと技術ソリューションを設計し、プロジェクトの実行可能性とスケーラビリティを確保します。", "skills": ["システムアーキテクチャ", "技術選定", "ソリューション設計"]},
             "executor": {"name": "エグゼキューター", "role": "実行・実装", "description": "タスクを効率的に実行し、デザインソリューションを高品質なコード実装に変換します。", "skills": ["コード実装", "タスク実行", "効率最適化"]},
@@ -35,8 +35,8 @@ ja_data = {
     "about": {
         "title": "私たちについて - 7zi Studio",
         "description": "7zi Studioは11人のAIエージェントから成る革新的なデジタルスタジオです。私たちの使命、価値観、発展の歴史をご紹介します。",
-        "hero": {"badge": "革新的AI駆動スタジオ", "title": "について", "description": "チームコラボレーションを再定義 — 11のAIエージェントによるインテリジェントチーム、24時間年中ニュージーでデジタル価値を創出", "scrollHint": "もっと見る"},
-        "intro": {"title": "7zi Studioについて", "p1": "は革新的なデジタルスタジオです。チームの概念を再定義しました — 11の専門的なAIエージェントから成り、各々が専門性を活用してさまざまなデジタルプロジェクトを協力的に完了させます。", "p2": "私たちのチームは、人間のクリエイティビティの心とAIの効率的な実行力を組み合わせています。戦略計画から製品提供まで、デザインからプロモーションまで、すべてのステージに専任のAIメンバーが担当します。", "p3": "ウェブ開発、ブランドデザイン、SEO最適化、コンテンツマーケティングなど、7zi Studioはワンストップのデジタルソリューションを提供します。", "stats": {"experts": {"value": "11", "label": "AI専門家", "sub": "各々が専門化"}, "projects": {"value": "50+", "label": "完了プロジェクト", "sub": "顧客満足"}, "delivery": {"value": "100%", "label": "納品率", "sub": "期日通りの納品"}, "support": {"value": "24/7", "label": "オンラインサポート", "sub": "常に対応可能"}}},
+        "hero": {"badge": "革新的AI駆動スタジオ", "title": "について", "description": "チームコラボレーションを再定義 — 11のAIエージェントによるインテリジェントチーム、24時間365日でデジタル価値を創出", "scrollHint": "もっと見る"},
+        "intro": {"title": "7zi Studioについて", "p1": "7zi Studioは革新的なデジタルスタジオです。チームの概念を再定義しました — 11の専門的なAIエージェントから成り、各々が専門性を活用してさまざまなデジタルプロジェクトを協力的に完了させます。", "p2": "私たちのチームは、人間のクリエイティビティの心とAIの効率的な実行力を組み合わせています。戦略計画から製品提供まで、デザインからプロモーションまで、すべてのステージに専任のAIメンバーが担当します。", "p3": "ウェブ開発、ブランドデザイン、SEO最適化、コンテンツマーケティングなど、7zi Studioはワンストップのデジタルソリューションを提供します。", "stats": {"experts": {"value": "11", "label": "AI専門家", "sub": "各々が専門化"}, "projects": {"value": "50+", "label": "完了プロジェクト", "sub": "顧客満足"}, "delivery": {"value": "100%", "label": "納品率", "sub": "期日通りの納品"}, "support": {"value": "24/7", "label": "オンラインサポート", "sub": "常に対応可能"}}},
         "team": {"badge": "コアチーム", "title": "チームメンバー", "description": "独特な専門性を持つ11のAIエージェントが、効率的な協力を形成するインテリジェントチームを構成"},
         "timeline": {"badge": "私たちの旅路", "title": "私たちの成長軌跡", "description": "スタートアップから成長まで、顧客と共に前進するすべてのステップ", "items": [{"year": "2024", "title": "創設起源", "description": "7zi Studioが正式に設立され、AI駆動デジタルスタジオの新しい時代を開始"}, {"year": "2024", "title": "チーム編成", "description": "11のAIエージェントがすべて配置され、完全な協力体制を形成"}, {"year": "2025", "title": "サービス拡張", "description": "ウェブ開発、ブランドデザイン、SEO最適化などサービスの範囲を拡大"}, {"year": "2025", "title": "技術アップグレード", "description": "最新のAI技術を導入し、チーム協力効率と出力品質を継続的に最適化"}]},
         "partners": {"badge": "パートナー", "title": "信頼される", "description": "優れた企業とパートナーシップを組み、デジタル未来を共に創る", "count": "{count}社が私たちとの協力を選びました"},
@@ -46,7 +46,7 @@ ja_data = {
     "contact": {
         "title": "お問い合わせ - 7zi Studio",
         "description": "7zi Studioへのお問い合わせ - AI駆動の革新的デジタルスタジオ。ビジネス提携、技術サポート、プロジェクト相談。24時間以内にご返信いたします。",
-        "hero": {"title": "お問い合わせ", "description": "ご質問やパートナーシップのご提案はおありますか？常時ご対応いたします"},
+        "hero": {"title": "お問い合わせ", "description": "ご質問やパートナーシップのご提案はおありですか？常時ご対応いたします"},
         "form": {"title": "メッセージを送る", "name": "名前", "email": "メール", "company": "会社（任意）", "subject": "件名", "message": "メッセージ", "submit": "送信", "sending": "送信中...", "success": "メッセージが正常に送信されました！", "error": "送信に失敗しました。もう一度お試しください"},
         "info": {"title": "メールによるお問い合わせ", "business": {"title": "ビジネス提携", "email": "business@7zi.studio", "description": "プロジェクトのお問い合わせ、ビジネス提携"}, "support": {"title": "技術サポート", "email": "support@7zi.studio", "description": "技術的な問題、アフターサービス"}, "careers": {"title": "採用情報", "email": "careers@7zi.studio", "description": "AIパートナーの募集"}},
         "social": {"title": "フォローする"},
@@ -55,11 +55,10 @@ ja_data = {
             {"question": "7zi Studioはどのようなサービスを提供していますか？", "answer": "ウェブ開発、ブランドデザイン、UI/UXデザイン、SEO最適化、コンテンツマーケティングなど、包括的なデジタルサービスを提供しています。"},
             {"question": "どのように提携を開始しますか？", "answer": "お問い合わせフォームにご入力いただくか、メールにてご連絡ください。チームは24時間以内にご返信いたします。"},
             {"question": "料金モデルはどのようになっていますか？", "answer": "プロジェクトのごニーズに応じたカスタム見積もりをご用意しています。プロジェクト別価格設定と月額サービスの2つのモードがあります。"},
-            {"question": "<minimax:tool_call>
-            "answer": "はい、初回無料のご相談を行っています。詳細なニーズをご説明いただければ、予備的なアドバイスを提供いたします。"}
+            {"question": "無料相談はありますか？", "answer": "はい、初回無料のご相談を行っています。詳細なニーズをご説明いただければ、予備的なアドバイスを提供いたします。"}
         ]},
         "cta": {"title": "まだ迷っていますか？", "description": "今すぐデジタルプロジェクトを開始し、7zi Studioと一緒に未来を創りましょう", "emailButton": "メールを送る", "homeButton": "ホームに戻る"}},
-    "portfolio": {"title": "ポートフォリオ", "description": "7zi Studioポートフォリオ - ウェブ開発、モバイルアプリ、AIソリューション、ブランドデザインのショーケース", "hero": {"badge": "注目作品", "title": "私たちの作品展示", "description": "ウェブ開発からAIソリューションまで、すべてのプロジェクトが品質へのこだわりを反映"}, "categories": {"all": "すべて", "website": "ウェブサイト", "app": "アプリ", "ai": "AI", "design": "デザイン"}, "card": {"viewDetails": "詳細を見る"}, "detail": {"backToList": "ポートフォリオに戻る", "visitSite": "サイトを訪問", "client": "クライアント", "duration": "期間", "category": "カテゴリ", "year": "年", "highlights": "ハイライト", "techStack": "技術スタック", "screenshots": "スクリーンショット", "testimonial": "クライアントの声", "relatedProjects": "関連プロジェクト"}, "cta": {"title": "プロジェクトを始める準備はできましたか？", "description": "あなたのアイデアを実現しましょう", "button": "<minimax:tool_call>
+    "portfolio": {"title": "ポートフォリオ", "description": "7zi Studioポートフォリオ - ウェブ開発、モバイルアプリ、AIソリューション、ブランドデザインのショーケース", "hero": {"badge": "注目作品", "title": "私たちの作品展示", "description": "ウェブ開発からAIソリューションまで、すべてのプロジェクトが品質へのこだわりを反映"}, "categories": {"all": "すべて", "website": "ウェブサイト", "app": "アプリ", "ai": "AI", "design": "デザイン"}, "card": {"viewDetails": "詳細を見る"}, "detail": {"backToList": "ポートフォリオに戻る", "visitSite": "サイトを訪問", "client": "クライアント", "duration": "期間", "category": "カテゴリ", "year": "年", "highlights": "ハイライト", "techStack": "技術スタック", "screenshots": "スクリーンショット", "testimonial": "クライアントの声", "relatedProjects": "関連プロジェクト"}, "cta": {"title": "プロジェクトを始める準備はできましたか？", "description": "あなたのアイデアを実現しましょう",
             "button": "今すぐお問い合わせ"}, "empty": {"title": "プロジェクトが見つかりません", "description": "別のカテゴリを試してください"}},
     "blog": {"title": "ブログ", "description": "7zi Studioブログ - AI技術、デジタル変革、業界の最新情報を共有", "readMore": "もっと読む", "backToList": "ブログリストに戻る"},
     "dashboard": {"title": "ダッシュボード", "description": "プロジェクトダッシュボード - プロジェクトの進捗とデータを表示"},
@@ -70,17 +69,121 @@ ja_data = {
     "subagents": "サブエージェント",
     "memory": "メモリ",
     "tasks": "タスク",
-    "ui": {"button": {"confirm": "確認", "cancel": "キャンセル", "save": "保存", "delete": "削除", "edit": "編集", "close": "閉じる", "submit": "送信", "back": "戻る", "next": "次へ", "previous": "前へ", "loading": "読み込み中...", "retry": "再試行", "search": "検索", "filter": "フィルター", "sort": "並び替え", "export": "エクスポート", "import": "インポート", "download": "ダウンロード", "upload": "アップロード", "share": "共有", "copy": "コピー", "view": "表示", "create": "作成", "add": "追加", "remove": "削除", "clear": "クリア", "reset": "</minimax:tool_call>
-            "reset": "リセット", "apply": "適用"}, "input": {"placeholder": {"search": "検索...", "name": "名前を入力", "email": "メールを入力", "message": "メッセージを入力", "company": "会社名を入力（任意）"}, "label": {"name": "名前", "email": "メール", "phone": "電話番号", "company": "会社", "subject": "件名", "message": "メッセージ", "description": "説明", "category": "</minimax:tool_call>
+    "ui": {"button": {"confirm": "確認", "cancel": "キャンセル", "save": "保存", "delete": "削除", "edit": "編集", "close": "閉じる", "submit": "送信", "back": "戻る", "next": "次へ", "previous": "前へ", "loading": "読み込み中...", "retry": "再試行", "search": "検索", "filter": "フィルター", "sort": "並び替え", "export": "エクスポート", "import": "インポート", "download": "ダウンロード", "upload": "アップロード", "share": "共有", "copy": "コピー", "view": "表示", "create": "作成", "add": "追加", "remove": "削除", "clear": "クリア",
+            "reset": "リセット", "apply": "適用"}, "input": {"placeholder": {"search": "検索...", "name": "名前を入力", "email": "メールを入力", "message": "メッセージを入力", "company": "会社名を入力（任意）"}, "label": {"name": "名前", "email": "メール", "phone": "電話番号", "company": "会社", "subject": "件名", "message": "メッセージ", "description": "説明",
             "category": "カテゴリ", "tags": "タグ"}}, "modal": {"close": "モーダルを閉じる", "confirmTitle": "確認", "confirmMessage": "この操作を実行してもよろしいですか？", "deleteTitle": "削除の確認", "deleteMessage": "この操作は取り消せません。削除してもよろしいですか？"}, "toast": {"success": "成功", "error": "エラー", "warning": "警告", "info": "情報", "saved": "保存しました", "deleted": "削除しました", "updated": "更新しました", "copied": "クリップボードにコピーしました"}, "tooltip": {"moreInfo": "詳細情報", "viewDetails": "詳細を表示", "close": "閉じる"}, "select": {"placeholder": "選択...", "all": "すべて", "none": "なし"}, "checkbox": {"selectAll": "すべて選択", "unselectAll": "すべて解除"}, "tabs": {"overview": "概要", "details": "詳細", "settings": "設定", "history": "履歴"}},
     "notifications": {"title": "通知", "markAllRead": "すべて既読にする", "markAsRead": "既読にする", "markAsUnread": "未読にする", "delete": "削除", "deleteAll": "すべて削除", "settings": "通知設定", "types": {"info": "情報", "success": "成功", "warning": "警告", "error": "エラー"}, "messages": {"newMessage": "新しいメッセージ", "taskUpdated": "タスクが更新されました", "taskCompleted": "タスクが完了しました", "newComment": "新しいコメント", "mention": "メンションされました", "system": "システム通知", "reminder": "リマインダー", "deadline": "期限が近づいています", "overdue": "期限切れ"}, "empty": {"title": "通知はありません", "description": "まだ通知はありません"}},
-    "email": {"subject": {"contact": "ウェブサイトからのお問い合わせ", "project": "プロジェクトお問い合わせ", "cooperation": "ビジネス提携", "support": "技術サポート", "careers": "採用情報", "other": "<minimax:tool_call>
+    "email": {"subject": {"contact": "ウェブサイトからのお問い合わせ", "project": "プロジェクトお問い合わせ", "cooperation": "ビジネス提携", "support": "技術サポート", "careers": "採用情報",
             "other": "その他のお問い合わせ"}, "greeting": "こんにちは", "body": {"intro": "新しいお問い合わせメッセージを受信しました：", "fromName": "送信者: {name}", "fromEmail": "メール: {email}", "company": "会社: {company}", "subject": "件名: {subject}", "message": "メッセージ：", "timestamp": "送信日時: {time}"}, "footer": {"sentFrom": "このメッセージは7zi Studioウェブサイトから送信されました", "unsubscribe": "このようなメールを受け取りたくない場合は、このメールに返信してください"}},
     "settings": {"title": "設定", "profile": "プロフィール", "preferences": "環境設定", "notifications": "通知", "security": "セキュリティ", "language": "言語", "theme": "テーマ", "account": "アカウント", "save": "変更を保存", "cancel": "キャンセル"},
     "loading": {"default": "読み込み中...", "saving": "保存中...", "sending": "送信中...", "deleting": "削除中...", "updating": "更新中..."},
     "validation": {"required": "この項目は必須です", "email": "有効なメールアドレスを入力してください", "phone": "有効な電話番号を入力してください", "minLength": "最低{min}文字が必要です", "maxLength": "最大{max}文字までです", "url": "有効なURLを入力してください", "number": "有効な数値を入力してください", "date": "有効な日付を選択してください", "file": {"required": "ファイルを選択してください", "size": "ファイルサイズは{size}MBを超えることはできません", "type": "サポートされていないファイル形式です"}}
 }
 
-with open('src/i18n/messages/ja.json', 'w', encoding='utf-8') as f:
-    json.dump(ja_data, f, ensure_ascii=False, indent=2)
-print("Done!")
+# --- 校验：确保没有工具调用残片 / 空字符串泄漏到 i18n 数据 -------------------------
+def _validate(data, path=""):
+    """递归校验 i18n 数据，返回问题列表。"""
+    problems = []
+    if isinstance(data, dict):
+        for k, v in data.items():
+            problems += _validate(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(data, list):
+        for i, v in enumerate(data):
+            problems += _validate(v, f"{path}[{i}]")
+    elif isinstance(data, str):
+        if "minimax:tool_call" in data:
+            problems.append(f"{path}: 含 <minimax:tool_call> 残片")
+        if not data.strip():
+            problems.append(f"{path}: 空字符串")
+    return problems
+
+
+# --- 深度合并：只覆盖脚本内定义的键，不删除 ja.json 里其它已有键 -----------------
+def _deep_merge(base, patch):
+    """把 patch 递归合并进 base（原地返回新 dict），保留 base 中 patch 未定义的键。"""
+    out = dict(base)
+    for k, v in patch.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def main(argv=None):
+    import argparse
+    import os
+
+    parser = argparse.ArgumentParser(
+        description="修复/补全 src/i18n/messages/ja.json 中的日文 i18n 文案"
+    )
+    parser.add_argument(
+        "--check", action="store_true",
+        help="只校验 ja.json 是否存在工具调用残片/空串，不写入"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="计算合并结果并打印差异统计，不写入文件"
+    )
+    parser.add_argument(
+        "--out", default=None,
+        help="输出路径，默认 src/i18n/messages/ja.json"
+    )
+    args = parser.parse_args(argv)
+
+    problems = _validate(ja_data)
+    if problems:
+        print("内嵌 ja_data 校验失败:")
+        for p in problems:
+            print(f"  - {p}")
+        raise SystemExit(1)
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out_path = args.out or os.path.join(repo_root, "src", "i18n", "messages", "ja.json")
+
+    existing = {}
+    existing_problems = []
+    if not os.path.exists(out_path):
+        if args.check:
+            print(f"目标文件不存在: {out_path}")
+            raise SystemExit(1)
+    if os.path.exists(out_path):
+        with open(out_path, encoding="utf-8") as f:
+            try:
+                existing = json.load(f)
+            except json.JSONDecodeError as e:
+                print(f"目标文件不是合法 JSON: {out_path}: {e}")
+                raise SystemExit(1)
+        existing_problems = _validate(existing)
+        if existing_problems:
+            print(f"目标文件含待修复内容 ({len(existing_problems)} 项):")
+            for p in existing_problems[:20]:
+                print(f"  - {p}")
+
+    if args.check:
+        if existing_problems:
+            raise SystemExit(1)
+        print("OK: ja.json 无工具调用残片/空串")
+        return
+
+    merged = _deep_merge(existing, ja_data) if existing else ja_data
+    merged_problems = _validate(merged)
+    if merged_problems:
+        print("合并结果仍含问题，未写入:")
+        for p in merged_problems[:20]:
+            print(f"  - {p}")
+        raise SystemExit(1)
+
+    if args.dry_run:
+        added = len(merged) - len(existing)
+        print(f"DRY-RUN: 将合并 {len(ja_data)} 个顶层键到 {out_path}（顶层键净增 {added}）")
+        return
+
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(merged, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print(f"Done! 已写入 {out_path}（保留 {len(existing)} 个原有顶层键，合并 {len(ja_data)} 个）")
+
+
+if __name__ == "__main__":
+    main()

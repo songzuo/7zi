@@ -15,9 +15,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FAIL, PASS, WARN = [], [], []
-# 存量损坏(2026-12-12 冒烟前已存在, 非本次引入): fix-ja-i18n.py 含 <minimax:tool_call> 残片,
-# analyze-docker-context.mjs 首行是 # 注释(Shell 内容误置于 .mjs)。降级为 WARN 并记录, 不掩盖其他文件的新失败。
-KNOWN_BROKEN = {"fix-ja-i18n.py", "analyze-docker-context.mjs"}
+# 2026-12-12 (R196-A) 已修复并纳入硬门禁:
+#   - scripts/fix-ja-i18n.py: 清除 <minimax:tool_call> 残片, 改为深度合并 + 校验, 现参与 FAIL/PASS 判定
+#   - scripts/analyze-docker-context.mjs: 首行 Shell 风格 # 注释改为合法 JS 注释块, 现参与 FAIL/PASS 判定
+# 保留该集合仅为兼容旧报告格式; 若新文件加入, 会立即 FAIL 而非降级 WARN。
+KNOWN_BROKEN: set[str] = set()
 
 def check(name, fn):
     try:
@@ -45,6 +47,11 @@ def t_py_compile():
             if f.name in KNOWN_BROKEN:
                 WARN.append(f.name); print(f"WARN(known-broken) {f.name}: {str(e)[:140]}"); continue
             raise
+    # R196-A: fix-ja-i18n.py 已修复, 除编译外还要能真正运行(--check 只读校验)
+    fixer = ROOT/"scripts/fix-ja-i18n.py"
+    expect(fixer.exists(), "scripts/fix-ja-i18n.py missing")
+    r = subprocess.run([sys.executable, str(fixer), "--check"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    expect(r.returncode == 0, f"fix-ja-i18n.py --check failed: {(r.stderr or r.stdout).strip()[:300]}")
 
 def t_health_check():
     sys.path.insert(0, str(ROOT/"scripts"))
@@ -71,6 +78,12 @@ def t_node_check():
         if r.returncode != 0 and f.name in KNOWN_BROKEN:
             WARN.append(f.name); print(f"WARN(known-broken) {f.name}: {(r.stderr.strip().splitlines() or [''])[0][:140]}"); continue
         expect(r.returncode==0, f"{f.name}: {r.stderr.strip()[:300]}")
+    # R196-A: analyze-docker-context.mjs 已修复, 实际运行一次确认不抛错
+    adc = ROOT/"scripts/analyze-docker-context.mjs"
+    expect(adc.exists(), "scripts/analyze-docker-context.mjs missing")
+    r = subprocess.run(["node", str(adc)], cwd=ROOT, capture_output=True, text=True, timeout=180)
+    expect(r.returncode == 0, f"analyze-docker-context.mjs runtime error: {r.stderr.strip()[:300]}")
+    expect("Docker Build Context Analysis" in r.stdout, "analyze-docker-context.mjs unexpected output")
 
 def t_sh_syntax():
     files = sorted((ROOT/"scripts").glob("*.sh"))
