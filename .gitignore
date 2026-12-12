@@ -86,6 +86,12 @@ Thumbs.db
 # Backups and archives
 /backups/
 /archive/
+# 仓库内子目录中的历史归档产物（此前被未锚定的 'archive/' 规则覆盖）
+# 例外：API 路由目录 src/app/api/**/archive/ 是源码，不能忽略
+**/archive/
+!src/**/app/api/**/archive/
+!7zi-frontend/src/**/app/api/**/archive/
+
 *_backup/
 app-backup/
 .backup/

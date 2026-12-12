@@ -40,8 +40,20 @@ async function handleResponse<T>(response: Response): Promise<T> {
     throw new AIAuthError('请先登录后再使用 AI 助手')
   }
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
-    throw createError(errorData.message || '请求失败', errorData.code, response.status)
+    // 后端标准形为 { success:false, error:{ type, message } }，同时兼容扁平 { message } / { error:'str' }
+    const errorData = (await response.json().catch(() => ({}))) as {
+      message?: string
+      code?: string
+      error?: string | { message?: string; type?: string }
+    }
+    const nested = typeof errorData.error === 'object' ? errorData.error : undefined
+    const message =
+      nested?.message ||
+      (typeof errorData.error === 'string' ? errorData.error : undefined) ||
+      errorData.message ||
+      '请求失败'
+    const code = nested?.type || errorData.code
+    throw createError(message, code, response.status)
   }
   return response.json()
 }
