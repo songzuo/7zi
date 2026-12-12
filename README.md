@@ -1601,8 +1601,8 @@ pnpm install          # 必须 pnpm；npm install 会与 pnpm 锁文件冲突
 # 以下命令均在 7zi-frontend/ 目录内执行（根 package.json 无这些脚本）
 pnpm run storybook     # Storybook 开发服务器：http://localhost:6006
 pnpm run build-storybook   # 产出静态 Storybook
-npm run test          # Vitest
-npm run lint          # ESLint
+pnpm run test          # Vitest
+pnpm run lint          # ESLint
 ```
 
 组件库文档见 [`7zi-frontend/src/components/ui/README.md`](./7zi-frontend/src/components/ui/README.md)。
@@ -1682,7 +1682,7 @@ node prisma/verify-t605.cjs
 | 目的                     | 命令                                             |
 | ------------------------ | ------------------------------------------------ |
 | 前端 Storybook（6006）   | `cd 7zi-frontend && pnpm run storybook`           |
-| 前端测试                 | `cd 7zi-frontend && npm run test`                |
+| 前端测试                 | `cd 7zi-frontend && pnpm run test`                |
 | 后端测试（Jest）         | `cd 7zi-backend && npm test`                     |
 | T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
 | i18n 键位检查（CI 用）   | `node scripts/check-i18n-keys.mjs`                |
@@ -1946,7 +1946,7 @@ vercel --prod
 | 范围              | 框架     | 说明                                                                    |
 | ----------------- | -------- | ----------------------------------------------------------------------- |
 | 主仓 `src/`、`tests/` | Vitest | `npm run test:run` / `npm run test:coverage`                    |
-| `7zi-frontend/`   | Vitest   | `cd 7zi-frontend && npm run test`                                   |
+| `7zi-frontend/`   | Vitest   | `cd 7zi-frontend && pnpm run test`                                   |
 | `7zi-backend/`    | Jest     | `cd 7zi-backend && npm test`（websocket + workflow-engine）          |
 | E2E               | Playwright | `npm run test:e2e`（需先 `npx playwright install`）               |
 | 数据库迁移        | node 脚本 | `node prisma/verify-t605.cjs`（内存 SQLite 端到端验证）             |

@@ -239,3 +239,16 @@ token*.json
 .docker/config.json
 *.kdbx
 *.age
+
+# 本地密钥物料防误入库（R186-C 补强，源 R185-B §3 实测 NOT-IGNORED；均属本地私密物料，禁止入库）
+kubeconfig
+terraform.tfstate
+terraform.tfstate.backup
+*.keystore
+*.jks
+*keystore*
+id_ecdsa
+id_dsa
+.gnupg/
+.aws/config
+*.ovpn
