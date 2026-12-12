@@ -20,14 +20,14 @@ RUN apk add --no-cache \
     g++ \
     vips-dev \
     sqlite-dev \
-    curl
+    curl \
+ && corepack enable
 
-# 先复制依赖描述文件（利用 Docker 缓存层）
-COPY package.json package-lock.json* ./
+# 先复制依赖描述文件（利用 Docker 缓存层）；pnpm-workspace.yaml 承载 overrides 与构建白名单。
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# 仅安装生产依赖
-RUN npm ci --only=production --legacy-peer-deps && \
-    npm cache clean --force
+# 仅安装生产依赖（统一 pnpm 口径，npm lock 已漂移损坏）
+RUN pnpm install --frozen-lockfile --prod
 
 # ============================================
 # Stage 2: Builder (构建阶段)
@@ -49,17 +49,15 @@ RUN apk add --no-cache \
     g++ \
     vips-dev \
     sqlite-dev \
-    git
+    git \
+ && corepack enable
 
-# 从 deps 阶段复制生产依赖
+# 从 deps 阶段复制依赖描述与虚拟存储
 COPY --from=deps /app/node_modules ./node_modules
-
-# 复制依赖描述文件
-COPY package.json package-lock.json* ./
+COPY --from=deps /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 
 # 安装 devDependencies（构建需要）
-RUN npm ci --legacy-peer-deps && \
-    npm cache clean --force
+RUN pnpm install --frozen-lockfile
 
 # 复制源代码
 COPY . .
@@ -71,7 +69,7 @@ ENV CI=true
 
 # 构建 Next.js 应用
 # Next.js 16+ 支持 Turbopack 生产构建
-RUN npm run build
+RUN pnpm run build
 
 # ============================================
 # Stage 3: Runner (运行阶段 - 最小化镜像)

@@ -5,7 +5,9 @@
 
 # ============================================
 # Stage 1: Dependencies (依赖安装阶段)
-# 优化：分离 package.json 和 package-lock.json 以利用缓存
+# 统一使用 pnpm（根 packageManager + pnpm-lock.yaml 为准；npm lock 已漂移损坏）。
+# pnpm-workspace.yaml 必须随依赖描述一起复制：它承载 overrides 与构建脚本白名单，
+# 缺失时 pnpm install 会忽略安全覆盖或报 ERR_PNPM_IGNORED_BUILDS。
 # ============================================
 FROM node:22-alpine AS deps
 
@@ -13,14 +15,14 @@ WORKDIR /app
 
 # 安装构建依赖（Alpine 兼容性）
 # 包含 sharp 和 better-sqlite3 所需的构建工具
-RUN apk add --no-cache libc6-compat python3 make g++ vips-dev sqlite-dev
+RUN apk add --no-cache libc6-compat python3 make g++ vips-dev sqlite-dev \
+ && corepack enable
 
 # 先复制依赖描述文件（利用 Docker 缓存层）
-COPY package.json package-lock.json* ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# 仅安装生产依赖（构建阶段再安装 devDependencies）
-# --legacy-peer-deps: 忽略 peer dependency 警告
-RUN npm ci --only=production --legacy-peer-deps && npm cache clean --force
+# 仅安装生产依赖。Next standalone 只需要运行时依赖。
+RUN pnpm install --frozen-lockfile --prod
 
 # ============================================
 # Stage 2: Builder (构建阶段)
@@ -30,16 +32,16 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 # 安装构建工具和依赖
-RUN apk add --no-cache libc6-compat python3 make g++ vips-dev sqlite-dev
+RUN apk add --no-cache libc6-compat python3 make g++ vips-dev sqlite-dev \
+ && corepack enable
 
-# 从 deps 阶段复制生产依赖
+# 从 deps 阶段复制依赖描述与 pnpm 虚拟存储；
+# builder 随后安装完整依赖（含 devDependencies），满足 Next 构建需求。
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 
-# 复制依赖描述文件（用于安装 devDependencies）
-COPY package.json package-lock.json* ./
-
-# 安装 devDependencies（构建需要）
-RUN npm ci --legacy-peer-deps && npm cache clean --force
+# 安装全部依赖（构建需要）。--frozen-lockfile 保证与 CI/本地口径一致。
+RUN pnpm install --frozen-lockfile
 
 # 复制源代码
 COPY . .
@@ -51,7 +53,7 @@ ENV NODE_ENV=production
 # Turbopack 生产构建配置
 # Next.js 16+ 支持 Turbopack 生产构建
 # 如需回退到 webpack，设置环境变量: TURBOPACK=0
-RUN npm run build
+RUN pnpm run build
 
 # ============================================
 # Stage 3: Runner (运行阶段 - 最小化镜像)
