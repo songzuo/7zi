@@ -257,6 +257,29 @@ jobs:
         run: npm run type-check
 
   # ============================================
+  # Job 5.5: 契约一致性卡口（环境变量示例 + OpenAPI）
+  # ============================================
+  contract-check:
+    name: 契约一致性（env 示例 / OpenAPI）
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [setup]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # 脚本为纯 Node 实现，无需安装依赖
+      - name: 环境变量示例与源码一致性
+        run: node scripts/check-env-example.mjs
+
+      - name: OpenAPI 与实际路由一致性
+        run: node scripts/openapi-sync.mjs --strict
+
+  # ============================================
   # Job 6: 单元测试（4 分片并行）
   # ============================================
   test-unit:
