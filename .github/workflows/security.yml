@@ -35,6 +35,11 @@ on:
       - 'prisma/**'
       - 'monitoring/**'
       - 'deploy/**'
+      - '**/.env*'
+      - '**/*.pem'
+      - '**/*.key'
+      - '**/id_rsa*'
+      - '**/id_ed25519*'
   pull_request:
     branches: [main, develop]
     paths:
@@ -55,6 +60,11 @@ on:
       - 'prisma/**'
       - 'monitoring/**'
       - 'deploy/**'
+      - '**/.env*'
+      - '**/*.pem'
+      - '**/*.key'
+      - '**/id_rsa*'
+      - '**/id_ed25519*'
   workflow_dispatch:
     inputs:
       audit_level:
@@ -98,20 +108,19 @@ jobs:
         run: |
           echo "🔍 检查 git 跟踪文件是否包含敏感 env 文件..."
           # 只按「是否被跟踪」判断，不读取文件内容、不输出任何值。
-          # 存量提示：当前仓库已跟踪根目录 .env.production 与 7zi-frontend/.env.production
-          # （历史遗留，本任务不删除现有文件、不改动它们）。为不让每个 PR 都被存量卡死：
-          #   · .env.secrets* 被跟踪 → 硬失败（该类文件历史上从未应入 git）
-          #   · .env.production 被跟踪 → 只告警（存量整改见 docs/ci-cd.md，须单独处理、禁止在本 PR 里顺手删文件）
+          # 2026-12-12 收紧：.env.production 存量已清零（当前无跟踪文件），
+          # 与 .env.secrets* 一样改为硬失败，防止再次入仓。
           if git ls-files | grep -Eq '(^|/)\.env\.secrets($|\.)'; then
             echo "::error::检测到被 git 跟踪的 .env.secrets 文件，禁止提交！"
             git ls-files | grep -E '(^|/)\.env\.secrets($|\.)' || true
             exit 1
           fi
           if git ls-files | grep -Eq '(^|/)\.env\.production$'; then
-            echo "::warning::仓库已跟踪 .env.production（历史存量），请按 docs/ci-cd.md 单独整改；本 PR 不因此判红"
+            echo "::error::检测到被 git 跟踪的 .env.production 文件，禁止提交！"
             git ls-files | grep -E '(^|/)\.env\.production$' || true
+            exit 1
           fi
-          echo "✅ .env.secrets 未被跟踪（.env.production 存量见上方告警）"
+          echo "✅ .env.secrets / .env.production 均未被跟踪"
 
       - name: Ensure .gitignore covers secret files
         run: |
@@ -180,7 +189,6 @@ jobs:
       # 命中时 action 会在日志中以掩码形式报告位置，禁止把命中内容回贴到评论/日志外传。
       - name: Run gitleaks
         uses: gitleaks/gitleaks-action@v2
-        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

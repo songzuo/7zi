@@ -83,11 +83,11 @@
 
 ## 4. 安全流水线（`security.yml`，本任务新增）
 
-路径过滤：仅当依赖清单（`package.json` / 锁文件 / 子项目清单）或本文件变更时才在 push/PR 触发，省额度。
+路径过滤：依赖清单、源码、env 与凭据类路径（`**/.env*`、`**/*.pem`、`**/*.key`、`**/id_rsa*`、`**/id_ed25519*`）或本文件变更时在 push/PR 触发；手动 `workflow_dispatch` 可全量复跑。
 
-1. **Sensitive-file guard**：`git ls-files` 检查（只看路径，不读内容）——`.env.secrets*` 被跟踪则**硬失败**；`.env.production` 已知存量（根目录与 `7zi-frontend/.env.production` 当前被跟踪，属历史遗留）只告警不判红，避免每个 PR 都被存量卡死。存量整改须单独走 PR：`git rm --cached` 后确认服务器本地文件仍在（已 skip-worktree），**不要在本任务里顺手删文件**。并提示 `.gitignore` 是否覆盖。
+1. **Sensitive-file guard**：`git ls-files` 检查（只看路径，不读内容）——`.env.secrets*` 或 `.env.production` 被跟踪均**硬失败**（2026-12-12 存量已清零并收紧；此前 `.env.production` 仅告警）。并提示 `.gitignore` 是否覆盖。
 2. **Dependency audit（当前只报告）**：`npm audit --json --audit-level=<级别>`，完整 JSON 存 artifact `npm-audit`（14 天）。与 `ci.yml` 内嵌 audit 保持一致（`|| true`）。**收紧标准**：当 `npm audit --audit-level=high` 输出为 0 时，去掉该 job 的 `continue-on-error: true`，即可升级为硬门。
-3. **Secret scan（gitleaks）**：只扫本次 diff，已用掩码报告位置；`GITHUB_TOKEN` 为平台自动注入，不需要额外 Secret。每日全量仍由 `security-scan-daily.yml` 的 TruffleHog（`--only-verified`）承担。命中密钥时**先轮换、再清除历史**，不要把命中内容复制到 Issue/评论。
+3. **Secret scan（gitleaks，增量硬门）**：只扫本次 diff，已用掩码报告位置；`GITHUB_TOKEN` 为平台自动注入，不需要额外 Secret。2026-12-12 已去掉 `continue-on-error`，命中即判红。每日全量仍由 `security-scan-daily.yml` 的 TruffleHog（`--only-verified`）承担。命中密钥时**先轮换、再清除历史**，不要把命中内容复制到 Issue/评论。
 
 与既有审计的关系：`ci.yml` 的 `security` job 在 push 时跑 `npm audit --audit-level=moderate || true`；`security.yml` 负责 PR 门禁与可下载报告；每日扫描负责趋势。不要把三者合并成一条「全红全绿」的流水线——历史教训是那样会把既有债变成每日失败邮件。
 
