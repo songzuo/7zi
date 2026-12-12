@@ -459,7 +459,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**740** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
+> 统计：**740** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -832,7 +832,7 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 150 篇（1 个未跟踪）
+- **`reports/`** — 审查/审计报告归档 — 150 篇
   - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 150 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
