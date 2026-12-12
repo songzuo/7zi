@@ -1699,6 +1699,17 @@ node prisma/verify-t605.cjs
 | 开发服务器         | `npm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
 | 格式化             | `npm run format` / `npm run format:check`    | Prettier                               |
 | 循环依赖检查       | `npm run check:deps`                         | madge                                  |
+| 循环依赖（严格）   | `npm run dep:check` / `dep:warn`             | 同上；`dep:warn` 带 `--warning` 仅警告 |
+| 依赖关系图         | `npm run dep:check:graph`                    | madge 生成 `dependency-graph.svg`      |
+| 测试类型检查       | `npm run type-check:test`                    | `tsc --noEmit -p tsconfig.test.json`   |
+| API 集成测试       | `npm run test:api`                           | `cd tests/api-integration && npx vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
+| API 集成（监听/覆盖率） | `test:api:watch` / `test:api:coverage`   | 同目录 vitest watch / run --coverage  |
+| E2E 调试/报告      | `test:e2e:ui` / `test:e2e:debug` / `test:e2e:report` | Playwright UI / 调试 / `playwright show-report` |
+| E2E 新套件         | `npm run test:e2e:new`                       | `--config=playwright.tests.config.ts`（另有 `:ui/:debug/:report` 变体）|
+| E2E v191 套件      | `npm run test:v191`                          | `--config=playwright.v191.config.ts`；另有 `:workflow`（`e2e/v191-workflow.spec.ts`）、`:task`（`e2e/v191-task-creation.spec.ts`）、`:stress`（stress-test project）、`:ui/:debug/:report` 变体 |
+| 构建分析           | `npm run build:analyze`                      | `ANALYZE=true next build`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
+| 全量测试           | `npm run test:all`                           | 依次 `test:run` + `test:e2e`           |
+| 性能基准           | `npm run benchmark`                          | `npx tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
 
 ### 子项目与验证脚本
 
