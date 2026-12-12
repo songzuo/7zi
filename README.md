@@ -668,7 +668,7 @@ EMAIL_ALERTING_ENABLED=true
 
 #### 🏗️ lib/ 层架构重构 (100% 完成)
 
-- **目录统一** - 合并 `lib/a2a/` 和 `lib/agent-scheduler/` 到 `lib/agents/`
+- **目录统一** - 合并 `lib/a2a/` 和 `lib/agent-scheduler/` 到 `lib/agents/`（均指 `src/lib/` 下的历史路径）
 - **代码清理** - 删除 30+ 重复文件，净减少 1,500 行
 - **引用更新** - 0 个引用错误，构建验证通过
 - **收益**: 代码结构更清晰，减少 30% 目录层级混乱
@@ -1610,8 +1610,8 @@ npm run lint          # ESLint
 ### `7zi-backend/`（后端子项目，npm + Jest）
 
 包含 WebSocket 服务与工作流引擎的测试与服务代码：
-`websocket/`（Jest 测试 + `lib/` 实现）、`workflow-engine/`（Jest 测试）、
-`websocket-service/`、`workflow-service/`（各自带 `package.json` 的独立服务）。
+`7zi-backend/websocket/`（Jest 测试 + `lib/` 实现）、`7zi-backend/workflow-engine/`（Jest 测试）、
+`7zi-backend/websocket-service/`、`7zi-backend/workflow-service/`（各自带 `package.json` 的独立服务）。
 
 ```bash
 cd 7zi-backend

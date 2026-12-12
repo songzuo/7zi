@@ -232,3 +232,10 @@ token*.json
 
 # Vitest UI 构建产物（html/index.html 标题为 Vitest、引用 html.meta.json.gz，非应用页面）
 /html/
+
+# 本地凭据存储（2026-12-12 安全审计补充：下列均为本机私密文件，禁止入库）
+.netrc
+.kube/
+.docker/config.json
+*.kdbx
+*.age
