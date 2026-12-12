@@ -2,19 +2,100 @@
  * Tests for async utility functions
  */
 
-// @ts-nocheck - Complex utility function testing with generic types
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { debounce, throttle, memoize, sleep } from '../async'
+import { debounce, throttle, memoize, sleep, retry, LRUCache, createCache } from '../async'
+import { LRUCache as DirectLRUCache } from '@/lib/cache/lru-cache'
+
+/** 兼容层返回值归一化：区分成功/失败两种结算结果 */
+type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown }
+
+/**
+ * 把一个 promise 归一化成永不 reject 的结算结果，
+ * 便于在 fake timers 下安全地推进时间后再断言。
+ */
+function toSettled<T>(promise: Promise<T>): Promise<Settled<T>> {
+  return promise.then(
+    value => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error })
+  )
+}
+
+/** 冲刷微任务队列（fake timers 下推进时间前必须先让 promise 链推进到挂定时器那一步） */
+async function flushMicrotasks(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(0)
+}
+
+/**
+ * 断言函数：把具体签名的 mock 收窄到 `memoize` 要求的泛型约束
+ * `(...args: unknown[]) => unknown` 之下。
+ *
+ * 背景：`memoize<T extends (...args: unknown[]) => unknown>` 的约束对参数是
+ * 逆变的，具体签名（如 `(x: number) => number`）在 TypeScript 里**不满足**
+ * `(...args: unknown[]) => unknown`（unknown 不能赋给 number）。
+ * 但运行时二者都是普通函数，行为一致。
+ * 这里用类型谓词做一次显式收窄，既不引入 `as any`，
+ * 也能让 `Parameters<T>` / `ReturnType<T>` 继续推断出**具体签名**，
+ * 从而保住 `memoized(5)` 这类调用的参数与返回值类型。
+ */
+function assertMemoizable<T extends (...args: never[]) => unknown>(
+  fn: T
+): asserts fn is ((...args: unknown[]) => unknown) & T {
+  if (typeof fn !== 'function') {
+    throw new TypeError('memoize expects a function')
+  }
+}
+
+/**
+ * 在 fake timers 下驱动一个 promise 直到结算：
+ * 反复推进虚拟时间，让 retry 内部的退避定时器得以触发。
+ * 每次最多推进 1000ms，步数上限避免死循环。
+ */
+async function driveTimers<T>(promise: Promise<T>): Promise<Settled<T>> {
+  let done = false
+  let result: Settled<T> | undefined
+
+  const tracked = promise.then(
+    value => {
+      result = { ok: true, value }
+      done = true
+    },
+    (error: unknown) => {
+      result = { ok: false, error }
+      done = true
+    }
+  )
+
+  for (let step = 0; step < 100 && !done; step++) {
+    await vi.advanceTimersByTimeAsync(1000)
+  }
+
+  await tracked
+
+  if (!result) {
+    throw new Error('promise did not settle within the allotted fake-time budget')
+  }
+  return result
+}
 
 describe('async utilities', () => {
   describe('sleep', () => {
     it('should delay execution for specified milliseconds', async () => {
-      const start = Date.now()
-      await sleep(100)
-      const end = Date.now()
-      expect(end - start).toBeGreaterThanOrEqual(95)
-      expect(end - start).toBeLessThan(150)
+      vi.useFakeTimers()
+      try {
+        let done = false
+        const p = sleep(100).then(() => {
+          done = true
+        })
+        expect(done).toBe(false)
+        await vi.advanceTimersByTimeAsync(99)
+        expect(done).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        await p
+        expect(done).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('should resolve with void', async () => {
@@ -204,6 +285,7 @@ describe('async utilities', () => {
   describe('memoize', () => {
     it('should memoize function results', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(5)).toBe(10)
@@ -214,6 +296,7 @@ describe('async utilities', () => {
 
     it('should handle multiple arguments', () => {
       const fn = vi.fn((a: number, b: number) => a + b)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(3, 4)).toBe(7)
@@ -224,6 +307,7 @@ describe('async utilities', () => {
 
     it('should cache different arguments separately', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(5)).toBe(10)
@@ -235,8 +319,9 @@ describe('async utilities', () => {
 
     it('should support custom cache key function', () => {
       const fn = vi.fn((obj: { id: number }) => obj.id * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn, {
-        key: obj => obj.id,
+        key: obj => String(obj.id),
       })
 
       const obj1 = { id: 5 }
@@ -251,6 +336,7 @@ describe('async utilities', () => {
     it('should support custom cache', () => {
       const fn = vi.fn((x: number) => x * 2)
       const cache = new Map()
+      assertMemoizable(fn)
       const memoized = memoize(fn, { cache })
 
       expect(memoized(5)).toBe(10)
@@ -264,6 +350,7 @@ describe('async utilities', () => {
       vi.useFakeTimers()
 
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn, { ttl: 1000 })
 
       expect(memoized(5)).toBe(10)
@@ -282,6 +369,7 @@ describe('async utilities', () => {
 
     it('should support max cache size', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn, { maxSize: 3 })
 
       memoized(1)
@@ -296,9 +384,10 @@ describe('async utilities', () => {
     })
 
     it('should handle errors', () => {
-      const fn = vi.fn(() => {
+      const fn = vi.fn((_x: number) => {
         throw new Error('Function error')
       })
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(() => memoized(1)).toThrow('Function error')
@@ -308,9 +397,10 @@ describe('async utilities', () => {
     })
 
     it('should support caching errors when enabled', () => {
-      const fn = vi.fn(() => {
+      const fn = vi.fn((_x: number) => {
         throw new Error('Function error')
       })
+      assertMemoizable(fn)
       const memoized = memoize(fn, { cacheErrors: true })
 
       expect(() => memoized(1)).toThrow('Function error')
@@ -321,6 +411,7 @@ describe('async utilities', () => {
 
     it('should clear cache', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(5)).toBe(10)
@@ -334,6 +425,7 @@ describe('async utilities', () => {
 
     it('should get cache size', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized.size).toBe(0)
@@ -347,6 +439,7 @@ describe('async utilities', () => {
 
     it('should check if value is cached', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized.has(5)).toBe(false)
@@ -358,6 +451,7 @@ describe('async utilities', () => {
 
     it('should delete cached value', () => {
       const fn = vi.fn((x: number) => x * 2)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       memoized(5)
@@ -375,6 +469,7 @@ describe('async utilities', () => {
         await sleep(10)
         return x * 2
       })
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       const result1 = await memoized(5)
@@ -393,10 +488,289 @@ describe('async utilities', () => {
         },
       }
 
-      const memoized = memoize(obj.multiply.bind(obj))
+      const boundMultiply = obj.multiply.bind(obj)
+      assertMemoizable(boundMultiply)
+      const memoized = memoize(boundMultiply)
 
       expect(memoized(5)).toBe(15)
       expect(memoized(5)).toBe(15)
+    })
+  })
+
+  describe('retry (兼容转发层)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('should not retry when the first attempt succeeds', async () => {
+      const fn = vi.fn(async () => 'ok')
+      const onRetry = vi.fn()
+
+      const settled = await retry(fn, 3, 100, 30000, onRetry)
+
+      expect(settled).toBe('ok')
+      expect(fn).toHaveBeenCalledTimes(1)
+      expect(onRetry).not.toHaveBeenCalled()
+    })
+
+    it('should treat maxRetries as total attempts (maxRetries=3 -> 3 calls)', async () => {
+      const fn = vi.fn(async () => {
+        throw new Error('always fails')
+      })
+
+      const settled = await driveTimers(retry(fn, 3, 100))
+
+      expect(settled.ok).toBe(false)
+      expect(fn).toHaveBeenCalledTimes(3)
+    })
+
+    it('should perform a single attempt when maxRetries=1', async () => {
+      const fn = vi.fn(async () => {
+        throw new Error('always fails')
+      })
+
+      await driveTimers(retry(fn, 1, 100))
+
+      expect(fn).toHaveBeenCalledTimes(1)
+    })
+
+    it('should throw the original error instance when all attempts fail', async () => {
+      const originalError = new Error('boom')
+      const fn = vi.fn(async () => {
+        throw originalError
+      })
+
+      const settled = await driveTimers(retry(fn, 3, 100))
+
+      expect(settled.ok).toBe(false)
+      if (settled.ok) throw new Error('unreachable')
+      // 必须是原始实例，不是被包装过的错误
+      expect(settled.error).toBe(originalError)
+    })
+
+    it('should call onRetry with (error, attempt) in legacy order, attempt starting at 1', async () => {
+      const firstError = new Error('first')
+      const secondError = new Error('second')
+      let call = 0
+      const fn = vi.fn(async () => {
+        call += 1
+        throw call === 1 ? firstError : secondError
+      })
+      const onRetry = vi.fn()
+
+      await driveTimers(retry(fn, 3, 100, 30000, onRetry))
+
+      expect(onRetry).toHaveBeenCalledTimes(2)
+      expect(onRetry).toHaveBeenNthCalledWith(1, firstError, 1)
+      expect(onRetry).toHaveBeenNthCalledWith(2, secondError, 2)
+      // 参数顺序必须是 (error, attempt) —— retry.ts 的 (attempt, error, delay) 顺序不适用
+      const firstArgs = onRetry.mock.calls[0]
+      expect(firstArgs[0]).toBeInstanceOf(Error)
+      expect(typeof firstArgs[1]).toBe('number')
+    })
+
+    it('should use deterministic exponential delay of delay * 2^(attempt-1)', async () => {
+      const callTimes: number[] = []
+      const fn = vi.fn(async () => {
+        callTimes.push(Date.now())
+        throw new Error('boom')
+      })
+
+      const settled = toSettled(retry(fn, 3, 100))
+
+      // 第一次尝试同步发生
+      expect(fn).toHaveBeenCalledTimes(1)
+      await flushMicrotasks()
+
+      // 第 1 次重试延迟 = 100
+      await vi.advanceTimersByTimeAsync(99)
+      expect(fn).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fn).toHaveBeenCalledTimes(2)
+
+      // 第 2 次重试延迟 = 200
+      await vi.advanceTimersByTimeAsync(199)
+      expect(fn).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fn).toHaveBeenCalledTimes(3)
+
+      const result = await settled
+      expect(result.ok).toBe(false)
+
+      const base = callTimes[0]
+      expect(callTimes[1] - base).toBe(100)
+      expect(callTimes[2] - base).toBe(300)
+    })
+
+    it('should cap the delay at maxDelay', async () => {
+      const callTimes: number[] = []
+      const fn = vi.fn(async () => {
+        callTimes.push(Date.now())
+        throw new Error('boom')
+      })
+
+      const settled = toSettled(retry(fn, 3, 1000, 1500))
+
+      await flushMicrotasks()
+      // 第 1 次重试延迟 = min(1000, 1500) = 1000
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(fn).toHaveBeenCalledTimes(2)
+      // 第 2 次重试延迟 = min(2000, 1500) = 1500（被 maxDelay 截断）
+      await vi.advanceTimersByTimeAsync(1499)
+      expect(fn).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fn).toHaveBeenCalledTimes(3)
+
+      await settled
+
+      const base = callTimes[0]
+      expect(callTimes[1] - base).toBe(1000)
+      expect(callTimes[2] - base).toBe(2500)
+    })
+
+    it('should retry non-network errors unconditionally (legacy behaviour)', async () => {
+      // 旧实现对任何失败都重试；retry.ts 的默认策略只对网络类错误重试，
+      // 兼容层必须显式覆盖这一差异。
+      const fn = vi.fn(async () => {
+        throw new Error('boom')
+      })
+
+      await driveTimers(retry(fn, 3, 100))
+
+      expect(fn).toHaveBeenCalledTimes(3)
+    })
+
+    it('should retry non-Error throwables as well', async () => {
+      const fn = vi.fn(async () => {
+        throw 'string failure'
+      })
+      const onRetry = vi.fn()
+
+      const settled = await driveTimers(retry(fn, 2, 100, 30000, onRetry))
+
+      expect(settled.ok).toBe(false)
+      expect(fn).toHaveBeenCalledTimes(2)
+      expect(onRetry).toHaveBeenCalledTimes(1)
+      expect(onRetry.mock.calls[0][0]).toBe('string failure')
+      expect(onRetry.mock.calls[0][1]).toBe(1)
+    })
+  })
+
+  describe('LRUCache / createCache 再导出', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('should support basic read and write', () => {
+      const cache = new LRUCache<string>(10)
+
+      expect(cache.get('missing')).toBeNull()
+      expect(cache.has('missing')).toBe(false)
+
+      cache.set('a', 'value-a')
+
+      expect(cache.get('a')).toBe('value-a')
+      expect(cache.has('a')).toBe(true)
+      expect(cache.size).toBe(1)
+      expect(cache.getCacheSize()).toBe(1)
+    })
+
+    it('should delete and clear entries', () => {
+      const cache = new LRUCache<string>(10)
+      cache.set('a', '1')
+      cache.set('b', '2')
+
+      cache.delete('a')
+      expect(cache.get('a')).toBeNull()
+      expect(cache.size).toBe(1)
+
+      cache.clear()
+      expect(cache.size).toBe(0)
+      expect(cache.get('b')).toBeNull()
+    })
+
+    it('should expire entries after their TTL', () => {
+      const cache = new LRUCache<string>(10)
+      cache.set('a', 'value-a', 1000)
+
+      vi.advanceTimersByTime(500)
+      expect(cache.get('a')).toBe('value-a')
+
+      vi.advanceTimersByTime(501)
+      expect(cache.get('a')).toBeNull()
+      expect(cache.has('a')).toBe(false)
+    })
+
+    it('should evict the least recently used entry when size limit is reached', () => {
+      const cache = new LRUCache<string>(2)
+      cache.set('a', 'A')
+      cache.set('b', 'B')
+
+      // 访问 a，使 b 成为 LRU
+      expect(cache.get('a')).toBe('A')
+
+      cache.set('c', 'C')
+
+      expect(cache.get('b')).toBeNull()
+      expect(cache.get('a')).toBe('A')
+      expect(cache.get('c')).toBe('C')
+      expect(cache.size).toBe(2)
+    })
+
+    it('should never exceed the configured size limit', () => {
+      const cache = new LRUCache<string>(3)
+      cache.set('a', 'A')
+      cache.set('b', 'B')
+      cache.set('c', 'C')
+      cache.set('d', 'D')
+
+      expect(cache.size).toBe(3)
+      expect(cache.get('a')).toBeNull()
+      expect(cache.get('d')).toBe('D')
+    })
+
+    it('should behave identically to the direct @/lib/cache/lru-cache implementation', () => {
+      const viaAsync = new LRUCache<string>(2)
+      const viaDirect = new DirectLRUCache<string>(2)
+
+      const script = (cache: LRUCache<string>): unknown[] => {
+        cache.set('a', 'A')
+        cache.set('b', 'B')
+        const afterSet = [cache.get('a'), cache.get('b'), cache.size]
+        cache.set('c', 'C')
+        const afterEvict = [cache.get('a'), cache.get('b'), cache.get('c'), cache.size]
+        cache.delete('c')
+        const afterDelete = [cache.get('c'), cache.size]
+        return [...afterSet, ...afterEvict, ...afterDelete]
+      }
+
+      expect(script(viaAsync)).toEqual(script(viaDirect))
+    })
+
+    it('should create a cache with a fixed TTL through createCache', () => {
+      const cache = createCache<string>(1000)
+      const key = 'async-retry-create-cache-key'
+
+      cache.set(key, 'value-a')
+
+      expect(cache.get(key)).toBe('value-a')
+      expect(cache.has(key)).toBe(true)
+
+      vi.advanceTimersByTime(1001)
+
+      expect(cache.get(key)).toBeNull()
+      expect(cache.has(key)).toBe(false)
+
+      cache.delete(key)
+      expect(cache.size).toBeGreaterThanOrEqual(0)
     })
   })
 
@@ -405,6 +779,7 @@ describe('async utilities', () => {
       vi.useFakeTimers()
 
       const fn = vi.fn((x: string) => x.toUpperCase())
+      assertMemoizable(fn)
       const memoized = memoize(fn)
       const debounced = debounce(memoized, 100)
 
@@ -425,6 +800,7 @@ describe('async utilities', () => {
       vi.useFakeTimers()
 
       const fn = vi.fn((x: string) => x.toUpperCase())
+      assertMemoizable(fn)
       const memoized = memoize(fn)
       const throttled = throttle(memoized, 100)
 
@@ -473,6 +849,7 @@ describe('async utilities', () => {
   describe('edge cases', () => {
     it('should handle undefined arguments', () => {
       const fn = vi.fn((x?: number) => x ?? 0)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(undefined)).toBe(0)
@@ -482,6 +859,7 @@ describe('async utilities', () => {
 
     it('should handle null arguments', () => {
       const fn = vi.fn((x: any) => x)
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       expect(memoized(null)).toBe(null)
@@ -491,6 +869,7 @@ describe('async utilities', () => {
 
     it('should handle function arguments', () => {
       const fn = vi.fn((func: () => string) => func())
+      assertMemoizable(fn)
       const memoized = memoize(fn)
 
       const func = () => 'hello'

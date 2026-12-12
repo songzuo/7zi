@@ -62,12 +62,12 @@ interface ErrorWithResponse extends Error {
 
 // ============================================
 // Default retry handler
-function defaultShouldRetry(error: unknown, attempt: number): boolean {
-  // 如果已达到最大尝试次数，不再重试
-  if (attempt > 3) {
-    return false
-  }
-
+//
+// 注意：本函数只负责判断「错误类型是否可重试」，
+// 不再承担「是否超过重试次数上限」的职责。
+// 上限判定统一由 retry() 主循环依据 options.maxRetries 执行，
+// 否则硬编码上限会吞掉调用方传入的 maxRetries（过大不生效、过小也被放大）。
+function defaultShouldRetry(error: unknown): boolean {
   // 如果是 AbortError，不重试
   if (error instanceof Error && error.name === 'AbortError') {
     return false
@@ -227,7 +227,12 @@ export async function retry<T>(fn: () => Promise<T>, options: RetryOptions = {})
   let lastError: unknown
   let attempt = 0
 
-  while (attempt <= maxRetries) {
+  // maxRetries 是「首次失败后最多再试次数」：总尝试次数 = maxRetries + 1。
+  // 这是调用方传入的唯一权威上限（默认值 3），不再被任何硬编码覆盖。
+  // 负数视为 0（只尝试一次）。
+  const maxAttempts = Math.max(0, maxRetries) + 1
+
+  while (attempt < maxAttempts) {
     attempt++
 
     try {
@@ -255,7 +260,10 @@ export async function retry<T>(fn: () => Promise<T>, options: RetryOptions = {})
     } catch (error) {
       lastError = error
 
-      // 检查是否应该重试
+      // 检查是否应该重试：
+      // 1) 调用方（或默认策略）判定该错误是否可重试；
+      // 2) 上限判定以 options.maxRetries 为准（attempt 为已发生的尝试次数，
+      //    attempt > maxRetries 表示重试次数已用尽）。
       const canRetry = await shouldRetry(error, attempt)
 
       if (!canRetry || attempt > maxRetries) {
@@ -356,7 +364,7 @@ export async function retryFetch(
             return [408, 429, 500, 502, 503, 504].includes(response.status)
           }
         }
-        return defaultShouldRetry(error, 1)
+        return defaultShouldRetry(error)
       },
     }
   )
