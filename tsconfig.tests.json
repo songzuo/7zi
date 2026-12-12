@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "@testing-library/jest-dom"]
+  },
+  "include": [
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts",
+    "src/lib/tenant/__tests__/T901-tenant-middleware.test.ts",
+    "src/lib/websocket/__tests__/T826-collaboration-handlers.test.ts"
+  ],
+  "exclude": ["node_modules"]
+}

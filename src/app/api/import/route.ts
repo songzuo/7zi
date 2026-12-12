@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
-import type  { ImportOptions } from '@/lib/import/types'
+import type  { ImportOptions, ImportTask } from '@/lib/import/types'
 
 /**
  * POST /api/import - 创建导入任务
