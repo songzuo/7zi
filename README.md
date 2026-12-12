@@ -2368,18 +2368,3 @@ Authorization: Bearer <token>
 **v1.14.4 Released**
 
 </div>
-github.com/songzuo/7zi/fork)
-
-**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
-
-**v1.14.4 Released**
-
-</div>
->
-github.com/songzuo/7zi/fork)
-
-**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
-
-**v1.14.4 Released**
-
-</div>

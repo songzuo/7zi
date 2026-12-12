@@ -448,7 +448,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**736** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**737** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -821,8 +821,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 146 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 146 个文件）
+- **`reports/`** — 审查/审计报告归档 — 147 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 147 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -896,6 +896,15 @@ docs/
 - **env 可配置（R172-D/`T909`）** — `SCHEDULER_TEST_PORT`（缺省 3002）、`CORS_DEV_ORIGINS`，非法/缺省回退原行为。
 - **Bug 修复** — export 千分位格式化 NaN、filter-parser OR 求值顺序（`deb9a693ac`）；时间单位常量化（`873555612f`）。
 - **测试** — T908 补 110 例、T912 补 76 例；测试类型收敛 `tsconfig.test.json` 官方计数 783→681，后续投影约 654 为**非官方复计**（`T911` 怪癖#1），引用时须注明。
+
+#### 文档巡检补记（2026-12-12，任务3）
+
+> 范围：根 `README.md` 文档导航、快速开始、仓库结构/子项目、常用命令、监控/部署章节，以及本文件手工条目与自动区块是否与当前磁盘结构一致。完整差异见 `reports/docs-update-20261212.md`（仓库根 `reports/`，不在 `docs/` 自动清单内）。
+> 版本口径复核：根 `package.json` = **1.14.4**，与 README 徽章/CHANGELOG/本文件一致，未 bump。
+
+- **已修正** — `node scripts/gen-docs-index.mjs --write` 消除自动区块漂移：docs 文档计数 736 → **737**（`.md/.yaml`，其中 `docs/reports/` 146 → 147 篇），随后 `--check` 通过；README 文末重复 2 次的页脚残片（无链接前缀的 `github.com/.../fork)` 与重复署名块）已删除，只保留首个完整页脚。
+- **已核对一致** — README 文档导航链接目标（`ARCHITECTURE_QUICK_REF.md`、`docs/DEPLOYMENT*.md`、`docs/ci-cd.md`、`docs/api/openapi.yaml`、`monitoring/README.md`、`prisma/README.md`、`docs/QUALITY-GATES.md` 等）均存在；Node 22 / npm 为主仓标准、pnpm 仅子项目、双锁并存、子项目与 `prisma/`（未装 prisma）、监控端点路径等口径与当前结构一致，未发现需改的过期路径/命令（历史版本章节为数据的快照叙述，按 README 自述以「快速开始」节为准，不做回写）。
+- **未改动** — 未修改任何代码；工作区既有 `src/lib/plugins/*` 等他方在制品未触碰；未执行任何破坏性 git 操作。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 
