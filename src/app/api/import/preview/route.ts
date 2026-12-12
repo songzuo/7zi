@@ -25,7 +25,12 @@ export async function POST(request: NextRequest) {
 
     // 解析格式
     const format = formData.get('format') as ImportFormat | null
-    const maxRows = parseInt(formData.get('maxRows') as string) || 10
+    const maxRows = Math.max(1, Math.min(parseInt(formData.get('maxRows') as string) || 10, 1000))
+
+    // format 枚举白名单
+    if (format && !['csv', 'xlsx', 'json'].includes(format)) {
+      return NextResponse.json({ error: 'format 字段不在支持列表' }, { status: 400 })
+    }
 
     // 检测格式（如果未指定）
     const detectedFormat = format || dataImportService.detectFormat(file.name)
