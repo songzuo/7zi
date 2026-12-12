@@ -101,10 +101,19 @@ interface NavItemProps {
 }
 
 function NavItem({ item, isActive, onClick }: NavItemProps) {
+  // 禁用项：不可聚焦/点击激活，也不改变当前激活项（aria-disabled 只是标记，不能替代行为禁用）
+  const handleClick = (e: React.MouseEvent) => {
+    if (item.disabled) {
+      e.preventDefault()
+      return
+    }
+    onClick()
+  }
   return (
     <Link
-      href={item.disabled ? '#' : item.href}
-      onClick={onClick}
+      href={item.href}
+      onClick={handleClick}
+      tabIndex={item.disabled ? -1 : undefined}
       className={clsx(
         'relative flex flex-col items-center justify-center',
         'w-full h-full min-w-[44px] min-h-[44px]', // 最小触控区域
@@ -119,10 +128,11 @@ function NavItem({ item, isActive, onClick }: NavItemProps) {
           : 'text-gray-500 dark:text-gray-400'
       )}
       aria-disabled={item.disabled}
-      aria-current={isActive ? 'page' : undefined}
+      aria-current={isActive && !item.disabled ? 'page' : undefined}
     >
-      {/* 图标 */}
+      {/* 图标（装饰：标签文本已可读出名称，隐藏避免读屏重复念出 emoji） */}
       <span
+        aria-hidden="true"
         className={clsx(
           'text-2xl mb-0.5 transition-transform duration-200',
           isActive ? 'scale-110' : 'scale-100'
@@ -218,7 +228,7 @@ export function MobileHeader({
               href={backHref}
               className={clsx(
                 'flex items-center justify-center',
-                'w-9 h-9 min-w-[36px] min-h-[36px]',
+                'w-11 h-11 min-w-[44px] min-h-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
                 'rounded-full',
                 'hover:bg-gray-100 dark:hover:bg-gray-800',
                 'transition-colors'
@@ -227,6 +237,8 @@ export function MobileHeader({
             >
               <svg
                 className="w-5 h-5 text-gray-600 dark:text-gray-300"
+                aria-hidden="true"
+                focusable="false"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -244,7 +256,7 @@ export function MobileHeader({
               onClick={onMenuClick}
               className={clsx(
                 'flex items-center justify-center',
-                'w-9 h-9 min-w-[36px] min-h-[36px]',
+                'w-11 h-11 min-w-[44px] min-h-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
                 'rounded-full',
                 'hover:bg-gray-100 dark:hover:bg-gray-800',
                 'transition-colors'
@@ -253,6 +265,8 @@ export function MobileHeader({
             >
               <svg
                 className="w-5 h-5 text-gray-600 dark:text-gray-300"
+                aria-hidden="true"
+                focusable="false"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -275,7 +289,7 @@ export function MobileHeader({
 
         {/* 右侧：操作按钮 */}
         <div className="flex items-center gap-2">
-          {actions || <div className="w-9 h-9" />} {/* 占位符保持居中 */}
+          {actions || <div className="w-11 h-11" aria-hidden="true" />} {/* 占位符保持居中 */}
         </div>
       </div>
     </header>
