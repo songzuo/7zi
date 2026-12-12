@@ -182,6 +182,19 @@ class OptimizedPerformanceCollector {
   private batchTimer: ReturnType<typeof setTimeout> | null = null
   private pendingMetrics: PerformanceMetric[] = []
 
+  /**
+   * 内存轮询定时器。
+   *
+   * 之前 `observeMemory()` 里的 `setInterval(checkMemory, 30000)` 没有保存句柄，
+   * `destroy()` 只清了 batchTimer —— 内存轮询在 destroy 之后依然存活；
+   * 而且 destroy() 会把 isInitialized 置回 false，于是 destroy→init 序列
+   * 必然再叠加一个内存轮询，指标被重复采集。
+   */
+  private memoryCheckTimer: ReturnType<typeof setInterval> | null = null
+
+  /** beforeunload 刷新回调引用（destroy 时需要解绑） */
+  private batchFlushHandler: (() => void) | null = null
+
   // LRU cache for computed statistics
   private statsCache: LRUCache<Record<string, { value: number; rating: MetricRating; count: number }>>
   private cacheTTL: number = 5000 // 5 seconds
@@ -409,7 +422,12 @@ class OptimizedPerformanceCollector {
       }
     }
 
-    setInterval(checkMemory, 30000)
+    // 定期检查内存。
+    // 句柄必须保存，否则 destroy() 清不掉，destroy→init 会叠加轮询。
+    if (this.memoryCheckTimer !== null) {
+      clearInterval(this.memoryCheckTimer)
+    }
+    this.memoryCheckTimer = setInterval(checkMemory, 30000)
     checkMemory()
   }
 
@@ -620,7 +638,13 @@ class OptimizedPerformanceCollector {
       this.pendingMetrics = []
     }
 
+    if (this.batchTimer !== null) {
+      clearInterval(this.batchTimer)
+    }
     this.batchTimer = setInterval(flush, REPORTING_CONFIG.batch.maxWaitMs)
+
+    // 保存回调引用，destroy() 才能解绑 —— 否则 destroy→init 会重复注册监听器。
+    this.batchFlushHandler = flush
     window.addEventListener('beforeunload', flush)
   }
 
@@ -726,8 +750,20 @@ class OptimizedPerformanceCollector {
    * 销毁
    */
   destroy() {
-    if (this.batchTimer) {
+    if (this.batchTimer !== null) {
       clearInterval(this.batchTimer)
+      this.batchTimer = null
+    }
+    if (this.memoryCheckTimer !== null) {
+      clearInterval(this.memoryCheckTimer)
+      this.memoryCheckTimer = null
+    }
+    if (this.batchFlushHandler) {
+      // window 可能已被置为 undefined（SSR / 测试环境），这里做防御性判断。
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', this.batchFlushHandler)
+      }
+      this.batchFlushHandler = null
     }
     this.clear()
     this.callbacks = []

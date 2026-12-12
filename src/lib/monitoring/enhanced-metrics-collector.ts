@@ -473,8 +473,9 @@ class EnhancedMetricsCollector {
    * 销毁收集器
    */
   destroy() {
-    if (this.aggregationTimer) {
+    if (this.aggregationTimer !== null) {
       clearInterval(this.aggregationTimer)
+      this.aggregationTimer = null
     }
 
     this.reset()

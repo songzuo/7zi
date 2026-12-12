@@ -352,6 +352,10 @@ class RealTimeDashboardService {
    * 启动定期推送
    */
   private startPushTimer() {
+    // 先清掉旧定时器 —— 否则 destroy→initialize 序列会叠加推送轮询。
+    if (this.pushTimer !== null) {
+      clearInterval(this.pushTimer)
+    }
     this.pushTimer = setInterval(() => {
       this.pushMetricsToClients()
     }, this.pushInterval)
@@ -586,8 +590,9 @@ class RealTimeDashboardService {
    * 销毁服务
    */
   destroy() {
-    if (this.pushTimer) {
+    if (this.pushTimer !== null) {
       clearInterval(this.pushTimer)
+      this.pushTimer = null
     }
 
     this.metricsHistory = []

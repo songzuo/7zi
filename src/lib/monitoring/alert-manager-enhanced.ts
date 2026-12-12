@@ -579,8 +579,9 @@ class PerformanceAlertManager {
    * 销毁管理器
    */
   destroy(): void {
-    if (this.notificationTimer) {
+    if (this.notificationTimer !== null) {
       clearInterval(this.notificationTimer)
+      this.notificationTimer = null
     }
 
     this.activeAlerts.clear()
