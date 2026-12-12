@@ -46,28 +46,29 @@ describe('isEmailJSConfigured', () => {
 })
 
 describe('SUBJECT_MAP', () => {
+  // SUBJECT_MAP 已改为按 Locale 分组（zh/en）；旧断言按扁平结构取键必然失效。
   it('contains project key', () => {
-    expect(SUBJECT_MAP).toHaveProperty('project', '项目咨询')
+    expect(SUBJECT_MAP.zh).toHaveProperty('project', '项目咨询')
   })
 
   it('contains cooperation key', () => {
-    expect(SUBJECT_MAP).toHaveProperty('cooperation', '商务合作')
+    expect(SUBJECT_MAP.zh).toHaveProperty('cooperation', '商务合作')
   })
 
   it('contains support key', () => {
-    expect(SUBJECT_MAP).toHaveProperty('support', '技术支持')
+    expect(SUBJECT_MAP.zh).toHaveProperty('support', '技术支持')
   })
 
   it('contains careers key', () => {
-    expect(SUBJECT_MAP).toHaveProperty('careers', '加入我们')
+    expect(SUBJECT_MAP.zh).toHaveProperty('careers', '加入我们')
   })
 
   it('contains other key', () => {
-    expect(SUBJECT_MAP).toHaveProperty('other', '其他')
+    expect(SUBJECT_MAP.zh).toHaveProperty('other', '其他')
   })
 
   it('has correct number of subjects', () => {
-    const keys = Object.keys(SUBJECT_MAP)
+    const keys = Object.keys(SUBJECT_MAP.zh ?? {})
     expect(keys.length).toBe(5)
   })
 })
