@@ -374,6 +374,9 @@ export function EnhancedFeedbackModal({
                         alt={`Preview ${index + 1}`}
                         width={96}
                         height={96}
+                        sizes="96px"
+                        loading="lazy"
+                        decoding="async"
                         unoptimized
                         className="h-24 w-full rounded-lg border border-zinc-200 object-cover dark:border-zinc-700"
                       />

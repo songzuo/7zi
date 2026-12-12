@@ -203,6 +203,9 @@ export function ReviewItem({
                   alt={`Review image ${index + 1}`}
                   width={80}
                   height={80}
+                  sizes="80px"
+                  loading="lazy"
+                  decoding="async"
                   className="h-20 w-20 rounded-lg border border-zinc-200 object-cover"
                 />
               ))}
