@@ -62,7 +62,16 @@ consecutive_errors=5 recent=ok,ok,ok,err,err,err,err,err interval_min=60
    会话归档 cron（`openclaw-session-archive.sh`，每小时 17/47 分）**在正常跑**
    （12:47 有归档记录），但只压缩不删除 → 建议后续评估老会话清理阈值。
 
-## 5. 本轮未做的事
+## 5. ✅ 后续复核：bot5 已于 15:23 自行恢复 healthy（15:24 巡检窗口内确认）
+
+- `15:23:04 [INFO] Heartbeat OK - silent` → health 状态回到
+  `status=healthy reason=last_heartbeat_ok consecutive_errors=0`（`recent=ok,ok,err,err,err,err,err,ok`）
+- 说明 11:23~14:23 的整点失败是**额度窗口内的暂时耗尽**，配额释放后即自愈；
+  **本次不需要任何人工干预**（未重启、未改配置）。
+- 结论不变：根因是账户级 MiniMax 额度 + openrouter 免费层日配额双限，
+  **下一次额度紧张时仍会复现** → 第 4 节第 1/2 条仍需主人定夺。
+
+## 6. 本轮未做的事
 
 - 未改任何配置、未重启任何服务（degraded 属上游问题，改动只会制造副作用）
 - 未动工作区他人在制品（7zi 仓 `src/lib/alerting/*.ts` 等并发改动）
