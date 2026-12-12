@@ -1,6 +1,6 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-13（R197-C：监控模块计时器生命周期泄漏修复报告入档 + 本文件「🆕 最新更新」新增 R197 增量小节 + 自动清单刷新（docs 文档 1040 → 1041，`docs/reports/` 450 → 451 篇）；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-13（R197–R198 文档集中登记：补齐 R197-A/B/D/E 与 R198-A/B/C 的 README/CHANGELOG/INDEX 登记，新增 `docs/reports/R197-R198-docs-consolidation-20261213.md` 并刷新自动清单；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-13
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
@@ -323,7 +323,7 @@
 >
 > **R185 系列（`docs/reports/`；R185-A/B 先行入库已由自动计数覆盖，R185-C 本篇报告见 `docs/reports/R185-C-docs-index-audit.md`）**：[R185-A 性能审计](./reports/R185-A-performance-audit.md)、[R185-B 工作区卫生审计](./reports/R185-B-worktree-hygiene.md)、[R185-C 文档索引完整性审计](./reports/R185-C-docs-index-audit.md)
 >
-> **R186–R191 系列（`docs/reports/`）**：[R186-A 性能门禁修复验收](./reports/R186-A-performance-gate-fix.md)、[R186-A 图片/bundle 修复](./reports/R186-A-image-bundle-fix.md)、[R186-B bundle 门禁黑盒直测](./reports/R186-B-bundle-checker-test.md)、[R186-B standalone env 修复](./reports/R186-B-standalone-env-fix.md)、[R186-C 依赖卫生](./reports/R186-C-dependency-hygiene.md)、[R186-C gitignore/README 修复](./reports/R186-C-gitignore-readme-fixes.md)、[R186-D 仓库治理](./reports/R186-D-repo-governance.md)、[R187-B sleep 统一](./reports/R187-B-sleep-unification.md)、[R187-C 分支治理提案](./reports/R187-C-branch-governance.md)（[附录](./reports/R187-C-branch-governance-appendix.md)）、[R187-D 报告归档迁移](./reports/R187-D-reports-archive-migration.md)、[R191-A 前端性能/CLS](./reports/R191-A-frontend-perf.md)、[R191-B API 鉴权](./reports/R191-B-api-auth.md)、[R191-C 文档与配置一致性](./reports/R191-C-docs-config.md)、[R191-D 错误处理与测试健康](./reports/R191-D-error-test-health.md)、[R196-D CHANGELOG 补记同步](./reports/R196-D-changelog-sync.md)、[R197-C 监控计时器生命周期修复](./reports/R197-C-timer-lifecycle.md)
+> **R186–R191 系列（`docs/reports/`）**：[R186-A 性能门禁修复验收](./reports/R186-A-performance-gate-fix.md)、[R186-A 图片/bundle 修复](./reports/R186-A-image-bundle-fix.md)、[R186-B bundle 门禁黑盒直测](./reports/R186-B-bundle-checker-test.md)、[R186-B standalone env 修复](./reports/R186-B-standalone-env-fix.md)、[R186-C 依赖卫生](./reports/R186-C-dependency-hygiene.md)、[R186-C gitignore/README 修复](./reports/R186-C-gitignore-readme-fixes.md)、[R186-D 仓库治理](./reports/R186-D-repo-governance.md)、[R187-B sleep 统一](./reports/R187-B-sleep-unification.md)、[R187-C 分支治理提案](./reports/R187-C-branch-governance.md)（[附录](./reports/R187-C-branch-governance-appendix.md)）、[R187-D 报告归档迁移](./reports/R187-D-reports-archive-migration.md)、[R191-A 前端性能/CLS](./reports/R191-A-frontend-perf.md)、[R191-B API 鉴权](./reports/R191-B-api-auth.md)、[R191-C 文档与配置一致性](./reports/R191-C-docs-config.md)、[R191-D 错误处理与测试健康](./reports/R191-D-error-test-health.md)、[R196-D CHANGELOG 补记同步](./reports/R196-D-changelog-sync.md)、[R197-C 监控计时器生命周期修复](./reports/R197-C-timer-lifecycle.md)、[R197-D/E 接通验证（R198-A）](./reports/R198-A-verify-R197-D-E.md)、[R197–R198 文档集中登记](./reports/R197-R198-docs-consolidation-20261213.md)
 
 ---
 
@@ -464,7 +464,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1042** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1043** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -837,8 +837,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 452 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 452 个文件）
+- **`reports/`** — 审查/审计报告归档 — 453 篇（1 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 453 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -954,16 +954,28 @@ docs/
 - **报告** — 新增 [`docs/reports/R196-D-changelog-sync.md`](./reports/R196-D-changelog-sync.md)（补记清单 + 核对依据 commit）。
 - **验证** — `node scripts/gen-docs-index.mjs --check` 通过（自动区块与磁盘现状一致）；根 `package.json` 的 `version` 仍为 **1.14.4**（未 bump）。
 
-#### R197 增量（2026-12-13，监控模块计时器生命周期修复）
+#### R197 增量（2026-12-13，搜索/鉴权、测试基础设施、监控生命周期、邀请邮件与前端告警）
 
 > 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。
-> 本节仅登记 **R197-C**（代码优化 + 文档）**已提交**内容；R197 同批其它任务的成果未在本节登记具体内容。
+> 本节登记 R197-A 至 R197-E 的**已提交**内容；集中补记报告见 [`docs/reports/R197-R198-docs-consolidation-20261213.md`](./reports/R197-R198-docs-consolidation-20261213.md)。
 
-- **内存轮询定时器泄漏修复（`8fc0a3a475`）** — `performance.monitor.ts` 与 `optimized-performance-monitor.ts` 的 `observeMemory()` 中 `setInterval(checkMemory, 30000)` 句柄未保存，`destroy()` 清不掉 → destroy 后定时器仍存活；又因 `destroy()` 把 `isInitialized` 置回 `false`，destroy→init 必然叠加一个轮询。现保存为 `memoryCheckTimer` 字段并在 `destroy()` 中 `clearInterval` + 置 null；`beforeunload` 刷新回调改为保存引用（`batchFlushHandler`）并在 destroy 时解绑。
+- **R197-A 搜索与邀请缺陷（`e7685d0ba9`/`14b3e3c81a`/`74ecced46e`）** — FTS 写后失效缓存并修正 `createIndex` 重建清理；`updateEntities` 改合并更新，避免更新单个实体清空其他实体；`inviteToTenant` 改查被邀请人邮箱，修复邀请恒失败。
+- **R197-B 测试基础设施与覆盖（`7dc6aa751d`/`067a3a453c`/`fe1d1f6ff7`/`a8738c22ba`）** — 修复解析、导入、mock 与未声明依赖等问题，并订正 R196-E 基线归因；补齐 WebSocket、workflow-engine 与 utils 的错误、生命周期和边界覆盖。详见根 `reports/R197-B-test-infra-repair-20261213.md`。
+- **内存轮询定时器泄漏修复（R197-C，`8fc0a3a475`）** — `performance.monitor.ts` 与 `optimized-performance-monitor.ts` 的 `observeMemory()` 中 `setInterval(checkMemory, 30000)` 句柄未保存，`destroy()` 清不掉 → destroy 后定时器仍存活；又因 `destroy()` 把 `isInitialized` 置回 `false`，destroy→init 必然叠加一个轮询。现保存为 `memoryCheckTimer` 字段并在 `destroy()` 中 `clearInterval` + 置 null；`beforeunload` 刷新回调改为保存引用（`batchFlushHandler`）并在 destroy 时解绑。
 - **其它监控模块 destroy 未置 null** — `realtime-dashboard.ts`（`pushTimer`）、`alert-manager-enhanced.ts`（`notificationTimer`）、`enhanced-metrics-collector.ts`（`aggregationTimer`）统一在 `destroy()` 中置 null；`startPushTimer()` 启动前先清旧定时器。
-- **直测** — 新增 `src/lib/monitoring/__tests__/R197C-timer-lifecycle.test.ts`（**6 例**，假定时器断言 destroy 后不再采集、destroy→init 只有 1 个轮询、重复 destroy 不抛错）；变异验证：回退修复前版本后 6 例全红。
-- **门禁** — `npx tsc --noEmit` → 0 错误；`npx eslint src` → 0 error。`src/lib/monitoring/__tests__/` 复跑 1159 passed / 3 failed（3 条为**修复前既有失败**，已用 `git stash` 回退验证）。
-- **报告** — [`docs/reports/R197-C-timer-lifecycle.md`](./reports/R197-C-timer-lifecycle.md)；CHANGELOG 新增 `[未发布] / 2026-12-13（R197）` 段落。根 `README.md` 本轮未改（并行任务冲突回避），R197 增量待文档批次统一收口。
+- **R197-D 邀请邮件（`40b51036f3`）** — 邀请落库后发送邀请邮件；无 `RESEND_API_KEY` 时跳过，发送失败不回滚邀请，Token 不进入日志或响应。生产送达仍待注入密钥验收。
+- **R197-E 前端性能告警（`30be74c72e`）** — Email/Slack/Webhook/Telegram/Dashboard 接通真实发送，统一超时与 HTML 转义，敏感配置不入日志；`Promise.allSettled` 隔离单通道失败；`MonitoringProvider` 桥接 `performance-alert` 到 Toast 并清理监听。外部通道仍须受控配置装配。
+- **直测与门禁** — R197-C 新增 6 例假定时器直测，变异验证回退后全红；R197-E 的 `alerter.test.ts` 与 `MonitoringProvider.test.tsx` 合计 **69/69 通过**。R197-C 记录的 `tsc`/`eslint` 门禁为 0 错误，监控目录全量复跑的 3 条失败已验证为修复前既有失败。
+- **报告** — [`docs/reports/R197-C-timer-lifecycle.md`](./reports/R197-C-timer-lifecycle.md)、[`docs/reports/R198-A-verify-R197-D-E.md`](./reports/R198-A-verify-R197-D-E.md)；CHANGELOG 的 R197 段已扩展为完整登记，根 `README.md` 已新增 R197 增量与版本历史行。
+
+#### R198 增量（2026-12-13，utils 重构、retry 补测与 README 命令补齐）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。
+
+- **R198-A 代码重构（`d9fca703bd`）** — 在 `src/lib/utils/object.ts` 提取 `isMergeableObject`，消除 `deepMerge` 重复判定；无独立报告。
+- **R198-B retry 补测（`f335ddb301`）** — 新增 479 行分支测试，覆盖状态码、关键字、timeout、AbortSignal 与 RetryCache；无独立报告。
+- **R198-C README 命令（`e3c4e054d8`）** — 补齐测试与构建分析脚本入口；后续巡检确认命令与三处 `package.json` scripts 对应存在，本地相对链接无失效。
+- **集中登记报告** — [`docs/reports/R197-R198-docs-consolidation-20261213.md`](./reports/R197-R198-docs-consolidation-20261213.md) 汇总本轮核对依据、提交编号与仍待生产配置的事项。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

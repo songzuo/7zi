@@ -197,20 +197,28 @@
 
 ---
 
-## [未发布] / 2026-12-13（R197：监控模块计时器生命周期泄漏修复）
+## [未发布] / 2026-12-13（R197：搜索/鉴权修复、测试基础设施、监控生命周期、邀请邮件与前端告警）
 
-> 本段落由 **🔧 代码优化子代理（R197-C）** 追加，日期 **2026-12-13 (Asia/Shanghai)**。
+> 本段落最初由 **🔧 代码优化子代理（R197-C）** 追加，2026-12-13 文档批次扩展登记 R197-A/B/D/E 的已提交成果。
 > 版本口径：以根 `package.json` 的 `version`（**1.14.4**）为唯一事实源；本轮改动均为未发布工作，**未 bump 版本号**。
-> 事实来源：`8fc0a3a475`（本轮代码提交）、`docs/reports/R197-C-timer-lifecycle.md`。
-> **只登记本任务确已落地的内容**；R197 同批其它任务（A/B/D 等）的成果以中性描述引用，未在本段登记其具体成果。
+> 事实来源：`e7685d0ba9`、`14b3e3c81a`、`74ecced46e`、`7dc6aa751d`、`067a3a453c`、`fe1d1f6ff7`、`a8738c22ba`、`8fc0a3a475`、`40b51036f3`、`30be74c72e` 及 `docs/reports/R197-C-timer-lifecycle.md`、`docs/reports/R198-A-verify-R197-D-E.md`、`reports/R197-B-test-infra-repair-20261213.md`。
 
 ### 🔧 Fixed
 
+- **SQLite FTS 缓存与索引重建清理（R197-A，`e7685d0ba9`）** — FTS 写操作后失效缓存；`createIndex` 重建清理改为按主键前缀匹配，避免旧索引残留影响查询。新增 `sqlite-fts-cache-invalidation.test.ts`。
+- **统一搜索实体合并更新（R197-A，`14b3e3c81a`）** — `updateEntities` 改为合并更新而非整体替换，避免更新单个实体时清空同索引其他实体。新增 `R197A-update-entities-merge.test.ts`。
+- **跨租户邀请恒失败（R197-A，`74ecced46e`）** — `inviteToTenant` 的成员校验由误查邀请者改为查被邀请人邮箱，修复此前邀请必然失败的问题。新增 `R197A-cross-tenant-invite-member.test.ts`。
+- **跨租户邀请邮件未发送（R197-D，`40b51036f3`）** — 邀请落库后通过既有邮件服务发送邀请；未配置 `RESEND_API_KEY` 时安全跳过，发送失败或异常不回滚已创建邀请，Token 不进入日志或接口响应。生产实际送达仍须注入密钥并完成真实邮箱验收。
+- **7zi-frontend 性能告警通道仅打日志（R197-E，`30be74c72e`）** — Email 经服务端 `/api/email`、Slack/Webhook/Telegram 经真实请求发送，统一 10 秒超时与 HTML 转义；敏感配置不写入日志。`sendAlert` 改为 `Promise.allSettled`，单通道失败不中断其他通道与告警记录；`MonitoringProvider` 监听 `performance-alert` 并映射为 Toast，卸载时移除监听。外部通道的实际启用仍须通过受控配置注入，禁止硬编码凭据。
 - **监控模块内存轮询定时器泄漏（R197-C，`8fc0a3a475`）** — `src/lib/monitoring/performance.monitor.ts` 与 `src/lib/monitoring/optimized-performance-monitor.ts` 的 `observeMemory()` 中 `setInterval(checkMemory, 30000)` **句柄未保存**，而 `destroy()` 只清了批量上报定时器 → **内存轮询在 destroy 之后依然存活**；又因 `destroy()` 把 `isInitialized` 置回 `false`，**destroy→init 序列必然再叠加一个 30 秒轮询**，同一份堆内存指标被重复采集、内存告警触发频率成倍放大。现将轮询句柄保存为实例字段 `memoryCheckTimer`，`destroy()` 中 `clearInterval` 后置 `null`，`observeMemory()` 启动前先清旧定时器；`initBatchReporting()` 的 `beforeunload` 刷新回调改为保存引用（`batchFlushHandler`）并在 `destroy()` 中 `removeEventListener` 解绑，消除 destroy→init 的监听器重复注册。
 - **其它监控模块 destroy 未置 null（R197-C，`8fc0a3a475`）** — `realtime-dashboard.ts`（`pushTimer`）、`alert-manager-enhanced.ts`（`notificationTimer`）、`enhanced-metrics-collector.ts`（`aggregationTimer`）的 `destroy()` 原先只 `clearInterval` 不置 `null`；`realtime-dashboard.ts` 的 `startPushTimer()` 也未先清旧定时器，destroy→initialize 会叠加推送轮询。现统一在 `destroy()` 中置 `null`，并在 `startPushTimer()` 启动前清理旧定时器。
 
 ### 🧪 Tests
 
+- **测试基础设施断裂修复（R197-B，`7dc6aa751d`）** — 修复解析、导入路径、Jest→Vitest 漏迁移、全局/局部 mock 缺导出、孤儿测试与未声明 `js-yaml` 依赖等问题，使多组套件恢复可加载运行；同时订正 R196-E 基线归因：失败为基础设施断裂、断言契约漂移与桩实现叠加，并非单一 401 问题。详见 `reports/R197-B-test-infra-repair-20261213.md`。
+- **错误分支与生命周期覆盖（R197-B，`067a3a453c`、`fe1d1f6ff7`、`a8738c22ba`）** — 补齐 WebSocket 错误/回退、workflow-engine 生命周期与错误响应、utils 边界与回退分支覆盖。
+- **邀请邮件与成员校验直测（R197-A/D）** — 覆盖被邀请人成员校验、落库后邮件调用、密钥未配置跳过、发送失败/异常不回滚以及 Token 不泄露。
+- **前端性能告警直测（R197-E，`30be74c72e`）** — `alerter.test.ts` 与 `MonitoringProvider.test.tsx` 合计 **69/69 通过**；目标文件 TypeScript 检查无新增报错。覆盖真实发送点、非 2xx、10 秒超时信号、凭据不入日志、单通道失败隔离、Toast 映射与监听清理。
 - **监控计时器生命周期直测（R197-C，`8fc0a3a475`）** — 新增 `src/lib/monitoring/__tests__/R197C-timer-lifecycle.test.ts`（**6 例**），用 `vi.useFakeTimers()` 覆盖：init→destroy 后推进定时器不再产生新的内存指标、destroy→init 之后**只有 1 个**内存轮询在跑（新增恰好 1 次调用而非 2 次）、重复调用 `destroy()` 不抛错且定时器字段为 `null`（两个 monitor 类各 3 例）。**变异验证**：回退修复前版本后 6 例全部失败，修复后全绿。
 - **门禁** — `npx tsc --noEmit` → **0 错误**（退出码 0）；`npx eslint src` → **0 error**（退出码 0）。
 - **回归** — `src/lib/monitoring/__tests__/` 全目录复跑：**1159 passed / 3 failed**（32 个测试文件），3 条失败经 `git stash` 回退验证为**修复前既有失败**（`performance.monitor.test.ts` 套件级 SyntaxError、`performance.config.test.ts` 两条断言与实现口径不符），与本轮改动无关；本轮涉及模块的其余既有用例全绿（T818 64 例、T896 31 例、T823 52 例、T817 47 例，合计 194 例）。
@@ -218,8 +226,27 @@
 ### 📚 Docs
 
 - **R197-C 报告** — 新增 [`docs/reports/R197-C-timer-lifecycle.md`](docs/reports/R197-C-timer-lifecycle.md)（缺陷现象、影响面、修法、测试与验证输出、变异验证、未修项与原因）。
+- **R197-E/R198-A 验证报告** — [`docs/reports/R198-A-verify-R197-D-E.md`](docs/reports/R198-A-verify-R197-D-E.md) 核对邀请邮件与前端告警的真实调用链、失败处理、生产配置缺口及后续收口状态。
 - **文档索引** — `docs/INDEX.md` 登记本报告并刷新自动区块（`node scripts/gen-docs-index.mjs --write` → `--check` 通过）。
-- **未同步项** — 根 `README.md` 本轮**未改动**（并行任务冲突回避），R197 增量待文档批次统一收口。
+- **README 同步** — 2026-12-13 文档批次已补齐根 `README.md` 的 R197 增量与版本历史登记。
+
+---
+
+## [未发布] / 2026-12-13（R198：utils 重构、retry 补测与 README 命令补齐）
+
+> 版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。以下仅登记已提交内容。
+
+### ♻️ Refactor
+
+- **`deepMerge` 重复判定收敛（R198-A，`d9fca703bd`）** — 在 `src/lib/utils/object.ts` 提取 `isMergeableObject`，消除重复判定，降低对象合并 helper 的维护成本；无独立报告。
+
+### 🧪 Tests
+
+- **`retry` 分支覆盖（R198-B，`f335ddb301`）** — 新增 `r198b-retry-branches.test.ts`（479 行），覆盖状态码、关键字、timeout、AbortSignal 与 RetryCache 分支；此为在 `7dc6aa751d` 订正基线归因后继续按域补测的批次，无独立报告。
+
+### 📚 Docs
+
+- **README 常用命令补齐（R198-C，`e3c4e054d8`）** — 补齐测试与构建分析脚本入口；后续只读巡检确认命令与根及子项目 `package.json` scripts 对应存在，文档相对链接无失效。
 
 ---
 

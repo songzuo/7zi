@@ -1258,6 +1258,24 @@ node scripts/gen-docs-index.mjs --check
 - **CHANGELOG 补齐 R186–R195 手工段落** — `CHANGELOG.md` 此前手工段落停在 R172–R173，本轮新增 `[未发布] / 2026-12-12（R186–R195）` 段落，按 `git log` 归并性能门禁、依赖卫生、分支治理、前端图片性能、API 鉴权门控、日志脱敏、workflow-service 加固、`utils` retry、middleware barrel、vitest 排除 Playwright 目录、anomaly-detection 自适应阈值等已提交内容（详见 `docs/reports/R196-D-changelog-sync.md`）。
 - **README / docs/INDEX 口径同步** — 本文件「R186–R195 增量」小节补入 R190–R191 与 R192 全量复测收口条目；`docs/INDEX.md`「🆕 最新更新」同步登记 R196 补记口径与 `docs/reports/R191-A/B/C/D-*.md` 报告。
 
+### R197 增量（2026-12-13，搜索/鉴权、测试基础设施、监控与告警）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。以下仅登记已提交内容，集中报告见 `docs/reports/R197-R198-docs-consolidation-20261213.md`。
+
+- **R197-A（搜索与邀请缺陷）** — FTS 写后失效缓存并修正 `createIndex` 重建清理（`e7685d0ba9`）；`updateEntities` 改合并更新，避免更新单个实体清空其他实体（`14b3e3c81a`）；`inviteToTenant` 改查被邀请人邮箱，修复邀请恒失败（`74ecced46e`）。
+- **R197-B（测试基础设施与覆盖）** — 修复解析、导入、mock、未声明依赖及孤儿测试，使多组套件恢复可加载；订正 R196-E 基线归因为基础设施断裂、断言契约漂移与桩实现叠加（`7dc6aa751d`，详见 `reports/R197-B-test-infra-repair-20261213.md`）；补齐 WebSocket、workflow-engine 与 utils 的错误/边界覆盖（`067a3a453c`/`fe1d1f6ff7`/`a8738c22ba`）。
+- **R197-C（监控计时器生命周期）** — 保存内存轮询句柄，`destroy()` 后正确清理并防止 destroy→init 叠加轮询与重复监听；其余监控模块统一在销毁时置空定时器字段（`8fc0a3a475`，报告 `docs/reports/R197-C-timer-lifecycle.md`）。
+- **R197-D（邀请邮件）** — 邀请落库后接通邮件发送；无密钥时跳过，发送失败不回滚邀请，Token 不进入日志或响应（`40b51036f3`）。生产送达仍待注入 `RESEND_API_KEY` 并真实验收。
+- **R197-E（前端性能告警）** — Email/Slack/Webhook/Telegram/Dashboard 接通真实发送；统一超时与 HTML 转义，敏感配置不入日志；`Promise.allSettled` 隔离单通道失败；`MonitoringProvider` 将 `performance-alert` 映射为 Toast 并在卸载时清理监听（`30be74c72e`，定向测试 69/69 通过）。外部通道仍须受控配置装配，详见 `docs/reports/R198-A-verify-R197-D-E.md`。
+
+### R198 增量（2026-12-13，utils 重构、retry 补测与命令补齐）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。
+
+- **R198-A（代码重构，`d9fca703bd`）** — 在 `src/lib/utils/object.ts` 提取 `isMergeableObject`，消除 `deepMerge` 重复判定；无独立报告。
+- **R198-B（retry 补测，`f335ddb301`）** — 新增 479 行分支测试，覆盖状态码、关键字、timeout、AbortSignal 与 RetryCache；无独立报告。
+- **R198-C（README 命令，`e3c4e054d8`）** — 补齐测试与构建分析脚本入口；后续巡检确认常用命令与三处 `package.json` scripts 对应存在。
+
 ---
 
 ## 📋 版本历史
@@ -1270,6 +1288,8 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-12 (R172–R173) | 🧩 zod v4 新 API 迁移（`nativeEnum→enum`/`datetime→iso.datetime`/`string().email()→email()`，新旧对比 DIFF=0，详见 `T906`/`T910_报告.md`）、🔧 测试端口 `3002` 与开发 CORS 改 env 可配置（`T909`）、🐛 export 千分位 NaN 与 filter-parser OR 求值顺序修复、🧪 T908 补 110 例 + T912 补 76 例零直测、🔬 测试类型收敛官方计数 783→681（投影约 654 非官方，`T911_报告.md`）、⏱️ 时间单位常量化；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-12 (R186–R195) | 🛡️ bundle 门禁与 standalone 构建修复、🧹 lodash 直依赖移除与 gitignore 加固（R186）、🔁 sleep 统一转发 / 陈旧分支仅提案不删除 / 报告 5 批迁入 `docs/reports/`（R187）、📱 PWA manifest・health HEAD・移动端 a11y 修复（R188）、🖼️ 图片懒加载与 workflow-service 鉴权/错误响应收敛（R189）、🔐 日志脱敏保形・API 500 不泄露内部错误・`withAdmin` 门控・自适应阈值 Tukey 栅栏（R190–R191）、🔧 standalone/gitignore 续修、middleware barrel 与 retry 上限修正（R192–R195）、🧹 根 lint 收敛为 `eslint src`、🧪 根 Vitest 排除 Playwright 用例目录；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-12 (R196-D) | 📄 CHANGELOG 补齐 R186–R195 手工段落（此前停在 R172–R173）、📚 README「R186–R195 增量」补入 R190–R191 与 R192 复测收口条目、`docs/INDEX.md`「🆕 最新更新」登记 R196 补记口径与 `docs/reports/R191-A/B/C/D-*.md`；仅文档登记，无功能变更，版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-13 (R197) | 🔍 FTS 缓存失效与索引重建清理、🔎 统一搜索合并更新、🔐 跨租户邀请成员校验与邀请邮件接线、🧪 测试基础设施断裂修复及 WebSocket/workflow/utils 覆盖补齐、⏱️ 监控计时器生命周期修复、🚨 7zi-frontend 性能告警真实发送/超时/失败隔离与 Toast 桥接；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-13 (R198) | ♻️ `deepMerge` 提取 `isMergeableObject` 重构（R198-A）、🧪 `retry` 状态码/关键字/timeout/AbortSignal/RetryCache 分支补测（R198-B）、📄 README 常用命令补齐测试与构建分析脚本（R198-C）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
