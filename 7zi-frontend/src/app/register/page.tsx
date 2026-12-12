@@ -16,6 +16,10 @@ interface Translations {
   username: string
   password: string
   confirmPassword: string
+  showPassword: string
+  hidePassword: string
+  showConfirmPassword: string
+  hideConfirmPassword: string
   submit: string
   loginLink: string
   passwordStrength: {
@@ -46,6 +50,10 @@ const zhTranslations: Translations = {
   username: '用户名',
   password: '密码',
   confirmPassword: '确认密码',
+  showPassword: '显示密码',
+  hidePassword: '隐藏密码',
+  showConfirmPassword: '显示确认密码',
+  hideConfirmPassword: '隐藏确认密码',
   submit: '注册',
   loginLink: '已有账号？登录',
   passwordStrength: {
@@ -76,6 +84,10 @@ const enTranslations: Translations = {
   username: 'Username',
   password: 'Password',
   confirmPassword: 'Confirm Password',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  showConfirmPassword: 'Show confirm password',
+  hideConfirmPassword: 'Hide confirm password',
   submit: 'Sign Up',
   loginLink: 'Already have an account? Log in',
   passwordStrength: {
@@ -296,12 +308,14 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t.hidePassword : t.showPassword}
+                  aria-pressed={showPassword}
                   className="absolute inset-y-0 right-0 flex items-center pr-3"
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <EyeOff aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <Eye aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   )}
                 </button>
               </div>
@@ -369,12 +383,14 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? t.hideConfirmPassword : t.showConfirmPassword}
+                  aria-pressed={showConfirmPassword}
                   className="absolute inset-y-0 right-0 flex items-center pr-3"
                 >
                   {showConfirmPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <EyeOff aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <Eye aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   )}
                 </button>
               </div>

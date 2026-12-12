@@ -151,7 +151,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <I18nProvider>
               <PermissionProvider>
                 {/* Safe Area 适配 - 顶部安全区域 */}
-                <div className="safe-area-top min-h-screen">
+                <div id="main-content" tabIndex={-1} className="safe-area-top min-h-screen outline-none">
                   {children}
                 </div>
               </PermissionProvider>

@@ -14,13 +14,13 @@ import clsx from 'clsx'
 // ============================================
 
 const SendIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
   </svg>
 )
 
 const StopIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
   </svg>
@@ -45,6 +45,8 @@ export interface ChatInputProps {
   isStreaming?: boolean
   /** placeholder */
   placeholder?: string
+  /** 无障碍名称（默认“聊天消息输入框”） */
+  'aria-label'?: string
   /** 最大行数 */
   maxRows?: number
   /** 自定义类名 */
@@ -59,6 +61,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   disabled = false,
   isStreaming = false,
   placeholder = '输入消息... (Shift+Enter 换行，Enter 发送)',
+  'aria-label': ariaLabel = '聊天消息输入框',
   maxRows = 6,
   className,
 }) => {
@@ -144,6 +147,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       {/* 输入框 */}
       <div className="flex-1 relative">
         <textarea
+          aria-label={ariaLabel}
           ref={textareaRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -171,6 +175,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       <div className="flex items-center gap-2">
         {isStreaming ? (
           <button
+            type="button"
             onClick={handleStop}
             disabled={disabled}
             className={clsx(
@@ -180,12 +185,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               'shadow-lg shadow-red-500/25 hover:shadow-red-500/40',
               'active:scale-95'
             )}
+            aria-label="停止生成"
             title="停止生成"
           >
             <StopIcon />
           </button>
         ) : (
           <button
+            type="button"
             onClick={handleSubmit}
             disabled={!canSend}
             className={clsx(
@@ -195,6 +202,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               'shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40',
               'active:scale-95'
             )}
+            aria-label="发送消息"
             title="发送 (Enter)"
           >
             <SendIcon />
