@@ -41,6 +41,25 @@ export default defineConfig({
       'tests/**/*.{test,spec}.{js,ts,jsx,tsx}',
     ],
 
+    // Playwright 的 *.spec.ts 不是 Vitest 用例。仓库里 Playwright 用例分布在
+    // e2e/、tests/e2e/、tests/mobile/、src/test/e2e/（见 playwright*.config.ts
+    // 的 testDir），而上面的 include 会把 '*.spec.ts' 一并收进来 → 17 个 spec
+    // 在 Vitest 里报 "Playwright Test did not expect test.describe() to be
+    // called here" 套件级失败（R192 全量复测：201 failed / 1340 passed）。
+    //
+    // 这里按目录排除 Playwright 用例目录；同名但属 Vitest 的 .spec 文件
+    // （src/lib/agents/scheduler/dashboard/AgentStatusPanel.spec.tsx、
+    // tests/api-integration/cache-api.spec.ts）不在这些目录下，不受影响。
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.next/**',
+      '**/e2e/**',
+      '**/tests/e2e/**',
+      '**/tests/mobile/**',
+      '**/src/test/e2e/**',
+    ],
+
     // Use forks pool (lighter than vmForks, better for jsdom tests)
     pool: 'forks',
 
