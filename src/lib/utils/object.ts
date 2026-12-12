@@ -6,6 +6,11 @@
  * 本版 undefined 覆盖（仅跳过 null/数组合并），config-center 版跳过 undefined；勿混用，详见 T899_报告.md。
  */
 
+/** 可递归合并的对象：非 null、非数组的 object（两值均满足才深合并）。 */
+function isMergeableObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * 深度合并对象
  */
@@ -14,27 +19,16 @@ export function deepMerge<T extends Record<string, unknown>>(
   source: Partial<T>
 ): T {
   const result = { ...target };
+  // Object.keys 等价于原 for...in + hasOwnProperty（均只取自有可枚举键），
+  // 且避免在循环内反复 lookup hasOwnProperty。
+  for (const key of Object.keys(source)) {
+    const sourceValue = source[key as keyof T];
+    const targetValue = result[key as keyof T];
 
-  for (const key in source) {
-    if (Object.prototype.hasOwnProperty.call(source, key)) {
-      const sourceValue = source[key];
-      const targetValue = result[key];
-
-      if (
-        sourceValue !== null &&
-        typeof sourceValue === 'object' &&
-        !Array.isArray(sourceValue) &&
-        targetValue !== null &&
-        typeof targetValue === 'object' &&
-        !Array.isArray(targetValue)
-      ) {
-        result[key] = deepMerge(
-          targetValue as Record<string, unknown>,
-          sourceValue as Record<string, unknown>
-        ) as T[Extract<keyof T, string>];
-      } else {
-        result[key] = sourceValue as T[Extract<keyof T, string>];
-      }
+    if (isMergeableObject(sourceValue) && isMergeableObject(targetValue)) {
+      result[key as keyof T] = deepMerge(targetValue, sourceValue) as T[keyof T];
+    } else {
+      result[key as keyof T] = sourceValue as T[keyof T];
     }
   }
 
