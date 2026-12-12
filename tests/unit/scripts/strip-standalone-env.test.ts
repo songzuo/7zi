@@ -46,7 +46,7 @@ describe('R187 strip-standalone-env (black-box)', () => {
     const r = run(tmp)
     expect(r.error).toBeUndefined()
     expect(r.status).toBe(0)
-    expect(r.out).toContain('removed env copies')
+    expect(r.out).toContain('removed')
     expect(fs.existsSync(path.join(tmp, '.next/standalone/.env.production'))).toBe(false)
     expect(fs.existsSync(path.join(tmp, '.next/standalone/app/.env'))).toBe(false)
     expect(fs.existsSync(path.join(tmp, '.next/standalone/server.js'))).toBe(true)
@@ -60,6 +60,38 @@ describe('R187 strip-standalone-env (black-box)', () => {
     expect(r.error).toBeUndefined()
     expect(r.status).toBe(0)
     expect(r.out).toContain('nothing to do')
+  })
+
+  it('removes widened sensitive names (R186-B): .env.secrets/kubeconfig/*.pem/*.key/*.db', () => {
+    const tmp = makeTmp()
+    write(tmp, '.next/standalone/.env.secrets')
+    write(tmp, '.next/standalone/.env.test')
+    write(tmp, '.next/standalone/kubeconfig')
+    write(tmp, '.next/standalone/cert.pem')
+    write(tmp, '.next/standalone/private.key')
+    write(tmp, '.next/standalone/app.db')
+    write(tmp, '.next/standalone/.env.local.example', 'EXAMPLE=1')
+    write(tmp, '.next/standalone/server.js', 'console.log(1)')
+
+    const r = run(tmp)
+    expect(r.status).toBe(0)
+    for (const f of ['.env.secrets', '.env.test', 'kubeconfig', 'cert.pem', 'private.key', 'app.db']) {
+      expect(fs.existsSync(path.join(tmp, '.next/standalone', f)), f).toBe(false)
+    }
+    expect(fs.existsSync(path.join(tmp, '.next/standalone/.env.local.example'))).toBe(true)
+    expect(fs.existsSync(path.join(tmp, '.next/standalone/server.js'))).toBe(true)
+  })
+
+  it('removes nested DB under a junk-named subdir (7zi-frontend/data/*.db, R192 regression)', () => {
+    const tmp = makeTmp()
+    write(tmp, '.next/standalone/7zi-frontend/data/feedback.db')
+    write(tmp, '.next/standalone/7zi-frontend/logs/app.log', 'log')
+    write(tmp, '.next/standalone/server.js', 'console.log(1)')
+
+    const r = run(tmp)
+    expect(r.status).toBe(0)
+    expect(fs.existsSync(path.join(tmp, '.next/standalone/7zi-frontend/data/feedback.db'))).toBe(false)
+    expect(fs.existsSync(path.join(tmp, '.next/standalone/server.js'))).toBe(true)
   })
 
   it('second run is a no-op (idempotent)', () => {

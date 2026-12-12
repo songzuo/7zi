@@ -46,6 +46,22 @@ const nextConfig: NextConfig = {
   // Docker 部署使用 standalone 输出模式
   output: 'standalone',
 
+  // R186-B：standalone 文件追踪排除真实 env 与密钥类文件（与根 next.config.ts 对齐；
+  // Next standalone 显式拷贝 loadedEnvFiles 的部分拦不住，最终防线是 build 后
+  // scripts/strip-standalone-env.mjs，此处仅作 webpack 追踪路径兜底）
+  outputFileTracingExcludes: {
+    '*': [
+      '.env',
+      '.env.*',
+      '!**/*.example',
+      '**/*.pem',
+      '**/*.key',
+      '**/kubeconfig',
+      '.env.secrets',
+      '.env.secrets.*',
+    ],
+  },
+
   // 修复 workspace root 警告
   outputFileTracingRoot: path.join(__dirname, '..'),
 

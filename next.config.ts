@@ -42,6 +42,17 @@ const nextConfig: NextConfig = {
       '**/*.db',
       '**/*.sqlite',
       '**/*.sqlite3',
+      // R186-B：真实 env 副本（Next standalone 显式拷贝 loadedEnvFiles 的部分
+      // outputFileTracingExcludes 拦不住，最终防线是 build 后
+      // scripts/strip-standalone-env.mjs，此处仅作 webpack 追踪路径兜底）
+      '.env',
+      '.env.*',
+      '!**/*.example',
+      '**/*.pem',
+      '**/*.key',
+      '**/kubeconfig',
+      '.env.secrets',
+      '.env.secrets.*',
     ],
   },
 
