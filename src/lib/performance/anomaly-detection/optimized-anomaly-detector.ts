@@ -58,6 +58,9 @@ class SlidingWindow {
   }
 
   add(metric: Metric): void {
+    // R191-D: 非有限值（NaN/±Infinity）进入窗口会污染统计与阈值
+    // （Welford mean 一旦 NaN 永不恢复，排序分位也被打乱），直接丢弃。
+    if (!Number.isFinite(metric.value)) return
     this.window.push(metric)
 
     // Remove oldest if over capacity
@@ -93,6 +96,8 @@ class IncrementalStats {
   private m2: number = 0 // Sum of squared differences
 
   update(value: number): void {
+    // R191-D: 守卫非有限值，Welford 状态一旦被 NaN 污染无法自愈。
+    if (!Number.isFinite(value)) return
     this.count++
     const delta = value - this.mean
     this.mean += delta / this.count
@@ -142,11 +147,15 @@ function computeAdaptiveThreshold(
   const q75 = getQuantile(sorted, 75)
   const iqr = q75 - q25
 
-  // Use IQR method for robust lower threshold.
-  // percentile 用于指定上界位置（默认 95 分位），
-  // 下界仍按 IQR 规则（q25 - 1.5 * IQR）推算，保证对离群点不敏感。
+  // Use Tukey IQR fences on both sides.
+  // R191-D: 此前上界直接取样本自身的 percentile 分位（默认 p95），等于
+  // 按定义把最大的 ~5% 样本判成异常——baseline 内正常值必假阳性
+  // （optimized-anomaly-detector.test.ts「should not detect normal values」,
+  // 与 __tests__/t385-regression 的既定语义不一致）。改为与下界对称的
+  // q75 + 1.5*IQR 栅栏；percentile 仅作「不缩小栅栏」的下限，
+  // 保证 percentile 配置仍生效但不会把窗口内最大值挤出界外。
   const lower = q25 - 1.5 * iqr
-  const upper = getQuantile(sorted, percentile)
+  const upper = Math.max(q75 + 1.5 * iqr, getQuantile(sorted, percentile))
 
   // Calculate confidence based on sample size
   const confidence = Math.min(1, values.length / 100)
