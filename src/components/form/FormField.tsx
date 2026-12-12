@@ -5,11 +5,15 @@
 'use client'
 
 import {
+  cloneElement,
   forwardRef,
   InputHTMLAttributes,
   TextareaHTMLAttributes,
   SelectHTMLAttributes,
   ReactNode,
+  ReactElement,
+  isValidElement,
+  useId,
 } from 'react'
 import { useFieldValidation, UseFieldValidationOptions } from './useFieldValidation'
 
@@ -36,18 +40,43 @@ export function FormField({
   children,
 }: FormFieldProps) {
   const showError = touched && error
+  const autoId = useId().replace(/:/g, '')
+  const child = isValidElement(children) ? (children as ReactElement<Record<string, unknown>>) : null
+  const childId = (child?.props?.id as string | undefined) ?? `${autoId}-input`
+  const errorId = `${autoId}-error`
+  const hintId = `${autoId}-hint`
+  const describedBy = [showError ? errorId : null, hint && !showError ? hintId : null]
+    .filter(Boolean)
+    .join(' ') || undefined
+  const childDescribedBy = [child?.props?.['aria-describedby'] as string | undefined, describedBy]
+    .filter(Boolean)
+    .join(' ') || undefined
+
+  const control = child
+    ? cloneElement(child, {
+        ...(label ? { id: childId } : {}),
+        ...(childDescribedBy ? { 'aria-describedby': childDescribedBy } : {}),
+      })
+    : children
 
   return (
     <div className={`space-y-2 ${className}`}>
       {label && (
-        <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <label
+          htmlFor={child ? childId : undefined}
+          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+        >
           {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
+          {required && (
+            <span aria-hidden="true" className="ml-1 text-red-500">
+              *
+            </span>
+          )}
         </label>
       )}
-      {children}
+      {control}
       {showError && (
-        <p className="flex items-center gap-1 text-sm text-red-500">
+        <p id={errorId} className="flex items-center gap-1 text-sm text-red-500">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
@@ -59,7 +88,11 @@ export function FormField({
           {error}
         </p>
       )}
-      {hint && !showError && <p className="text-sm text-zinc-500 dark:text-zinc-400">{hint}</p>}
+      {hint && !showError && (
+        <p id={hintId} className="text-sm text-zinc-500 dark:text-zinc-400">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

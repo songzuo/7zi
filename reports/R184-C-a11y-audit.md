@@ -240,3 +240,10 @@ return (
 ## 附录 B：本轮边界
 
 按任务约束，本轮**未修改任何业务代码**，仅新增本报告。上述示例代码供后续修复轮次参考；`RoomPanel` 头像 alt 与 skip link 锚点虽属极低风险文案级修复，因与在改代码潜在冲突，本轮一并仅记录未动。
+
+---
+
+## 7. 进展补记（2026-12-12）
+
+- §3.3 FormField 系统性接线已实现：`src/components/form/FormField.tsx` 现生成稳定 id，将 label `htmlFor` 与子控件 `id` 配对（子控件已有 id 时保留），错误/提示文本经 `aria-describedby` 关联，必填星号加 `aria-hidden`。回归测试 `src/components/form/__tests__/T948-formfield-a11y.test.tsx`（6 例）及既有 form 测试共 137 例通过。
+- §3.1/§3.2 的页面级视觉 label（167 处）与无 label 控件（84 处）、§4 图标按钮 aria-label、§5 可点击 div 键盘支持仍待后续轮次逐项处理；建议引入 `eslint-plugin-jsx-a11y`/axe 门禁防复发。
