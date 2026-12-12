@@ -270,9 +270,9 @@ grafana:
 postgresql:
   enabled: true
   auth:
-    postgresPassword: "CHANGE_ME"
+    postgresPassword: ""  # supply via untracked secrets values file; never commit a real value
     username: openclaw
-    password: "CHANGE_ME"
+    password: ""  # supply via untracked secrets values file; never commit a real value
     database: openclaw
   primary:
     persistence:
@@ -291,7 +291,7 @@ redis:
   enabled: true
   auth:
     enabled: true
-    password: "CHANGE_ME"
+    password: ""  # supply via untracked secrets values file; never commit a real value
   master:
     persistence:
       enabled: true
@@ -321,7 +321,7 @@ prometheus:
 # Grafana 配置
 grafana:
   enabled: true
-  adminPassword: "CHANGE_ME"
+  adminPassword: ""  # supply via untracked secrets values file; never commit a real value
   persistence:
     enabled: true
     size: 10Gi

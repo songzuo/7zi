@@ -19,12 +19,12 @@ data:
   POSTGRES_HOST: "postgres.openclaw.svc.cluster.local"
   POSTGRES_PORT: "5432"
   POSTGRES_DB: "openclaw"
-  DATABASE_URL: "postgresql://openclaw:$(POSTGRES_PASSWORD)@postgres:5432/openclaw"
+  DATABASE_URL: "postgresql://REPLACE_VIA_EXTERNAL_SECRETS"
   
   # Redis 配置
   REDIS_HOST: "redis.openclaw.svc.cluster.local"
   REDIS_PORT: "6379"
-  REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379"
+  REDIS_URL: "redis://REPLACE_VIA_EXTERNAL_SECRETS"
   
   # 日志配置
   LOG_LEVEL: "info"
@@ -74,19 +74,19 @@ type: Opaque
 stringData:
   # 数据库密码（生产环境应使用 Sealed Secrets 或 External Secrets）
   POSTGRES_USER: "openclaw"
-  POSTGRES_PASSWORD: "CHANGE_ME_IN_PRODUCTION"
+  POSTGRES_PASSWORD: "REPLACE_VIA_EXTERNAL_SECRETS"
   
   # Redis 密码
-  REDIS_PASSWORD: "CHANGE_ME_IN_PRODUCTION"
+  REDIS_PASSWORD: "REPLACE_VIA_EXTERNAL_SECRETS"
   
   # JWT 密钥
-  JWT_SECRET: "CHANGE_ME_IN_PRODUCTION_MIN_32_CHARS"
+  JWT_SECRET: "REPLACE_VIA_EXTERNAL_SECRETS"
   
   # Session 密钥
-  SESSION_SECRET: "CHANGE_ME_IN_PRODUCTION_MIN_32_CHARS"
+  SESSION_SECRET: "REPLACE_VIA_EXTERNAL_SECRETS"
   
   # 加密密钥
-  ENCRYPTION_KEY: "CHANGE_ME_IN_PRODUCTION_32_CHARS"
+  ENCRYPTION_KEY: "REPLACE_VIA_EXTERNAL_SECRETS"
   
   # Sentry DSN
   SENTRY_DSN: ""

@@ -18,7 +18,7 @@ services:
     container_name: 7zi-scheduler
     restart: unless-stopped
     ports:
-      - '3001:3001'
+      - '127.0.0.1:3001:3001'
     environment:
       # 基础配置
       - NODE_ENV=production
@@ -27,7 +27,7 @@ services:
 
       # Redis 配置
       - REDIS_URL=redis://redis:6379
-      - REDIS_PREFIX=scheduler:
+      - REDIS_PREFIX='scheduler:'
 
       # 调度器配置
       - SCHEDULER_AUTO_START=true
@@ -68,8 +68,6 @@ services:
     image: redis:7-alpine
     container_name: 7zi-scheduler-redis
     restart: unless-stopped
-    ports:
-      - '6379:6379'
     command: >
       redis-server
       --appendonly yes
@@ -94,7 +92,7 @@ services:
     container_name: 7zi-scheduler-prometheus
     restart: unless-stopped
     ports:
-      - '9090:9090'
+      - '127.0.0.1:9090:9090'
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -118,10 +116,10 @@ services:
     container_name: 7zi-scheduler-grafana
     restart: unless-stopped
     ports:
-      - '3002:3000'
+      - '127.0.0.1:3002:3000'
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD_required}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana-data:/var/lib/grafana

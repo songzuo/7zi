@@ -632,7 +632,7 @@ EMAIL_ALERTING_ENABLED=true
 - **自动降级机制** - Redis 不可用时降级到内存缓存
 - **请求去重** - 100ms 去重窗口，防止并发重复请求
 - **性能提升**: L2 Cache Hit ~200ms → <15ms (92% ↓)
-- **文档**: docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md（原文已失效，待补）
+- **文档**: 原 V160 报告文件已失效并移除（不再引用死路径；以本节说明为准）
 
 #### 📊 分布式追踪系统 (100% 完成)
 
@@ -669,7 +669,7 @@ EMAIL_ALERTING_ENABLED=true
 
 #### 🏗️ lib/ 层架构重构 (100% 完成)
 
-- **目录统一** - 合并 `lib/a2a/` 和 `lib/agent-scheduler/` 到 `lib/agents/`（均指 `src/lib/` 下的历史路径）
+- **目录统一** - 合并 `lib/a2a/` 和 `src/lib/agents/scheduler/`（原 `lib/agent-scheduler/`）到 `lib/agents/`（均指 `src/lib/` 下的历史路径）
 - **代码清理** - 删除 30+ 重复文件，净减少 1,500 行
 - **引用更新** - 0 个引用错误，构建验证通过
 - **收益**: 代码结构更清晰，减少 30% 目录层级混乱

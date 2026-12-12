@@ -26,7 +26,10 @@ export function deepMerge<T extends Record<string, unknown>>(
     const targetValue = result[key as keyof T];
 
     if (isMergeableObject(sourceValue) && isMergeableObject(targetValue)) {
-      result[key as keyof T] = deepMerge(targetValue, sourceValue) as T[keyof T];
+      result[key as keyof T] = deepMerge(
+        targetValue,
+        sourceValue as Partial<T[keyof T] & Record<string, unknown>>
+      ) as unknown as T[keyof T];
     } else {
       result[key as keyof T] = sourceValue as T[keyof T];
     }
