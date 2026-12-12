@@ -410,7 +410,16 @@ class Logger {
   // 数据脱敏
   // ============================================
 
-  private sanitize(data: Record<string, unknown>): Record<string, unknown> {
+  private sanitize(
+    data: Record<string, unknown>,
+    seen: WeakSet<object> = new WeakSet()
+  ): Record<string, unknown> {
+    // R190-D: 循环引用会让递归无限下钻直至 RangeError——日志系统本身
+    // 不应成为崩溃源；命中已访问祖先引用时以占位符替代。
+    if (seen.has(data)) {
+      return { _circular: '[Circular]' }
+    }
+    seen.add(data)
     const sanitized: Record<string, unknown> = {}
 
     for (const [key, value] of Object.entries(data)) {
@@ -423,8 +432,14 @@ class Logger {
 
       if (shouldSanitize) {
         sanitized[key] = '[REDACTED]'
+      } else if (value instanceof Date) {
+        sanitized[key] = value
+      } else if (Array.isArray(value)) {
+        // R190-D: 数组此前被 Object.entries 压成 {0:..,1:..} 对象，键序/类型失真；
+        // 且数组内敏感字段对象正靠偶然递归才被脱敏。现在显式逐元素脱敏并保持数组形态。
+        sanitized[key] = this.sanitizeArray(value, seen)
       } else if (typeof value === 'object' && value !== null) {
-        sanitized[key] = this.sanitize(value as Record<string, unknown>)
+        sanitized[key] = this.sanitize(value as Record<string, unknown>, seen)
       } else if (typeof value === 'string') {
         // Check if the string value looks like a sensitive token/password
         sanitized[key] = this.sanitizeStringValue(key, value)
@@ -433,7 +448,33 @@ class Logger {
       }
     }
 
+    seen.delete(data)
     return sanitized
+  }
+
+  /** R190-D: 数组逐元素脱敏（字符串走 token 模式、对象/嵌套数组递归、其余原样）。 */
+  private sanitizeArray(values: unknown[], seen: WeakSet<object>): unknown[] {
+    if (seen.has(values)) {
+      return ['[Circular]']
+    }
+    seen.add(values)
+    const result = values.map(value => {
+      if (typeof value === 'string') {
+        return this.sanitizeStringValue('', value)
+      }
+      if (value instanceof Date) {
+        return value
+      }
+      if (Array.isArray(value)) {
+        return this.sanitizeArray(value, seen)
+      }
+      if (typeof value === 'object' && value !== null) {
+        return this.sanitize(value as Record<string, unknown>, seen)
+      }
+      return value
+    })
+    seen.delete(values)
+    return result
   }
 
   /**
