@@ -8,6 +8,7 @@
  */
 
 import type { PerformanceAlert, AlertLevel, AlertChannel } from '@/lib/performance/alerting/alerter'
+import { sleep } from '@/lib/utils/async'
 
 // ========================================
 // Types
@@ -277,7 +278,7 @@ export class SlackAlertService implements AlertChannel {
           console.warn(
             `[SlackAlertService] Attempt ${attempts}/${maxAttempts} failed, retrying in ${delay}ms: ${errorMessage}`
           )
-          await this.sleep(delay)
+          await sleep(delay)
         } else {
           // Final failure
           this.status.totalFailed++
@@ -471,13 +472,6 @@ export class SlackAlertService implements AlertChannel {
 
     // Default: retry
     return true
-  }
-
-  /**
-   * Sleep utility for retry delays
-   */
-  private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms))
   }
 
   // ========================================

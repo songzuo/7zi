@@ -16,6 +16,7 @@ import {
   parseEmailConfig,
 } from '@/config/email'
 import type { PerformanceAlert, AlertLevel, AlertChannel } from '@/lib/performance/alerting/alerter'
+import { sleep } from '@/lib/utils/async'
 import { renderAlertEmail } from './templates/alert-template'
 
 // ========================================
@@ -280,7 +281,7 @@ export class EmailAlertService implements AlertChannel {
           console.warn(
             `[EmailAlertService] Attempt ${attempts}/${maxAttempts} failed, retrying in ${delay}ms: ${errorMessage}`
           )
-          await this.sleep(delay)
+          await sleep(delay)
         } else {
           // Final failure
           this.status.totalFailed++
@@ -360,13 +361,6 @@ export class EmailAlertService implements AlertChannel {
 
     // Default: retry
     return true
-  }
-
-  /**
-   * Sleep utility for retry delays
-   */
-  private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms))
   }
 
   // ========================================
