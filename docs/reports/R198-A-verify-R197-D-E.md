@@ -133,6 +133,13 @@
 5. **一致性**：email.ts 模板做 escapeHtml（title/message/metadata），
    Resend fetch 补超时。
 
+## 后续收口（2026-12-13，本报告归档时补注）
+
+上文为验证时点的只读快照，其中「未提交 / 未通过」的 R197-E 状态已变化：
+
+- **已提交**：R197-E 以 `30be74c72e`（*fix(monitoring): 接通性能告警真实发送并隔离通道失败（R197-E）*）落库并推送，包含通道真实发送、`sendAlert` 的 `Promise.allSettled` 容错、Slack/Telegram/Webhook 统一 10s 超时，以及 `MonitoringProvider` 内 `performance-alert` → Toast 的监听桥接；定向测试 `alerter.test.ts` + `MonitoringProvider.test.tsx` 69/69 通过，目标文件 TS 检查无新增报错。
+- **仍未通电**：默认单例外部通道装配与生产密钥（`RESEND_API_KEY`、`SMTP_PASS`、Slack/Telegram 凭据）仍缺失，未在本轮改动；上文第 2/3 条建议继续有效，须以受控配置注入，禁止硬编码。
+
 ## 验证方法记录
 
 - 只读 grep/VIEW 调用链与 env 仅查存在性（未读取/回显任何密钥值，未改
