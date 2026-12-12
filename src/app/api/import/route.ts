@@ -94,23 +94,20 @@ export async function GET(request: NextRequest) {
         task,
       })
     } else {
-      // 获取所有任务（从 service 内部 tasks Map 读取，若方法不存在则返回空列表）
-      const getAll = (dataImportService.getAllTasks || (() => []))
-      const allTasks: ImportTask[] = getAll()
-      for (const task of allTasks) {
-        ;(allTasks as any).push({
-          id: task.id,
-          status: task.status,
-          fileName: task.fileName,
-          progress: task.progress,
-          createdAt: task.createdAt,
-          updatedAt: task.updatedAt,
-        })
-      }
+      // 获取所有任务，返回摘要列表（不直接暴露完整 ImportTask；新数组避免原地 push 导致自增长）
+      const allTasks: ImportTask[] = dataImportService.getAllTasks()
+      const tasks = allTasks.map((task) => ({
+        id: task.id,
+        status: task.status,
+        fileName: task.fileName,
+        progress: task.progress,
+        createdAt: task.createdAt,
+        updatedAt: task.updatedAt,
+      }))
 
       return NextResponse.json({
         success: true,
-        tasks: allTasks,
+        tasks,
       })
     }
   } catch (error) {

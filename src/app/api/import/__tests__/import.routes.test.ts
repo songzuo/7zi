@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   createTask: vi.fn(),
   executeTask: vi.fn(),
   getTask: vi.fn(),
+  getAllTasks: vi.fn(),
   getProgress: vi.fn(),
   cancelTask: vi.fn(),
   previewFile: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/lib/import', () => ({
     createTask: h.createTask,
     executeTask: h.executeTask,
     getTask: h.getTask,
+    getAllTasks: h.getAllTasks,
     getProgress: h.getProgress,
     cancelTask: h.cancelTask,
     previewFile: h.previewFile,
@@ -93,6 +95,13 @@ beforeEach(() => {
     totalRows: 1,
   })
   h.getTask.mockReturnValue(sampleTask)
+  h.getAllTasks.mockReturnValue([
+    {
+      ...sampleTask,
+      createdAt: '2026-12-12T00:00:00.000Z',
+      updatedAt: '2026-12-12T00:01:00.000Z',
+    },
+  ])
   h.getProgress.mockReturnValue({ taskId: 'task-1', status: 'pending', progress: 0 })
   h.cancelTask.mockReturnValue(true)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -190,7 +199,30 @@ describe('GET /api/import', () => {
     expect(h.getTask).not.toHaveBeenCalled()
   })
 
-  it('不带 taskId 时返回空任务列表', async () => {
+  it('不带 taskId 时返回任务摘要列表（不自增长、不重复）', async () => {
+    const res = await importGET(new NextRequest('http://localhost/api/import'))
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body.success).toBe(true)
+    expect(h.getAllTasks).toHaveBeenCalledTimes(1)
+    // 只有摘要字段，不带完整 ImportTask 的内部字段
+    expect(body.tasks).toEqual([
+      {
+        id: 'task-1',
+        status: 'pending',
+        fileName: 'data.csv',
+        progress: 0,
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:01:00.000Z',
+      },
+    ])
+    expect(body.tasks).toHaveLength(1)
+  })
+
+  it('不带 taskId 且无任务时返回空任务列表', async () => {
+    h.getAllTasks.mockReturnValue([])
+
     const res = await importGET(new NextRequest('http://localhost/api/import'))
     const body = await res.json()
 
