@@ -109,5 +109,20 @@ F3 报告（`reports/f3-deps-security-20261213.md`）结论中的「双锁文件
 pnpm 为唯一 lock」在本报告中得到了可复现的证据支持，并补充了 CI 侧的实际后果：
 不只是版本漂移，而是 CI 当前为红。
 
-F3 提到的另一项待复核事项（根包生产依赖 1 项 moderate 传递漏洞 `terser` /
-`GHSA-6jpm-p5cq-9q44`）需用 pnpm 口径重新审计，本报告未展开。
+## 七、pnpm 口径下的生产依赖审计（复核 F3 待办）
+
+F3 用 npm 口径报出「根包生产依赖 1 项 moderate 传递漏洞 `terser` /
+`GHSA-6jpm-p5cq-9q44`」，并标注需用 pnpm 口径复核。本报告已完成该复核：
+
+```
+$ pnpm audit --prod
+No known vulnerabilities found
+exit=0
+```
+
+**结论：该项漏洞在 pnpm 口径下不存在。** 这说明 F3 那条告警是 npm 与 pnpm 依赖树
+差异导致的假阳性（npm lock 树缺 `js-yaml`/`argparse` 等传递依赖记录，解析出的
+依赖图与实际不符）。这是「统一到 pnpm」的又一支撑证据：当前 npm 口径的审计结果
+本身不可信。
+
+补充：F3 报告中的「根 `src/` 粗筛 26/79 项依赖无引用」结论与本项无关，未受影响。
