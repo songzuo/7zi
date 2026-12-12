@@ -19,7 +19,7 @@ docs:
   - "🏗️ 架构设计":
     - "ARCHITECTURE.md"
     - "ARCHITECTURE_DIAGRAMS.md"
-    - "ARCHITECTURE_REVIEW.md"
+    # "ARCHITECTURE_REVIEW.md" 已于 2026-12-10 删除，不再维护（文件不在磁盘上）
     - "microservice-design.md"
     - "mcp-server-architecture.md"
     - "ADR/README.md"
