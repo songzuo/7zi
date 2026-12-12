@@ -190,9 +190,9 @@ describe('Load Balancer Integration Tests', () => {
     it('should provide scaling suggestion for overloaded system', () => {
       const agentArray = Array.from(agents.values())
 
-      // Set all agents to high load
+      // Set all agents above maxLoadThreshold (90) so they count as overloaded
       for (const agent of agentArray) {
-        agent.currentLoad = 85
+        agent.currentLoad = 95
       }
 
       const suggestion = loadBalancer.suggestScaling(agents)
@@ -225,10 +225,10 @@ describe('Load Balancer Integration Tests', () => {
       const agentArray = Array.from(agents.values())
       const implAgents = agentArray.filter(a => a.capabilities.taskTypes.includes('implementation'))
 
-      // Set varying loads
-      implAgents[0].currentLoad = 60
-      implAgents[1].currentLoad = 20
-      implAgents[2].currentLoad = 40
+      // Set varying loads on every implementation agent so the minimum is deterministic
+      implAgents.forEach((agent, i) => {
+        agent.currentLoad = [60, 20, 40, 50, 70, 80][i] ?? 90
+      })
 
       const leastLoaded = loadBalancer.getLeastLoadedAgent(implAgents)
 
@@ -240,10 +240,10 @@ describe('Load Balancer Integration Tests', () => {
       const agentArray = Array.from(agents.values())
       const implAgents = agentArray.filter(a => a.capabilities.taskTypes.includes('implementation'))
 
-      // Set varying loads
-      implAgents[0].currentLoad = 60
-      implAgents[1].currentLoad = 20
-      implAgents[2].currentLoad = 40
+      // Set varying loads on every implementation agent so the minimum is deterministic
+      implAgents.forEach((agent, i) => {
+        agent.currentLoad = [60, 20, 40, 50, 70, 80][i] ?? 90
+      })
       implAgents[3].currentLoad = 10
 
       const leastLoaded = loadBalancer.getLeastLoadedAgents(implAgents, 2)
@@ -273,10 +273,10 @@ describe('Load Balancer Integration Tests', () => {
       const agentArray = Array.from(agents.values())
       const implAgents = agentArray.filter(a => a.capabilities.taskTypes.includes('implementation'))
 
-      // Set varying loads
-      implAgents[0].currentLoad = 50
-      implAgents[1].currentLoad = 10
-      implAgents[2].currentLoad = 30
+      // Set varying loads on every implementation agent
+      implAgents.forEach((agent, i) => {
+        agent.currentLoad = [50, 10, 30, 40, 60, 70][i] ?? 90
+      })
 
       const task = createTask({
         id: 'task-sort-001',
@@ -291,7 +291,7 @@ describe('Load Balancer Integration Tests', () => {
 
       // First recommended agent should be least loaded
       const firstRecommendation = result.recommendedAgents[0]
-      const firstAgent = implAgents.find(a => a.agentId === firstRecommendation)
+      const firstAgent = Array.from(agents.values()).find(a => a.agentId === firstRecommendation)
 
       // Verify the recommendation is among lower load agents
       expect(firstAgent?.currentLoad).toBeLessThan(50)

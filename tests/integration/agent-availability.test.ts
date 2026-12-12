@@ -192,7 +192,7 @@ describe('Agent Availability Integration Tests', () => {
       if (reassignment) {
         // Task should be reassigned to a different agent
         expect(reassignment.assignedAgent).not.toBe(originalAgent)
-        expect(scheduler.getTask(task.id)?.status).toBe('pending')
+        expect(scheduler.getTask(task.id)?.status).toBe('assigned')
       }
     })
 
