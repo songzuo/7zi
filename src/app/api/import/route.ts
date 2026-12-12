@@ -25,7 +25,10 @@ export async function POST(request: NextRequest) {
 
     // 解析选项
     const optionsJson = formData.get('options') as string
-    const options: ImportOptions = JSON.parse(optionsJson)
+    const options: ImportOptions = optionsJson ? JSON.parse(optionsJson) : {}
+    if (typeof options !== 'object' || options === null) {
+      return NextResponse.json({ error: 'options 字段格式不正确' }, { status: 400 })
+    }
 
     // 检测格式（如果未指定）
     if (!options.format) {
