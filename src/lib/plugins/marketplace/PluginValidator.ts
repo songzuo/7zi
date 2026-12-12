@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { PluginMetadata } from '../types';
+import { collectLimitIssues } from '../limits';
 
 export interface ValidationResult {
   valid: boolean;
@@ -189,19 +190,18 @@ export class PluginValidator {
     }
 
     // Check for warnings
+    // `==` / `!=` 用负向前瞻 + 负向后顾精确匹配：
+    //  - `===`（后随 `=`）与 `!==`（前随 `!`）不再被误报（R196-C）
+    //  - `>=` / `<=` / `!=` 不含 `==` 序列，不会被 == 规则命中
     const warningPatterns = [
       { pattern: /console\.log/, message: 'Consider using the logger instead of console.log' },
       { pattern: /var\s+/, message: 'Consider using let or const instead of var' },
-      { pattern: /==(?!=)/, message: 'Consider using === instead of ==' },
-      { pattern: /!=/, message: 'Consider using !== instead of !=', exclude: /!==/ },
+      { pattern: /(?<![=!])==(?!=)/, message: 'Consider using === instead of ==' },
+      { pattern: /(?<!!)!=(?!=)/, message: 'Consider using !== instead of !=' },
     ];
 
-    for (const { pattern, message, exclude } of warningPatterns) {
-      const matches = code.match(pattern);
-      if (matches) {
-        if (exclude && exclude.test(matches[0])) {
-          continue;
-        }
+    for (const { pattern, message } of warningPatterns) {
+      if (pattern.test(code)) {
         warnings.push({ field: 'code', message });
       }
     }
@@ -322,13 +322,13 @@ export class PluginValidator {
     }
 
     if (config.limits) {
-      const limits = config.limits as Record<string, unknown>;
-      if (limits.maxMemory && typeof limits.maxMemory !== 'number') {
-        errors.push({ field: 'limits.maxMemory', message: 'maxMemory must be a number' });
-      }
-
-      if (limits.maxCpuTime && typeof limits.maxCpuTime !== 'number') {
-        errors.push({ field: 'limits.maxCpuTime', message: 'maxCpuTime must be a number' });
+      // 与 config.ts 的 validatePluginConfig 共用同一套 limits 口径（R196-C）：
+      // undefined/null 视为缺省；0 合法；负数与非数字均被拒。
+      for (const issue of collectLimitIssues(config.limits as Record<string, unknown>)) {
+        errors.push({
+          field: `limits.${issue.field}`,
+          message: issue.message,
+        });
       }
     }
 

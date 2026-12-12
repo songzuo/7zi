@@ -345,14 +345,13 @@ describe('PluginValidator.validateCode — 危险模式', () => {
     expect(result.warnings.some((w) => w.message.includes('==='))).toBe(true);
   });
 
-  it('严格等号 === 仍会命中 == 警告（实现假阳性，刻画测试）', async () => {
-    // 已知实现缺陷：warningPatterns 里 `/==(?!=)/` 会匹配到 "===" 的第 2、3 个字符，
-    // 因此严格等号也会被误报为 "Consider using === instead of =="。
-    // 此处按真实行为断言，作为回归护栏 + 遗留项记录。
+  it('严格等号 === 不再命中 == 警告（R196-C 修复实现假阳性）', async () => {
+    // R196-C 修复：warningPatterns 里 `/==(?!=)/` 会匹配到 "===" 的第 2、3 个字符，
+    // 导致严格等号被误报；现改为 `/(?<![=!])==(?!=)/`。
     const validator = new PluginValidator();
     const dir = makePluginDir(VALID_MANIFEST, { 'index.js': 'if (a === b) {}' });
     const result = await validator.validateCode(dir);
-    expect(result.warnings.some((w) => w.message.includes('==='))).toBe(true);
+    expect(result.warnings.some((w) => w.message === 'Consider using === instead of ==')).toBe(false);
   });
 
   it('宽松不等号 != 产生警告', async () => {

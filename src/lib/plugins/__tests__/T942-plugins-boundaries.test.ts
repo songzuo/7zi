@@ -148,9 +148,9 @@ describe('PluginSandbox.validate 边界 (T942)', () => {
       expect.stringContaining('logger'), expect.stringContaining('let or const'),
     ]));
     const clean = await sandbox.validate('const ok = a === b && c >= d;');
-    // 已知小缺陷（未改源码，仅记录现状）：/==(?!=)/ 从 === 的第2个 '=' 起仍能匹配，
-    // 故 === 会误报一条 == 警告（>= 不误报）。
-    expect(clean.warnings.map(w => w.message)).toEqual(['Consider using === instead of ==']);
+    // R196-C 修复：`==` 警告正则改为 /(?<![=!])==(?!=)/，
+    // `===`（后随 =）与 `!==`（前随 !）不再误报，>= / <= 亦不命中。
+    expect(clean.warnings.map(w => w.message)).toEqual([]);
   });
 
   it('同一模式多处出现只报首处', async () => {
@@ -193,12 +193,14 @@ describe('PluginValidator.validateDependencies / validateConfig 边界 (T942)', 
     expect(r.warnings.map(e => e.message)).toEqual(['Optional dependency missing-opt is not installed']);
   });
 
-  it('validateConfig falsy limits 边界：0/空串被 `limits.x &&` 短路放行（记录现状）', async () => {
-    expect((await validator.validateConfig({ id: 'p', enabled: true, limits: { maxMemory: 0, maxCpuTime: '' } })).valid).toBe(true);
+  it('validateConfig falsy limits 边界：R196-C 修复后 0 合法、非数字被拒（口径对齐 config.ts）', async () => {
+    // 0 合法（config.ts 口径：只拒负数，0 是有效限额）
+    expect((await validator.validateConfig({ id: 'p', enabled: true, limits: { maxMemory: 0, maxCpuTime: 0 } })).valid).toBe(true);
     expect((await validator.validateConfig({ id: 'p', enabled: true, limits: {} })).valid).toBe(true);
-    // 但真值非数字仍报错
+    // 非数字（空串 / 布尔）不再被 truthy 短路放行
     const r = await validator.validateConfig({ id: 'p', enabled: true, limits: { maxMemory: true } });
     expect(r.errors).toContainEqual({ field: 'limits.maxMemory', message: 'maxMemory must be a number' });
+    expect((await validator.validateConfig({ id: 'p', enabled: true, limits: { maxCpuTime: '' } })).valid).toBe(false);
   });
 
   it('validateConfig priority=0 与 NaN 均 typeof number → 通过（现状）', async () => {

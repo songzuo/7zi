@@ -4,6 +4,7 @@
  */
 
 import { PluginConfig, PluginPermission, PluginResourceLimits } from './types';
+import { collectLimitIssues } from './limits';
 
 /**
  * Plugin directory configuration
@@ -336,12 +337,10 @@ export function validatePluginConfig(config: PluginConfig): { valid: boolean; er
   }
 
   if (config.limits) {
-    if (config.limits.maxMemory !== undefined && config.limits.maxMemory < 0) {
-      errors.push('maxMemory must be a positive number');
-    }
-
-    if (config.limits.maxCpuTime !== undefined && config.limits.maxCpuTime < 0) {
-      errors.push('maxCpuTime must be a positive number');
+    // 与 marketplace/PluginValidator.validateConfig 共用同一套 limits 口径（R196-C）：
+    // undefined/null 视为缺省；0 合法；负数与非数字均被拒。
+    for (const issue of collectLimitIssues(config.limits as unknown as Record<string, unknown>)) {
+      errors.push(issue.message);
     }
   }
 

@@ -180,7 +180,9 @@ export class PluginSandbox implements IPluginSandbox {
     const warningPatterns = [
       { pattern: /console\.log/, message: 'Consider using the logger instead of console.log' },
       { pattern: /var\s+/, message: 'Consider using let or const instead of var' },
-      { pattern: /==(?!=)/, message: 'Consider using === instead of ==' },
+      // 严格等号 `===` 不能误报：负向前瞻排除后随 `=`（===/====），
+      // 负向后顾排除前随 `=`/`!`（!==），`!=` / `>=` / `<=` 本身不含 `==` 也不会命中。
+      { pattern: /(?<![=!])==(?!=)/, message: 'Consider using === instead of ==' },
     ];
 
     for (const { pattern, message } of warningPatterns) {
