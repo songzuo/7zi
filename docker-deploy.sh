@@ -159,6 +159,17 @@ health_check() {
         print_error "Nginx 容器未运行"
         exit 1
     fi
+
+    # 公开入口探活（与 deploy.sh 对齐，T947）:
+    #   应用 3000 仅容器内部监听，宿主机 localhost:3000 在生产/零停机拓扑下不可达
+    #   （源站实测 curl 127.0.0.1:3000 -> 000），对外入口只有 nginx 80/443。
+    #   故探活走 nginx 反代的 /api/health，并带浏览器 UA（Cloudflare/WAF 拦截默认 curl UA）。
+    local BROWSER_UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+    if curl -sf --max-time 15 -A "$BROWSER_UA" -H 'Host: 7zi.com' http://127.0.0.1/api/health > /dev/null 2>&1; then
+        print_info "Nginx 公开入口 /api/health 探活通过 ✓"
+    else
+        print_warn "Nginx 公开入口 /api/health 探活未通过（容器检查已通过，仅告警；蓝绿切换前新槽位未挂 upstream 时属预期）"
+    fi
 }
 
 # 清理旧镜像
@@ -252,9 +263,9 @@ main() {
     print_info "  部署完成！"
     print_info "=========================================="
     print_info ""
-    print_info "访问地址:"
-    print_info "  HTTP:  http://localhost:3000"
-    print_info "  HTTPS: https://localhost"
+    print_info "访问地址（经 nginx 80/443 反代，应用 3000 仅容器内监听）:"
+    print_info "  HTTP:  http://localhost  (-> https://7zi.com)"
+    print_info "  HTTPS: https://7zi.com"
     print_info ""
     print_info "查看日志:"
     print_info "  docker compose -f docker-compose.prod.yml logs -f"
