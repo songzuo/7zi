@@ -10,17 +10,47 @@ import {
   PluginContext,
   PluginHealthStatus,
   PluginMetrics,
-  HookHandler,
+  HookRegistry,
+  HookContext,
+  WebhookReceivedHookInput,
+  EventHookInput,
 } from '../../types';
 import * as cryptoModule from 'crypto';
 
-export interface WebhookPluginConfig {
+// `WebhookPluginConfig` is a type alias (not an `interface`) so it receives an
+// implicit index signature and stays assignable to `Record<string, unknown>`.
+// Same rationale as `LoggingPluginConfig` introduced in T924.
+export type WebhookPluginConfig = {
   maxRetries: number;
   retryDelay: number;
   timeout: number;
   maxConcurrent: number;
   enableSignature: boolean;
   secretKey?: string;
+};
+
+/**
+ * Runtime guards for the webhook hook payloads.
+ *
+ * The hook input arrives as `unknown`; narrowing it here keeps the handler
+ * bodies free of unchecked property access and of `@ts-expect-error`.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+export function isWebhookReceivedHookInput(value: unknown): value is WebhookReceivedHookInput {
+  if (!isRecord(value)) return false;
+  if (value.event !== undefined && typeof value.event !== 'string') return false;
+  if (value.endpointId !== undefined && typeof value.endpointId !== 'string') return false;
+  if (value.deliveryId !== undefined && typeof value.deliveryId !== 'string') return false;
+  return true;
+}
+
+export function isEventHookInput(value: unknown): value is EventHookInput {
+  if (!isRecord(value)) return false;
+  if (value.event !== undefined && typeof value.event !== 'string') return false;
+  return true;
 }
 
 export interface WebhookEndpoint {
@@ -94,7 +124,7 @@ export interface RetryDeliveryInput {
   id: string;
 }
 
-export class WebhookPlugin implements Plugin {
+export class WebhookPlugin implements Plugin<WebhookPluginConfig> {
   metadata: PluginMetadata = {
     id: '@openclaw/plugin-webhook',
     name: 'Webhook Plugin',
@@ -109,18 +139,17 @@ export class WebhookPlugin implements Plugin {
     license: 'MIT',
   };
 
-  config: PluginConfig = {
+  config: PluginConfig<WebhookPluginConfig> = {
     id: this.metadata.id,
     enabled: true,
     priority: 80,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     config: {
       maxRetries: 3,
       retryDelay: 1000,
       timeout: 30000,
       maxConcurrent: 10,
       enableSignature: true,
-    } as WebhookPluginConfig,
+    },
   };
 
   private context?: PluginContext;
@@ -134,6 +163,28 @@ export class WebhookPlugin implements Plugin {
     retried: 0,
     endpoints: 0,
   };
+
+  /**
+   * Lazily-resolved plugin config.
+   *
+   * `PluginConfig.config` is optional in the shared type, so narrow it once
+   * here instead of repeating `this.config.config as WebhookPluginConfig`
+   * at every call site. When config is absent, defaults are installed back
+   * onto `this.config.config` (same values the class field literal uses), so
+   * runtime behaviour is unchanged.
+   */
+  private get pluginConfig(): WebhookPluginConfig {
+    if (!this.config.config) {
+      this.config.config = {
+        maxRetries: 3,
+        retryDelay: 1000,
+        timeout: 30000,
+        maxConcurrent: 10,
+        enableSignature: true,
+      };
+    }
+    return this.config.config;
+  }
 
   /**
    * Initialize plugin
@@ -178,10 +229,9 @@ export class WebhookPlugin implements Plugin {
   /**
    * Register hooks
    */
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   registerHooks(registry: HookRegistry): void {
-    registry.register('onWebhookReceived', this.handleWebhookReceived.bind(this) as HookHandler);
-    registry.register('onEvent', this.handleEvent.bind(this) as HookHandler);
+    registry.register<unknown, void>('onWebhookReceived', this.handleWebhookReceived.bind(this));
+    registry.register<unknown, void>('onEvent', this.handleEvent.bind(this));
   }
 
   /**
@@ -400,8 +450,7 @@ export class WebhookPlugin implements Plugin {
       return;
     }
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as WebhookPluginConfig;
+    const config = this.pluginConfig;
     this.processing = true;
 
     try {
@@ -418,8 +467,7 @@ export class WebhookPlugin implements Plugin {
    * Deliver webhook
    */
   private async deliver(delivery: WebhookDelivery): Promise<void> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as WebhookPluginConfig;
+    const config = this.pluginConfig;
     const endpoint = this.endpoints.get(delivery.endpointId);
 
     if (!endpoint) {
@@ -509,26 +557,23 @@ export class WebhookPlugin implements Plugin {
   /**
    * Handle webhook received hook
    */
-  private handleWebhookReceived(context: unknown, input: unknown): void {
+  private handleWebhookReceived(context: HookContext, input: unknown): void {
+    const payload = isWebhookReceivedHookInput(input) ? input : undefined;
     this.trigger({
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      event: input.event || 'webhook.received',
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      payload: input.payload,
+      event: payload?.event || 'webhook.received',
+      payload: payload?.payload,
     });
   }
 
   /**
    * Handle event hook
    */
-  private handleEvent(context: unknown, input: unknown): void {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    if (input.event) {
+  private handleEvent(context: HookContext, input: unknown): void {
+    const payload = isEventHookInput(input) ? input : undefined;
+    if (payload?.event) {
       this.trigger({
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        event: input.event,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        payload: input.payload,
+        event: payload.event,
+        payload: payload.payload,
       });
     }
   }
@@ -537,9 +582,6 @@ export class WebhookPlugin implements Plugin {
    * Health check
    */
   async healthCheck(): Promise<PluginHealthStatus> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const _config = this.config.config as WebhookPluginConfig;
-
     return {
       status: 'healthy',
       message: 'Webhook plugin is running',

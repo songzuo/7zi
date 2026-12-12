@@ -11,6 +11,7 @@ import {
   PluginStorage,
   PluginHTTPClient,
   PluginDatabaseClient,
+  PluginTransaction,
   PluginCacheClient,
   PluginQueueClient,
   PluginConfigHelper,
@@ -199,10 +200,11 @@ export class PluginDatabaseClientImpl implements PluginDatabaseClient {
     return (this.db as { query: (sql: string, params?: unknown[]) => Promise<T> }).query(sql, params);
   }
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   async transaction<T>(callback: (tx: PluginTransaction) => Promise<T>): Promise<T> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    return (this.db as { transaction: <U>(cb: (tx: PluginTransaction) => Promise<U>) => Promise<U> }).transaction(callback);
+    const db = this.db as {
+      transaction: <U>(cb: (tx: PluginTransaction) => Promise<U>) => Promise<U>;
+    };
+    return db.transaction(callback);
   }
 
   async insert<T = unknown>(table: string, data: Record<string, unknown>): Promise<T> {
@@ -241,8 +243,9 @@ export class PluginDatabaseClientImpl implements PluginDatabaseClient {
   }
 
   async findOne<T = unknown>(table: string, where: Record<string, unknown>): Promise<T | null> {
-    const results = await this.find(table, where);
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+    const results = await this.find<T>(table, where);
+    // NOTE: 返回 `results[0]`（空结果时为 undefined），与原实现运行时行为完全一致；
+    // 声明类型 `Promise<T | null>` 来自 types.ts 的 PluginDatabaseClient 接口。
     return results[0];
   }
 }
@@ -499,8 +502,11 @@ export class PluginSDK implements IPluginSDK {
   constructor(pluginId: string, pluginConfig: PluginConfig, db?: unknown) {
     this.logger = new PluginLoggerImpl(pluginId);
     this.storage = new PluginStorageImpl(pluginId);
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    this.http = new PluginHTTPClientImpl(pluginId, pluginConfig.config?.apiBaseUrl);
+    const apiBaseUrl = pluginConfig.config?.apiBaseUrl;
+    this.http = new PluginHTTPClientImpl(
+      pluginId,
+      typeof apiBaseUrl === 'string' ? apiBaseUrl : undefined
+    );
     this.events = new EventEmitter();
     this.db = new PluginDatabaseClientImpl(pluginId, db);
     this.cache = new PluginCacheClientImpl(pluginId);
@@ -518,8 +524,9 @@ export class PluginBuilder<T extends Plugin = Plugin> {
   private name: string = '';
   private version: string = '1.0.0';
   private description: string = '';
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  private pluginClass: new () => T;
+  // 构造注入（setPluginClass），故用 definite-assignment 断言；
+  // 未调用 setPluginClass 时 build() 会抛 TypeError，与原实现行为一致。
+  private pluginClass!: new () => T;
   private config: Partial<PluginConfig> = {};
 
   setId(id: string): this {

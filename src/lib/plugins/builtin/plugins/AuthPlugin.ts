@@ -10,18 +10,22 @@ import {
   PluginContext,
   PluginHealthStatus,
   PluginMetrics,
-  HookHandler,
   HookRegistry,
+  HookContext,
+  AuthHookInput,
 } from '../../types';
 import * as cryptoModule from 'crypto';
 
-export interface AuthPluginConfig {
+// `AuthPluginConfig` is a type alias (not an `interface`) so it receives an
+// implicit index signature and stays assignable to `Record<string, unknown>`.
+// Same rationale as `LoggingPluginConfig` introduced in T924.
+export type AuthPluginConfig = {
   providers: AuthProvider[];
   sessionTimeout: number;
   maxAttempts: number;
   lockoutDuration: number;
   passwordPolicy: PasswordPolicy;
-}
+};
 
 export interface AuthProvider {
   type: 'local' | 'oauth' | 'jwt' | 'ldap' | 'saml';
@@ -71,6 +75,19 @@ export interface LoginInput {
   password: string;
 }
 
+/**
+ * Credentials the internal login implementation actually consumes.
+ *
+ * `LoginInput` is the public, permissive action payload (username/email both
+ * optional), but the implementation looks users up **by username only**.
+ * Modelling the consumed shape separately keeps the public input type
+ * backward compatible while making the call sites type-safe.
+ */
+export interface LoginCredentials {
+  username: string;
+  password: string;
+}
+
 export interface LogoutInput {
   token: string;
 }
@@ -81,6 +98,18 @@ export interface VerifyInput {
 
 export interface RefreshInput {
   refreshToken: string;
+}
+
+/**
+ * Token payload the internal refresh implementation actually consumes.
+ *
+ * NOTE (behaviour quirk, not changed here): the public `RefreshInput` type
+ * declares `refreshToken`, but the implementation has always read
+ * `data.token` at runtime (the existing tests call `execute('refresh', { token })`).
+ * This alias documents the consumed shape; the runtime lookup is untouched.
+ */
+export interface RefreshTokenInput {
+  token: string;
 }
 
 export interface GetUserInput {
@@ -117,15 +146,17 @@ export interface CheckRoleInput {
   role: string;
 }
 
-export interface AuthPluginMetrics {
+// Type alias (not `interface`) so it receives an implicit index signature and
+// can be used directly as `PluginMetrics['custom']` (`Record<string, number | string>`).
+export type AuthPluginMetrics = {
   logins: number;
   logouts: number;
   failedAttempts: number;
   sessionsCreated: number;
   sessionsExpired: number;
-}
+};
 
-export class AuthPlugin implements Plugin {
+export class AuthPlugin implements Plugin<AuthPluginConfig> {
   metadata: PluginMetadata = {
     id: '@openclaw/plugin-auth',
     name: 'Auth Plugin',
@@ -140,11 +171,10 @@ export class AuthPlugin implements Plugin {
     license: 'MIT',
   };
 
-  config: PluginConfig = {
+  config: PluginConfig<AuthPluginConfig> = {
     id: this.metadata.id,
     enabled: true,
     priority: 95,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     config: {
       providers: [
         { type: 'local', enabled: true },
@@ -161,7 +191,7 @@ export class AuthPlugin implements Plugin {
         requireSpecialChars: false,
         maxAge: 90,
       },
-    } as AuthPluginConfig,
+    },
   };
 
   private context?: PluginContext;
@@ -169,13 +199,45 @@ export class AuthPlugin implements Plugin {
   private sessions: Map<string, Session> = new Map();
   private attempts: Map<string, number> = new Map();
   private lockouts: Map<string, Date> = new Map();
-  private metrics = {
+  private metrics: AuthPluginMetrics = {
     logins: 0,
     logouts: 0,
     failedAttempts: 0,
     sessionsCreated: 0,
     sessionsExpired: 0,
   };
+
+  /**
+   * Lazily-resolved plugin config.
+   *
+   * `PluginConfig.config` is optional in the shared type, so narrow it once
+   * here instead of repeating `this.config.config as AuthPluginConfig` at
+   * every call site. When config is absent, defaults are installed back
+   * onto `this.config.config` (same values the class field literal uses), so
+   * runtime behaviour is unchanged.
+   */
+  private get pluginConfig(): AuthPluginConfig {
+    if (!this.config.config) {
+      this.config.config = {
+        providers: [
+          { type: 'local', enabled: true },
+          { type: 'jwt', enabled: true },
+        ],
+        sessionTimeout: 3600,
+        maxAttempts: 5,
+        lockoutDuration: 900,
+        passwordPolicy: {
+          minLength: 8,
+          requireUppercase: true,
+          requireLowercase: true,
+          requireNumbers: true,
+          requireSpecialChars: false,
+          maxAge: 90,
+        },
+      };
+    }
+    return this.config.config;
+  }
 
   /**
    * Initialize plugin
@@ -218,9 +280,9 @@ export class AuthPlugin implements Plugin {
    * Register hooks
    */
   registerHooks(registry: HookRegistry): void {
-    registry.register('onAuthAttempt', this.handleAuthAttempt.bind(this) as HookHandler);
-    registry.register('onAuthSuccess', this.handleAuthSuccess.bind(this) as HookHandler);
-    registry.register('onAuthFailure', this.handleAuthFailure.bind(this) as HookHandler);
+    registry.register<AuthHookInput, void>('onAuthAttempt', this.handleAuthAttempt.bind(this));
+    registry.register<AuthHookInput, void>('onAuthSuccess', this.handleAuthSuccess.bind(this));
+    registry.register<AuthHookInput, void>('onAuthFailure', this.handleAuthFailure.bind(this));
   }
 
   /**
@@ -235,8 +297,7 @@ export class AuthPlugin implements Plugin {
         return (await this.register(input as RegisterInput)) as TOutput;
 
       case 'login':
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        return (await this.login(input as LoginInput)) as TOutput;
+        return (await this.login(input as LoginCredentials)) as TOutput;
 
       case 'logout':
         return (await this.logout(input as LogoutInput)) as TOutput;
@@ -245,8 +306,7 @@ export class AuthPlugin implements Plugin {
         return (await this.verify(input as VerifyInput)) as TOutput;
 
       case 'refresh':
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        return (await this.refresh(input as RefreshInput)) as TOutput;
+        return (await this.refresh(input as RefreshTokenInput)) as TOutput;
 
       case 'getUser':
         return (await this.getUser(input as GetUserInput)) as TOutput;
@@ -320,10 +380,7 @@ export class AuthPlugin implements Plugin {
   /**
    * Login user
    */
-  private async login(credentials: {
-    username: string;
-    password: string;
-  }): Promise<{ success: boolean; token?: string; error?: string }> {
+  private async login(credentials: LoginCredentials): Promise<{ success: boolean; token?: string; error?: string }> {
     // Check lockout
     const lockout = this.lockouts.get(credentials.username);
     if (lockout && lockout > new Date()) {
@@ -340,8 +397,7 @@ export class AuthPlugin implements Plugin {
     }
 
     // Verify password
-    const passwordHash = await this.context?.storage.get(`password:${user.id}`);
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+    const passwordHash = await this.context?.storage.get<string>(`password:${user.id}`);
     if (!passwordHash || !this.verifyPassword(credentials.password, passwordHash)) {
       this.recordFailedAttempt(credentials.username);
       return { success: false, error: 'Invalid credentials' };
@@ -524,8 +580,7 @@ export class AuthPlugin implements Plugin {
     }
 
     // Verify old password
-    const passwordHash = await this.context?.storage.get(`password:${data.userId}`);
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
+    const passwordHash = await this.context?.storage.get<string>(`password:${data.userId}`);
     if (!passwordHash || !this.verifyPassword(data.oldPassword, passwordHash)) {
       return { success: false, error: 'Invalid old password' };
     }
@@ -575,8 +630,7 @@ export class AuthPlugin implements Plugin {
    * Create session
    */
   private async createSession(userId: string): Promise<Session> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as AuthPluginConfig;
+    const config = this.pluginConfig;
     const session: Session = {
       id: this.generateId(),
       userId,
@@ -593,8 +647,7 @@ export class AuthPlugin implements Plugin {
    * Record failed attempt
    */
   private recordFailedAttempt(username: string): void {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const config = this.config.config as AuthPluginConfig;
+    const config = this.pluginConfig;
     const attempts = (this.attempts.get(username) || 0) + 1;
     this.attempts.set(username, attempts);
 
@@ -629,8 +682,7 @@ export class AuthPlugin implements Plugin {
    * Validate password
    */
   private validatePassword(password: string): string | null {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-    const policy = (this.config.config as AuthPluginConfig).passwordPolicy;
+    const policy = this.pluginConfig.passwordPolicy;
 
     if (password.length < policy.minLength) {
       return `Password must be at least ${policy.minLength} characters`;
@@ -692,21 +744,21 @@ export class AuthPlugin implements Plugin {
   /**
    * Handle auth attempt hook
    */
-  private handleAuthAttempt(_context: unknown, _input: unknown): void {
+  private handleAuthAttempt(_context: HookContext, _input: AuthHookInput): void {
     // Log auth attempt
   }
 
   /**
    * Handle auth success hook
    */
-  private handleAuthSuccess(_context: unknown, _input: unknown): void {
+  private handleAuthSuccess(_context: HookContext, _input: AuthHookInput): void {
     this.metrics.logins++;
   }
 
   /**
    * Handle auth failure hook
    */
-  private handleAuthFailure(_context: unknown, _input: unknown): void {
+  private handleAuthFailure(_context: HookContext, _input: AuthHookInput): void {
     this.metrics.failedAttempts++;
   }
 
@@ -740,8 +792,7 @@ export class AuthPlugin implements Plugin {
       successCount: this.metrics.logins,
       failureCount: this.metrics.failedAttempts,
       memoryUsage: process.memoryUsage().heapUsed,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      custom: this.metrics as AuthPluginMetrics,
+      custom: this.metrics,
       timestamp: new Date(),
     };
   }

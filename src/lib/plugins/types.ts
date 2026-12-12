@@ -363,6 +363,61 @@ export interface ErrorHookInput {
 /** Typed payloads for the logging hooks. */
 export type LoggingHookInput = LogHookInput | ErrorHookInput;
 
+/**
+ * Discriminated payload for the `onWebhookReceived` hook.
+ *
+ * Same shape rationale as `LogHookInput`: the `type` discriminator stays
+ * optional for legacy producers, and narrowing happens through the runtime
+ * guards exported from `WebhookPlugin` rather than through an asserted field.
+ */
+export interface WebhookReceivedHookInput {
+  /** Hook-name discriminator (optional for legacy producers). */
+  type?: 'webhook.received';
+  /** Webhook event name */
+  event?: string;
+  /** Webhook payload */
+  payload?: unknown;
+  /** Endpoint the webhook was received on */
+  endpointId?: string;
+  /** Delivery id, when known */
+  deliveryId?: string;
+}
+
+/** Discriminated payload for the generic `onEvent` hook. */
+export interface EventHookInput {
+  /** Hook-name discriminator (optional for legacy producers). */
+  type?: 'event';
+  /** Event name */
+  event?: string;
+  /** Event payload */
+  payload?: unknown;
+}
+
+/** Typed payloads for the webhook hooks. */
+export type WebhookHookInput = WebhookReceivedHookInput | EventHookInput;
+
+/**
+ * Discriminated payload for the auth hooks.
+ *
+ * `onAuthAttempt` / `onAuthSuccess` / `onAuthFailure` all share the same
+ * shape; the optional `type` discriminator narrows them when a producer
+ * supplies one.
+ */
+export interface AuthHookInput {
+  /** Hook-name discriminator (optional for legacy producers). */
+  type?: 'auth.attempt' | 'auth.success' | 'auth.failure';
+  /** Plugin that observed the attempt */
+  pluginId?: string;
+  /** Username the attempt was made for */
+  username?: string;
+  /** Auth provider type */
+  provider?: string;
+  /** Failure reason, when the attempt failed */
+  reason?: string;
+  /** Additional metadata */
+  meta?: Record<string, unknown>;
+}
+
 // ============================================================================
 // Plugin Lifecycle
 // ============================================================================
