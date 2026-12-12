@@ -14,6 +14,13 @@ import {
 } from '@/lib/api/error-handler'
 
 // Mock dependencies
+// R196-E: 安全层（限流/暴力锁定）已由 T846/T852 安全契约测试单独覆盖。
+// 本文件只测登录业务分支；真实 withAuthSecurity 按同一 IP 累计请求，
+// 旧用例未隔离时会让后续业务请求一律 429，与被测登录逻辑无关。
+vi.mock('@/lib/middleware/security', () => ({
+  withAuthSecurity:
+    (handler: (req: NextRequest) => Promise<Response>) => async (req: NextRequest) => handler(req),
+}))
 vi.mock('@/lib/auth/service')
 vi.mock('@/lib/api/utils')
 vi.mock('@/lib/api/error-handler')
@@ -196,7 +203,8 @@ describe('POST /api/auth/login', () => {
         expiresAt: mockExpiresAt.toISOString(),
       })
 
-      expect(setAuthCookies).toHaveBeenCalledWith(expect.any(NextResponse), mockToken, null, false)
+      // 未传 rememberMe 时路由透传 undefined（与 loginUser 入参断言一致）
+      expect(setAuthCookies).toHaveBeenCalledWith(expect.any(NextResponse), mockToken, null, undefined)
     })
 
     it('should authenticate user with remember me enabled', async () => {

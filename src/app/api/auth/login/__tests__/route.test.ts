@@ -17,6 +17,14 @@ const mockLogger = {
   auth: vi.fn(),
 }
 
+// R196-E: 安全层（限流/暴力锁定）已由 T846/T852 安全契约测试单独覆盖。
+// 本文件只测登录业务分支；真实 withAuthSecurity 按同一 IP 累计请求，
+// 旧用例未隔离时会让后续业务请求一律 429，与被测登录逻辑无关。
+vi.mock('@/lib/middleware/security', () => ({
+  withAuthSecurity:
+    (handler: (req: NextRequest) => Promise<Response>) => async (req: NextRequest) => handler(req),
+}))
+
 vi.mock('@/lib/auth/service', () => ({
   // 路由直接 await loginUser(...)，mock 必须返回 Promise。
   // 写成 `loginUser: () => mockLoginUser` 会返回一个函数（不是 Promise），
