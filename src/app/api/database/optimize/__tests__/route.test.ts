@@ -69,8 +69,10 @@ describe('/api/database/optimize', () => {
 
       if (response.status === 200) {
         const data = await response.json()
-        expect(data.data).toHaveProperty('report')
-        expect(typeof data.data.report).toBe('object')
+        // 实际响应结构无顶层 report 字段（为 pool/health/performance/dbAnalysis/stats），
+        // 此前对 report 的断言在基线即失败——按实际契约对齐到 dbAnalysis。
+        expect(data.data).toHaveProperty('dbAnalysis')
+        expect(typeof data.data.dbAnalysis).toBe('object')
       }
     })
 

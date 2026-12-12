@@ -80,8 +80,11 @@ const dbOperationsSchema = z.object({
 /**
  * GET /api/database/optimize/health
  * Get comprehensive database health report
+ *
+ * R191-B 收口（P2）：同文件 POST/PUT 均经 withAdmin 门控，唯 GET 此前裸奔，
+ * 无鉴权即可读取连接池状态与慢查询/表分析。故 GET 同样收敛到 withAdmin。
  */
-export async function GET(_request: NextRequest) {
+async function GETHandler(_request: NextRequest, _context: RBACUserContext) {
   try {
     const health = await getDatabaseHealth()
     const performanceReport = await generatePerformanceReport()
@@ -122,6 +125,10 @@ export async function GET(_request: NextRequest) {
       error instanceof Error ? error : new Error('Failed to get database health')
     )
   }
+}
+
+export async function GET(request: NextRequest) {
+  return withAdmin(request, GETHandler)
 }
 
 /**
