@@ -43,7 +43,7 @@ const eslintConfig = [
       // Migration scripts
       '*-migration*.js',
       'validate-*.js',
-      'verify-*.js',
+      'verify-*.{js,cjs}',
       // 7zi-frontend specific
       '7zi-frontend/html/**',
       '7zi-frontend/.next/**',
@@ -72,6 +72,8 @@ const eslintConfig = [
       '7zi-frontend/**',
       '7zi-backend/**',
       'workflow-engine/**',
+      'vendor/**',
+      'prisma/verify-*.cjs',
       'botmem/**',
       'tests/**',
       'e2e/**',

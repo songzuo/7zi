@@ -31,7 +31,7 @@ export default function Page() {
 
       <section style={{ fontSize: '1.05rem', lineHeight: 1.9, color: '#444' }}>
         <p>
-          上海尔虎信息技术有限公司（简称"尔虎公司"）是 7zi Studio 旗下的科技企业，
+          上海尔虎信息技术有限公司（简称&quot;尔虎公司&quot;）是 7zi Studio 旗下的科技企业，
           专注为品牌提供AI驱动的数字化解决方案，总部设在上海。
         </p>
 

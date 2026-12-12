@@ -61,7 +61,7 @@ export default function Page() {
         <p>
           长沙尔虎团队扎根长沙，深入了解湖南本土文化与消费趋势。
           团队既具备一线城市品牌服务经验，又熟悉长沙及湖南市场的独特节奏。
-          这种"全国视野+本土洞察"的组合是长沙尔虎的核心竞争力。
+          这种&quot;全国视野+本土洞察&quot;的组合是长沙尔虎的核心竞争力。
         </p>
 
         <h2 style={{ fontSize: '1.3rem', fontWeight: 600, margin: '1.8rem 0 0.8rem', color: '#222' }}>
