@@ -1,5 +1,7 @@
 # CI/CD 流程优化与自动化改进报告
 
+> ⚠️ **过时标注（2026-12-13 复核）**：本文为历史记录。根目录 `docker-compose.prod.yml` 已不存在，现行编排为根目录 `docker-compose.yml` / `.dev` / `.staging` / `.zero-downtime` 四份及 `7zi-frontend/docker-compose.prod.yml`；下文凡引用根 `docker-compose.prod.yml` 处均已失效，请以现行文件为准。
+
 **生成时间**: 2026-03-27
 **执行者**: 🛡️ 系统管理员
 **项目**: 7zi-frontend

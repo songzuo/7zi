@@ -23,8 +23,9 @@
 
 - 服务器 → GitHub 全通（推送走服务器）；本机 → GitHub 大 pack 会被代理掐断。
 - 本机/网络盘 → 服务器 git over SSH 正常；服务器 → 网络盘 445 关闭，必须经本机中转。
-- 拉大仓用 `git clone --depth 1 ssh://root@198.44.179.155/root/7zi-project`，
-  或服务器侧 `git bundle create` 后用 `pull_robust.py` 分片 + md5 校验。
+- 拉大仓用 `git clone --depth 1 ssh://root@198.44.179.155/root/7zi-project`；
+  或服务器侧 `git bundle create` 后分片（`split`）传输 + `md5sum` 校验（注：原 `pull_robust.py`
+  脚本不在本工作区，2026-12-13 复核确认失效，已改为通用分片做法）。
 
 ## 已知坑
 
