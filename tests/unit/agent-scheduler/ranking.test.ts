@@ -4,8 +4,8 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { TaskRanker } from '@/lib/agent-scheduler/core/ranking'
-import { Task, createTask, TaskPriority } from '@/lib/agent-scheduler/models/task-model'
+import { TaskRanker } from '@/lib/agents/scheduler/core/ranking'
+import { Task, createTask, TaskPriority } from '@/lib/agents/scheduler/models/task-model'
 
 describe('TaskRanker', () => {
   let ranker: TaskRanker

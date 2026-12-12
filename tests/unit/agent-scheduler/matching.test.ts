@@ -4,13 +4,13 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { TaskMatcher } from '@/lib/agent-scheduler/core/matching'
+import { TaskMatcher } from '@/lib/agents/scheduler/core/matching'
 import {
   AgentCapability,
   createAgentCapability,
   TaskType,
-} from '@/lib/agent-scheduler/models/agent-capability'
-import { Task, createTask } from '@/lib/agent-scheduler/models/task-model'
+} from '@/lib/agents/scheduler/models/agent-capability'
+import { Task, createTask } from '@/lib/agents/scheduler/models/task-model'
 
 describe('TaskMatcher', () => {
   let matcher: TaskMatcher

@@ -4,9 +4,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { AgentScheduler } from '@/lib/agent-scheduler/core/scheduler'
-import { Task, createTask } from '@/lib/agent-scheduler/models/task-model'
-import { ScheduleDecision } from '@/lib/agent-scheduler/models/schedule-decision'
+import { AgentScheduler } from '@/lib/agents/scheduler/core/scheduler'
+import { Task, createTask } from '@/lib/agents/scheduler/models/task-model'
+import { ScheduleDecision } from '@/lib/agents/scheduler/models/schedule-decision'
 
 describe('AgentScheduler', () => {
   let scheduler: AgentScheduler

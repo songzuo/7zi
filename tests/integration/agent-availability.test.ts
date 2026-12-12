@@ -8,9 +8,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { AgentScheduler, SchedulerConfig } from '@/lib/agent-scheduler/core/scheduler'
-import { createTask } from '@/lib/agent-scheduler/models/task-model'
-import { AgentCapability, initializeAgents } from '@/lib/agent-scheduler/models/agent-capability'
+import { AgentScheduler, SchedulerConfig } from '@/lib/agents/scheduler/core/scheduler'
+import { createTask } from '@/lib/agents/scheduler/models/task-model'
+import { AgentCapability, initializeAgents } from '@/lib/agents/scheduler/models/agent-capability'
 
 describe('Agent Availability Integration Tests', () => {
   let scheduler: AgentScheduler

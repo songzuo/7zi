@@ -4,12 +4,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { AgentScheduler, SchedulerConfig } from '@/lib/agent-scheduler/core/scheduler'
-import { TaskMatcher } from '@/lib/agent-scheduler/core/matching'
-import { TaskRanker } from '@/lib/agent-scheduler/core/ranking'
-import { LoadBalancer } from '@/lib/agent-scheduler/core/load-balancer'
-import { Task, createTask, TaskPriority } from '@/lib/agent-scheduler/models/task-model'
-import { initializeAgents, AgentCapability } from '@/lib/agent-scheduler/models/agent-capability'
+import { AgentScheduler, SchedulerConfig } from '@/lib/agents/scheduler/core/scheduler'
+import { TaskMatcher } from '@/lib/agents/scheduler/core/matching'
+import { TaskRanker } from '@/lib/agents/scheduler/core/ranking'
+import { LoadBalancer } from '@/lib/agents/scheduler/core/load-balancer'
+import { Task, createTask, TaskPriority } from '@/lib/agents/scheduler/models/task-model'
+import { initializeAgents, AgentCapability } from '@/lib/agents/scheduler/models/agent-capability'
 
 // Performance thresholds (in milliseconds)
 const THRESHOLDS = {

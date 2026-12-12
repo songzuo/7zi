@@ -4,13 +4,13 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { LoadBalancer } from '@/lib/agent-scheduler/core/load-balancer'
+import { LoadBalancer } from '@/lib/agents/scheduler/core/load-balancer'
 import {
   AgentCapability,
   createAgentCapability,
   TaskType,
-} from '@/lib/agent-scheduler/models/agent-capability'
-import { Task, createTask } from '@/lib/agent-scheduler/models/task-model'
+} from '@/lib/agents/scheduler/models/agent-capability'
+import { Task, createTask } from '@/lib/agents/scheduler/models/task-model'
 
 describe('LoadBalancer', () => {
   let balancer: LoadBalancer

@@ -8,9 +8,9 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { LoadBalancer, LoadBalanceConfig } from '@/lib/agent-scheduler/core/load-balancer'
-import { AgentCapability, initializeAgents } from '@/lib/agent-scheduler/models/agent-capability'
-import { createTask } from '@/lib/agent-scheduler/models/task-model'
+import { LoadBalancer, LoadBalanceConfig } from '@/lib/agents/scheduler/core/load-balancer'
+import { AgentCapability, initializeAgents } from '@/lib/agents/scheduler/models/agent-capability'
+import { createTask } from '@/lib/agents/scheduler/models/task-model'
 
 describe('Load Balancer Integration Tests', () => {
   let loadBalancer: LoadBalancer

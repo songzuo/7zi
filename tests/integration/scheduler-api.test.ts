@@ -8,9 +8,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { AgentScheduler, SchedulerConfig } from '@/lib/agent-scheduler/core/scheduler'
-import { createTask } from '@/lib/agent-scheduler/models/task-model'
-import { TaskPriority, TaskStatus } from '@/lib/agent-scheduler/models/task-model'
+import { AgentScheduler, SchedulerConfig } from '@/lib/agents/scheduler/core/scheduler'
+import { createTask } from '@/lib/agents/scheduler/models/task-model'
+import { TaskPriority, TaskStatus } from '@/lib/agents/scheduler/models/task-model'
 
 describe('Scheduler API Integration Tests', () => {
   let scheduler: AgentScheduler
