@@ -4271,3 +4271,75 @@ tr '\0' '\n' < /proc/$p/environ | grep -oP '(?<=--max-old-space-size=)\d+'
   但 live 上 10:29 又被改过一版（`2fa598e9`，加了回退采样）**从未入库**；
   若不核对两边 md5，就会把一个**漏了回退采样的版本**当成「已入库的当前版」。
   → 每次改完 live 脚本，**必须 md5 对齐后再入库**。
+
+## 64. 🔴🔴 **运行态 state 文件被工作区的 git 流程回滚 → 巡检永久误报「节点停摆」**（2026-12-12 05:13~05:35 bot5 实测定位并全网修复）
+
+> 姊妹节：§11.1（lastSync 必须推进）、§11.2（护栏必须真的执行了检查）。
+> 本节是**同一类「假绿/假红」的另一个路径**：这次不是"状态写着 healthy 却不健康"，
+> 而是**"状态陈旧却被读成停摆"**。
+
+### 1) 🔴 现象（bot6，巡检第一眼就撞上）
+```bash
+ssh root@bot6.szspd.cn "cat /root/.openclaw/workspace/memory/claw-mesh-state.json"
+{"machine":"bot6","step":0,"status":"healthy","errorCount":0,
+ "lastSync":"2026-12-11 16:31:46"}     # ← 停在 13 小时前
+```
+按 §2「lastSync 距今不应超过 6 小时」→ bot6 看起来**停摆 13 小时**。
+但真实情况完全相反：
+- `/var/log/claw-mesh.log`：12-11 12:30 / 16:30 / 20:30、12-12 00:30 / **04:30** 全部
+  「🚀 同步启动 → ✅ 同步完成（已确认内容入库 …）」；
+- 仓库权威副本 `bot6/memory/claw-mesh-state.json` = `lastSync 2026-12-12 04:30:43` ✅；
+- `git log origin/main` 有 `bot6: Claw-Mesh 同步 2026-12-12 04:31` ✅。
+
+### 2) 🔴 根因（已复现，非推测）
+**`memory/claw-mesh-state.json` 是运行态文件，却被各节点工作区的 git 仓库跟踪。**
+- 各节点 `/root/.openclaw/workspace` 本身就是 git 仓库（botmem / 7zi）；
+- 同步脚本每轮用 `cat >` 重写工作区里的 state 文件（`STATE_FILE=$BOT4_DIR/memory/claw-mesh-state.json`）；
+- 同一工作区里还有**开发 agent 持续提交**（bot6 每 5~15 分钟一次 `chore(botmem): 子模块指针跟进` /
+  `docs:` / `test:`）→ 其 `git checkout -- .` / `git reset --hard`
+  会把**尚未提交**的运行态文件还原成 HEAD 里的旧值 → **新鲜值被静默回滚**。
+
+### 3) 🔴 最阴险的一点：**mtime 新鲜 = 假绿**
+该文件 mtime **每 5 分钟跳动一次**，但 `lastSync` 13 小时不变。
+原因：watchdog 每 5 分钟执行
+`sed -i "s/\"status\": \"[^\"]*\"/\"status\": \"$status\"/"`（只改 status，不改 lastSync）
+→ **每次都重写文件 → mtime 永远新鲜 → 看起来"刚更新过"**。
+→ 判据必须落在**字段值**上，**永远不能落在 mtime 上**。
+
+### 4) ✅ 处置（全网已落地，2026-12-12 05:35）
+**① `git update-index --skip-worktree memory/claw-mesh-state.json`**（五台全部已打）
+- 实测有效：`git checkout HEAD -- <该文件>` → 报 `pathspec did not match`；
+  `git reset --hard HEAD` → 文件内容不变（沙箱仓库已复现验证）；
+- 副作用可控：文件不再出现在 `git status` 里 —— 这正是想要的（运行态文件不进版本控制）。
+- 附带收益：开发流程不会再把陈旧值**提交**进仓库（bot6 HEAD 里那份就是 12-11 17:48 的陈旧副本）。
+
+**② 新增 `tools/claw-mesh-state-protect.sh`（五台已部署，cron 每 10 分钟）**
+- 幂等地确保 skip-worktree 标记存在；
+- 检查 `lastSync` 是否 > 6 小时（与 §2 口径一致），
+  **陈旧则从权威副本 `/root/.openclaw/work/botmem-upload/botmem/<本机节点名>/memory/claw-mesh-state.json` 回填**；
+- **回填前必须校验副本的 `machine` == 本机节点名**，否则拒绝回填（防串台）；
+- **正常路径也写一行日志**（`✅ state 正常（lastSync=…, Ns 前）`）
+  → 巡检据此确认"守护确实在跑"，而不是靠"没有日志"推断
+  （与 §11.2 同源教训：**日志缺失 ≠ 没发生**）。
+
+**③ bot6 陈旧值已就地改正**（按权威副本回填为 `2026-12-12 04:30:43`）。
+
+### 5) 📌 巡检口径修正（重要）
+> **节点新鲜度以「仓库权威副本」为准，工作区 state 仅作辅助。**
+```bash
+# 权威：仓库里 botN/ 目录下的副本
+cat /root/.openclaw/work/botmem-upload/botmem/<节点>/memory/claw-mesh-state.json
+# 辅助 + 交叉验证：工作区 + 同步脚本自己的日志
+grep lastSync /root/.openclaw/workspace/memory/claw-mesh-state.json
+grep "同步启动" /var/log/claw-mesh.log | tail -5
+```
+
+### 6) 📌 元教训
+1. **「mtime 新鲜」≠「内容新鲜」** —— 必须校验**字段值**。
+2. **运行态文件不应被版本控制跟踪** —— 运行时高频写 + 版本管理要求稳定，两边必然打架；
+   skip-worktree 是"不破坏历史 + 不再回滚"的最小侵入解法。
+3. **"某节点超时"要分清「真停摆」还是「信号失真」** ——
+   交叉验证三处再定性：脚本自己的日志 + 仓库副本 + `git log origin/main`。
+   本节若不查日志，直接按"停摆"处置，就会**误杀一个健康节点**。
+4. **守护脚本要在正常路径也留日志** —— 否则巡检无法区分"没跑"和"跑了但没事"（§11.2 同源）。
+5. **回填类自愈必须校验身份** —— 从副本回填前比 `machine`，否则会把别节点的状态写到本机（§61 串台同族）。
