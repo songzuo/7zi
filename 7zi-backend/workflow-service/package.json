@@ -22,7 +22,7 @@
     "supertest": "^7.2.2"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.0.0"
   },
   "author": "7zi Team",
   "license": "MIT"

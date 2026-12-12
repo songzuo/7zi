@@ -312,7 +312,7 @@
 
 > 📌 **报告归档唯一目录（R187-D 起）**：`docs/reports/` 是**唯一报告归档目录**，新报告一律写入此目录；**仓库根目录冻结，不再新增 `T*_报告.md`**（R187-D 已用 `git mv` 把根目录存量 280 篇迁入 `docs/reports/`，历史保留可 `git log --follow` 追溯）。归档约定与命名规范见 **[`docs/reports/README.md`](./reports/README.md)**（含轮次后缀规则）。
 >
-> ⚠️ **两处报告目录并存（R185-C 审计登记）**：仓库根 `reports/`（216 篇跟踪文件）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**（`docs/reports/` 下按 `R18*` 无任何文件）。R185 起 R185-A/R185-B 已改入 `docs/reports/`，根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
+> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件，R185-C 时点）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `R186-A-performance-gate-fix.md`、`R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
 >
 > **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
 >
@@ -462,7 +462,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1032** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1035** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -835,8 +835,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 442 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 442 个文件）
+- **`reports/`** — 审查/审计报告归档 — 445 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 445 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -928,6 +928,18 @@ docs/
 - **R184** — **A/B/C 三篇齐全**，均在根 `reports/`：R184-A 依赖/TODO 审计、B API 路由审计、C a11y 审计；后续修复提交（`a11a4f6d2c`/`69cfc73311`/`1e6f76d2e0`/`449faa50af`/`f05a842a4b`）均有回写补记，命名 `R184-<字母>-<主题>.md` 一致。
 - **登记缺口已修（R185-C）** — 此前 `docs/INDEX.md` 与根 `README.md` 对 R183/R184 **零条目**（仅自动清单按目录计数覆盖 `docs/reports/`，根 `reports/` 不在自动清单范围内）。本轮在「📊 报告（归档）」节补登记 R183-D 与 R184-A/B/C（链接至根 `reports/`）+ R185-A/B/C，并刷新自动区块（737 → **740**，`docs/reports/` 147 → 150 篇，含 R185-A/B/C 三篇）。
 - **链接/脚本复核通过** — `docs/INDEX.md` Markdown 链接 202 条、根 `README.md` 80 条（含 19 条外链/锚点），本地链接失效 **0**；README 快速开始命令与三处 `package.json` scripts 逐项核对，均为已声明的子目录上下文（非根脚本），不构成不符项（仅 `README.md:1604` 前端节内 `npm run test` 与 pnpm 口径略不一致，属建议项，未改）。
+
+#### R186–R195 增量（2026-12-12，开发巡检补记）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。事实来源：`git log`（R186 `4cebb7ac82`/`5e2dfdf339`/`746a6bbcf9`/`73cbc838e9`；R187 `a62108e911`/`24374d6e9a`/`3b2579d552`；R188 `1d84f7dd65`/`9744b76734`/`6064b96e10`/`2af65dbb9f`；R189 `771c975f52`/`12537dd599`/`f67a087f64`；R192–R195 `8bd8d7e35d`/`9e84421709`/`c1d654142e`/`422fc64fe0`/`df10cf0a74`；根 lint `db5fdc4816`）与报告 `docs/reports/R186-A-*.md`、`R186-B-*.md`、`R186-C-*.md`、`R186-D-repo-governance.md`、`R187-B/C/D-*.md`。详细条目见根 `README.md`「R186–R195 增量」小节。
+> 巡检实测：`node scripts/gen-docs-index.mjs --check` 通过；根 `package.json` = 1.14.4 与 README/CHANGELOG/本文件一致；schema/结构章节（快速开始、仓库结构、常用命令、监控/部署）与当前磁盘结构一致，未做重写。
+
+- **R186** — bundle 门禁与图片优化复核、standalone 排除 env、移除未用 lodash 直依赖、gitignore 敏感文件加固。
+- **R187** — sleep 第一批统一转发 `utils/async`；陈旧分支仅治理**提案**（不执行删除）；报告分 5 批迁入 `docs/reports/`（唯一归档目录），索引计数刷新至含 R187-C 报告（`9bc0ce34ae`）。
+- **R188** — PWA manifest 图标/`theme_color` 对齐、health HEAD 空 body、前端显式 `eslint@10.1.0`、移动端禁用项真禁用与 44px 触控。
+- **R189** — 图片 `loading=lazy`/`decoding=async`/`sizes`、workflow-service `SERVICE_API_KEY` 常量时间比较与统一 JSON 错误响应（不泄露堆栈）。
+- **R192–R195 与根 lint** — standalone 追踪/清理续修、gitignore 规则锚定仓库根、middleware barrel 补导出与示例去 `ts-nocheck`、retry 上限只认 `options.maxRetries`；根 lint 脚本收敛为 `eslint src`。
+- **口径已统一（2026-12-12 收口复测）** — `.github/workflows/*.yml` 实测 **9 个**（`backend-ci`、`ci`、`performance-audit`、`preview`、`security-scan-daily`、`security`、`tests`、`v191-e2e-tests`、`version-check`；另含 `README.md`、`tsconfig.src-test.json`、`tsconfig.src-test.tsbuildinfo` 辅助文件不计）。此前「10 个」系计数错误，已在 README 同步回正为 9。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

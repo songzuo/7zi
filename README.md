@@ -1238,6 +1238,17 @@ node scripts/gen-docs-index.mjs --check
 - **零直测补测续批** — R172-C/T908 为 4 文件补 110 例（ai-report hooks / ErrorBoundary / user-settings-api / team constants）；R173-C/T912 补 76 例（require-bearer / translations / Skeleton / bull-stub）。R171 的 v3 清单数字（`Z∩活∩≥120=15`）为补测前基线，未按新测试重扫，引用时以报告为准。
 - **测试类型收敛（R173-B，`62e5b7d036`/`17b7166788`/`e0e58caec7`，报告 `T911`）** — `tsconfig.test.json` 口径错误数官方三段计数：783（基线）→ 681（官方复计）；其后 T817 清零与 T798 SearchFilter 泛型修复落地后投影约 654（**非官方全量复计**，见 `T911_报告.md` 怪癖#1）。主仓 `tsc --noEmit` 仍为门禁口径。
 
+### R186–R195 增量（2026-12-12，开发巡检补记）
+
+> 本小节由 2026-12-12 开发巡检按 `git log` 补记。版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。以下仅登记已提交事项，详细结论以各轮报告为准。
+
+- **R186（性能/构建/仓库治理）** — bundle 门禁急加载上限与图片优化复核（`afb53b5254`/`4cebb7ac82`，报告 `docs/reports/R186-A-performance-gate-fix.md`）；standalone 构建排除 env 文件（`5e2dfdf339`，`docs/reports/R186-B-standalone-env-fix.md`）；移除未用 lodash 直依赖（`746a6bbcf9`，`docs/reports/R186-C-dependency-hygiene.md`）；gitignore 敏感文件加固（`73cbc838e9`，`docs/reports/R186-D-repo-governance.md`）。
+- **R187（sleep 统一 / 分支治理 / 报告归档）** — 第一批 sleep 实现统一转发到 `utils/async`（`a62108e911`，`docs/reports/R187-B-sleep-unification.md`）；陈旧分支治理提案（`24374d6e9a`，仅提案、**不执行删除**，`docs/reports/R187-C-branch-governance.md`）；报告分 5 批迁入 `docs/reports/`（`3b2579d552` 等，`docs/reports/R187-D-reports-archive-migration.md`），索引计数随后刷新（`9bc0ce34ae`）。
+- **R188（前端修复）** — PWA manifest 图标指向真实文件并补 `any` purpose、`theme_color` 对齐 `#06b6d4`（`1d84f7dd65`）；`HEAD /api/health` 不再透传响应体并补空 body 直测（`9744b76734`）；`7zi-frontend` 显式声明 lint 所需 `eslint@10.1.0`（`6064b96e10`）；移动端禁用导航项真禁用、Header 按钮 44px 触控、装饰图标 `aria-hidden`（`2af65dbb9f`）。
+- **R189（图片懒加载 / workflow-service）** — 列表图片加 `loading=lazy`+`decoding=async`+`sizes`（`771c975f52`，脚本 `scripts/check-image-loading.mjs`）；workflow-service `SERVICE_API_KEY` 改常量时间比较并补鉴权回归直测、README 补 `SERVICE_API_KEY`/`ALLOWED_ORIGIN` 配置说明（`12537dd599`）；统一 JSON 错误/404 响应、畸形 JSON 不再泄露堆栈（`f67a087f64`）。
+- **R192–R195 续修** — standalone 追踪/清理修复（`8bd8d7e35d`/`9e84421709`）、gitignore 日志/备份/归档规则锚定到仓库根避免误伤子项目（`c1d654142e`）；中间件 barrel 补导出 `crawler-detection`/`user-rate-limit` 示例改直连并去掉 `ts-nocheck`、retry 上限改只认 `options.maxRetries`（`422fc64fe0`/`df10cf0a74`）。
+- **根 lint 收敛** — 根 lint 脚本收敛为 `eslint src`，与 `eslint.config.mjs` 忽略口径一致（`db5fdc4816`）。
+
 ---
 
 ## 📋 版本历史
@@ -1248,6 +1259,7 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-12-12 (R170–R171) | 🔴 `src/lib/utils-core.test.ts` 过期断言归零（`statusCode` 断言 `undefined` → `500`，对齐 `UnifiedAppError` 推导链，70 例全绿）、🧩 错误体系重复实现收敛（`createAppError` / `formatErrorMessage` / `getUserFriendlyMessage` 收敛到 `@/lib/error/core/error-factory` 唯一事实源；`isNetworkError` / `getErrorCode` 同名不同义**保留不合并**，加交叉 JSDoc）、🧪 零直测清单口径升级为 **v3**（实测：S=1268、Z=144、Z∩≥120行=**39**、Z∩活∩≥120行=**15**）、🛡️ lint 现状 **0 errors / 1 warning**（唯一残留为示例文件 `@ts-nocheck`）、📄 新增「🛡️ R170–R171 质量收口摘要」章节与 `docs/QUALITY-GATES.md`「零直测收敛口径 v3」小节（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-12-12 (R172–R173) | 🧩 zod v4 新 API 迁移（`nativeEnum→enum`/`datetime→iso.datetime`/`string().email()→email()`，新旧对比 DIFF=0，详见 `T906`/`T910_报告.md`）、🔧 测试端口 `3002` 与开发 CORS 改 env 可配置（`T909`）、🐛 export 千分位 NaN 与 filter-parser OR 求值顺序修复、🧪 T908 补 110 例 + T912 补 76 例零直测、🔬 测试类型收敛官方计数 783→681（投影约 654 非官方，`T911_报告.md`）、⏱️ 时间单位常量化；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-12 (R186–R195) | 🛡️ bundle 门禁与 standalone 构建修复、🧹 lodash 直依赖移除与 gitignore 加固（R186）、🔁 sleep 统一转发 / 陈旧分支仅提案不删除 / 报告 5 批迁入 `docs/reports/`（R187）、📱 PWA manifest・health HEAD・移动端 a11y 修复（R188）、🖼️ 图片懒加载与 workflow-service 鉴权/错误响应收敛（R189）、🔧 standalone/gitignore 续修、middleware barrel 与 retry 上限修正（R192–R195）、🧹 根 lint 收敛为 `eslint src`；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
@@ -2062,7 +2074,7 @@ npx jest --selectProjects workflow-engine --coverage
 > **`7zi-backend/websocket-service/` 与 `7zi-backend/workflow-service/` 两个子服务没有独立的
 > lint / test job** —— 尽管两者 `package.json` 都定义了 `"lint": "eslint src/"` 与
 > `"test": "node test/run.js"`，CI 并未调用。这是一处**真实覆盖缺口**。
-> 仓库 `.github/workflows/` 下共 9 个 workflow 配置。
+> 仓库 `.github/workflows/` 下共 9 个 workflow 配置（`.yml` 文件，不含 `README.md` 与 `tsconfig.*` 辅助文件；2026-12-12 复测 `ls .github/workflows/*.yml | wc -l` = 9）。
 
 ### 代码质量现状（2026-10-24 05:38–05:52 实测）
 
