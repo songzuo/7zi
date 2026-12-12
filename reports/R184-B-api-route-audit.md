@@ -91,3 +91,9 @@ OpenAI `lib/knowledge/{rag-qa.ts:157,200; document-pipeline.ts:278}`、Resend `l
 
 ### A3 结论计数
 后端处理器 122（Next 103 + 独立服务 19，另 middleware `use:105` 不计）；前端可静态对齐调用约 45 处（src 内直连/封装）；真不一致：前端无后端 8 组（F1–F8）、方法错 2 处（M1–M2）；未用统一封装 18/55 文件。
+
+## 8. 进展补记（2026-12-12）
+
+- M1/M2 与 F4/F5 已修复：`7zi-frontend/src/lib/api/rooms/client.ts` 的 `updateRoom` 改为 `PATCH /api/rooms/:id`；`getParticipants` 改为由房间详情 `members` 派生（不再调用不存在的 `/participants`）；`kickParticipant` 改为 `DELETE /api/rooms/:id/members/:memberId`；`updateParticipantRole` 改为 `PATCH …/members/:memberId/role`。`request` 统一兼容标准 `{success,data}` 与扁平响应，并读取嵌套 `error.message`。
+- 回归测试：`7zi-frontend/src/lib/api/rooms/__tests__/T949-rooms-client-contract.test.ts`（5 例，子项目 Vitest 通过）。
+- F1/F2/F3/F6/F7/F8 与错误封装全量统一仍待后续轮次决策（补路由或删调用）。

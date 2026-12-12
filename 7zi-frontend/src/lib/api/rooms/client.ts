@@ -53,12 +53,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers,
   })
 
+  const payload: unknown = await response.json().catch(() => ({}))
+
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: 'Unknown error' }))
-    throw new RoomAPIError(error.message || 'Request failed', response.status, error.code)
+    const e = (payload ?? {}) as { message?: string; code?: string; error?: { message?: string; code?: string } }
+    throw new RoomAPIError(e.error?.message || e.message || 'Request failed', response.status, e.error?.code || e.code)
   }
 
-  return response.json()
+  // 标准后端形为 { success, data }；历史扁平形直接返回对象本体，两者均兼容。
+  if (payload && typeof payload === 'object' && 'data' in (payload as Record<string, unknown>)) {
+    return (payload as { data: T }).data
+  }
+  return payload as T
 }
 
 // ============================================
@@ -92,10 +98,10 @@ export const roomsClient = {
     })
   },
 
-  // 更新房间
+  // 更新房间（后端契约：PATCH /api/rooms/:id）
   updateRoom: async (roomId: string, data: UpdateRoomRequest): Promise<Room> => {
     return request<Room>(`/${roomId}`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify(data),
     })
   },
@@ -122,28 +128,58 @@ export const roomsClient = {
     })
   },
 
-  // 获取参与者列表
+  // 获取参与者列表：后端无 /participants 路由，成员嵌在房间详情的 members 中
   getParticipants: async (roomId: string): Promise<GetParticipantsResponse> => {
-    return request<GetParticipantsResponse>(`/${roomId}/participants`)
-  },
-
-  // 踢出参与者
-  kickParticipant: async (roomId: string, participantId: string): Promise<void> => {
-    return request<void>(`/${roomId}/participants/${participantId}/kick`, {
-      method: 'POST',
+    const detail = await request<{ members?: unknown[]; participantCount?: number }>(`/${roomId}`)
+    const members = Array.isArray(detail?.members) ? detail.members : []
+    const participants = members.map(raw => {
+      const m = (raw ?? {}) as Record<string, unknown>
+      const userId = String(m.userId ?? m.id ?? '')
+      return {
+        id: String(m.id ?? userId),
+        roomId,
+        userId,
+        userName: String(m.name ?? m.userName ?? userId),
+        userAvatar: typeof m.avatar === 'string' ? m.avatar : undefined,
+        role: (m.role as RoomParticipant['role']) ?? 'member',
+        joinedAt: String(m.joinedAt ?? m.createdAt ?? ''),
+        lastActiveAt: String(m.lastActiveAt ?? ''),
+        isOnline: Boolean(m.isOnline),
+      }
     })
+    return { participants, total: detail?.participantCount ?? participants.length }
   },
 
-  // 更新参与者角色
+  // 踢出参与者（后端契约：DELETE /api/rooms/:id/members/:memberId）
+  kickParticipant: async (roomId: string, participantId: string): Promise<void> => {
+    return request<unknown>(`/${roomId}/members/${participantId}`, {
+      method: 'DELETE',
+    }).then(() => undefined)
+  },
+
+  // 更新参与者角色（后端契约：PATCH /api/rooms/:id/members/:memberId/role）
   updateParticipantRole: async (
     roomId: string,
     participantId: string,
     data: UpdateParticipantRoleRequest
   ): Promise<RoomParticipant> => {
-    return request<RoomParticipant>(`/${roomId}/participants/${participantId}/role`, {
-      method: 'PUT',
+    const updated = await request<RoomParticipant>(`/${roomId}/members/${participantId}/role`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     })
+    // 后端成功体为标准 {success,data:{memberId,role}} 或扁平对象；统一补齐参与者形状供调用方本地更新
+    const d = (updated as unknown as { data?: Record<string, unknown> } | null)?.data ?? updated
+    return {
+      ...(updated as object),
+      id: String(d?.id ?? participantId),
+      roomId,
+      userId: String(d?.userId ?? participantId),
+      userName: String(d?.userName ?? participantId),
+      role: ((d?.role as RoomParticipant['role']) ?? data.role) as RoomParticipant['role'],
+      joinedAt: String(d?.joinedAt ?? ''),
+      lastActiveAt: String(d?.lastActiveAt ?? ''),
+      isOnline: Boolean(d?.isOnline),
+    }
   },
 }
 
