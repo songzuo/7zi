@@ -154,3 +154,8 @@ f05a842a4b fix(deps): 补 typecheck 别名，统一 glob 版本口径至 >=14.0.
 ## 9. 进展补记（2026-12-12，R187）
 
 - R-01 已加固：Next standalone 构建会把已加载的 `.env`/`.env.production` 原样拷入 `.next/standalone/`（`writeStandaloneDirectory` 显式行为）。新增 `scripts/strip-standalone-env.mjs`（根与 `7zi-frontend/scripts/` 各一份），根/前端 `npm run build` 末尾自动清理 standalone 内 env 副本；运行时配置由部署环境变量注入，不受影响。黑盒直测 `tests/unit/scripts/strip-standalone-env.test.ts` 3 例通过；已对现存两处 standalone 产物实测清理（副本删除、源 env 完好）。注意 `build:analyze`/`build:turbo` 等变体脚本未挂清理，产出后分发前需手动跑一次该脚本。
+
+## 10. 进展补记（2026-12-12，R189）
+
+- R-03 已对齐文档：`AGENTS.md` 铁律 4 已改写为「当前副本未追踪、仅 ignore；在已跟踪该文件的副本上同步前先 `--skip-worktree`」，与本副本实测状态一致（`git ls-files -v` 无 env 条目、`.env.production` 未被跟踪）。
+- R-01 的 standalone env 加固已随 R187 落地（见 §9）；R-07 的 .gitignore 7 类缺口已随 R186-C 提交 `dae7a399d3` 补齐。本节剩余待办：24 个 dependabot 陈旧分支与 `temp-fix-secret` 分支去留（受删分支铁律约束，须人工批准，本批不动）。

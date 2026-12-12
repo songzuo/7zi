@@ -1,10 +1,23 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Providers } from '@/components/Providers'
 import { ClientAnalytics } from '@/components/ClientAnalytics'
 import { localeToHtmlLang } from '@/lib/i18n/html-lang'
 import './globals.css'
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  // 无障碍（WCAG 1.4.4）：允许用户缩放，最大值与 7zi-frontend 子项目口径一致（5）
+  maximumScale: 5,
+  userScalable: true,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+  ],
+}
 
 const geistSans = Geist({
   variable: '--font-geist-sans',

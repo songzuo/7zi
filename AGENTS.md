@@ -13,8 +13,9 @@
    提交信息写清「保存了什么、为什么不回灌」。
 3. **未提交改动 = 其他 worker 的在制品**，一律不丢：先 `git diff HEAD > patch` 备份，
    未跟踪文件逐个判断，再建留档分支，最后才对齐上游。
-4. **`.env.production` 不跟上游走**：服务器已 `git update-index --skip-worktree`，
-   改端口/密钥只改本地文件，不提交。
+4. **`.env.production` 不跟上游走**：当前工作副本中该文件未被 git 追踪、仅靠
+   `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先
+   `git update-index --skip-worktree` 再同步）。改端口/密钥只改本地文件，不提交。
 5. 本仓库有自动巡检/同步 worker，会持续产生提交 —— 看到新提交属正常，
    **不要**用旧快照反向覆盖。
 

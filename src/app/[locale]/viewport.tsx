@@ -6,7 +6,7 @@
  *
  * Configuration Goals:
  * - Proper scaling on all devices (320px - 2560px)
- * - Prevent user zoom for app-like experience
+ * - Allow user zoom up to 5x for accessibility (WCAG 1.4.4)
  * - Support safe areas on notched devices (iPhone X+)
  * - Optimize for touch interactions
  *
@@ -19,13 +19,10 @@ export const viewport = {
   height: 'device-height',
 
   // Initial and maximum zoom scale
-  // Set to 1.0 to prevent zooming (app-like experience)
   initialScale: 1.0,
-  maximumScale: 1.0,
-
-  // Allow user zooming for accessibility (optional)
-  // Set to 'no' to disable, or remove to allow
-  // userScalable: 'no',
+  // 无障碍（WCAG 1.4.4）：允许用户放大至 5 倍（与 layout.tsx 的 export viewport 一致）
+  maximumScale: 5,
+  userScalable: true,
 
   // Interactive widget mode
   // 'resizes-visual' provides better compatibility
