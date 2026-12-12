@@ -471,10 +471,11 @@ describe('Cache Module - LRU Eviction Logic', () => {
     // key1 is expired, should be removed when accessed
     expect(cache.get('key1')).toBeNull()
 
-    // Set new entry - should evict key2 (LRU among valid entries)
+    // evictLRU 优先清扫已过期条目（key1），腾出名额后不再淘汰有效条目，
+    // 因此 key2 仍在缓存中（见 T555 回归：清扫后 size < maxSize 不多删）。
     cache.set('key4', 'value4')
 
-    expect(cache.get('key2')).toBeNull()
+    expect(cache.get('key2')).toBe('value2')
     expect(cache.get('key3')).toBe('value3')
     expect(cache.get('key4')).toBe('value4')
   })
@@ -640,7 +641,7 @@ describe('Cache Module - Error Handling', () => {
       }
 
       cache.set('complex', complex)
-      expect(cache.get(complex)).toEqual(complex)
+      expect(cache.get('complex')).toEqual(complex)
     })
 
     it('should handle negative TTL', () => {
@@ -857,13 +858,16 @@ describe('Cache Module - Integration Scenarios', () => {
     expect(lruCache.get('hot:1')).toBe('value1')
     expect(managerCache.get<string>('warm:1')).toBe('value2')
 
-    // LRU eviction
+    // LRU eviction：容量 10，先后写入 hot:1..hot:12，仅保留最近 10 个
+    // （hot:3..hot:12）；hot:1、hot:2 均被淘汰。
     for (let i = 2; i <= 12; i++) {
       lruCache.set(`hot:${i}`, `value${i}`)
     }
 
     expect(lruCache.get('hot:1')).toBeNull() // Evicted
-    expect(lruCache.get('hot:2')).toBe('value2') // Still in cache
+    expect(lruCache.get('hot:2')).toBeNull() // Evicted
+    expect(lruCache.get('hot:3')).toBe('value3') // Still in cache
+    expect(lruCache.get('hot:12')).toBe('value12') // Still in cache
   })
 
   it('should handle cache warming pattern', () => {

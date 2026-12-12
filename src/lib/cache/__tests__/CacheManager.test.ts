@@ -108,13 +108,12 @@ describe('CacheManager', () => {
       expect(cache.get<string>('key')).toBeNull()
     })
 
-    it('should maintain size - delete does not auto-update stats', () => {
+    it('should maintain size - delete updates stats size', () => {
       cache.set('key', 'value')
       cache.delete('key')
       const stats = cache.getStats()
-      // Note: delete() doesn't call updateSize() in the implementation
-      // This is by design to avoid overhead on frequent deletes
-      expect(stats.size).toBeGreaterThan(0)
+      // 实现现状：delete() 成功删除后会 updateSize()，stats.size 与实际条目一致
+      expect(stats.size).toBe(0)
     })
   })
 
