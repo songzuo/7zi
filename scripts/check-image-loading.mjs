@@ -7,7 +7,7 @@
  * priority 图片（首屏关键图）豁免 lazy 要求。
  */
 import fs from 'node:fs'
-const FILES = ['src/components/rating/ReviewItem.tsx','src/components/EnhancedFeedbackModal.tsx']
+const FILES = ['src/components/rating/ReviewItem.tsx','src/components/EnhancedFeedbackModal.tsx','src/components/dashboard/RecentActivity.tsx','src/components/ActivityLog.tsx','src/app/[locale]/portfolio/components/ProjectCard.tsx','src/app/[locale]/portfolio/[slug]/page.tsx','src/app/[locale]/tasks/page.tsx','src/components/TeamActivityTracker.tsx','src/components/collaboration/ConnectionStatus.tsx']
 let fail = 0, checked = 0
 for (const f of FILES) {
   const src = fs.readFileSync(f, 'utf8')
@@ -15,7 +15,7 @@ for (const f of FILES) {
     const tag = m[0]; checked++
     const issues = []
     if (!/\balt\s*=/.test(tag)) issues.push('missing alt')
-    if (!/\bwidth\s*=\s*\{?\d/.test(tag) || !/\bheight\s*=\s*\{?\d/.test(tag)) issues.push('missing width/height (CLS risk)')
+    if (!/\bfill\b/.test(tag) && (!/\bwidth\s*=\s*\{?\d/.test(tag) || !/\bheight\s*=\s*\{?\d/.test(tag))) issues.push('missing width/height (CLS risk)')
     if (!tag.includes('priority')) {
       if (!/loading\s*=\s*"lazy"/.test(tag)) issues.push('missing loading="lazy" (below-fold/list image eager by default assertion)')
       if (!/decoding\s*=\s*"async"/.test(tag)) issues.push('missing decoding="async"')

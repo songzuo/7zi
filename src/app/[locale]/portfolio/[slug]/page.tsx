@@ -293,6 +293,8 @@ export default async function ProjectDetailPage({ params }: { params: Params }) 
                     fill
                     className="object-cover transition-transform duration-500 hover:scale-105"
                     sizes="(max-width: 768px) 100vw, 50vw"
+                    loading="lazy"
+                    decoding="async"
                   />
                 </div>
               ))}

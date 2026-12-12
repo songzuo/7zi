@@ -258,6 +258,9 @@ const ActivityItemComponent: React.FC<ActivityItemComponentProps> = React.memo(
                 alt={activity.actor.name}
                 width={20}
                 height={20}
+                sizes="20px"
+                loading="lazy"
+                decoding="async"
                 className="h-5 w-5 rounded-full"
               />
             )}

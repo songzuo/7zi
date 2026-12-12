@@ -540,6 +540,9 @@ const ActivityItem = memo<ActivityItemProps>(({ activity, config }) => {
               alt={activity.actor.name}
               width={32}
               height={32}
+              sizes="32px"
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           ) : (

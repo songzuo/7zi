@@ -134,6 +134,8 @@ const ActivityItemCardBase: React.FC<ActivityItemCardProps> = ({
                 width={16}
                 height={16}
                 sizes="16px"
+                loading="lazy"
+                decoding="async"
                 className="rounded-full ring-1 ring-transparent transition-all group-hover:ring-cyan-500/50"
                 unoptimized
               />

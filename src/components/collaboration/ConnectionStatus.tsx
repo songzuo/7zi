@@ -156,6 +156,9 @@ export function UserList({ users, currentUserId }: UserListProps) {
               alt={user.name}
               width={24}
               height={24}
+              sizes="24px"
+              loading="lazy"
+              decoding="async"
               className="h-6 w-6 rounded-full border-2"
               style={{ borderColor: user.color }}
             />

@@ -740,6 +740,9 @@ function KanbanCard({ issue }: KanbanCardProps) {
                 alt={issue.assignee.login}
                 width={20}
                 height={20}
+                sizes="20px"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover"
               />
             </div>

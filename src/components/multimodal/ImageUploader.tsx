@@ -141,6 +141,8 @@ export function ImageUploader({
           alt="Preview"
           width={800}
           height={600}
+          sizes="100vw"
+          decoding="async"
           className="h-auto w-full rounded-lg shadow-lg"
         />
         <button
