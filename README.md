@@ -2253,7 +2253,7 @@ npm run dev
 |------|----------------------------|-------------------------------|-----------------------------------|
 | WebSocket | 3002 | 3010 | `PORT` / `WS_PORT` |
 | Workflow Engine | 3001 | 3011 | `PORT` / `WF_PORT` |
-| 7zi-frontend | 3000 | 3000 | `PORT`（`docker-compose.yml` / `ecosystem.config.production.js`） |
+| 7zi-frontend | 3000（`docker-compose.yml`） | 3000 | `PORT`（docker-compose 默认 3000；`ecosystem.config.production.js` 的 PM2 `env_production.PORT=3006`） |
 | websocket-service（Docker 独立服务） | 3002 | — | `PORT`（`7zi-backend/websocket-service/src/index.js`，`EXPOSE 3002`） |
 | workflow-service（Docker 独立服务） | 3001 | — | `PORT`（`7zi-backend/workflow-service/src/index.js`，`EXPOSE 3001`） |
 

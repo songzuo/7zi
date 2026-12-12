@@ -11,9 +11,11 @@
  * @private
  */
 function formatUUIDv4(bytes: Uint8Array | Buffer): string {
-  const hex = bytes.toString('hex')
+  // Uint8Array.prototype.toString ignores the encoding arg (yields comma-joined
+  // decimals); only Buffer honours 'hex'. Convert explicitly so both work.
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
   const variant = parseInt(hex[16], 16)
-  const variantChar = [8, 9, 10, 11].includes(variant) ? hex[16] : (variant | 0x8).toString(16)
+  const variantChar = ((variant & 0x3) | 0x8).toString(16)
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variantChar}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
