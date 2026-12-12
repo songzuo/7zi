@@ -13,9 +13,10 @@ import path from 'path'
 
 // 配置
 const MAX_ENTRYPOINT_SIZE = 300000 // 300 KB（服务端产物上限）
-// 急加载 chunk 上限取 500KB（原 250KB）：实测框架底线——Next 应用路由器运行时
-// 自带 React DOM 协调器约 375KB（2829 chunk 主体不可拆）、vendors 约 371KB
-// （含 next-intl 拉入的 @formatjs ICU 约 208KB），250KB 门限结构上永不达标。
+// 急加载 chunk 上限取 500KB（原 250KB）：2829 chunk（约 449KB）中 react-dom
+// 主模块约 205KB、Next 客户端运行时其余模块拖尾约 240KB，两者同属框架底线不可拆；
+// vendors chunk（约 371KB）以 lucide 图标集（约 59KB）、socket.io（约 41KB）、
+// use-intl/intl-messageformat（约 40KB）等跨页共享库构成。单块 250KB 门限不现实。
 // 500KB 仍能拦截新增的单块膨胀，作为防回归线而非装饰（R185-A §3-1 / R188 复核）。
 const MAX_ASSET_SIZE = 500000 // 500 KB（急加载 chunk 上限：首屏真正下载的 JS）
 const MAX_LAZY_CHUNK_SIZE = 2097152 // 2 MB（懒加载 chunk 的病态膨胀上限）
