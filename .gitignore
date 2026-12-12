@@ -241,14 +241,30 @@ token*.json
 *.age
 
 # 本地密钥物料防误入库（R186-C 补强，源 R185-B §3 实测 NOT-IGNORED；均属本地私密物料，禁止入库）
+# R186-D 残余变体补强：R186-C 落地后实测同类变体仍 NOT-IGNORED（kubeconfig.yaml/*.tfstate 变体/*.jceks/id_*_sk/*.pkcs12/.aws/sso/）；
+# 另收窄两条过宽式：R186-C 的 *keystore*（误伤 keystore-manager.ts）→ *keystore；
+# 本轮首版 *kubeconfig*（误伤 kubeconfig.example、kubeconfig-loader.ts）→ kubeconfig + *-kubeconfig* + *.kubeconfig + kubeconfig.*（后者会盖 kubeconfig.example，故加 !kubeconfig.example 例外）。
 kubeconfig
+*-kubeconfig*
+*.kubeconfig
+kubeconfig.*
+!kubeconfig.example
+*.tfstate
+*.tfstate.*
 terraform.tfstate
 terraform.tfstate.backup
 *.keystore
 *.jks
-*keystore*
+*.jceks
+*keystore
 id_ecdsa
 id_dsa
+id_ecdsa_sk
+id_ed25519_sk
+id_xmss
 .gnupg/
 .aws/config
+.aws/credentials
+.aws/sso/
 *.ovpn
+*.pkcs12
