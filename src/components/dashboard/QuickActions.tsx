@@ -226,8 +226,17 @@ const QuickActionButton: React.FC<QuickActionButtonProps> = React.memo(
     const disabled = action.disabled
     const router = useRouter()
     const handleClick = () => {
-      if (disabled || action.onClick) { action.onClick?.(); return }
-      if (action.href) router.push(action.href)
+      // 禁用动作绝不触发回调/导航（原生 disabled 属性之外再加一层守卫，
+      // 防止编程式/合成事件绕过）；其余 onClick 优先于 href。
+      if (disabled) return
+      if (action.onClick) { action.onClick(); return }
+      if (action.href) {
+        if (action.external) {
+          window.open(action.href, '_blank', 'noopener,noreferrer')
+        } else {
+          router.push(action.href)
+        }
+      }
     }
 
     const displayLabel = locale === 'en' && action.labelEn ? action.labelEn : action.label
