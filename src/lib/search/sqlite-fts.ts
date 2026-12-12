@@ -111,21 +111,15 @@ export class SQLiteFTSManager {
   createIndex(config: SearchIndexConfig, items: UnifiedEntity[]): void {
     this.initialize()
 
-    // Remove existing items for this index
-    const deleteStmt = this.db.prepare('DELETE FROM search_index WHERE id = ?')
-    const deleteMetaStmt = this.db.prepare('DELETE FROM index_metadata WHERE id = ?')
+    // Remove existing items for this index.
+    // 行主键格式为 `${indexId}:${entityId}`（见 entityToFTSItem），按主键前缀清理；
+    // 旧实现按 `id = indexId` 查询且用裸 entityId 删除，实际从不命中任何行。
+    const deleteStmt = this.db.prepare('DELETE FROM search_index WHERE id LIKE ?')
+    const deleteMetaStmt = this.db.prepare('DELETE FROM index_metadata WHERE id LIKE ?')
 
     this.db.transaction(() => {
-      // Clear old data
-      const existingIds = this.db
-        .prepare('SELECT entityId FROM index_metadata WHERE id = ?')
-        .bind(config.id)
-        .all() as Array<{ entityId: string }>
-
-      for (const row of existingIds) {
-        deleteStmt.run(row.entityId)
-        deleteMetaStmt.run(row.entityId)
-      }
+      deleteStmt.run(`${config.id}:%`)
+      deleteMetaStmt.run(`${config.id}:%`)
 
       // Insert new items
       const insertStmt = this.db.prepare(`
@@ -171,6 +165,9 @@ export class SQLiteFTSManager {
       fields: config.fields,
       enabled: config.enabled ?? true,
     })
+
+    // 索引数据变更后缓存结果失效，否则 search() 会返回已删除/过期条目
+    this.clearCache()
   }
 
   /**
@@ -230,6 +227,9 @@ export class SQLiteFTSManager {
       metadata.itemCount = this.countItems(indexId)
       metadata.lastUpdated = Date.now()
     }
+
+    // 索引数据变更后缓存结果失效，否则 search() 会返回已删除/过期条目
+    this.clearCache()
   }
 
   /**
@@ -255,6 +255,9 @@ export class SQLiteFTSManager {
       metadata.itemCount = this.countItems(indexId)
       metadata.lastUpdated = Date.now()
     }
+
+    // 索引数据变更后缓存结果失效，否则 search() 会返回已删除/过期条目
+    this.clearCache()
   }
 
   /**
