@@ -15,18 +15,27 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#667eea',
+    // 与 public/manifest.json、src/app/layout.tsx viewport theme-color 一致
+    theme_color: '#06b6d4',
     orientation: 'portrait-primary',
     scope: '/',
+    // R188-A: 原 src 指向不存在的 /icons/icon-192x192.png 等（无 icons/ 目录，线上 404），
+    // 且 purpose 缺 'any'。真实文件在 public/ 根部，maskable_icon 单列。
     icons: [
       {
-        src: '/icons/icon-192x192.png',
+        src: '/icon-192.png',
         sizes: '192x192',
         type: 'image/png',
-        purpose: 'maskable',
+        purpose: 'any',
       },
       {
-        src: '/icons/icon-512x512.png',
+        src: '/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/maskable-icon-512.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',
