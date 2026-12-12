@@ -52,17 +52,18 @@ describe('emailjs.ts', () => {
   })
 
   describe('SUBJECT_MAP', () => {
+    // SUBJECT_MAP 按 Locale 分组；中文标签在 zh 子对象下。
     it('应包含所有预定义的主题', () => {
-      expect(SUBJECT_MAP).toHaveProperty('project')
-      expect(SUBJECT_MAP).toHaveProperty('cooperation')
-      expect(SUBJECT_MAP).toHaveProperty('support')
-      expect(SUBJECT_MAP).toHaveProperty('careers')
-      expect(SUBJECT_MAP).toHaveProperty('other')
+      expect(SUBJECT_MAP.zh).toHaveProperty('project')
+      expect(SUBJECT_MAP.zh).toHaveProperty('cooperation')
+      expect(SUBJECT_MAP.zh).toHaveProperty('support')
+      expect(SUBJECT_MAP.zh).toHaveProperty('careers')
+      expect(SUBJECT_MAP.zh).toHaveProperty('other')
     })
 
     it('应包含正确的中文标签', () => {
-      expect(SUBJECT_MAP.project).toBe('项目咨询')
-      expect(SUBJECT_MAP.cooperation).toBe('商务合作')
+      expect(SUBJECT_MAP.zh?.project).toBe('项目咨询')
+      expect(SUBJECT_MAP.zh?.cooperation).toBe('商务合作')
     })
   })
 
