@@ -82,8 +82,24 @@ const STYLE_PREFIXES: Record<LogLevel, string> = {
 // 默认配置
 // ============================================
 
+/**
+ * 解析 LOG_LEVEL 环境变量。
+ *
+ * 此前根仓 logger 只按 NODE_ENV 定级（production=info / 其它=debug），
+ * 运维无法在不重新构建镜像的前提下调整日志级别——这是 E3 可观测性
+ * 审计记录的高危缺口。此处支持 debug/info/warn/error/fatal 五个级别，
+ * 非法值静默回退到按 NODE_ENV 推导的默认值（不抛错，避免启动期崩溃）。
+ */
+function resolveLogLevel(): LogLevel {
+  const raw = process.env.LOG_LEVEL?.trim().toLowerCase()
+  if (raw && Object.prototype.hasOwnProperty.call(LOG_LEVEL_PRIORITY, raw)) {
+    return raw as LogLevel
+  }
+  return process.env.NODE_ENV === 'production' ? 'info' : 'debug'
+}
+
 const DEFAULT_CONFIG: LoggerConfig = {
-  minLevel: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  minLevel: resolveLogLevel(),
   enableConsole: process.env.NODE_ENV !== 'test',
   enableSentry: true,
   enableRemote: false,

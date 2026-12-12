@@ -93,3 +93,27 @@ scrape_configs:
         regex: 'http_requests_total|http_request_duration_seconds.*|process_.*'
         action: keep
 
+  # ===== 根仓 (root workspace) Prometheus metrics =====
+  # 根仓 src/app/api/metrics/prometheus/route.ts 导出 Prometheus 格式指标，
+  # 鉴权与 frontend 版同源（Bearer METRICS_TOKEN），且已移除 query-token 后门。
+  # 此前该端点「有端点、无消费者」——生产若部署根仓副本，指标链路实际是断的
+  # （E3 审计 H2）。此处补 job 消除缺口。
+  - job_name: 7zi-root-app
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /api/metrics/prometheus
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      # 根仓 compose 的服务名/容器名即 7zi-frontend（docker-compose.yml:
+      # container_name: 7zi-frontend），与上面 job 同主机不同路径。
+      - targets: ['7zi-frontend:3000']
+        labels:
+          service: root-app
+          app: 7zi
+    relabel_configs:
+      - source_labels: [__name__]
+        regex: 'http_requests_total|http_request_duration_seconds.*|process_.*|up|scrape_.*'
+        action: keep
+

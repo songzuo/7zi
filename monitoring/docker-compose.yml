@@ -73,7 +73,11 @@ services:
       - '--web.external-url=http://localhost:9093'
       - '--cluster.listen-address='
     environment:
-      # 真实 SMTP 密码只通过本地 env 文件注入，禁止把密钥写入任何已跟踪文件
+      # 真实 SMTP 配置只通过本地 env 文件注入，禁止把主机/账号/密码写入任何已跟踪文件。
+      # 未注入时 Alertmanager 因空 smarthost 拒绝发信并记错误日志（显式失败，不静默丢告警）。
+      - ALERTMANAGER_SMTP_HOST=${ALERTMANAGER_SMTP_HOST:-}
+      - ALERTMANAGER_SMTP_FROM=${ALERTMANAGER_SMTP_FROM:-}
+      - ALERTMANAGER_SMTP_USERNAME=${ALERTMANAGER_SMTP_USERNAME:-}
       - ALERTMANAGER_SMTP_PASSWORD=${ALERTMANAGER_SMTP_PASSWORD:-}
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro

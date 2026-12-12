@@ -1,9 +1,14 @@
 global:
   resolve_timeout: 5m
-  # SMTP 配置（占位，等主人填真实凭据）
-  smtp_smarthost: 'smtp.example.com:587'
-  smtp_from: 'alertmanager@szspd.cn'
-  smtp_auth_username: 'alertmanager@szspd.cn'
+  # SMTP 配置全部走环境注入，真实值只放本地 env 文件，禁止入库。
+  # 说明：此前 smtp_smarthost 硬编码为占位主机 smtp.example.com，告警邮件
+  # 全部投递失败（E3 审计 H1）。现在主机/发件人/用户名同样模板化；
+  # 宿主机名由 monitoring/docker-compose.yml 的 environment 注入，
+  # 未注入时 Alertmanager 会因空 smarthost 拒绝发信并记录错误日志，
+  # 属于「显式失败」而非「静默丢告警」。
+  smtp_smarthost: '{{ .Env.ALERTMANAGER_SMTP_HOST }}'
+  smtp_from: '{{ .Env.ALERTMANAGER_SMTP_FROM }}'
+  smtp_auth_username: '{{ .Env.ALERTMANAGER_SMTP_USERNAME }}'
   smtp_auth_password: '{{ .Env.ALERTMANAGER_SMTP_PASSWORD }}'  # 由 monitoring/docker-compose.yml 的 environment 注入，真实值只放本地 env 文件，禁止入库
   smtp_require_tls: true
 
