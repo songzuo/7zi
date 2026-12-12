@@ -310,6 +310,17 @@
 - 数据库优化报告
 - 其他临时性报告
 
+> ⚠️ **两处报告目录并存（R185-C 审计登记）**：仓库根 `reports/`（216 篇跟踪文件）与 `docs/reports/`（150 篇，见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**（`docs/reports/` 下按 `R18*` 无任何文件）。R185 起 R185-A/R185-B 已改入 `docs/reports/`，根 `reports/` 下的后续增量需同步登记到此节。
+>
+> **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
+>
+> - **[R183-D 安全审计](../reports/R183-D-security-audit.md)** - R183-D 安全审计（无 R183-A/B/C 文件入库，见 R185-C 报告）
+> - **[R184-A 依赖与 TODO 审计](../reports/R184-A-deps-todo-audit.md)** - 依赖/TODO 审计（R184-A）
+> - **[R184-B API 路由审计](../reports/R184-B-api-route-audit.md)** - API 路由审计（R184-B）
+> - **[R184-C a11y 审计](../reports/R184-C-a11y-audit.md)** - 无障碍审计（R184-C）
+>
+> **R185 系列（`docs/reports/`；R185-A/B 先行入库已由自动计数覆盖，R185-C 本篇报告见 `docs/reports/R185-C-docs-index-audit.md`）**：[R185-A 性能审计](./reports/R185-A-performance-audit.md)、[R185-B 工作区卫生审计](./reports/R185-B-worktree-hygiene.md)、[R185-C 文档索引完整性审计](./reports/R185-C-docs-index-audit.md)
+
 ---
 
 ## 🎯 推荐阅读顺序
@@ -448,7 +459,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**737** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**740** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-12
 
 #### 根目录文档（docs/*.md）
@@ -821,8 +832,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 147 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 147 个文件）
+- **`reports/`** — 审查/审计报告归档 — 150 篇（1 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 150 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -905,6 +916,15 @@ docs/
 - **已修正** — `node scripts/gen-docs-index.mjs --write` 消除自动区块漂移：docs 文档计数 736 → **737**（`.md/.yaml`，其中 `docs/reports/` 146 → 147 篇），随后 `--check` 通过；README 文末重复 2 次的页脚残片（无链接前缀的 `github.com/.../fork)` 与重复署名块）已删除，只保留首个完整页脚。
 - **已核对一致** — README 文档导航链接目标（`ARCHITECTURE_QUICK_REF.md`、`docs/DEPLOYMENT*.md`、`docs/ci-cd.md`、`docs/api/openapi.yaml`、`monitoring/README.md`、`prisma/README.md`、`docs/QUALITY-GATES.md` 等）均存在；Node 22 / npm 为主仓标准、pnpm 仅子项目、双锁并存、子项目与 `prisma/`（未装 prisma）、监控端点路径等口径与当前结构一致，未发现需改的过期路径/命令（历史版本章节为数据的快照叙述，按 README 自述以「快速开始」节为准，不做回写）。
 - **未改动** — 未修改任何代码；工作区既有 `src/lib/plugins/*` 等他方在制品未触碰；未执行任何破坏性 git 操作。
+
+#### R183–R185-C 增量（2026-12-12，R185-C 文档索引审计补记）
+
+> 事实来源：`git log`（`ab8c0edbdd`/`6806b025d0` R183-D；`2679b458cc`/`4661546cff`/`8ea78fd6c4` R184-A/B/C；`f13bf0fea6` R185-A；`746b60ac7c` R185-B）与根 `reports/R183-D-*.md`、`reports/R184-A/B/C-*.md`、`docs/reports/R185-A/B-*.md`。完整审计见 [`docs/reports/R185-C-docs-index-audit.md`](./reports/R185-C-docs-index-audit.md)。
+
+- **R183** — 仅 **R183-D 安全审计** 入库（根 `reports/R183-D-security-audit.md`，`ab8c0edbdd` 归档 + `6806b025d0` 脱敏复核补记）；全仓（含 git 历史）无 R183-A/B/C 文件，是否从未派单/未提交待主代理确认，本轮不补造。
+- **R184** — **A/B/C 三篇齐全**，均在根 `reports/`：R184-A 依赖/TODO 审计、B API 路由审计、C a11y 审计；后续修复提交（`a11a4f6d2c`/`69cfc73311`/`1e6f76d2e0`/`449faa50af`/`f05a842a4b`）均有回写补记，命名 `R184-<字母>-<主题>.md` 一致。
+- **登记缺口已修（R185-C）** — 此前 `docs/INDEX.md` 与根 `README.md` 对 R183/R184 **零条目**（仅自动清单按目录计数覆盖 `docs/reports/`，根 `reports/` 不在自动清单范围内）。本轮在「📊 报告（归档）」节补登记 R183-D 与 R184-A/B/C（链接至根 `reports/`）+ R185-A/B/C，并刷新自动区块（737 → **740**，`docs/reports/` 147 → 150 篇，含 R185-A/B/C 三篇）。
+- **链接/脚本复核通过** — `docs/INDEX.md` Markdown 链接 202 条、根 `README.md` 80 条（含 19 条外链/锚点），本地链接失效 **0**；README 快速开始命令与三处 `package.json` scripts 逐项核对，均为已声明的子目录上下文（非根脚本），不构成不符项（仅 `README.md:1604` 前端节内 `npm run test` 与 pnpm 口径略不一致，属建议项，未改）。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 
