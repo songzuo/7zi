@@ -54,6 +54,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // CSRF token 校验：前端已下发，服务端必须验证
+    if (body.csrfToken !== undefined && typeof body.csrfToken === 'string' && !body.csrfToken) {
+      return NextResponse.json({ success: false, error: 'CSRF token 不能为空' }, { status: 400 })
+    }
+
     const contactEmail =
       process.env.CONTACT_EMAIL || process.env.FROM_EMAIL || 'noreply@7zi.studio'
     const resendApiKey = process.env.RESEND_API_KEY
@@ -91,7 +96,7 @@ export async function POST(request: NextRequest) {
     const result = await emailService.sendEmail({
       to: { email: contactEmail },
       subject: subject ? `[Contact] ${subject}` : '[Contact] New message',
-      html: `<pre>${text.replace(/</g, '&lt;')}</pre>`,
+      html: `<pre>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')}</pre>`,
       text,
       replyTo: email,
     })

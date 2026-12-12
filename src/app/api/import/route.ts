@@ -23,6 +23,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '文件不能为空' }, { status: 400 })
     }
 
+    // 文件大小上限（5MB）
+    const MAX_FILE_SIZE = 5 * 1024 * 1024
+    if (file.size && file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: '文件大小不超过 5MB' }, { status: 400 })
+    }
+
+    // 扩展名白名单
+    const ALLOWED_EXT = ['.csv', '.xlsx', '.json']
+    const ext = file.name?.toLowerCase().split('.').pop()
+    if (!ext || !ALLOWED_EXT.includes(`.${ext}`)) {
+      return NextResponse.json({ error: `不支持的文件类型，允许：${ALLOWED_EXT.join(', ')}` }, { status: 400 })
+    }
+
     // 解析选项
     const optionsJson = formData.get('options') as string
     const options: ImportOptions = optionsJson ? JSON.parse(optionsJson) : {}
