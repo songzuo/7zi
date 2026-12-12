@@ -2,6 +2,10 @@
  * Keyboard Shortcuts Configuration
  *
  * Default shortcuts for the application. These can be customized by users.
+ *
+ * 未实现快捷键说明：凡 `enabled: false` 且 `action` 为空实现的条目，均为
+ * 「对应功能尚未实现，暂未启用」——落地后在此接入真实 action 并改为
+ * `enabled: true`。自定义用户快捷键若覆盖同 id，以用户配置为准。
  */
 
 import type { KeyboardShortcut } from './shortcut-types'
@@ -24,7 +28,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== GLOBAL SHORTCUTS ==========
   {
     id: 'global.command-palette',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'k',
     context: 'global',
@@ -36,7 +39,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'global.search',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: '/',
     context: 'global',
@@ -51,13 +53,12 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Close modal/dropdown',
     category: 'ui',
     action: () => {
-        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        // 接入真实 action（见模块说明）
         void import('@/stores/uiStore').then(m => m.useUIStore.getState().closeAllModals())
       },
   },
   {
     id: 'global.help',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: '?',
     context: 'global',
@@ -68,7 +69,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'global.focus-search',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'f',
     context: 'global',
@@ -87,13 +87,12 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Go to tasks (g + t)',
     category: 'navigation',
     action: () => {
-        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        // 接入真实 action（见模块说明）
         navigateTo('/tasks')
       },
   },
   {
     id: 'dashboard.go-calendar',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'c',
     context: 'dashboard',
@@ -110,13 +109,12 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Go to settings (g + s)',
     category: 'navigation',
     action: () => {
-        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        // 接入真实 action（见模块说明）
         navigateTo('/settings')
       },
   },
   {
     id: 'dashboard.go-notifications',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'n',
     context: 'dashboard',
@@ -127,7 +125,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'dashboard.refresh',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'r',
     context: 'dashboard',
@@ -137,7 +134,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'dashboard.new-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'n',
     context: 'dashboard',
@@ -149,7 +145,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== TASKS SHORTCUTS ==========
   {
     id: 'tasks.new-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'c',
     context: 'tasks',
@@ -159,7 +154,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.edit-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'e',
     context: 'tasks',
@@ -169,7 +163,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.delete-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'Backspace',
     context: 'tasks',
@@ -179,7 +172,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.archive-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'a',
     context: 'tasks',
@@ -189,7 +181,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.complete-task',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'Enter',
     context: 'tasks',
@@ -199,7 +190,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.up',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'ArrowUp',
     context: 'tasks',
@@ -209,7 +199,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.down',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'ArrowDown',
     context: 'tasks',
@@ -219,7 +208,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'tasks.select-all',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'a',
     context: 'tasks',
@@ -232,7 +220,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== EDITOR SHORTCUTS ==========
   {
     id: 'editor.save',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 's',
     context: 'editor',
@@ -244,7 +231,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.bold',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'b',
     context: 'editor',
@@ -256,7 +242,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.italic',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'i',
     context: 'editor',
@@ -268,7 +253,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.underline',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'u',
     context: 'editor',
@@ -280,7 +264,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.undo',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'z',
     context: 'editor',
@@ -292,7 +275,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.redo',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'z',
     context: 'editor',
@@ -305,7 +287,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'editor.fullscreen',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'f',
     context: 'editor',
@@ -319,7 +300,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== CALENDAR SHORTCUTS ==========
   {
     id: 'calendar.today',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 't',
     context: 'calendar',
@@ -329,7 +309,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.day-view',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'd',
     context: 'calendar',
@@ -339,7 +318,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.week-view',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'w',
     context: 'calendar',
@@ -349,7 +327,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.month-view',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'm',
     context: 'calendar',
@@ -359,7 +336,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.new-event',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'n',
     context: 'calendar',
@@ -369,7 +345,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.previous',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'ArrowLeft',
     context: 'calendar',
@@ -379,7 +354,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   },
   {
     id: 'calendar.next',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'ArrowRight',
     context: 'calendar',
@@ -391,7 +365,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== NOTIFICATIONS SHORTCUTS ==========
   {
     id: 'notifications.mark-read',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'r',
     context: 'notifications',
@@ -407,13 +380,12 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Mark all as read',
     category: 'actions',
     action: () => {
-        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        // 接入真实 action（见模块说明）
         void import('@/lib/notifications/store').then(m => m.useNotificationStore.getState().markAllAsRead())
       },
   },
   {
     id: 'notifications.delete',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 'Delete',
     context: 'notifications',
@@ -425,7 +397,6 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
   // ========== SETTINGS SHORTCUTS ==========
   {
     id: 'settings.save',
-    // TODO: 待实现 — 对应功能尚未实现，暂未启用
     enabled: false,
     key: 's',
     context: 'settings',
@@ -442,7 +413,7 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcut[] = [
     description: 'Reset to defaults',
     category: 'actions',
     action: () => {
-        // TODO: 待实现 — 对应功能落地后在此接入真实 action
+        // 接入真实 action（见模块说明）
         void import('@/stores/preferencesStore').then(m => m.usePreferencesStore.getState().resetSettings())
       },
   },

@@ -97,3 +97,4 @@ OpenAI `lib/knowledge/{rag-qa.ts:157,200; document-pipeline.ts:278}`、Resend `l
 - M1/M2 与 F4/F5 已修复：`7zi-frontend/src/lib/api/rooms/client.ts` 的 `updateRoom` 改为 `PATCH /api/rooms/:id`；`getParticipants` 改为由房间详情 `members` 派生（不再调用不存在的 `/participants`）；`kickParticipant` 改为 `DELETE /api/rooms/:id/members/:memberId`；`updateParticipantRole` 改为 `PATCH …/members/:memberId/role`。`request` 统一兼容标准 `{success,data}` 与扁平响应，并读取嵌套 `error.message`。
 - 回归测试：`7zi-frontend/src/lib/api/rooms/__tests__/T949-rooms-client-contract.test.ts`（5 例，子项目 Vitest 通过）。
 - F1/F2/F3/F6/F7/F8 与错误封装全量统一仍待后续轮次决策（补路由或删调用）。
+- F1 已修复（补路由）：新增 `POST /api/notifications/test`（`7zi-frontend/src/app/api/notifications/test/route.ts`），与 `POST /api/notifications` 同口径（JWT + CSRF），复用 `notificationService.notify`；标题/正文/type/priority 缺省时取演示默认值，非管理员只能给自己发送，管理员可代发；非法 JSON/类型/优先级返回标准 400，越权返回 403。回归测试 `T951-notifications-test-route.test.ts` 7 例通过。F2/F3/F6/F7/F8 仍待逐项决策。

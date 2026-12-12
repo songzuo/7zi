@@ -169,3 +169,5 @@ rg -n '\bTODO\b|\bFIXME\b|\bHACK\b' -g '*.{ts,tsx,js,jsx,mjs,cjs}' \
 - 已补 `typecheck` 别名脚本（与 `type-check` 等价：`tsc --noEmit`），`npm run typecheck` 验证通过。
 - 根 `glob` 统一口径：`dependencies.glob` 由 `^13.0.7` 改为 `>=14.0.6`，与 npm `overrides.glob=$glob`、pnpm/workspace overrides 一致；`package-lock.json` 已同步到实际安装的 `glob@15.0.3`，`pnpm-lock.yaml` 无变化。`npm ls glob` 不再报 invalid。
 - 双 lockfile 并存仍保留（CI 以 npm 为主、pnpm 为辅的双通道现状未在本次裁决）；如后续裁决单锁，需同步 CI、部署脚本与本报告。
+- 已把根包误置于 prod deps 的测试/类型专用依赖挪入 devDeps：`@jest/globals`、`@testing-library/jest-dom`、`@types/lodash`（`lodash`/`lodash-es` 运行时依赖保持不变）；npm 与 pnpm lockfile 已同步，生产源码无这三者引用（仅测试与 `vitest.d.ts`）。
+- §4.3 第 1 类已收敛：`shortcut-config.ts` 的 38 处逐条 TODO 注释改为模块级「未实现」说明，`enabled:false` 条目与行为不变，代码层 TODO 计数清零；既有 shortcut 测试 103 例通过。
