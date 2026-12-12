@@ -24,6 +24,7 @@ import type {
   TenantUserContext,
 } from './types'
 import type { TenantMemberRole } from '../../tenant/types'
+import { emailService } from '../../services/email'
 import crypto from 'crypto'
 
 /**
@@ -134,8 +135,9 @@ export class CrossTenantAccessControl {
         invitedBy: inviterContext.userId,
       })
 
-      // TODO: 发送邀请邮件
-      // await this.sendInviteEmail(request.email, token, targetTenant.name)
+      // Best-effort 发送邀请邮件：邀请记录已落库，邮件失败（含服务未配置）
+      // 不回滚、不改变既有响应契约，仅记录日志（不记录 token 明文）。
+      await this.sendInviteEmail(request.email, request.targetTenantId, token, targetTenant.name)
 
       return {
         success: true,
@@ -147,6 +149,56 @@ export class CrossTenantAccessControl {
         success: false,
         error: 'Failed to create invite',
       }
+    }
+  }
+
+  /**
+   * R197-D: best-effort 发送租户邀请邮件（与 contact 路由一致的 env 初始化）。
+   * token 仅进入邮件正文，绝不写入任何日志；失败只记 error 日志并吞掉，
+   * 因为邀请记录已落库，调用方仍按既有契约返回成功（含 inviteId）。
+   */
+  private async sendInviteEmail(
+    email: string,
+    tenantId: string,
+    token: string,
+    tenantName: string
+  ): Promise<void> {
+    try {
+      const apiKey = process.env.RESEND_API_KEY
+      if (!apiKey) {
+        logger.warn('Tenant invite email skipped: email service not configured', {
+          tenantId,
+          email,
+        })
+        return
+      }
+      emailService.initialize({
+        apiKey,
+        fromEmail: process.env.FROM_EMAIL || process.env.CONTACT_EMAIL || 'noreply@7zi.studio',
+        replyTo: process.env.CONTACT_EMAIL,
+      })
+      const result = await emailService.sendNotificationEmail({
+        to: { email },
+        title: `邀请加入租户「${tenantName}」`,
+        message: [
+          `你已被邀请加入租户「${tenantName}」。请使用下方邀请令牌在接受邀请接口完成加入（有效期 7 天）：`,
+          '',
+          `邀请令牌：${token}`,
+          '',
+          `租户 ID：${tenantId}`,
+        ].join('\n'),
+        type: 'info',
+        actionText: '接受邀请',
+      })
+      if (!result.success) {
+        logger.error('Failed to send tenant invite email', {
+          tenantId,
+          email,
+          error: result.error,
+        })
+      }
+    } catch (error) {
+      logger.error('Failed to send tenant invite email', { tenantId, email, error })
     }
   }
 
