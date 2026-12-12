@@ -241,7 +241,7 @@ v1.10.0 版本引入了 AI 代码智能系统：
 
 **代码统计**: 2,500+ 行核心实现 + 800+ 行测试代码
 
-**文档**: [v1.10.0 实现报告](../V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
+**文档**: [v1.10.0 实现报告](../archive/reports-2026-10/V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
 
 ---
 

@@ -1005,9 +1005,9 @@ Week 4:
 ### 7.1 相关文档
 
 - [docs/APM_INTEGRATION.md](docs/APM_INTEGRATION.md) - APM 集成文档
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - 系统架构文档
-- [src/lib/monitoring/README.md](src/lib/monitoring/README.md) - 监控模块文档
-- [src/lib/agents/scheduler/README.md](src/lib/agents/scheduler/README.md) - 调度器文档
+- [docs/ARCHITECTURE.md](../ARCHITECTURE.md) - 系统架构文档
+- [src/lib/monitoring/README.md](../../src/lib/monitoring/README.md) - 监控模块文档
+- [src/lib/agents/scheduler/README.md](../../src/lib/agents/scheduler/README.md) - 调度器文档
 
 ### 7.2 代码文件清单
 

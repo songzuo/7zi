@@ -1873,4 +1873,4 @@ interface AuthenticatedUser {
 
 **文档版本**: 1.0  
 **最后更新**: 2024-03-07  
-**相关文档**: [API Reference](./API-REFERENCE.md) | [Architecture](./ARCHITECTURE.md)
+**相关文档**: [API Reference](./API.md) | [Architecture](./ARCHITECTURE.md)

@@ -364,7 +364,7 @@ return createUnauthorizedError('JWT token missing in Authorization header')
 **相关文档:**
 
 - 📖 [错误处理完整指南](./ERROR_HANDLING_GUIDE.md)
-- 📋 [错误处理审计报告](../ERROR_HANDLING_AUDIT.md)
+- 📋 [错误处理审计报告](../ERROR_HANDLING_AUDIT_20260329.md)
 
 ### 其他最佳实践
 

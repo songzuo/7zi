@@ -873,7 +873,7 @@ const { issues, commits, activities, isLoading, error } = useDashboardData('owne
 ## 相关文档
 
 - [组件文档](./COMPONENTS.md)
-- [API 参考](./API-REFERENCE.md)
+- [API 参考](./API.md)
 - [测试指南](./TESTING.md)
 
 ---

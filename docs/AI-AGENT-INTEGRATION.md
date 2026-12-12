@@ -1045,9 +1045,9 @@ Phase 1: MCP 协议完善 (Week 1-2)
 - [MCP Protocol Specification](https://modelcontextprotocol.io)
 - [Anthropic Tool Use Guide](https://docs.anthropic.com/claude/docs/tool-use)
 - [7zi A2A Protocol v2 Implementation](../A2A_PROTOCOL_V2_IMPLEMENTATION.md)
-- [7zi MCP Server Architecture](../mcp-server-architecture.md)
-- [7zi Multi-Agent Collaboration](../multi-agent-collab-improvement.md)
-- [7zi AI Agent Strategy](../ai-agent-strategy.md)
+- [7zi MCP Server Architecture](./mcp-server-architecture.md)
+- [7zi Multi-Agent Collaboration](./multi-agent-collab-improvement.md)
+- [7zi AI Agent Strategy](./ai-agent-strategy.md)
 
 ### B. 术语表
 

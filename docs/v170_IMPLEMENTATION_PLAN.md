@@ -926,7 +926,7 @@ Week 5 (Apr 29-30): 🟢 正式发布
 ### 问题反馈
 
 - **GitHub Issues**: [7zi/issues](https://github.com/songzuo/7zi/issues)
-- **文档**: [docs/](./docs/)
+- **文档**: [docs/](./)
 - **Wiki**: [GitHub Wiki](https://github.com/songzuo/7zi/wiki)
 - **内部会议**: 每日站会、周会
 

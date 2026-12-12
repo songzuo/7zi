@@ -868,16 +868,16 @@ const pool = createPool({
 
 ### 相关文档
 
-- [API 文档](./docs/API-REFERENCE.md)
-- [架构设计](./docs/ARCHITECTURE.md)
-- [开发指南](./docs/DEVELOPMENT.md)
-- [测试指南](./docs/TESTING.md)
+- [API 文档](./API.md)
+- [架构设计](./ARCHITECTURE.md)
+- [开发指南](./DEVELOPMENT.md)
+- [测试指南](./TESTING.md)
 
 ---
 
 ## 📄 许可证
 
-[MIT License](./LICENSE)
+MIT License
 
 ---
 

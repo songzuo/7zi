@@ -947,7 +947,7 @@ pnpm type-check
 
 - **[Zustand Stores 使用示例](./zustand-stores-usage.md)** - Zustand 详细使用示例
 - **[PermissionContext 迁移报告](./permission-context-migration-report.md)** - 权限系统迁移文档
-- **[lib/ 层重构报告](./LIB_REFACTOR_REPORT_20260329.md)** - lib/ 层架构重构
+- **[lib/ 层重构报告](./reports/LIB_REFACTOR_REPORT.md)** - lib/ 层架构重构
 - **[Agent Learning System 实现报告](./AGENT_LEARNING_IMPLEMENTATION_REPORT.md)** - AI 学习系统实现
 - **[开发指南](./DEVELOPMENT.md)** - 开发环境配置
 - **[API 文档](./API.md)** - 完整 API 参考

@@ -428,6 +428,6 @@ import { WorkflowEditorEnhanced } from '@/components/workflow'
 
 ## 相关文档
 
-- [Workflow Types](../../types/workflow.ts)
-- [Task Parser](../../lib/workflow/TaskParser.ts)
+- [Workflow Types](../../src/types/workflow.ts)
+- [Task Parser](../../src/lib/workflow/TaskParser.ts)
 - [主 README](../README.md)

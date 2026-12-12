@@ -539,9 +539,9 @@ const VirtualizedTaskList = React.memo(({ tasks }) => {
 
 ## 相关文档
 
-- [API.md](../../../docs/API.md) - API 完整文档
+- [API.md](../../../../docs/API.md) - API 完整文档
 - [agent-scheduler.md](../../../docs/api/agent-scheduler.md) - Agent 调度 API
-- [scheduler-store.ts](../../stores/scheduler-store.ts) - 状态管理
+- [scheduler-store.ts](../../../../src/lib/agents/scheduler/stores/scheduler-store.ts) - 状态管理
 
 ---
 

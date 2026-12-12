@@ -595,7 +595,7 @@ Thumbs.db
 - [React 文档](https://react.dev/)
 - [TypeScript 文档](https://www.typescriptlang.org/docs/)
 - [Tailwind CSS 文档](https://tailwindcss.com/docs)
-- [项目 API 参考](./API-REFERENCE.md)
+- [项目 API 参考](./API.md)
 
 ---
 

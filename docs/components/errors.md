@@ -315,6 +315,6 @@ function App() {
 
 ## 相关文档
 
-- [错误类型定义](../../lib/errors/unified-types.ts)
-- [错误代码定义](../../lib/errors/index.ts)
-- [ErrorBoundary 组件](../errors/ErrorBoundary.tsx)
+- [错误类型定义](../../src/lib/errors/unified-types.ts)
+- [错误代码定义](../../src/lib/errors/index.ts)
+- [ErrorBoundary 组件](../../src/components/ErrorBoundary.tsx)

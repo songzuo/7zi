@@ -593,7 +593,7 @@ const handler = debounceDOM((e: MouseEvent) => {
 
 ## 相关文档
 
-- [UTILS_OPTIMIZATION_REPORT.md](../UTILS_OPTIMIZATION_REPORT.md) - 详细优化报告
+- [UTILS_OPTIMIZATION_REPORT.md](../reports/UTILS_OPTIMIZATION_REPORT.md) - 详细优化报告
 - [API.md](./API.md) - 项目 API 文档
 - [CODE_STYLE.md](./CODE_STYLE.md) - 代码规范
 

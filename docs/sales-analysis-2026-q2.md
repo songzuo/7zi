@@ -645,9 +645,9 @@ async function classifyTicket(content: string): Promise<{
 ### C. 相关文档
 
 - [API 文档](/root/.openclaw/workspace/7zi-project/docs/API-DOCUMENTATION.md)
-- [RBAC 权限系统](/root/.openclaw/workspace/7zi-project/docs/RBAC_QUICK_REFERENCE.md)
+- [RBAC 权限系统](./RBAC_QUICK_REFERENCE.md)
 - [实时通知系统](/root/.openclaw/workspace/7zi-project/src/app/api/notifications/route.ts)
-- [Feedback 系统](/root/.openclaw/workspace/7zi-project/src/lib/db/feedback.ts)
+- [Feedback 系统](../src/lib/db/feedback.ts)
 
 ---
 

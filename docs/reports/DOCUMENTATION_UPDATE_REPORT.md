@@ -243,10 +243,10 @@ release/<version>            # 发布版本
 ### 🚀 快速开始
 
 - **[README.md](../README.md)** - 项目介绍和快速开始 ⭐
-- **[QUICKSTART.md](./QUICKSTART.md)** - 5 分钟快速部署
-- **[DEPLOYMENT.md](./DEPLOYMENT.md)** - 部署文档（生产环境配置）
+- **[QUICKSTART.md](../QUICKSTART.md)** - 5 分钟快速部署
+- **[DEPLOYMENT.md](../DEPLOYMENT.md)** - 部署文档（生产环境配置）
 - **[CHANGELOG.md](../CHANGELOG.md)** - 版本变更日志
-- **[RELEASE_NOTES_v1.0.9.md](./RELEASE_NOTES_v1.0.9.md)** - v1.0.9 发布说明 🆕
+- **[RELEASE_NOTES_v1.0.9.md](../RELEASE_NOTES_v1.0.9.md)** - v1.0.9 发布说明 🆕
 ```
 
 ---

@@ -1996,7 +1996,7 @@ validateMigration()
 ## 📚 相关文档
 
 - [ARCHITECTURE_UPGRADE_v180.md](./ARCHITECTURE_UPGRADE_v180.md) - v1.8.0 架构升级方案
-- [CHANGELOG.md](./CHANGELOG.md) - 版本变更日志
+- [CHANGELOG.md](../CHANGELOG.md) - 版本变更日志
 - [README.md](./README.md) - 项目介绍
 - [AGENT_REGISTRY_DATA_MODEL_20260401.md](./AGENT_REGISTRY_DATA_MODEL_20260401.md) - Agent Registry 数据模型
 - [src/lib/db/migrations.ts](./src/lib/db/migrations.ts) - 现有迁移代码

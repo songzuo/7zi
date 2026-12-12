@@ -1460,7 +1460,7 @@ interface MemberPresence {
 
 ## 相关链接
 
-- [API 参考文档](./API-REFERENCE.md)
+- [API 参考文档](./API.md)
 - [开发指南](./DEVELOPMENT.md)
 - [架构设计](./ARCHITECTURE.md)
 

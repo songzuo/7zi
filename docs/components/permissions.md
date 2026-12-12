@@ -397,7 +397,7 @@ Query: {
 
 ## 相关文档
 
-- [权限类型定义](../../lib/permissions/v2/types.ts)
+- [权限类型定义](../../src/lib/permissions/v2/types.ts)
 - [权限 Hook](../../hooks/usePermissions.ts)
 - [RBAC v2.0 规范](../../docs/rbac-v2.md)
 

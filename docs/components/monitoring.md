@@ -352,7 +352,7 @@ function MonitoringCenter() {
 
 ## 相关文档
 
-- [API 文档](../../api/metrics/)
+- [API 文档](../../src/app/api/metrics/)
 - [WebSocket 协议](../../api/monitoring/protocol.md)
 - [性能优化指南](../../docs/performance/optimization.md)
 

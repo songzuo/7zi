@@ -102,7 +102,7 @@ function App() {
 
 - [主项目 README](../../README.md)
 - [变更日志](../../CHANGELOG.md)
-- [类型定义](../../types/)
+- [类型定义](../../src/types/)
 - [组件测试](../../src/components/__tests__/)
 
 ## 📄 许可证

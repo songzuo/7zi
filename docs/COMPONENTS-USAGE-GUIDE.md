@@ -1125,7 +1125,7 @@ function UserCard({ user }: { user: any }) {
 
 ## 📚 更多资源
 
-- [API 文档](./API-REFERENCE.md)
+- [API 文档](./API.md)
 - [架构设计](./ARCHITECTURE.md)
 - [开发指南](./DEVELOPMENT.md)
 - [测试指南](./TESTING.md)

@@ -511,7 +511,7 @@ mv src/lib/agents/wallet-repository.ts.backup src/lib/agents/wallet-repository.t
 ## 📚 相关文档
 
 - [db-optimization-patches/README.md](./db-optimization-patches/README.md) - 补丁应用指南
-- [src/lib/db/nplus1-detector.ts](./src/lib/db/nplus1-detector.ts) - N+1 查询检测
+- [src/lib/db/nplus1-detector.ts](../../src/lib/db/nplus1-detector.ts) - N+1 查询检测
 - [src/lib/db/performance-analyzer.ts](./src/lib/db/performance-analyzer.ts) - 性能分析工具
 - [src/lib/db/batch-operations.ts](./src/lib/db/batch-operations.ts) - 批量操作工具
 

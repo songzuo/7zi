@@ -589,7 +589,7 @@ export default function Page() {
 
 - [部署指南](./DEPLOYMENT-GUIDE.md)
 - [开发指南](./DEVELOPMENT.md)
-- [API 文档](./API-REFERENCE.md)
+- [API 文档](./API.md)
 - [安全文档](./SECURITY-AUDIT-REPORT.md)
 
 ---

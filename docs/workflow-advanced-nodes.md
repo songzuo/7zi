@@ -375,7 +375,7 @@ npm test -- src/lib/workflow/__tests__/loop-executor.test.ts
 
 ## 相关文档
 
-- [工作流类型定义](../../types/workflow.ts)
-- [工作流引擎](../engine.ts)
-- [工作流执行器](../executor.ts)
-- [节点执行器注册表](../executors/registry.ts)
+- [工作流类型定义](../src/types/workflow.ts)
+- [工作流引擎](../src/lib/workflow/engine.ts)
+- [工作流执行器](../src/lib/workflow/executor.ts)
+- [节点执行器注册表](../src/lib/workflow/executors/registry.ts)

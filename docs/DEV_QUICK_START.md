@@ -560,7 +560,7 @@ pm2 start npm --name "7zi" -- start
 
 - [完整开发指南](./DEVELOPMENT.md)
 - [架构文档](./ARCHITECTURE.md)
-- [API 文档](./API-REFERENCE.md)
+- [API 文档](./API.md)
 - [测试指南](../../TESTING_GUIDE.md)
 - [性能优化报告](./PERFORMANCE-OPTIMIZATION-REPORT.md)
 - [React 19 兼容性报告](../../REACT19_COMPAT_REPORT.md)

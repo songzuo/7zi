@@ -635,7 +635,7 @@ describe('[Module] Integration', () => {
 - [Playwright 官方文档](https://playwright.dev/)
 - [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/)
 - [Testing JavaScript](https://testingjavascript.com/)
-- [项目测试文档](./TESTING.md)
+- [项目测试文档](../TESTING.md)
 
 ---
 

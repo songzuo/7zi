@@ -469,7 +469,7 @@ npm test
 
 - 📖 [API Documentation](./WEBSOCKET.md)
 - 🏗️ [Architecture Overview](./ARCHITECTURE.md)
-- 📝 [Implementation Report](../WEBSOCKET_V1.4.0_IMPLEMENTATION_REPORT.md)
+- 📝 [Implementation Report](./reports/WEBSOCKET_V1.4.0_IMPLEMENTATION_REPORT.md)
 - 🤔 [Design Decisions](./adr/0008-websocket-room-system-design.md)
 
 ---

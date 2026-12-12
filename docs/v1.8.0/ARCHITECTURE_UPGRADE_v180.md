@@ -1900,8 +1900,8 @@ for await (const result of resultStream) {
 ## 📚 相关文档
 
 - [ROADMAP_v1.6.0.md](./ROADMAP_v1.6.0.md) - v1.6.0 规划
-- [ROADMAP_v1.5.0.md](./ROADMAP_v1.5.0.md) - v1.5.0 规划
-- [CHANGELOG.md](./CHANGELOG.md) - 版本历史
+- [ROADMAP_v1.5.0.md](../../ROADMAP_v1.5.0.md) - v1.5.0 规划
+- [CHANGELOG.md](../CHANGELOG.md) - 版本历史
 - [docs/AGENT_REGISTRY.md](./docs/AGENT_REGISTRY.md) - Agent Registry 文档
 - [docs/A2A_PROTOCOL_V2.1.md](./docs/A2A_PROTOCOL_V2.1.md) - A2A v2.1 协议
 

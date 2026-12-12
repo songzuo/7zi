@@ -360,7 +360,7 @@ pnpm type-check && pnpm test:run && pnpm build
 
 - [TEST_COVERAGE_REPORT.md](./TEST_COVERAGE_REPORT.md)
 - [TESTING.md](./TESTING.md)
-- [TEST_COVERAGE_ANALYSIS.md](./TEST_COVERAGE_ANALYSIS.md)
+- [TEST_COVERAGE_ANALYSIS.md](../TEST_COVERAGE_ANALYSIS.md)
 
 ---
 

@@ -203,7 +203,7 @@ console.log(analysis.summary)
 
 ### 📝 相关文档
 
-- [v1.10.0 实现报告](/root/.openclaw/workspace/V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
+- [v1.10.0 实现报告](../archive/reports-2026-10/V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
 - [v1.10.0 AI 增强功能路线图](/root/.openclaw/workspace/v110_AI_ENHANCEMENT_ROADMAP.md)
 
 ---
@@ -630,7 +630,7 @@ v1.5.0 专注于 **技术债务清理**、**架构改进** 和 **AI Agent 调度
 
 **收益**: 代码结构更清晰，减少 30% 的目录层级混乱
 
-**详见**: [lib/ 重构报告](./docs/lib-cleanup-execution-report.md)
+**详见**: [lib/ 重构报告](./lib-cleanup-execution-report.md)
 
 ### 🔄 Changed - 重大变更
 

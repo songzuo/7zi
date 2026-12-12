@@ -370,7 +370,7 @@ fetch(url, {
 
 ## 相关文档
 
-- [API-REFERENCE.md](./API-REFERENCE.md) - API 详细参考
+- [API-REFERENCE.md](./API.md) - API 详细参考
 - [GITHUB-INTEGRATION.md](./GITHUB-INTEGRATION.md) - GitHub 集成配置
 - [DEPLOYMENT.md](./DEPLOYMENT.md) - 部署指南
 

@@ -225,10 +225,10 @@ const forLoopNode: WorkflowNode = {
 
 ### 📚 相关文档
 
-- [工作流高级节点功能文档](docs/workflow-advanced-nodes.md)
-- [工作流类型定义](src/types/workflow.ts)
-- [工作流引擎](src/lib/workflow/engine.ts)
-- [工作流执行器](src/lib/workflow/executor.ts)
+- [工作流高级节点功能文档](./workflow-advanced-nodes.md)
+- [工作流类型定义](../src/types/workflow.ts)
+- [工作流引擎](../src/lib/workflow/engine.ts)
+- [工作流执行器](../src/lib/workflow/executor.ts)
 
 ### ✨ 总结
 

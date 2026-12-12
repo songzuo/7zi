@@ -43,7 +43,7 @@
 - ✅ 模块职责清晰（43 个模块）
 - ✅ 29/43 模块有统一导出
 
-**文档**: [lib/ 层重构报告](./LIB_REFACTOR_REPORT_20260329.md)
+**文档**: [lib/ 层重构报告](./reports/LIB_REFACTOR_REPORT.md)
 
 ### 3. Agent Learning System
 
@@ -535,7 +535,7 @@ describe('Task Time Prediction', () => {
 - [用户使用指南](./USER_GUIDE.md) - 完整使用指南
 - [Zustand Stores 使用示例](./zustand-stores-usage.md)
 - [PermissionContext 迁移报告](./permission-context-migration-report.md)
-- [lib/ 层重构报告](./LIB_REFACTOR_REPORT_20260329.md)
+- [lib/ 层重构报告](./reports/LIB_REFACTOR_REPORT.md)
 - [Agent Learning System 实现报告](./AGENT_LEARNING_IMPLEMENTATION_REPORT.md)
 - [快速开始](./QUICKSTART.md) - 项目部署快速开始
 
@@ -750,7 +750,7 @@ curl http://localhost:3000/api/websocket/status
 
 3. **查看技术文档**
    - [权限系统迁移报告](./permission-context-migration-report.md)
-   - [lib/ 层重构报告](./LIB_REFACTOR_REPORT_20260329.md)
+   - [lib/ 层重构报告](./reports/LIB_REFACTOR_REPORT.md)
    - [Agent Learning System 实现报告](./AGENT_LEARNING_IMPLEMENTATION_REPORT.md)
    - [WebSocket API 文档](./api/websocket.md)
    - [Agent 调度系统 API](./api/agent-scheduler.md)
@@ -758,7 +758,7 @@ curl http://localhost:3000/api/websocket/status
 4. **部署到生产环境**
    - [部署指南](../DEPLOYMENT.md)
    - [CI/CD 配置](../.github/workflows/)
-   - [Docker 配置](../docker-compose.prod.yml)
+   - [Docker 配置](../deploy/docker/docker-compose.prod.yml)
 
 ---
 

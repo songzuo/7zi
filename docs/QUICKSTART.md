@@ -262,7 +262,7 @@ docker compose logs -f
 1. **阅读完整文档**
    - [架构说明](./ARCHITECTURE.md) (待创建)
    - [开发指南](./DEVELOPMENT.md) (待创建)
-   - [API 参考](./API-REFERENCE.md)
+   - [API 参考](./API.md)
 
 2. **自定义配置**
    - 修改 AI 成员配置
@@ -271,7 +271,7 @@ docker compose logs -f
 
 3. **部署到生产环境**
    - [Docker 部署](../DEPLOYMENT.md)
-   - [Vercel 部署](../CI-CD-SETUP.md)
+   - [Vercel 部署](./CI-CD-SETUP.md)
    - [服务器部署](../deploy-scripts/README.md)
 
 ---

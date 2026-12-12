@@ -536,8 +536,8 @@ describe('useAuthStore', () => {
 ## 📚 相关文档
 
 - [Zustand 官方文档](https://zustand-demo.pmnd.rs/)
-- [Phase 1 进度报告](../architecture-phase1-progress.md)
-- [架构修复计划](../architecture-fix-plan.md)
+- [Phase 1 进度报告](./architecture-phase1-progress.md)
+- [架构修复计划](./architecture-fix-plan.md)
 
 ---
 

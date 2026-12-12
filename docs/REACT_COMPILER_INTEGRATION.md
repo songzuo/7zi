@@ -337,4 +337,4 @@ npm run build
 
 - [React Compiler 官方文档](https://react.dev/reference/react/compiler)
 - [Next.js 16 发布说明](https://nextjs.org/blog)
-- [Turbopack 迁移评估](./TURBOPACK_MIGRATION_ASSESSMENT.md)
+- [Turbopack 迁移评估](../TURBOPACK_MIGRATION_ASSESSMENT.md)

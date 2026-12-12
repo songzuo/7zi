@@ -523,8 +523,8 @@ describe('API', () => {
 
 - [部署指南](./DEPLOYMENT-GUIDE.md)
 - [开发指南](./DEVELOPMENT.md)
-- [API 文档](./API-REFERENCE.md)
-- [安全文档](./SECURITY.md)
+- [API 文档](./API.md)
+- [安全文档](../SECURITY.md)
 
 ---
 
