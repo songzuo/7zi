@@ -26,6 +26,19 @@ import type {
 /**
  * 数据导入服务
  */
+export interface ImportExecutionQueueSnapshot {
+  maxConcurrent: number
+  active: number
+  queued: number
+  activeTaskIds: string[]
+  queuedTaskIds: string[]
+}
+
+function resolveImportMaxConcurrent(): number {
+  const raw = Number(process.env.IMPORT_MAX_CONCURRENT)
+  return Number.isFinite(raw) && raw > 0 ? Math.max(1, Math.floor(raw)) : 2
+}
+
 export class DataImportService {
   private csvParser = new CSVParser()
   private excelParser = new ExcelParser()
@@ -35,6 +48,14 @@ export class DataImportService {
 
   private tasks = new Map<string, ImportTask>()
   private progressCallbacks = new Map<string, ProgressCallback[]>()
+
+  // 进程级执行闸门：同一任务的重复 executeTask 复用同一 Promise；
+  // 超过上限的任务留在 pending 并按 FIFO 等待，不再无上限并发执行。
+  // 注意：单进程内有效；进程重启后排队状态丢失（任务本身仍停留在内存任务表中）。
+  private readonly maxConcurrent = resolveImportMaxConcurrent()
+  private executionPromises = new Map<string, Promise<ImportResult>>()
+  private queuedTaskIds: string[] = []
+  private activeTaskIds: string[] = []
 
   /**
    * 创建导入任务
@@ -82,9 +103,103 @@ export class DataImportService {
   }
 
   /**
-   * 执行导入任务
+   * 当前执行队列快照（仅进程内状态；用于观测与测试，不代表持久队列）
    */
-  async executeTask(taskId: string): Promise<ImportResult> {
+  getExecutionQueueSnapshot(): ImportExecutionQueueSnapshot {
+    return {
+      maxConcurrent: this.maxConcurrent,
+      active: this.activeTaskIds.length,
+      queued: this.queuedTaskIds.length,
+      activeTaskIds: [...this.activeTaskIds],
+      queuedTaskIds: [...this.queuedTaskIds],
+    }
+  }
+
+  /**
+   * 执行导入任务（经进程级并发闸门；同一任务重复调用复用同一执行 Promise）
+   */
+  executeTask(taskId: string): Promise<ImportResult> {
+    const existing = this.executionPromises.get(taskId)
+    if (existing) return existing
+
+    const task = this.tasks.get(taskId)
+    if (!task) return Promise.reject(new Error(`任务不存在: ${taskId}`))
+
+    let resolve!: (result: ImportResult) => void
+    let reject!: (error: Error) => void
+    const promise = new Promise<ImportResult>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    this.queuedResolvers.set(taskId, { resolve, reject })
+    this.executionPromises.set(taskId, promise)
+    // settle 后清理去重映射，允许之后对同一任务再次 executeTask（例如失败后重试）。
+    void promise.then(
+      () => { this.executionPromises.delete(taskId) },
+      () => { this.executionPromises.delete(taskId) },
+    )
+    if (!this.queuedTaskIds.includes(taskId)) this.queuedTaskIds.push(taskId)
+    void this.pumpExecutionQueue()
+
+    return promise
+  }
+
+  private async pumpExecutionQueue(): Promise<void> {
+    while (this.activeTaskIds.length < this.maxConcurrent && this.queuedTaskIds.length > 0) {
+      const taskId = this.queuedTaskIds.shift()!
+      const task = this.tasks.get(taskId)
+      if (!task || task.status === ('cancelled' as ImportStatus)) {
+        // 排队期间被取消（或任务被清除）：不启动执行，把当时缓存的 Promise 以取消错误收敛。
+        // 缓存的 Promise 在 finally 中删除；此处通过 executionPromises 取回并 reject。
+        const cached = this.executionPromises.get(taskId)
+        if (cached) {
+          // cached 尚未 resolve/reject；用队列专用的拒绝通道收敛。
+          this.rejectQueuedExecution(taskId, new Error(`任务已取消: ${taskId}`))
+        }
+        continue
+      }
+      this.activeTaskIds.push(taskId)
+      void this.runQueuedTask(taskId).finally(() => {
+        this.activeTaskIds = this.activeTaskIds.filter((id) => id !== taskId)
+        void this.pumpExecutionQueue()
+      })
+    }
+  }
+
+  private queuedResolvers = new Map<
+    string,
+    { resolve: (result: ImportResult) => void; reject: (error: Error) => void }
+  >()
+
+  private rejectQueuedExecution(taskId: string, error: Error): void {
+    const deferred = this.queuedResolvers.get(taskId)
+    if (deferred) {
+      this.queuedResolvers.delete(taskId)
+      deferred.reject(error)
+    }
+  }
+
+  private async runQueuedTask(taskId: string): Promise<void> {
+    try {
+      const result = await this.executeTaskInternal(taskId)
+      const deferred = this.queuedResolvers.get(taskId)
+      if (deferred) {
+        this.queuedResolvers.delete(taskId)
+        deferred.resolve(result)
+      }
+    } catch (error) {
+      const deferred = this.queuedResolvers.get(taskId)
+      if (deferred) {
+        this.queuedResolvers.delete(taskId)
+        deferred.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    }
+  }
+
+  /**
+   * 真正执行单个任务的内部实现（原 executeTask 逻辑）；并发与去重由 executeTask 闸门负责。
+   */
+  private async executeTaskInternal(taskId: string): Promise<ImportResult> {
     const task = this.tasks.get(taskId)
     if (!task) {
       throw new Error(`任务不存在: ${taskId}`)
@@ -436,6 +551,14 @@ export class DataImportService {
       task.status = 'cancelled' as ImportStatus
       task.updatedAt = new Date().toISOString()
       this.tasks.set(taskId, task)
+
+      // 尚在队列中等待的任务：移出队列并以取消错误收敛其执行 Promise；
+      // 已在执行的任务没有协作式中断点，仅标记状态，后续写入仍可能继续（与此前行为一致）。
+      const queueIndex = this.queuedTaskIds.indexOf(taskId)
+      if (queueIndex >= 0) {
+        this.queuedTaskIds.splice(queueIndex, 1)
+        this.rejectQueuedExecution(taskId, new Error(`任务已取消: ${taskId}`))
+      }
       return true
     }
 
