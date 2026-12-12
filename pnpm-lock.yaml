@@ -91,9 +91,6 @@ importers:
       jszip:
         specifier: ^3.10.2
         version: 3.10.2
-      lodash:
-        specifier: ^4.18.1
-        version: 4.18.1
       lru-cache:
         specifier: ^11.5.4
         version: 11.5.4
@@ -191,9 +188,6 @@ importers:
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6
-      '@types/lodash':
-        specifier: ^4.17.28
-        version: 4.17.28
       '@types/node':
         specifier: ^25.9.12
         version: 25.9.12
@@ -2652,9 +2646,6 @@ packages:
 
   '@types/json5@0.0.29':
     resolution: {integrity: sha512-dRLjCWHYg4oaA77cxO64oO+7JwCwnIzkZPdrrC71jQmQtlhM556pwKo5bUzqvZndkVbeFLIIi+9TC40JNF5hNQ==}
-
-  '@types/lodash@4.17.28':
-    resolution: {integrity: sha512-2iP9dTMtHQOGZq086o7CyIVz5h3hCS7xqG1dZg3hfbxqcB5/ZaFD+vOp9ebR8YlbCQr84OQjBiv/qgITjHSrYA==}
 
   '@types/methods@1.1.4':
     resolution: {integrity: sha512-ymXWVrDiCxTBE3+RIrrP533E70eA+9qu7zdWoHuOmGujkYtzf4HQF96b8nwHLqhuf4ykX61IGRIB38CC6/sImQ==}
@@ -9112,8 +9103,6 @@ snapshots:
   '@types/json-schema@7.0.15': {}
 
   '@types/json5@0.0.29': {}
-
-  '@types/lodash@4.17.28': {}
 
   '@types/methods@1.1.4': {}
 
