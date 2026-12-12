@@ -7,6 +7,7 @@
  * `@sentry/nextjs` is mocked at the module boundary, following the
  * convention in `src/app/api/sentry-test/__tests__/route.test.ts`.
  */
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@sentry/nextjs', () => ({
@@ -24,6 +25,10 @@ vi.mock('@sentry/nextjs', () => ({
 import * as Sentry from '@sentry/nextjs';
 import { getSentryStatus, logSentryStatus, testSentryIntegration } from '../sentry-test';
 
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
+
 const ENV_KEYS = [
   'NODE_ENV',
   'NEXT_PUBLIC_SENTRY_DSN',
@@ -39,21 +44,21 @@ let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-  for (const k of ENV_KEYS) delete process.env[k];
+  savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, env[k]]));
+  for (const k of ENV_KEYS) delete env[k];
 });
 
 afterEach(() => {
   for (const k of ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
+    if (savedEnv[k] === undefined) delete env[k];
+    else env[k] = savedEnv[k];
   }
   vi.restoreAllMocks();
 });
 
 describe('getSentryStatus', () => {
   it('defaults when no Sentry env vars are set', () => {
-    process.env.NODE_ENV = 'test';
+    env.NODE_ENV = 'test';
     const s = getSentryStatus();
     expect(s.dsn).toBe(false);
     expect(s.environment).toBe('test');
@@ -112,7 +117,7 @@ describe('logSentryStatus', () => {
 
 describe('testSentryIntegration', () => {
   it('production without NEXT_PUBLIC_SENTRY_DEBUG=true: warns and captures nothing', () => {
-    process.env.NODE_ENV = 'production';
+    env.NODE_ENV = 'production';
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     testSentryIntegration();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('disabled in production'));
@@ -121,7 +126,7 @@ describe('testSentryIntegration', () => {
   });
 
   it('production with NEXT_PUBLIC_SENTRY_DEBUG=true proceeds to capture', () => {
-    process.env.NODE_ENV = 'production';
+    env.NODE_ENV = 'production';
     process.env.NEXT_PUBLIC_SENTRY_DEBUG = 'true';
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     testSentryIntegration();
@@ -133,7 +138,7 @@ describe('testSentryIntegration', () => {
   });
 
   it('non-production proceeds and schedules the async error', () => {
-    process.env.NODE_ENV = 'development';
+    env.NODE_ENV = 'development';
     vi.useFakeTimers();
     try {
       testSentryIntegration();
@@ -146,7 +151,7 @@ describe('testSentryIntegration', () => {
   });
 
   it('a throwing capture is caught and reported via console.error, not propagated', () => {
-    process.env.NODE_ENV = 'development';
+    env.NODE_ENV = 'development';
     (Sentry.captureException as ReturnType<typeof vi.fn>).mockImplementation(() => {
       throw new Error('sentry down');
     });

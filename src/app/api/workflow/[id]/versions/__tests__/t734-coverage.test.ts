@@ -74,16 +74,24 @@ import { GET as compareVersions } from '../compare/route'
 import { GET as getSettings, PUT as updateSettings } from '../settings/route'
 import { POST as rollback } from '../[versionId]/rollback/route'
 
-type Params = Record<string, string>
-const P = (o: Params) => ({ params: Promise.resolve(o) })
+// Keep the literal key set so each handler's own RouteParams shape is preserved
+// (a plain Record<string, string> erases the required keys and breaks assignability).
+const P = <T extends Record<string, string>>(o: T) => ({ params: Promise.resolve(o) })
 
-function req(path: string, init: RequestInit & { body?: unknown } = {}): NextRequest {
+// NextRequest accepts Next's own RequestInit (signal?: AbortSignal, not null).
+// `body` is widened to `unknown` here because callers pass plain JSON literals.
+type NextRequestInit = NonNullable<ConstructorParameters<typeof NextRequest>[1]>
+type ReqInit = Omit<NextRequestInit, 'body'> & { body?: unknown }
+
+function req(path: string, init: ReqInit = {}): NextRequest {
   const { body, ...rest } = init
+  const headers = new Headers(rest.headers)
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
   return new NextRequest(new URL(path, 'http://localhost'), {
     ...rest,
-    headers: body !== undefined ? { 'Content-Type': 'application/json', ...(rest.headers as object) } : rest.headers,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  } as RequestInit)
+  })
 }
 
 /** Success envelope differs across trees for executions; unwrap either shape. */

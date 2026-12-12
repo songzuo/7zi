@@ -147,7 +147,7 @@ describe('T775 EmptyState (src/components/ui/empty-state.tsx)', () => {
   })
 
   it('specialized wrappers map to correct presets', () => {
-    const cases: Array<[JSX.Element, string]> = [
+    const cases: Array<[React.JSX.Element, string]> = [
       [<EmptyTasks key="1" />, '暂无任务'],
       [<EmptyProjects key="2" />, '暂无项目'],
       [<EmptySearch key="3" />, '未找到结果'],

@@ -6,7 +6,12 @@
  * 写法与既有 logger-coverage-t709 一致：importActual 拿新单例 + updateConfig
  * 开 enableConsole + 桩 console.info（info 级别参数为 (prefix, message, data)）。
  */
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
 
 type Actual = typeof import('../index')
 
@@ -27,7 +32,7 @@ function captureInfo(run: () => void): Record<string, unknown> {
 describe('R190-D logger sanitize: arrays & circular refs', () => {
   beforeEach(async () => {
     origEnv = process.env.NODE_ENV
-    process.env.NODE_ENV = 'development'
+    env.NODE_ENV = 'development'
     actual = await vi.importActual<Actual>('../index')
     actual.logger.clearContext()
     actual.logger.updateConfig({
@@ -39,7 +44,7 @@ describe('R190-D logger sanitize: arrays & circular refs', () => {
   })
 
   afterEach(() => {
-    process.env.NODE_ENV = origEnv
+    env.NODE_ENV = origEnv
     actual.logger.updateConfig({ enableConsole: false })
     vi.restoreAllMocks()
   })

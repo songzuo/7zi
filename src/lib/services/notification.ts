@@ -186,7 +186,7 @@ export class NotificationService {
    * Create and send a notification
    */
   async notify(
-    notification: Omit<Notification, 'id' | 'createdAt'> & { read?: boolean }
+    notification: Omit<Notification, 'id' | 'createdAt' | 'read'> & { read?: boolean }
   ): Promise<string> {
     const id = this.generateId()
     const fullNotification: Notification = {

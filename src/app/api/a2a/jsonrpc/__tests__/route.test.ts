@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { POST, OPTIONS } from '@/app/api/a2a/jsonrpc/route'
 import { NextRequest } from 'next/server'
 import { logger } from '@/lib/logger'
+import { writableEnv } from '@/lib/testing/env'
 
 // Mock dependencies
 vi.mock('@/lib/agents/a2a/jsonrpc-handler', () => ({
@@ -398,11 +399,14 @@ describe('/api/a2a/jsonrpc route', () => {
     })
   })
 
+  // process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+  // flip it between cases, so go through a writable view of process.env.
+  const env = writableEnv()
+
   describe('Development Mode', () => {
     it('should include error details in development', async () => {
       const originalEnv = process.env.NODE_ENV
-      // @ts-expect-error - NODE_ENV is read-only in newer TypeScript versions
-      process.env.NODE_ENV = 'development'
+      env.NODE_ENV = 'development'
 
       const requestBody = {
         jsonrpc: '2.0',
@@ -428,14 +432,12 @@ describe('/api/a2a/jsonrpc route', () => {
       expect(data.error.data).toBeDefined()
       expect(data.error.data.message).toBe('Dev error')
 
-      // @ts-expect-error - NODE_ENV is read-only in newer TypeScript versions
-      process.env.NODE_ENV = originalEnv
+      env.NODE_ENV = originalEnv
     })
 
     it('should hide error details in production', async () => {
       const originalEnv = process.env.NODE_ENV
-      // @ts-expect-error - NODE_ENV is read-only in newer TypeScript versions
-      process.env.NODE_ENV = 'production'
+      env.NODE_ENV = 'production'
 
       const requestBody = {
         jsonrpc: '2.0',
@@ -460,8 +462,7 @@ describe('/api/a2a/jsonrpc route', () => {
 
       expect(data.error.data).toBeUndefined()
 
-      // @ts-expect-error - NODE_ENV is read-only in newer TypeScript versions
-      process.env.NODE_ENV = originalEnv
+      env.NODE_ENV = originalEnv
     })
   })
 

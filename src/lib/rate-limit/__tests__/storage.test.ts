@@ -20,7 +20,6 @@ const hoisted = vi.hoisted(() => {
 
 vi.mock('ioredis', () => {
   class FakeRedis {
-    getStats: Record<string, unknown>
     constructor(...args: unknown[]) {
       hoisted.ctorArgs.push(args)
       const self = this as unknown as Record<string, unknown>

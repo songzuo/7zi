@@ -4,6 +4,7 @@
  * Handler logic runs real: Node handlers invoked directly from process.listeners,
  * browser handlers exercised via real jsdom event dispatch.
  */
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -38,6 +39,10 @@ vi.mock('@/lib/monitoring/errors', () => ({
 }))
 
 import { setupGlobalErrorHandlers, setupBrowserErrorHandlers } from '../global-error-handlers'
+
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
 
 const NODE_EVENTS = ['unhandledRejection', 'uncaughtException', 'uncaughtExceptionMonitor', 'warning'] as const
 
@@ -111,8 +116,8 @@ afterEach(() => {
   cleanupProcessListeners()
   delete (globalThis as any).__globalErrorHandlersSetup
   delete (window as any).__browserErrorHandlersSetup
-  if (origEnv === undefined) delete process.env.NODE_ENV
-  else process.env.NODE_ENV = origEnv
+  if (origEnv === undefined) delete env.NODE_ENV
+  else env.NODE_ENV = origEnv
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
@@ -201,14 +206,14 @@ describe('unhandledRejection handler', () => {
     expect(mocks.captureError.mock.calls[0][0].message).toBe('[object Object]')
   })
   it('non-development: no console.error and no process.exit', () => {
-    process.env.NODE_ENV = 'test'
+    env.NODE_ENV = 'test'
     setupGlobalErrorHandlers(); vi.clearAllMocks()
     invokeNode('unhandledRejection', new Error('x'), Promise.resolve())
     expect(consoleErrorSpy).not.toHaveBeenCalled()
     expect(exitSpy).not.toHaveBeenCalled()
   })
   it('development: console.error with reason AND process.exit(1) (quirk)', () => {
-    process.env.NODE_ENV = 'development'
+    env.NODE_ENV = 'development'
     setupGlobalErrorHandlers(); vi.clearAllMocks()
     const err = new Error('dev-boom')
     invokeNode('unhandledRejection', err, Promise.resolve())
@@ -216,7 +221,7 @@ describe('unhandledRejection handler', () => {
     expect(exitSpy).toHaveBeenCalledWith(1)
   })
   it('production: neither console.error nor exit', () => {
-    process.env.NODE_ENV = 'production'
+    env.NODE_ENV = 'production'
     setupGlobalErrorHandlers(); vi.clearAllMocks()
     invokeNode('unhandledRejection', new Error('prod'), Promise.resolve())
     expect(consoleErrorSpy).not.toHaveBeenCalled()
@@ -343,14 +348,14 @@ describe('browser unhandledrejection handler (real dispatch)', () => {
     expect(ev.defaultPrevented).toBe(true)
   })
   it('development: console.error with reason', () => {
-    process.env.NODE_ENV = 'development'
+    env.NODE_ENV = 'development'
     setupBrowserErrorHandlers(); vi.clearAllMocks()
     const err = new Error('dev-browser')
     dispatchRejection(err)
     expect(consoleErrorSpy).toHaveBeenCalledWith('Browser Unhandled Promise Rejection:', err)
   })
   it('non-development: no console.error', () => {
-    process.env.NODE_ENV = 'production'
+    env.NODE_ENV = 'production'
     setupBrowserErrorHandlers(); vi.clearAllMocks()
     dispatchRejection(new Error('prod-browser'))
     expect(consoleErrorSpy).not.toHaveBeenCalled()

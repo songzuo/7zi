@@ -12,6 +12,7 @@
  *   这里仅提供可控返回值的边界桩，不触及被测模块自身的连接/查询逻辑。
  *   （migrate/optimize/health 的透传与错误包装在末尾专节直测。）
  */
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -44,6 +45,10 @@ import {
 } from '../index-unified'
 import { UnifiedAppError } from '../../errors/unified-error'
 
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
+
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 't825-db-'))
 const dbPath = path.join(tmpDir, 't825.sqlite')
 const savedPath = process.env.DATABASE_PATH
@@ -63,7 +68,7 @@ function cleanupFiles() {
 beforeAll(() => {
   process.env.DATABASE_PATH = dbPath
   delete process.env.ENABLE_DB_PERFORMANCE_LOGGING
-  process.env.NODE_ENV = 'test'
+  env.NODE_ENV = 'test'
 })
 
 afterAll(() => {
@@ -74,8 +79,8 @@ afterAll(() => {
   }
   if (savedPath === undefined) delete process.env.DATABASE_PATH
   else process.env.DATABASE_PATH = savedPath
-  if (savedNodeEnv === undefined) delete process.env.NODE_ENV
-  else process.env.NODE_ENV = savedNodeEnv
+  if (savedNodeEnv === undefined) delete env.NODE_ENV
+  else env.NODE_ENV = savedNodeEnv
   if (savedPerf === undefined) delete process.env.ENABLE_DB_PERFORMANCE_LOGGING
   else process.env.ENABLE_DB_PERFORMANCE_LOGGING = savedPerf
   cleanupFiles()
@@ -505,19 +510,19 @@ describe('性能日志包装分支（withPerformanceLogging 透传桩）', () =>
   it('NODE_ENV=development 同样走包装分支', () => {
     closeDatabase()
     const prev = process.env.NODE_ENV
-    process.env.NODE_ENV = 'development'
+    env.NODE_ENV = 'development'
     try {
       getDatabase()
       expect(perfMock).toHaveBeenCalled()
     } finally {
-      process.env.NODE_ENV = prev
+      env.NODE_ENV = prev
     }
   })
 
   it('既非 development 又未开 ENABLE 时不调用 withPerformanceLogging', () => {
     closeDatabase()
     delete process.env.ENABLE_DB_PERFORMANCE_LOGGING
-    process.env.NODE_ENV = 'test'
+    env.NODE_ENV = 'test'
     getDatabase()
     expect(perfMock).not.toHaveBeenCalled()
   })

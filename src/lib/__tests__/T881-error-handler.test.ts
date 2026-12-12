@@ -5,9 +5,7 @@
  * serialization, ErrorHandlerConfig toggles, and boundary inputs.
  */
 
-// Set NODE_ENV to development by default for console log assertions
-process.env.NODE_ENV = process.env.NODE_ENV || 'development'
-
+import { writableEnv } from '@/lib/testing/env'
 import errorHandlerDefault, {
   ErrorSeverity,
   ErrorCategory,
@@ -20,6 +18,13 @@ import errorHandlerDefault, {
   handleError,
   withErrorHandling,
 } from '../error-handler'
+
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
+
+// Set NODE_ENV to development by default for console log assertions
+env.NODE_ENV = process.env.NODE_ENV || 'development'
 
 const errorHandler = errorHandlerDefault
 
@@ -200,7 +205,7 @@ describe('error-handler.ts — ErrorHandlerConfig Four Toggles', () => {
   const originalEnv = process.env.NODE_ENV
 
   afterEach(() => {
-    process.env.NODE_ENV = originalEnv
+    env.NODE_ENV = originalEnv
   })
 
   it('should default logToConsole to true', () => {

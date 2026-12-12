@@ -5,6 +5,7 @@
  * 既有 compiler.test.ts 只读禁改，本文件为新增补充。
  */
 
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   getReactCompilerConfig,
@@ -13,6 +14,10 @@ import {
   DEFAULT_REACT_COMPILER_CONFIG,
   ReactCompilerConfig,
 } from '../config/compiler.config'
+
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
 
 describe('compiler.config — 默认值与用户覆盖合并', () => {
   const originalEnv = { ...process.env }
@@ -64,9 +69,9 @@ describe('compiler.config — 默认值与用户覆盖合并', () => {
     })
 
     it('sourceMaps 仅在 NODE_ENV=development 时开启', () => {
-      process.env.NODE_ENV = 'development'
+      env.NODE_ENV = 'development'
       expect(getReactCompilerConfig().options?.sourceMaps).toBe(true)
-      process.env.NODE_ENV = 'production'
+      env.NODE_ENV = 'production'
       expect(getReactCompilerConfig().options?.sourceMaps).toBe(false)
     })
   })

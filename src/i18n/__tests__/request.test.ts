@@ -23,7 +23,7 @@ vi.mock('next-intl/server', () => ({
   }),
 }))
 
-import requestConfigTs from '../request.ts'
+import requestConfigTs from '../request'
 import { locales, defaultLocale } from '../config'
 
 type RequestFactory = (args: { requestLocale: Promise<string | undefined> }) => Promise<{

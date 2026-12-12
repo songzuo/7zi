@@ -49,6 +49,8 @@ const h = vi.hoisted(() => {
     failures: {} as Record<string, Error>,
     /** get 原始返回值覆盖（绕过内存 store，测解析失败路径） */
     rawGet: null as string | null | undefined,
+    /** rawGet 是否是显式覆盖（vs 尚未设置） */
+    rawGetSet: false,
   }
 
   const logger = {
@@ -260,7 +262,7 @@ beforeEach(() => {
   h.state.ping = async () => 'PONG'
   h.state.failures = {}
   h.state.rawGet = undefined
-  ;(h.state as unknown as { rawGetSet?: boolean }).rawGetSet = false
+  h.state.rawGetSet = false
   vi.clearAllMocks()
 })
 
@@ -503,7 +505,7 @@ describe('get/set basics & stats', () => {
   it('get malformed JSON in store → JSON.parse throws → null + errors++ (quirk locked)', async () => {
     const c = await connectedClient()
     h.state.rawGet = 'not-json{'
-    ;(h.state as unknown as { rawGetSet?: boolean }).rawGetSet = true
+    h.state.rawGetSet = true
     await expect(c.get('k')).resolves.toBeNull()
     expect(c.getStats().errors).toBe(1)
     expect(c.getStats().hits).toBe(1) // value is non-null string before parsing fails

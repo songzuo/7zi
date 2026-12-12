@@ -10,6 +10,7 @@
  * L2 关闭时走纯内存路径；打开时 getRedisClient() 由全局 mock 提供（无连接时返回 null）。
  */
 
+import { writableEnv } from '@/lib/testing/env'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   DEFAULT_QUERY_CACHE_CONFIG,
@@ -34,6 +35,10 @@ import {
 } from '../query-cache-init'
 import { getQueryCache, QueryCacheManager } from '../query-cache-layer'
 
+// process.env.NODE_ENV is declared readonly by next-env.d.ts; the test needs to
+// flip it between cases, so go through a writable view of process.env.
+const env = writableEnv()
+
 // ============================================
 // query-cache-config
 // ============================================
@@ -42,7 +47,7 @@ describe('query-cache-config', () => {
   const savedEnv = { ...process.env }
 
   beforeEach(() => {
-    delete process.env.NODE_ENV
+    delete env.NODE_ENV
     delete process.env.REDIS_URL
     delete process.env.REDIS_HOST
     delete process.env.QUERY_CACHE_WARMUP_ENABLED
@@ -70,7 +75,7 @@ describe('query-cache-config', () => {
   })
 
   it('production：L1 更大、TTL 更长、开启监控', () => {
-    process.env.NODE_ENV = 'production'
+    env.NODE_ENV = 'production'
     const c = getQueryCacheConfig()
     expect(c.l1MaxSize).toBe(2000)
     expect(c.l1DefaultTTL).toBe(10 * 60 * 1000)
@@ -82,7 +87,7 @@ describe('query-cache-config', () => {
   })
 
   it('staging：介于 production 与 development 之间', () => {
-    process.env.NODE_ENV = 'staging'
+    env.NODE_ENV = 'staging'
     const c = getQueryCacheConfig()
     expect(c.l1MaxSize).toBe(1500)
     expect(c.l1DefaultTTL).toBe(8 * 60 * 1000)
@@ -91,7 +96,7 @@ describe('query-cache-config', () => {
   })
 
   it('development：L2 默认关闭、监控关闭（本地开发不蹭生产 Redis）', () => {
-    process.env.NODE_ENV = 'development'
+    env.NODE_ENV = 'development'
     const c = getQueryCacheConfig()
     expect(c.l1MaxSize).toBe(500)
     expect(c.l2Enabled).toBe(false)
@@ -99,21 +104,21 @@ describe('query-cache-config', () => {
   })
 
   it('NODE_ENV 缺失时回落 development 分支', () => {
-    delete process.env.NODE_ENV
+    delete env.NODE_ENV
     const c = getQueryCacheConfig()
     expect(c.l1MaxSize).toBe(500)
     expect(c.enableMonitoring).toBe(false)
   })
 
   it('test 与未知环境走 default 分支（与 development 同一档）', () => {
-    process.env.NODE_ENV = 'test'
+    env.NODE_ENV = 'test'
     expect(getQueryCacheConfig().l1MaxSize).toBe(500)
-    process.env.NODE_ENV = 'qa-unknown'
+    env.NODE_ENV = 'qa-unknown'
     expect(getQueryCacheConfig().l1MaxSize).toBe(500)
   })
 
   it('getQueryCacheConfig 返回新对象：改返回值不污染 DEFAULT_QUERY_CACHE_CONFIG', () => {
-    process.env.NODE_ENV = 'production'
+    env.NODE_ENV = 'production'
     const a = getQueryCacheConfig()
     a.l1MaxSize = 1
     expect(DEFAULT_QUERY_CACHE_CONFIG.l1MaxSize).not.toBe(1)
