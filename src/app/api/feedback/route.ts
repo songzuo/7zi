@@ -28,6 +28,7 @@ import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/
 import { getOptimizedFeedbackStats } from '@/lib/db/query-optimizations'
 import { verify } from '@/lib/auth/jwt'
 import { resolveOptionalAuth } from '@/lib/api/optional-auth'
+import { withRateLimit } from '@/lib/middleware/rate-limit'
 
 /**
  * GET /api/feedback
@@ -172,9 +173,9 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/feedback
- * Create new feedback
+ * Create new feedback（内部 handler，导出处统一套 IP 限流）
  */
-export async function POST(request: NextRequest) {
+async function handleCreateFeedback(request: NextRequest) {
   const startTime = Date.now()
   const metadata = logRequestStart(request)
 
@@ -311,6 +312,13 @@ export async function POST(request: NextRequest) {
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
 }
+
+// 公开匿名反馈提交限流：每 IP 每分钟最多 20 次（与 contact 同口径）；
+// 限流按 IP 计数（含已登录用户），防批量刷库；业务反垃圾 detectSpam 仍在 handler 内保留。
+export const POST = withRateLimit(handleCreateFeedback, {
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+})
 
 /**
  * GET /api/feedback/[id]
