@@ -133,7 +133,13 @@ export async function HEAD() {
       })
     )
 
-    return response
+    // HEAD must not return a body (RFC 9110 §9.3.2). Directly returning the
+    // GET response leaks the JSON body to HEAD callers/probes; strip it while
+    // preserving status and headers from GET.
+    return new NextResponse(null, {
+      status: response.status,
+      headers: response.headers,
+    })
   } catch (_error) {
     return new NextResponse(null, { status: 503 })
   }

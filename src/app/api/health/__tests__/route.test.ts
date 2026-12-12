@@ -161,4 +161,11 @@ describe('HEAD /api/health', () => {
 
     expect(getResponse.status).toBe(headResponse.status)
   })
+
+  it('HEAD must have empty body (RFC 9110) even though GET returns JSON', async () => {
+    const headResponse = await HEAD()
+
+    expect(headResponse.status).toBe(200)
+    expect(await headResponse.text()).toBe('')
+  })
 })
