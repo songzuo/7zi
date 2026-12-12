@@ -16,8 +16,10 @@ import { useEffect, useState, createContext, useContext, ReactNode } from 'react
 import { logger } from '@/lib/logger'
 import type { AggregatedMetrics } from '@/lib/monitoring/types'
 import type { CustomMetrics } from '@/lib/performance'
+import type { PerformanceAlert } from '@/lib/performance/alerting/types'
 import { monitor } from '@/lib/monitoring'
 import { customMetricsTracker } from '@/lib/performance'
+import ToastProvider, { useToast } from '@/components/ui/feedback/ToastProvider'
 
 interface MonitoringContextValue {
   isInitialized: boolean
@@ -39,6 +41,49 @@ interface MonitoringProviderProps {
   children: ReactNode
   enabled?: boolean
   sampleRate?: number
+}
+
+function isPerformanceAlert(value: unknown): value is PerformanceAlert {
+  if (!value || typeof value !== 'object') return false
+  const alert = value as Partial<PerformanceAlert>
+  return (
+    typeof alert.metric === 'string' &&
+    typeof alert.message === 'string' &&
+    typeof alert.severity === 'string' &&
+    typeof alert.timestamp === 'number'
+  )
+}
+
+export function PerformanceAlertToastListener() {
+  const toast = useToast()
+
+  useEffect(() => {
+    const handlePerformanceAlert = (event: Event) => {
+      const alert = (event as CustomEvent<unknown>).detail
+      if (!isPerformanceAlert(alert)) return
+
+      const title = alert.title || `性能告警：${alert.metric}`
+      const message = alert.message
+      switch (alert.severity) {
+        case 'critical':
+        case 'error':
+          toast.error(message, title)
+          break
+        case 'warning':
+          toast.warning(message, title)
+          break
+        case 'info':
+        default:
+          toast.info(message, title)
+          break
+      }
+    }
+
+    window.addEventListener('performance-alert', handlePerformanceAlert)
+    return () => window.removeEventListener('performance-alert', handlePerformanceAlert)
+  }, [toast])
+
+  return null
 }
 
 export function MonitoringProvider({
@@ -122,9 +167,12 @@ export function MonitoringProvider({
   }, [enabled, sampleRate])
 
   return (
-    <MonitoringContext.Provider value={{ isInitialized, monitor, customMetricsTracker }}>
-      {children}
-    </MonitoringContext.Provider>
+    <ToastProvider>
+      <MonitoringContext.Provider value={{ isInitialized, monitor, customMetricsTracker }}>
+        <PerformanceAlertToastListener />
+        {children}
+      </MonitoringContext.Provider>
+    </ToastProvider>
   )
 }
 

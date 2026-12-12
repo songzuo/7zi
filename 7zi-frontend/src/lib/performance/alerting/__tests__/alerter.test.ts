@@ -13,6 +13,42 @@ import {
   WebhookChannel,
   TelegramChannel,
 } from '../channels'
+import { sendEmailViaApi } from '@/lib/email/api-client'
+
+// R197-E: 通道真实发送点 mock（邮件走服务端 API、其余走 fetch）
+vi.mock('@/lib/email/api-client', () => ({
+  sendEmailViaApi: vi.fn(),
+}))
+
+const mockSendEmailViaApi = vi.mocked(sendEmailViaApi)
+
+/** 构造测试告警（通道用例共用） */
+function makeAlert(overrides: Partial<PerformanceAlert> = {}): PerformanceAlert {
+  return {
+    id: 'test-id',
+    timestamp: Date.now(),
+    severity: 'error',
+    metric: 'responseTime',
+    message: 'Test message',
+    value: 100,
+    threshold: 50,
+    ...overrides,
+  }
+}
+
+/** stub global fetch，默认返回 2xx；返回 mock 供断言/改行为 */
+function stubFetch(status = 200) {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue({ ok: status >= 200 && status < 300, status })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+/** 汇总 console spy 全部调用文本（用于敏感信息不入日志断言） */
+function consoleText(spy: { mock: { calls: unknown[][] } }): string {
+  return spy.mock.calls.map(call => call.map(arg => String(arg)).join(' ')).join('\n')
+}
 
 describe('PerformanceAlerter', () => {
   let alerter: PerformanceAlerter
@@ -387,124 +423,140 @@ describe('PerformanceAlerter', () => {
       expect(alerter.getConfig().defaultChannels).toContain('dashboard')
     })
 
+    it('should continue sending and recording alert when one channel fails', async () => {
+      const failingChannel = {
+        send: vi.fn().mockRejectedValue(new Error('channel unavailable')),
+      }
+      const succeedingChannel = {
+        send: vi.fn().mockResolvedValue(undefined),
+      }
+      const warnSpy = vi.spyOn(console, 'warn')
+
+      alerter.addChannel('email', failingChannel as any)
+      alerter.addChannel('slack', succeedingChannel as any)
+      alerter.updateConfig({ defaultChannels: ['email', 'slack'] })
+
+      await expect(
+        alerter.createAlert({
+          level: 'error',
+          message: 'Channel failure isolation',
+          metric: 'channelIsolation',
+          value: 1,
+          threshold: 0,
+        })
+      ).resolves.toMatchObject({ metric: 'channelIsolation', message: 'Channel failure isolation' })
+
+      expect(failingChannel.send).toHaveBeenCalledTimes(1)
+      expect(succeedingChannel.send).toHaveBeenCalledTimes(1)
+      expect(
+        alerter.getAlerts().some(alert => alert.metric === 'channelIsolation')
+      ).toBe(true)
+      expect(consoleText(warnSpy)).toContain('Channel email failed')
+      expect(consoleText(warnSpy)).toContain('channel unavailable')
+    })
+
     it('should use EmailChannel', async () => {
+      mockSendEmailViaApi.mockResolvedValue({ success: true, status: 200 })
       const emailChannel = new EmailChannel({
         recipients: ['admin@example.com'],
         subject: 'Test Alert',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await emailChannel.send({
-        id: 'test-id',
-        timestamp: Date.now(),
-        severity: 'error',
-        metric: 'responseTime',
-        message: 'Test message',
-        value: 100,
-        threshold: 50,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await emailChannel.send(makeAlert())
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[EMAIL]'))
+      expect(mockSendEmailViaApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: ['admin@example.com'],
+          subject: expect.stringContaining('Test Alert'),
+        })
+      )
     })
 
     it('should use SlackChannel', async () => {
+      const fetchMock = stubFetch(200)
       const slackChannel = new SlackChannel({
         webhookUrl: 'https://hooks.slack.com/test',
         channel: '#alerts',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await slackChannel.send({
-        id: 'test-id',
-        timestamp: Date.now(),
-        severity: 'warning',
-        metric: 'cpu',
-        message: 'High CPU usage',
-        value: 90,
-        threshold: 80,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await slackChannel.send(
+        makeAlert({ severity: 'warning', metric: 'cpu', message: 'High CPU usage', value: 90, threshold: 80 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[SLACK]'))
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://hooks.slack.com/test',
+        expect.objectContaining({
+          method: 'POST',
+          signal: expect.any(AbortSignal),
+        })
+      )
     })
 
     it('should use DashboardChannel', async () => {
+      const onNotify = vi.fn()
       const dashboardChannel = new DashboardChannel({
         showToast: true,
         playSound: false,
+        onNotify,
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await dashboardChannel.send({
-        id: 'test-id',
-        timestamp: Date.now(),
-        severity: 'info',
-        metric: 'memory',
-        message: 'Memory usage',
-        value: 60,
-        threshold: 70,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await dashboardChannel.send(
+        makeAlert({ severity: 'info', metric: 'memory', message: 'Memory usage', value: 60, threshold: 70 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[DASHBOARD]'))
+      expect(onNotify).toHaveBeenCalledWith(expect.objectContaining({ metric: 'memory' }), 'info')
     })
 
     it('should use WebhookChannel', async () => {
+      const fetchMock = stubFetch(200)
       const webhookChannel = new WebhookChannel({
         url: 'https://example.com/webhook',
         method: 'POST',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await webhookChannel.send({
-        id: 'test-id',
-        timestamp: Date.now(),
-        severity: 'critical',
-        metric: 'disk',
-        message: 'Disk full',
-        value: 99,
-        threshold: 90,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await webhookChannel.send(
+        makeAlert({ severity: 'critical', metric: 'disk', message: 'Disk full', value: 99, threshold: 90 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[WEBHOOK]'))
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://example.com/webhook',
+        expect.objectContaining({ method: 'POST' })
+      )
     })
 
     it('should use TelegramChannel', async () => {
+      const fetchMock = stubFetch(200)
       const telegramChannel = new TelegramChannel({
         botToken: 'test-token',
         chatId: 'test-chat-id',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await telegramChannel.send({
-        id: 'test-id',
-        timestamp: Date.now(),
-        severity: 'error',
-        metric: 'network',
-        message: 'Network error',
-        value: 0,
-        threshold: 1,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await telegramChannel.send(
+        makeAlert({ severity: 'error', metric: 'network', message: 'Network error', value: 0, threshold: 1 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[TELEGRAM]'))
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.telegram.org/bottest-token/sendMessage',
+        expect.objectContaining({
+          method: 'POST',
+          signal: expect.any(AbortSignal),
+        })
+      )
     })
   })
 
@@ -940,12 +992,13 @@ describe('PerformanceAlerter', () => {
 describe('Alert Channels', () => {
   describe('EmailChannel', () => {
     it('should format alert for email', async () => {
+      mockSendEmailViaApi.mockResolvedValue({ success: true, status: 200 })
       const channel = new EmailChannel({
         recipients: ['admin@example.com'],
         subject: 'Performance Alert',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
       await channel.send({
         id: 'test',
@@ -965,30 +1018,122 @@ describe('Alert Channels', () => {
         expect.stringContaining('[EMAIL] To: admin@example.com')
       )
     })
+
+    it('should send via email API with escaped html fields', async () => {
+      mockSendEmailViaApi.mockResolvedValue({ success: true, status: 200 })
+      const channel = new EmailChannel({ recipients: ['admin@example.com'] })
+
+      await channel.send(
+        makeAlert({
+          metric: '<script>alert(1)</script>',
+          message: 'a & b <c>"d"</c>',
+          context: { note: '<img src=x onerror=alert(1)>' },
+        })
+      )
+
+      expect(mockSendEmailViaApi).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: ['admin@example.com'],
+          subject: expect.stringContaining('Performance Alert'),
+          text: 'a & b <c>"d"</c>',
+          html: expect.stringContaining('&lt;script&gt;'),
+        })
+      )
+      const html = mockSendEmailViaApi.mock.calls.at(-1)![0].html as string
+      expect(html).toContain('a &amp; b &lt;c&gt;&quot;d&quot;&lt;/c&gt;')
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+      expect(html).not.toContain('<script>')
+      expect(html).not.toContain('<img src=x')
+    })
+
+    it('should not throw when email API returns 503 (not configured)', async () => {
+      mockSendEmailViaApi.mockResolvedValue({
+        success: false,
+        status: 503,
+        error: 'SMTP not configured',
+      })
+      const warnSpy = vi.spyOn(console, 'warn')
+      const channel = new EmailChannel({ recipients: ['admin@example.com'] })
+
+      await expect(channel.send(makeAlert())).resolves.toBeUndefined()
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[EMAIL]'))
+    })
+
+    it('should not throw when email API is unreachable (status 0)', async () => {
+      mockSendEmailViaApi.mockResolvedValue({
+        success: false,
+        status: 0,
+        error: 'Email API unreachable',
+      })
+      const channel = new EmailChannel({ recipients: ['admin@example.com'] })
+
+      await expect(channel.send(makeAlert())).resolves.toBeUndefined()
+    })
+
+    it('should throw on other email API failures', async () => {
+      mockSendEmailViaApi.mockResolvedValue({
+        success: false,
+        status: 500,
+        error: 'internal error',
+      })
+      const channel = new EmailChannel({ recipients: ['admin@example.com'] })
+
+      await expect(channel.send(makeAlert())).rejects.toThrowError(/500/)
+    })
   })
 
   describe('SlackChannel', () => {
     it('should use correct color for each severity', async () => {
+      stubFetch(200)
       const channel = new SlackChannel({
         webhookUrl: 'https://hooks.slack.com/test',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await channel.send({
-        id: 'test',
-        timestamp: Date.now(),
-        severity: 'critical',
-        metric: 'cpu',
-        message: 'CPU critical',
-        value: 100,
-        threshold: 90,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await channel.send(
+        makeAlert({ severity: 'critical', metric: 'cpu', message: 'CPU critical', value: 100, threshold: 90 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[SLACK]'))
+    })
+
+    it('should POST payload to webhook and never log the webhook URL', async () => {
+      const fetchMock = stubFetch(200)
+      const webhookUrl = 'https://hooks.slack.com/services/Txxx/Bxxx/SECRET'
+      const consoleSpy = vi.spyOn(console, 'debug')
+      const channel = new SlackChannel({ webhookUrl, channel: '#alerts' })
+
+      await channel.send(makeAlert({ severity: 'warning', metric: 'cpu' }))
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(url).toBe(webhookUrl)
+      expect(init.method).toBe('POST')
+      expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+      const body = JSON.parse(init.body as string)
+      expect(body.channel).toBe('#alerts')
+      expect(body.attachments[0].fields[0]).toEqual(
+        expect.objectContaining({ title: 'Metric', value: 'cpu' })
+      )
+      expect(consoleText(consoleSpy)).not.toContain(webhookUrl)
+      expect(consoleText(consoleSpy)).not.toContain('hooks.slack.com')
+    })
+
+    it('should throw on non-2xx webhook response without leaking URL in message', async () => {
+      stubFetch(500)
+      const webhookUrl = 'https://hooks.slack.com/services/Txxx/Bxxx/SECRET'
+      const channel = new SlackChannel({ webhookUrl })
+      const warnSpy = vi.spyOn(console, 'warn')
+      const errorSpy = vi.spyOn(console, 'error')
+
+      await expect(channel.send(makeAlert())).rejects.toThrowError(/500/)
+      await expect(
+        Promise.resolve().then(() => channel.send(makeAlert()))
+      ).rejects.toThrowError(/SlackChannel/)
+      expect(consoleText(warnSpy)).not.toContain(webhookUrl)
+      expect(consoleText(errorSpy)).not.toContain(webhookUrl)
     })
   })
 
@@ -999,82 +1144,231 @@ describe('Alert Channels', () => {
         playSound: true,
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await channel.send({
-        id: 'test',
-        timestamp: Date.now(),
-        severity: 'info',
-        metric: 'test',
-        message: 'Test message',
-        value: 1,
-        threshold: 0,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await channel.send(
+        makeAlert({ severity: 'info', metric: 'test', message: 'Test message', value: 1, threshold: 0 })
+      )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Show Toast: true'))
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Play Sound: true'))
+    })
+
+    it('should call injected onNotify with mapped toast type', async () => {
+      const onNotify = vi.fn()
+      const channel = new DashboardChannel({ showToast: true, onNotify })
+      const alert = makeAlert({ severity: 'warning' })
+
+      await channel.send(alert)
+
+      expect(onNotify).toHaveBeenCalledTimes(1)
+      expect(onNotify).toHaveBeenCalledWith(alert, 'warning')
+    })
+
+    it('should map critical severity to error toast type', async () => {
+      const onNotify = vi.fn()
+      const channel = new DashboardChannel({ showToast: true, onNotify })
+
+      await channel.send(makeAlert({ severity: 'critical' }))
+
+      expect(onNotify).toHaveBeenCalledWith(expect.anything(), 'error')
+    })
+
+    it('should not call onNotify when showToast is false', async () => {
+      const onNotify = vi.fn()
+      const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
+      const channel = new DashboardChannel({ showToast: false, onNotify })
+
+      await channel.send(makeAlert())
+
+      expect(onNotify).not.toHaveBeenCalled()
+      expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'performance-alert' }))
+    })
+
+    it('should dispatch performance-alert CustomEvent in browser without onNotify', async () => {
+      const dispatchSpy = vi.spyOn(window, 'dispatchEvent')
+      const channel = new DashboardChannel({ showToast: true })
+      const alert = makeAlert({ severity: 'error' })
+
+      await channel.send(alert)
+
+      expect(dispatchSpy).toHaveBeenCalledTimes(1)
+      const event = dispatchSpy.mock.calls[0][0] as CustomEvent
+      expect(event.type).toBe('performance-alert')
+      expect(event.detail).toBe(alert)
+    })
+
+    it('should play alert sound for error severity and swallow rejection', async () => {
+      let playCalls = 0
+      class FakeAudio {
+        constructor(public src: string) {}
+        play() {
+          playCalls++
+          return Promise.reject(new Error('NotAllowedError'))
+        }
+      }
+      const audioSpy = vi.fn()
+      const StubbedAudio = class extends FakeAudio {
+        constructor(src: string) {
+          super(src)
+          audioSpy(src)
+        }
+      }
+      vi.stubGlobal('Audio', StubbedAudio)
+      const channel = new DashboardChannel({ showToast: false, playSound: true })
+
+      await expect(channel.send(makeAlert({ severity: 'error' }))).resolves.toBeUndefined()
+      expect(audioSpy).toHaveBeenCalledWith('/sounds/alert.mp3')
+      expect(playCalls).toBe(1)
+    })
+
+    it('should not play sound for info severity', async () => {
+      const audioSpy = vi.fn()
+      class StubbedAudio {
+        constructor(src: string) {
+          audioSpy(src)
+        }
+        play() {
+          return Promise.resolve()
+        }
+      }
+      vi.stubGlobal('Audio', StubbedAudio)
+      const channel = new DashboardChannel({ showToast: false, playSound: true })
+
+      await channel.send(makeAlert({ severity: 'info' }))
+
+      expect(audioSpy).not.toHaveBeenCalled()
     })
   })
 
   describe('WebhookChannel', () => {
     it('should use custom headers', async () => {
+      const fetchMock = stubFetch(200)
       const channel = new WebhookChannel({
         url: 'https://example.com/webhook',
         method: 'POST',
-        headers: { 'X-Custom-Header': 'value' },
+        headers: { 'X-Custom-Header': 'secret-header-value' },
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await channel.send({
-        id: 'test',
-        timestamp: Date.now(),
-        severity: 'warning',
-        metric: 'test',
-        message: 'Test',
-        value: 1,
-        threshold: 0,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await channel.send(
+        makeAlert({ severity: 'warning', metric: 'test', message: 'Test', value: 1, threshold: 0 })
+      )
 
-      // Check that headers were logged
-      expect(consoleSpy).toHaveBeenCalledWith('[WEBHOOK] Headers:', expect.any(Object))
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://example.com/webhook',
+        expect.objectContaining({
+          method: 'POST',
+          headers: { 'X-Custom-Header': 'secret-header-value' },
+        })
+      )
+      // headers（含潜在鉴权值）不得出现在日志中
+      expect(consoleText(consoleSpy)).not.toContain('X-Custom-Header')
+      expect(consoleText(consoleSpy)).not.toContain('secret-header-value')
+    })
+
+    it('should send JSON body for POST with timeout signal', async () => {
+      const fetchMock = stubFetch(200)
+      const channel = new WebhookChannel({ url: 'https://example.com/hook', method: 'POST' })
+
+      await channel.send(makeAlert({ severity: 'info' }))
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(init.body as string)).toEqual(
+        expect.objectContaining({ id: 'test-id', metric: 'responseTime', severity: 'info' })
+      )
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+    })
+
+    it('should not send body for GET', async () => {
+      const fetchMock = stubFetch(200)
+      const channel = new WebhookChannel({ url: 'https://example.com/hook', method: 'GET' })
+
+      await channel.send(makeAlert())
+
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(init.method).toBe('GET')
+      expect(init.body).toBeUndefined()
+    })
+
+    it('should throw on non-2xx response', async () => {
+      stubFetch(502)
+      const channel = new WebhookChannel({ url: 'https://example.com/hook' })
+
+      await expect(channel.send(makeAlert())).rejects.toThrowError(/502/)
     })
   })
 
   describe('TelegramChannel', () => {
     it('should use correct emoji for each severity', async () => {
+      stubFetch(200)
       const channel = new TelegramChannel({
         botToken: 'test-token',
         chatId: 'test-chat',
       })
 
-      const consoleSpy = vi.spyOn(console, 'log')
+      const consoleSpy = vi.spyOn(console, 'debug')
 
-      await channel.send({
-        id: 'test',
-        timestamp: Date.now(),
-        severity: 'critical',
-        metric: 'disk',
-        message: 'Disk full',
-        value: 100,
-        threshold: 90,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
-      })
+      await channel.send(
+        makeAlert({ severity: 'critical', metric: 'disk', message: 'Disk full', value: 100, threshold: 90 })
+      )
 
-      // Check that message was logged (the message content is passed as a separate argument)
+      // Check that message was logged (logger formats message+data into one string)
       expect(consoleSpy).toHaveBeenCalled()
       const calls = consoleSpy.mock.calls
-      const messageCall = calls.find(c => c[0] === '[TELEGRAM] Message:')
+      const messageCall = calls.find(c => String(c[0]).includes('[TELEGRAM] Message:'))
       expect(messageCall).toBeDefined()
-      expect(messageCall![1]).toContain('🚨')
+      expect(String(messageCall![0])).toContain('🚨')
+    })
+
+    it('should POST sendMessage with HTML parse_mode and escaped fields, without logging token', async () => {
+      const fetchMock = stubFetch(200)
+      const botToken = '123456:SECRET-TOKEN'
+      const consoleSpy = vi.spyOn(console, 'debug')
+      const channel = new TelegramChannel({ botToken, chatId: '42' })
+
+      await channel.send(
+        makeAlert({
+          severity: 'error',
+          metric: '<b>cpu</b>',
+          message: 'x < y & "z"',
+          value: 1,
+          threshold: 0,
+        })
+      )
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+      expect(url).toBe(`https://api.telegram.org/bot${botToken}/sendMessage`)
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+      const body = JSON.parse(init.body as string)
+      expect(body.chat_id).toBe('42')
+      expect(body.parse_mode).toBe('HTML')
+      expect(body.text).toContain('&lt;b&gt;cpu&lt;/b&gt;')
+      expect(body.text).toContain('x &lt; y &amp; &quot;z&quot;')
+      expect(body.text).not.toContain('<b>cpu</b>')
+      expect(consoleText(consoleSpy)).not.toContain(botToken)
+    })
+
+    it('should throw on non-2xx without leaking botToken in error or logs', async () => {
+      stubFetch(401)
+      const botToken = '123456:SECRET-TOKEN'
+      const consoleSpy = vi.spyOn(console, 'debug')
+      const channel = new TelegramChannel({ botToken, chatId: '42' })
+
+      let caught: unknown
+      try {
+        await channel.send(makeAlert())
+      } catch (err) {
+        caught = err
+      }
+
+      expect(caught).toBeInstanceOf(Error)
+      expect((caught as Error).message).toContain('401')
+      expect((caught as Error).message).not.toContain(botToken)
+      expect(consoleText(consoleSpy)).not.toContain(botToken)
     })
   })
 })

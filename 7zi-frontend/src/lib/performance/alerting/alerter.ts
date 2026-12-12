@@ -24,9 +24,15 @@ import {
   EmailChannel,
   SlackChannel,
   DashboardChannel,
+  DashboardChannelConfig,
   WebhookChannel,
   TelegramChannel,
 } from './channels'
+
+/** Alerter 构造/更新配置：标准 AlertingConfig 之外可选透传 Dashboard 通知回调 */
+export type PerformanceAlerterConfigOptions = Partial<AlertingConfig> & {
+  onDashboardNotify?: DashboardChannelConfig['onNotify']
+}
 import { logger } from '@/lib/logger'
 
 export const DEFAULT_ALERTING_CONFIG: AlertingConfig = {
@@ -87,8 +93,12 @@ export class PerformanceAlerter {
   private channels: Map<AlertChannelType, AlertChannelInterface> = new Map()
   private suppressionWindow: Map<string, PerformanceAlert[]> = new Map()
 
-  constructor(config: Partial<AlertingConfig> = {}) {
-    this.config = { ...DEFAULT_ALERTING_CONFIG, ...config }
+  private onDashboardNotify?: DashboardChannelConfig['onNotify']
+
+  constructor(config: PerformanceAlerterConfigOptions = {}) {
+    const { onDashboardNotify, ...alertingConfig } = config
+    this.onDashboardNotify = onDashboardNotify
+    this.config = { ...DEFAULT_ALERTING_CONFIG, ...alertingConfig }
     this.initializeChannels()
   }
 
@@ -103,6 +113,7 @@ export class PerformanceAlerter {
       new DashboardChannel({
         showToast: true,
         playSound: false,
+        onNotify: this.onDashboardNotify,
       })
     )
 
@@ -199,13 +210,23 @@ export class PerformanceAlerter {
     // Get channels for this alert
     const channels = this.getChannelsForAlert(alert)
 
-    // Send to all configured channels
-    await Promise.all(
+    // Send to all configured channels. One channel failure must not prevent
+    // the remaining channels (or alert recording) from completing.
+    const results = await Promise.allSettled(
       channels.map(channelType => {
         const channel = this.channels.get(channelType)
         return channel ? channel.send(aggregated) : Promise.resolve()
       })
     )
+
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        logger.warn(
+          `[ALERTER] Channel ${channels[index]} failed to send alert for ${aggregated.metric}`,
+          result.reason instanceof Error ? result.reason.message : String(result.reason)
+        )
+      }
+    })
 
     this.alerts.push(aggregated)
   }
@@ -568,8 +589,12 @@ export class PerformanceAlerter {
    * Update configuration
    * 更新配置
    */
-  updateConfig(partialConfig: Partial<AlertingConfig>): void {
-    this.config = { ...this.config, ...partialConfig }
+  updateConfig(partialConfig: PerformanceAlerterConfigOptions): void {
+    const { onDashboardNotify, ...alertingConfig } = partialConfig
+    if (onDashboardNotify !== undefined) {
+      this.onDashboardNotify = onDashboardNotify
+    }
+    this.config = { ...this.config, ...alertingConfig }
     this.initializeChannels()
   }
 
