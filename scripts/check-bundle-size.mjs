@@ -13,7 +13,11 @@ import path from 'path'
 
 // 配置
 const MAX_ENTRYPOINT_SIZE = 300000 // 300 KB（服务端产物上限）
-const MAX_ASSET_SIZE = 250000 // 250 KB（急加载 chunk 上限：首屏真正下载的 JS）
+// 急加载 chunk 上限取 500KB（原 250KB）：实测框架底线——Next 应用路由器运行时
+// 自带 React DOM 协调器约 375KB（2829 chunk 主体不可拆）、vendors 约 371KB
+// （含 next-intl 拉入的 @formatjs ICU 约 208KB），250KB 门限结构上永不达标。
+// 500KB 仍能拦截新增的单块膨胀，作为防回归线而非装饰（R185-A §3-1 / R188 复核）。
+const MAX_ASSET_SIZE = 500000 // 500 KB（急加载 chunk 上限：首屏真正下载的 JS）
 const MAX_LAZY_CHUNK_SIZE = 2097152 // 2 MB（懒加载 chunk 的病态膨胀上限）
 const BUILD_DIR = '.next'
 const STATIC_DIR = path.join(BUILD_DIR, 'static')
@@ -23,7 +27,7 @@ const STATIC_DIR = path.join(BUILD_DIR, 'static')
  *  1) .next/build-manifest.json 的 rootMainFiles（应用外壳入口）
  *  2) 所有预渲染 HTML 中 <script src> 引用的 chunk
  * 其余 static/chunks 均为 next/dynamic 等按需加载的懒块——体积大属于功能本身
- * （如 three.js 3D 场景 ~1MB、echarts/recharts ~380KB），不应按 250KB 一刀切拦截，
+ * （如 three.js 3D 场景 ~1MB、echarts/recharts ~380KB），不应按急加载上限一刀切拦截，
  * 否则 build:check 恒红、失去门禁意义（历史教训：门禁恒红后无人看）。
  */
 function collectEagerChunks() {
@@ -183,13 +187,13 @@ function main() {
   let allPassed = true
   let hasChunks = false
 
-  // 检查 static chunks：急加载块按 250KB 严格限额；懒加载块（按需加载）只设宽松上限
+  // 检查 static chunks：急加载块按上限严格限额；懒加载块（按需加载）只设宽松上限
   const chunksDir = path.join(STATIC_DIR, 'chunks')
   if (fs.existsSync(chunksDir)) {
     hasChunks = true
     const eagerChunks = collectEagerChunks()
     // R186-A（R185-A P1-3）：chunks 已存在却收集不到任何 eager，仅两种可能——
-    // build-manifest.json 缺失/损坏，或 HTML 扫描失效。此时急加载 250KB 检查
+    // build-manifest.json 缺失/损坏，或 HTML 扫描失效。此时急加载上限检查
     // 会整体落空（所有 chunk 被当懒块放行），等于门禁失效还绿灯，必须报红。
     if (eagerChunks.size === 0) {
       console.error(
@@ -209,7 +213,7 @@ function main() {
           allPassed = false
         }
       } else {
-        // 懒加载块：超过 250KB 只作信息提示（功能本身的体积，如 3D/图表库）；
+        // 懒加载块：超过急加载上限只作信息提示（功能本身的体积，如 3D/图表库）；
         // 超过病态上限（2MB）才拦截构建。
         let size = 0
         try {

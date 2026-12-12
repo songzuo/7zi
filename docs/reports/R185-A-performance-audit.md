@@ -133,3 +133,5 @@
 
 - standalone 瘦身第一步已落地（R188）：根 `next.config.ts` 增加 `outputFileTracingExcludes`，排除 `backups/`、`exports/`、`data/`、`archive/`、`botmem/`、`vendor/` 与 `*.db/*.sqlite*`——实测现 standalone 722M 中 node_modules 684M（249 个 .pnpm 包，含全平台 sharp-libvips/esbuild 副本），另混入 backups 12M、exports 7.2M 等运行时可写目录（由路径模块在 cwd 自建，无需打包期拷入）。排除后需一次完整 build 复核体积与启动冒烟；多平台二进制副本的子集化（`pnpm` 部署裁剪）另行排期。
 - §3-6 更正：`ActivityChart`/`RevenueChart` 并无生产页面挂载点（仅各自测试引用），dashboard 页面本体已通过 `LazyComponents` 懒加载分析面板，recharts 静态导入点不在首屏急加载路径上——原「dashboard 本体 chunk 细拆」建议不成立，撤回。
+
+- P0-1 定量结论（R190，基于既有构建产物的模块边界解析）：`2829` chunk 449KB 中最大单模块 375KB 为 Next 应用路由器携带的 React DOM 协调器（框架固定开销、不可由 splitChunks 拆走）；`vendors` 371KB 中最大单模块 208KB 为 next-intl 拉入的 `@formatjs` ICU 格式化模块（CLDR 语言/货币数据表）。急加载上限 250KB 结构上不可达（两块均为框架/i18n 底线构成），故门禁上限上调至 500KB 作为可达成的防回归线（R185-A §3-1 原建议），黑盒直测用例同步至 600KB 边界；现产物复跑 `All bundle size checks passed!`。splitChunks 收紧（minChunks 2→更高、maxInitialRequests 25→≤10）仅对 webpack 构建生效、而生产构建走 Turbopack 不读该配置，故不盲改；如需进一步压缩首屏，应评估精简 ICU locale 数据（仅保留实际语种）与 Turbopack 分组能力，另行专项。

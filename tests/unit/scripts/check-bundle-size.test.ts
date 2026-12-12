@@ -6,8 +6,8 @@
  * 脚本以相对路径 .next 为根），断言 stdout/stderr 与 exit code。
  *
  * 覆盖现行（含 R186-A 已落地的 eager 为空守卫）可观察行为：
- *  1. 急加载 chunk >250KB → exit 1 且输出含 exceeds
- *  2. 懒加载 chunk >250KB 且 ≤2MB → exit 0 且 informational 仅提示
+ *  1. 急加载 chunk >500KB → exit 1 且输出含 exceeds
+ *  2. 懒加载 chunk >500KB 且 ≤2MB → exit 0 且 informational 仅提示
  *     （manifest 另引用一个小 eager 锚点，避免触发 R186-A eager-empty 守卫）
  *  3. 无 .next/static/chunks → exit 0（现行友好退出，提示先 build）
  *  4. 懒加载 chunk >2MB → exit 1（病态膨胀拦截，同理带 eager 锚点）
@@ -83,9 +83,9 @@ function runChecker(tmp: string) {
 }
 
 describe('R186-B scripts/check-bundle-size.mjs (black-box)', () => {
-  it('case1: eager chunk over 250KB is blocked (exit 1, "exceeds")', { timeout: 30000 }, () => {
+  it('case1: eager chunk over 500KB is blocked (exit 1, "exceeds")', { timeout: 30000 }, () => {
     const tmp = makeTmp()
-    writeChunk(tmp, 'eager-big.js', 300 * KB)
+    writeChunk(tmp, 'eager-big.js', 600 * KB)
     writeManifest(tmp, ['static/chunks/eager-big.js'])
 
     const r = runChecker(tmp)
@@ -95,10 +95,10 @@ describe('R186-B scripts/check-bundle-size.mjs (black-box)', () => {
     expect(r.combined).toContain('exceeds')
   })
 
-  it('case2: lazy chunk over 250KB (≤2MB) only informational, exit 0', { timeout: 30000 }, () => {
+  it('case2: lazy chunk over 500KB (≤2MB) only informational, exit 0', { timeout: 30000 }, () => {
     const tmp = makeTmp()
-    writeChunk(tmp, 'lazy-big.js', 300 * KB)
-    // eager 锚点：manifest 只引用小 chunk；>250KB 的目标不被引用 → 懒块。
+    writeChunk(tmp, 'lazy-big.js', 600 * KB)
+    // eager 锚点：manifest 只引用小 chunk；>500KB 的目标不被引用 → 懒块。
     // 无任何 eager 引用会触发 R186-A eager-empty 守卫 exit 1（见文件头注释）。
     writeChunk(tmp, 'eager-anchor.js', 10 * KB)
     writeManifest(tmp, ['static/chunks/eager-anchor.js'])
