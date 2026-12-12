@@ -197,6 +197,32 @@
 
 ---
 
+## [未发布] / 2026-12-13（R197：监控模块计时器生命周期泄漏修复）
+
+> 本段落由 **🔧 代码优化子代理（R197-C）** 追加，日期 **2026-12-13 (Asia/Shanghai)**。
+> 版本口径：以根 `package.json` 的 `version`（**1.14.4**）为唯一事实源；本轮改动均为未发布工作，**未 bump 版本号**。
+> 事实来源：`8fc0a3a475`（本轮代码提交）、`docs/reports/R197-C-timer-lifecycle.md`。
+> **只登记本任务确已落地的内容**；R197 同批其它任务（A/B/D 等）的成果以中性描述引用，未在本段登记其具体成果。
+
+### 🔧 Fixed
+
+- **监控模块内存轮询定时器泄漏（R197-C，`8fc0a3a475`）** — `src/lib/monitoring/performance.monitor.ts` 与 `src/lib/monitoring/optimized-performance-monitor.ts` 的 `observeMemory()` 中 `setInterval(checkMemory, 30000)` **句柄未保存**，而 `destroy()` 只清了批量上报定时器 → **内存轮询在 destroy 之后依然存活**；又因 `destroy()` 把 `isInitialized` 置回 `false`，**destroy→init 序列必然再叠加一个 30 秒轮询**，同一份堆内存指标被重复采集、内存告警触发频率成倍放大。现将轮询句柄保存为实例字段 `memoryCheckTimer`，`destroy()` 中 `clearInterval` 后置 `null`，`observeMemory()` 启动前先清旧定时器；`initBatchReporting()` 的 `beforeunload` 刷新回调改为保存引用（`batchFlushHandler`）并在 `destroy()` 中 `removeEventListener` 解绑，消除 destroy→init 的监听器重复注册。
+- **其它监控模块 destroy 未置 null（R197-C，`8fc0a3a475`）** — `realtime-dashboard.ts`（`pushTimer`）、`alert-manager-enhanced.ts`（`notificationTimer`）、`enhanced-metrics-collector.ts`（`aggregationTimer`）的 `destroy()` 原先只 `clearInterval` 不置 `null`；`realtime-dashboard.ts` 的 `startPushTimer()` 也未先清旧定时器，destroy→initialize 会叠加推送轮询。现统一在 `destroy()` 中置 `null`，并在 `startPushTimer()` 启动前清理旧定时器。
+
+### 🧪 Tests
+
+- **监控计时器生命周期直测（R197-C，`8fc0a3a475`）** — 新增 `src/lib/monitoring/__tests__/R197C-timer-lifecycle.test.ts`（**6 例**），用 `vi.useFakeTimers()` 覆盖：init→destroy 后推进定时器不再产生新的内存指标、destroy→init 之后**只有 1 个**内存轮询在跑（新增恰好 1 次调用而非 2 次）、重复调用 `destroy()` 不抛错且定时器字段为 `null`（两个 monitor 类各 3 例）。**变异验证**：回退修复前版本后 6 例全部失败，修复后全绿。
+- **门禁** — `npx tsc --noEmit` → **0 错误**（退出码 0）；`npx eslint src` → **0 error**（退出码 0）。
+- **回归** — `src/lib/monitoring/__tests__/` 全目录复跑：**1159 passed / 3 failed**（32 个测试文件），3 条失败经 `git stash` 回退验证为**修复前既有失败**（`performance.monitor.test.ts` 套件级 SyntaxError、`performance.config.test.ts` 两条断言与实现口径不符），与本轮改动无关；本轮涉及模块的其余既有用例全绿（T818 64 例、T896 31 例、T823 52 例、T817 47 例，合计 194 例）。
+
+### 📚 Docs
+
+- **R197-C 报告** — 新增 [`docs/reports/R197-C-timer-lifecycle.md`](docs/reports/R197-C-timer-lifecycle.md)（缺陷现象、影响面、修法、测试与验证输出、变异验证、未修项与原因）。
+- **文档索引** — `docs/INDEX.md` 登记本报告并刷新自动区块（`node scripts/gen-docs-index.mjs --write` → `--check` 通过）。
+- **未同步项** — 根 `README.md` 本轮**未改动**（并行任务冲突回避），R197 增量待文档批次统一收口。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed
