@@ -490,8 +490,32 @@ export async function DELETE_FEEDBACK(
     const resolvedParams = await params
     const { id } = resolvedParams
 
-    // Check admin permissions (simplified - in production, verify JWT token)
-    // In production, verify JWT token here
+    // Verify JWT token (admin only) — 与 PATCH 相同的验签路径；
+    // 此前这里只有注释、没有任何鉴权，任何人都能按 id 删除任意反馈。
+    const authHeader = request.headers.get('authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      const response = await createUnauthorizedError('Missing or invalid authorization header')
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+
+    const token = authHeader.substring(7)
+    const verifyResult = await verify(token)
+
+    if (!verifyResult.valid || !verifyResult.payload) {
+      const response = await createUnauthorizedError('Invalid or expired token')
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+
+    const payload = verifyResult.payload
+    const isAdmin = payload.roles?.includes('admin') || payload.role === 'admin'
+
+    if (!isAdmin) {
+      const response = await createForbiddenError('Admin access required')
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
 
     const db = await getDatabaseAsync()
 

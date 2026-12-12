@@ -83,17 +83,34 @@ describe('PATCH /api/feedback/[id] (no PUT exported)', () => {
 })
 describe('DELETE /api/feedback/[id]', () => {
   it('exists -> 200 and exec DELETE', async () => {
+    admin()
     db.queryRows.mockReturnValueOnce([row])
-    const r = await DELETE(req('DELETE'), p('1')); expect(r.status).toBe(200)
+    const r = await DELETE(req('DELETE', undefined, 'Bearer tok'), p('1')); expect(r.status).toBe(200)
     expect(db.exec).toHaveBeenCalledWith('DELETE FROM feedbacks WHERE id = ?', ['1'])
     expect((await r.json()).data.message).toMatch(/deleted/i)
   })
+  it('no auth header -> 401, no db read/delete', async () => {
+    const r = await DELETE(req('DELETE'), p('1')); expect(r.status).toBe(401)
+    expect(db.queryRows).not.toHaveBeenCalled(); expect(db.exec).not.toHaveBeenCalled()
+  })
+  it('invalid token -> 401, no db read/delete', async () => {
+    mVerify.mockResolvedValue({ valid: false } as never)
+    const r = await DELETE(req('DELETE', undefined, 'Bearer badtoken'), p('1')); expect(r.status).toBe(401)
+    expect(db.queryRows).not.toHaveBeenCalled(); expect(db.exec).not.toHaveBeenCalled()
+  })
+  it('non-admin role -> 403, no db read/delete', async () => {
+    mVerify.mockResolvedValue({ valid: true, payload: { sub: 'u', role: 'user' } } as never)
+    const r = await DELETE(req('DELETE', undefined, 'Bearer tok'), p('1')); expect(r.status).toBe(403)
+    expect(db.queryRows).not.toHaveBeenCalled(); expect(db.exec).not.toHaveBeenCalled()
+  })
   it('not found -> 404, no exec', async () => {
+    admin()
     db.queryRows.mockReturnValueOnce([])
-    const r = await DELETE(req('DELETE'), p('9')); expect(r.status).toBe(404); expect(db.exec).not.toHaveBeenCalled()
+    const r = await DELETE(req('DELETE', undefined, 'Bearer tok'), p('9')); expect(r.status).toBe(404); expect(db.exec).not.toHaveBeenCalled()
   })
   it('db error -> 500', async () => {
+    admin()
     db.queryRows.mockReturnValueOnce([row]); db.exec.mockImplementationOnce(() => { throw new Error('x') })
-    const r = await DELETE(req('DELETE'), p('1')); expect(r.status).toBe(500)
+    const r = await DELETE(req('DELETE', undefined, 'Bearer tok'), p('1')); expect(r.status).toBe(500)
   })
 })

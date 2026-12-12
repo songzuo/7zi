@@ -75,6 +75,13 @@ vi.mock('@/lib/db/query-optimizations', () => ({
   ),
 }))
 
+vi.mock('@/lib/auth/jwt', () => ({
+  verify: vi.fn(async () => ({
+    valid: true,
+    payload: { sub: 'admin-1', role: 'admin', roles: ['admin'] },
+  })),
+}))
+
 const mockDb = {
   get: vi.fn(),
   query: vi.fn(),
@@ -503,19 +510,27 @@ describe('PATCH /api/feedback/[id]', () => {
 })
 
 describe('DELETE_FEEDBACK /api/feedback/[id]', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // 该文件前序 PATCH 用例失败时会遗留未消费的 mockReturnValueOnce 队列，
+    // clearAllMocks 只清调用记录、不清队列，必须显式清队列再重设实现。
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.clearAllMocks()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    // 显式重设管理员验签实现，避免被前序用例的 mockResolvedValueOnce/clearAllMocks 污染。
+    const { verify } = await import('@/lib/auth/jwt')
+    vi.mocked(verify).mockResolvedValue({
+      valid: true,
+      payload: { sub: 'admin-1', role: 'admin', roles: ['admin'] },
+    } as never)
   })
 
   it('should delete feedback', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      type: 'bug',
-    })
+    mockDb.queryRows.mockReturnValueOnce([{ id: '1', type: 'bug' }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'DELETE',
+      headers: { authorization: 'Bearer admin-token' },
     })
 
     const response = await DELETE_FEEDBACK(request, { params: Promise.resolve({ id: '1' }) })
@@ -525,10 +540,11 @@ describe('DELETE_FEEDBACK /api/feedback/[id]', () => {
   })
 
   it('should return 404 for non-existent feedback', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/feedback/999', {
       method: 'DELETE',
+      headers: { authorization: 'Bearer admin-token' },
     })
 
     const response = await DELETE_FEEDBACK(request, { params: Promise.resolve({ id: '1' }) })
@@ -537,13 +553,14 @@ describe('DELETE_FEEDBACK /api/feedback/[id]', () => {
   })
 
   it('should handle errors', async () => {
-    mockDb.queryRows.mockReturnValueOnce({ id: '1' })
+    mockDb.queryRows.mockReturnValueOnce([{ id: '1' }])
     mockDb.exec.mockImplementationOnce(() => {
       throw new Error('Database error')
     })
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'DELETE',
+      headers: { authorization: 'Bearer admin-token' },
     })
 
     const response = await DELETE_FEEDBACK(request, { params: Promise.resolve({ id: '1' }) })
