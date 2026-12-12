@@ -2912,8 +2912,8 @@ console.log(analysis.summary)
 
 ### 📝 相关文档
 
-- [v1.10.0 实现报告](/root/.openclaw/workspace/V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
-- [v1.10.0 AI 增强功能路线图](/root/.openclaw/workspace/v110_AI_ENHANCEMENT_ROADMAP.md)
+- [v1.10.0 实现报告](archive/reports-2026-10/V110_CODE_GENERATION_IMPLEMENTATION_REPORT.md)
+- [v1.10.0 AI 增强功能路线图](v110_AI_ENHANCEMENT_ROADMAP.md)
 
 ---
 
@@ -3497,7 +3497,7 @@ POST   /api/agents/heartbeat  - 发送心跳
 
 **测试覆盖**: 28,027 行测试代码，100% 覆盖
 
-**文档**: [docs/AGENT_REGISTRY.md](docs/AGENT_REGISTRY.md)
+**文档**: `docs/AGENT_REGISTRY.md`（历史链接已失效：该文件不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
 
 #### **🔗 A2A Protocol v2.1**
 
@@ -3538,8 +3538,8 @@ POST   /api/agents/heartbeat  - 发送心跳
 
 **文档**:
 
-- [docs/A2A_PROTOCOL_V2.1.md](docs/A2A_PROTOCOL_V2.1.md) - 协议规范
-- [docs/A2A_PROTOCOL_V2.1_IMPLEMENTATION_SUMMARY.md](docs/A2A_PROTOCOL_V2.1_IMPLEMENTATION_SUMMARY.md) - 实现总结
+- `docs/A2A_PROTOCOL_V2.1.md` - 协议规范（历史链接已失效：不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- `docs/A2A_PROTOCOL_V2.1_IMPLEMENTATION_SUMMARY.md` - 实现总结（历史链接已失效：不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
 
 #### **⚡ 持久化构建缓存策略**
 
@@ -3561,7 +3561,7 @@ POST   /api/agents/heartbeat  - 发送心跳
 - ✅ 缓存 key 策略 - 基于 lockfile hash
 - ✅ 缓存恢复 - 自动恢复缓存
 
-**文档**: [docs/BUILD_PERFORMANCE_ANALYSIS.md](docs/BUILD_PERFORMANCE_ANALYSIS.md)
+**文档**: `docs/BUILD_PERFORMANCE_ANALYSIS.md`（历史链接已失效：不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
 
 #### **🚀 API 性能优化**
 
@@ -3588,7 +3588,7 @@ POST   /api/agents/heartbeat  - 发送心跳
 | P95 响应时间 | ~200ms | <100ms | 50% ↓ |
 | 并发请求去重 | 100% 并发处理 | 30% 去重率 | 30% ↓ 负载 |
 
-**文档**: [docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md](docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md)
+**文档**: `docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md`（Git 历史中从未出现该路径，视为历史缺失登记）
 
 #### **📊 分布式追踪系统**
 
@@ -3616,7 +3616,7 @@ SENTRY_PROFILES_SAMPLE_RATE=0.05
 
 **测试覆盖**: 6,108 行测试代码
 
-**文档**: [docs/APM_INTEGRATION.md](docs/APM_INTEGRATION.md)
+**文档**: `docs/APM_INTEGRATION.md`（历史链接已失效：不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
 
 ### 🔄 改进 / Improved
 
@@ -3636,13 +3636,13 @@ SENTRY_PROFILES_SAMPLE_RATE=0.05
 
 - ✅ `README.md` - 添加 v1.6.0 功能徽章和说明
 - ✅ `CHANGELOG.md` - v1.6.0 版本更新日志
-- ✅ `docs/AGENT_REGISTRY.md` - Agent Registry 完整文档
-- ✅ `docs/A2A_PROTOCOL_V2.1.md` - A2A Protocol v2.1 规范
-- ✅ `docs/A2A_PROTOCOL_V2.1_IMPLEMENTATION_SUMMARY.md` - 实现总结
-- ✅ `docs/A2A_PROTOCOL_V2.1_TEST_REPORT.md` - 测试报告
-- ✅ `docs/APM_INTEGRATION.md` - APM 集成文档
-- ✅ `docs/BUILD_PERFORMANCE_ANALYSIS.md` - 构建性能分析
-- ✅ `docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md` - P0 功能实现报告
+- ✅ `docs/AGENT_REGISTRY.md` - Agent Registry 完整文档（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/A2A_PROTOCOL_V2.1.md` - A2A Protocol v2.1 规范（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/A2A_PROTOCOL_V2.1_IMPLEMENTATION_SUMMARY.md` - 实现总结（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/A2A_PROTOCOL_V2.1_TEST_REPORT.md` - 测试报告（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/APM_INTEGRATION.md` - APM 集成文档（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/BUILD_PERFORMANCE_ANALYSIS.md` - 构建性能分析（不在当前主线树中，仅存在于未合入的 `temp-fix-secret@815de2af68`）
+- ✅ `docs/V160_P0_IMPLEMENTATION_REPORT_20260331.md` - P0 功能实现报告（Git 历史中从未出现该路径，视为历史缺失登记）
 - ✅ `docs/v1.6.0_PROGRESS_REVIEW.md` - v1.6.0 进度审查
 
 ### 🔜 下一步计划 (v1.6.1)
