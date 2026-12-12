@@ -26,6 +26,7 @@ const standaloneDir = path.join(root, '.next', 'standalone')
 // standalone 内副本无意义且曾达 132M）
 const JUNK_DIRS = new Set([
   'backups', 'exports', 'data', 'archive', 'botmem', 'vendor', 'logs',
+  'tmp',
   'docs', 'reports', 'skills', 'memory', 'tests', 'e2e', 'commander',
   'deploy-scripts', 'bot6', 'monitoring', 'deploy', 'xunshi-inspector',
   'promotion', 'mem9', 'vercel',
