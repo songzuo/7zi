@@ -89,6 +89,38 @@ function gitTrackedSet() {
   }
 }
 
+/**
+ * 返回 Git 认为应纳入索引的 docs 文件：已跟踪 + 未被忽略的未跟踪文件。
+ * 不能直接遍历磁盘，否则 .gitignore 排除的本地日志（如 DEV_TASK_*.md）
+ * 会被写进共享 INDEX，导致其它副本生成时持续漂移。
+ */
+function gitListedSet() {
+  try {
+    const out = execFileSync(
+      'git',
+      [
+        '-c',
+        'core.quotepath=false',
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        'docs',
+      ],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).toString()
+    return new Set(
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map((p) => (p.startsWith('docs/') ? p.slice('docs/'.length) : p))
+        .filter((p) => /\.(md|yaml|yml)$/i.test(p)),
+    )
+  } catch {
+    return new Set()
+  }
+}
+
 function walk(dir, base = '') {
   const out = []
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -107,7 +139,9 @@ function walk(dir, base = '') {
 function collect() {
   if (!fs.existsSync(DOCS)) throw new Error('docs/ 目录不存在')
   const tracked = gitTrackedSet()
-  const all = walk(DOCS).sort()
+  const listed = gitListedSet()
+  // Git 不可用或不在仓库时回退到磁盘遍历，保持脚本离线可用。
+  const all = (listed.size > 0 ? [...listed] : walk(DOCS)).sort()
   const rootFiles = all.filter((f) => !f.includes('/'))
   const dirs = [...new Set(all.filter((f) => f.includes('/')).map((f) => f.split('/')[0]))].sort()
   const byDir = {}
