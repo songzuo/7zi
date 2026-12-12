@@ -181,11 +181,14 @@ export class HumanInputNodeExecutor implements NodeExecutor {
         }
       }
 
-      // 模拟用户输入（实际应用中应该从外部获取）
-      const mockInput = this.generateMockInput(config.formSchema)
+      // 外部 submitInput 若在轮询期内到达，优先使用真实提交（勿被 mock 覆盖）；
+      // 无人提交时才用模拟输入（测试用）
+      const submittedInput = this.completedInputs.get(taskKey)
+      const finalInput = submittedInput ?? this.generateMockInput(config.formSchema)
 
-      // 保存输入
-      this.completedInputs.set(taskKey, mockInput)
+      if (!submittedInput) {
+        this.completedInputs.set(taskKey, finalInput)
+      }
       this.pendingTasks.delete(taskKey)
 
       const endTime = new Date()
@@ -195,7 +198,7 @@ export class HumanInputNodeExecutor implements NodeExecutor {
       return {
         status: NodeStatus.SUCCESS,
         output: {
-          ...mockInput,
+          ...finalInput,
           submittedAt: endTime.toISOString(),
         },
         logs: context.logs,
