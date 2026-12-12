@@ -5,7 +5,7 @@
 
 import type { Metadata } from 'next'
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.studio'
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
 
 // 多语言 SEO 配置
 export const seoConfig = {

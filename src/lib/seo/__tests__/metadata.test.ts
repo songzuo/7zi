@@ -253,9 +253,31 @@ describe('seo/metadata - NEXT_PUBLIC_SITE_URL 生效', () => {
       image: '/images/a.png',
     })
     expect(mod.siteConfig.url).toBe('https://example.test')
+    // 绝对图片 URL 应原样保留，不应与站点域名拼接
+    expect(
+      firstOgImage(
+        mod.generatePageMetadata({
+          title: 'T',
+          description: 'D',
+          image: 'https://cdn.example.test/og.png',
+        })
+      )
+    ).toBe('https://cdn.example.test/og.png')
     expect(
       String(firstOgImage(mod.generatePageMetadata({ title: 'T', description: 'D' })))
     ).toBe('https://example.test/images/og-default.jpg')
+    expect(firstOgImage(meta)).toBe('https://example.test/images/a.png')
+  })
+
+  it('站点 URL 末尾斜杠被去除，OG 图片不产生双斜杠', async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://example.test///'
+    const mod = await import('../metadata')
+    expect(mod.siteConfig.url).toBe('https://example.test')
+    const meta = mod.generatePageMetadata({
+      title: 'T',
+      description: 'D',
+      image: '/images/a.png',
+    })
     expect(firstOgImage(meta)).toBe('https://example.test/images/a.png')
   })
 })

@@ -20,14 +20,19 @@ export interface PageMetadata {
 export const siteConfig = {
   name: '7zi Frontend',
   description: 'Next.js 最佳实践演示项目 - 图片优化、国际化、主题系统',
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com',
+  url: (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, ''),
   ogImage: '/images/og-default.jpg',
   twitterHandle: '@7zi_dev',
 }
 
 export function generatePageMetadata(page: PageMetadata): Metadata {
   const { title, description, keywords, image, noIndex, alternates } = page
-  const ogImage = image ? `${siteConfig.url}${image}` : `${siteConfig.url}${siteConfig.ogImage}`
+  const isAbsolute = image ? /^https?:\/\//.test(image) : false
+  const ogImage = image
+    ? isAbsolute
+      ? image
+      : `${siteConfig.url}/${image.replace(/^\/+/, '')}`
+    : `${siteConfig.url}${siteConfig.ogImage}`
 
   return {
     title: `${title} | ${siteConfig.name}`,
