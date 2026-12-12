@@ -101,20 +101,25 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖（如果缓存未命中）
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
   # ============================================
   # Job 3: 安全审计（仅 push 或手动触发）
@@ -128,17 +133,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
-      - name: 运行 npm audit
-        run: npm audit --audit-level=moderate || true
+      - name: 运行 pnpm audit
+        run: pnpm audit --audit-level=moderate || true
 
       - name: 检查敏感文件
         run: |
@@ -167,20 +178,25 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       # 现状：`npm run lint` = `eslint`（不带参数）→ 扫全仓库，含根目录临时脚本
       # 与 websocket-manager/，实测 410 errors / 1375 warnings，全是既有积压，
@@ -189,7 +205,7 @@ jobs:
       - name: 运行 ESLint
         id: eslint
         continue-on-error: true
-        run: npm run lint
+        run: pnpm run lint
 
       - name: 汇总 ESLint 结果
         if: steps.eslint.outcome == 'failure'
@@ -202,7 +218,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 检查代码格式
-        run: npm run format:check
+        run: pnpm run format:check
         continue-on-error: true
 
       # i18n key 审计：组件向 useTranslations('ns') 要的每个 key，
@@ -238,23 +254,28 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       - name: TypeScript 检查
-        run: npm run type-check
+        run: pnpm run type-check
 
   # ============================================
   # Job 5.5: 契约一致性卡口（环境变量示例 + OpenAPI）
@@ -308,27 +329,32 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       # 既有断言失败约 15 项/shard（"expected 400 to be 200" 一族），
       # 与 tests.yml 同源。清空前非阻断，避免一次 push 收 4 封邮件。
       - name: 运行单元测试
         id: unit
         continue-on-error: true
-        run: npm run test:run -- --shard=${{ matrix.shard }}/4
+        run: pnpm run test:run -- --shard=${{ matrix.shard }}/4
 
       - name: 汇总单元测试结果
         if: steps.unit.outcome == 'failure'
@@ -371,33 +397,38 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       # ✅ Next.js Turbo Cache（增量构建）
       - name: 缓存 Next.js turbo
         uses: actions/cache@v4
         with:
           path: .next/cache
-          key: ${{ runner.os }}-nextjs-turbo-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.{ts,tsx}') }}
+          key: ${{ runner.os }}-nextjs-turbo-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.{ts,tsx}') }}
           restore-keys: |
-            ${{ runner.os }}-nextjs-turbo-${{ hashFiles('package-lock.json') }}-
+            ${{ runner.os }}-nextjs-turbo-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-nextjs-turbo-
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       - name: 构建应用
-        run: npm run build
+        run: pnpm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
           NODE_ENV: production
@@ -460,20 +491,25 @@ jobs:
         with:
           path: |
             node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       - name: 安装 Playwright 浏览器
         run: npx playwright install --with-deps ${{ matrix.browser }}
@@ -487,7 +523,7 @@ jobs:
       - name: 运行 E2E 测试
         id: e2e
         continue-on-error: true
-        run: npm run test:e2e -- --project=${{ matrix.browser }}
+        run: pnpm run test:e2e -- --project=${{ matrix.browser }}
         env:
           CI: true
 

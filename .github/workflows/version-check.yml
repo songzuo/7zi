@@ -11,13 +11,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Install semver
-        run: npm install -g semver
+        run: pnpm add -g semver
 
       - name: Check versions
         run: |

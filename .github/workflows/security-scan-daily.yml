@@ -69,29 +69,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci --prefer-offline --legacy-peer-deps
+        run: pnpm install --frozen-lockfile
 
-      - name: npm audit
+      - name: pnpm audit
         id: audit
         continue-on-error: true
         run: |
           set +e
-          npm audit --audit-level=high > npm-audit.txt 2>&1
-          echo "--- npm audit（尾部 60 行）---"
+          pnpm audit --audit-level=high > npm-audit.txt 2>&1
+          echo "--- pnpm audit（尾部 60 行）---"
           tail -n 60 npm-audit.txt || true
           if grep -qE "critical|high" npm-audit.txt; then
             echo "has_vulnerabilities=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::npm audit 发现 critical/high 漏洞，详见 npm-audit-results artifact"
+            echo "::warning::pnpm audit 发现 critical/high 漏洞，详见 npm-audit-results artifact"
           else
             echo "has_vulnerabilities=false" >> "$GITHUB_OUTPUT"
-            echo "npm audit: 无 critical/high 漏洞"
+            echo "pnpm audit: 无 critical/high 漏洞"
           fi
           exit 0
 
@@ -121,7 +127,7 @@ jobs:
             echo ""
             echo "| Scan | Result |"
             echo "|------|--------|"
-            echo "| npm audit | has_vulnerabilities=${{ steps.audit.outputs.has_vulnerabilities }} |"
+            echo "| pnpm audit | has_vulnerabilities=${{ steps.audit.outputs.has_vulnerabilities }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================
@@ -179,19 +185,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci --prefer-offline --legacy-peer-deps
+        run: pnpm install --frozen-lockfile
 
       - name: Run ESLint with security rules
         if: ${{ github.event_name == 'schedule' || inputs.scan_type == 'all' || inputs.scan_type == 'code' }}
         continue-on-error: true
-        run: npm run lint -- --format json --output-file eslint-report.json || true
+        run: pnpm run lint -- --format json --output-file eslint-report.json || true
 
       - name: Check for security issues
         if: always()

@@ -40,14 +40,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       # 止血：单元测试存在既有断言失败（约 15 项/shard），
       # 逐条修复需要能跑 vitest 的环境。修完之前这一步失败只记录不阻断，
@@ -56,7 +62,7 @@ jobs:
       - name: Run unit tests
         id: unit
         continue-on-error: true
-        run: npm run test:run -- --shard=${{ matrix.shard }}/4
+        run: pnpm run test:run -- --shard=${{ matrix.shard }}/4
 
       - name: 汇总单元测试结果
         if: steps.unit.outcome == 'failure'
@@ -93,20 +99,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Build application
-        run: npm run build
+        run: pnpm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
           NODE_ENV: production
@@ -114,7 +126,7 @@ jobs:
       - name: Run E2E tests
         id: e2e
         continue-on-error: true
-        run: npm run test:e2e -- --project=${{ matrix.browser }}
+        run: pnpm run test:e2e -- --project=${{ matrix.browser }}
         env:
           CI: true
 

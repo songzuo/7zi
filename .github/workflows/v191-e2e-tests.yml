@@ -54,14 +54,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # 既有断言失败约 15 项/分片，与 tests.yml 同源。清空前非阻断。
       # step 级 timeout-minutes 是关键：它和 continue-on-error 组合起来，
@@ -71,7 +77,7 @@ jobs:
         id: unit
         continue-on-error: true
         timeout-minutes: 20
-        run: npm run test:coverage
+        run: pnpm run test:coverage
 
       - name: 汇总单元测试结果
         if: steps.unit.outcome == 'failure'
@@ -104,20 +110,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps ${{ matrix.project == 'Mobile Chrome' && 'chromium' || 'chromium' }}
 
       - name: Build application
-        run: npm run build
+        run: pnpm run build
 
       - name: Run E2E tests
         id: e2e
@@ -155,20 +167,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
       - name: Build application
-        run: npm run build
+        run: pnpm run build
 
       - name: Run stress tests
         id: stress

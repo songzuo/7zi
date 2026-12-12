@@ -62,21 +62,25 @@ jobs:
         with:
           path: |
             7zi-backend/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-7zi-backend-${{ hashFiles('7zi-backend/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-7zi-backend-${{ hashFiles('7zi-backend/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-7zi-backend-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: 7zi-backend/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 7zi-backend/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend
 
   # ============================================
@@ -95,21 +99,25 @@ jobs:
         with:
           path: |
             workflow-engine/backend/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-workflow-engine-${{ hashFiles('workflow-engine/backend/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-workflow-engine-${{ hashFiles('workflow-engine/backend/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-workflow-engine-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: workflow-engine/backend/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: workflow-engine/backend/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: workflow-engine/backend
 
   # ============================================
@@ -122,28 +130,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
           cache-dependency-path: |
-            7zi-backend/package-lock.json
-            workflow-engine/backend/package-lock.json
+            7zi-backend/pnpm-lock.yaml
+            workflow-engine/backend/pnpm-lock.yaml
 
       - name: 审计 7zi-backend 生产依赖
-        run: npm audit --omit=dev --audit-level=moderate
+        run: pnpm audit --omit=dev --audit-level=moderate
         working-directory: 7zi-backend
 
       - name: 审计 workflow-engine 生产依赖
-        run: npm audit --omit=dev --audit-level=moderate
+        run: pnpm audit --omit=dev --audit-level=moderate
         working-directory: workflow-engine/backend
 
       - name: 审计 7zi-backend 子服务生产依赖
         run: |
           for dir in 7zi-backend/workflow-service 7zi-backend/websocket-service; do
             echo "::group::$dir"
-            npm audit --omit=dev --audit-level=moderate --prefix "$dir"
+            pnpm audit --omit=dev --audit-level=moderate --dir "$dir"
             ::endgroup::
           done
 
@@ -187,25 +200,29 @@ jobs:
         with:
           path: |
             7zi-backend/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-7zi-backend-${{ hashFiles('7zi-backend/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-7zi-backend-${{ hashFiles('7zi-backend/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-7zi-backend-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: 7zi-backend/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 7zi-backend/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend
 
       - name: ESLint
-        run: npm run lint
+        run: pnpm run lint
         working-directory: 7zi-backend
 
       - name: Jest（含覆盖率）
@@ -237,25 +254,29 @@ jobs:
         with:
           path: |
             workflow-engine/backend/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-workflow-engine-${{ hashFiles('workflow-engine/backend/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-workflow-engine-${{ hashFiles('workflow-engine/backend/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-workflow-engine-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: workflow-engine/backend/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: workflow-engine/backend/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: workflow-engine/backend
 
       - name: ESLint
-        run: npm run lint
+        run: pnpm run lint
         working-directory: workflow-engine/backend
 
       - name: Jest（含覆盖率）
@@ -289,27 +310,31 @@ jobs:
         with:
           path: |
             7zi-backend/workflow-service/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-workflow-service-${{ hashFiles('7zi-backend/workflow-service/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-workflow-service-${{ hashFiles('7zi-backend/workflow-service/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-workflow-service-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: 7zi-backend/workflow-service/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 7zi-backend/workflow-service/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend/workflow-service
 
       # ESLint 依赖提升自 7zi-backend 根 node_modules（eslint / @eslint/js / globals
       # 只在 7zi-backend/package.json 里声明，子服务自身不重复安装）
       - name: 安装 ESLint（复用 7zi-backend 根依赖）
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend
 
       # 构建校验：本服务为 CommonJS 无编译产物，构建阶段校验
@@ -349,26 +374,30 @@ jobs:
         with:
           path: |
             7zi-backend/websocket-service/node_modules
-            ~/.npm
-          key: ${{ runner.os }}-node-modules-websocket-service-${{ hashFiles('7zi-backend/websocket-service/package-lock.json') }}
+          key: ${{ runner.os }}-node-modules-websocket-service-${{ hashFiles('7zi-backend/websocket-service/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-node-modules-websocket-service-
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: 7zi-backend/websocket-service/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 7zi-backend/websocket-service/pnpm-lock.yaml
 
       - name: 安装依赖
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend/websocket-service
 
       # ESLint 依赖提升自 7zi-backend 根 node_modules（同上）
       - name: 安装 ESLint（复用 7zi-backend 根依赖）
-        run: npm ci --prefer-offline
+        run: pnpm install --frozen-lockfile
         working-directory: 7zi-backend
 
       # 构建校验：本服务为 CommonJS 无编译产物，构建阶段校验

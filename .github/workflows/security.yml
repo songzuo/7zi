@@ -24,6 +24,7 @@ on:
       - '7zi-frontend/pnpm-lock.yaml'
       - '7zi-backend/package.json'
       - '7zi-backend/package-lock.json'
+      - '7zi-backend/pnpm-lock.yaml'
       - '.github/workflows/security.yml'
       # 以下为 2026-12-12 补充：此前触发路径只含依赖清单，
       # 导致「新增/修改 .env、源码里写死密钥」这类提交根本不会触发本门禁。
@@ -50,6 +51,7 @@ on:
       - '7zi-frontend/pnpm-lock.yaml'
       - '7zi-backend/package.json'
       - '7zi-backend/package-lock.json'
+      - '7zi-backend/pnpm-lock.yaml'
       - '.github/workflows/security.yml'
       # 同上：PR 侧同样需要覆盖源码与 env 变更
       - '.env*'
@@ -68,7 +70,7 @@ on:
   workflow_dispatch:
     inputs:
       audit_level:
-        description: 'npm audit 失败级别（informational 时只报告不判红）'
+        description: 'pnpm audit 失败级别（informational 时只报告不判红）'
         required: false
         default: 'high'
         type: choice
@@ -141,24 +143,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
       # 审计只需要 lockfile；完整报告存 artifact，正文写 Step Summary。
       # 当前基线未清零，故 continue-on-error：只报告不判红（与 ci.yml 的 security job 一致）。
       # 清零后把此行去掉即升级为硬门（见 docs/ci-cd.md「收紧标准」）。
-      - name: Run npm audit
+      - name: Run pnpm audit
         id: audit
         continue-on-error: true
         run: |
           LEVEL="${{ inputs.audit_level || 'high' }}"
           echo "audit_level=${LEVEL}" >> "$GITHUB_OUTPUT"
-          npm audit --json --audit-level="$LEVEL" > npm-audit.json || true
+          pnpm audit --json --audit-level="$LEVEL" > npm-audit.json || true
           {
-            echo "## 🛡️ npm audit (level=${LEVEL})"
+            echo "## 🛡️ pnpm audit (level=${LEVEL})"
             echo ""
             echo "完整 JSON 报告见 artifact \`npm-audit\`；本 job 默认只报告不判红。"
             echo "漏洞基线与收紧计划见 \`docs/ci-cd.md\`。"
