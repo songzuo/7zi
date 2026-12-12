@@ -69,9 +69,35 @@ const logger = {
 // ============================================================================
 
 const app = express();
+app.disable('x-powered-by'); // R190-B: 不向外泄露框架指纹
 
 // Middleware
 app.use(cors({ origin: CORS_ORIGIN }));
+
+// R190-B: /api 鉴权必须在 body 解析之前。原顺序下未授权请求先被解析
+// （最长 10mb JSON），畸形体直接返回 400 而非 401，既浪费解析开销，
+// 也让错误码语义不一致（先鉴权则一律 401）。
+const SERVICE_API_KEY_EARLY = SERVICE_API_KEY;
+const NODE_ENV_EARLY = NODE_ENV;
+function requireServiceAuth(req, res, next) {
+  if (!SERVICE_API_KEY_EARLY) {
+    if (NODE_ENV_EARLY === 'production') {
+      return res.status(503).json({ success: false, error: 'SERVICE_API_KEY is required in production' });
+    }
+    return res.status(401).json({ success: false, error: 'Unauthorized: SERVICE_API_KEY not configured' });
+  }
+  // RFC 7235: 认证 scheme 大小写不敏感（bearer/BEARER 均合法）。
+  const match = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
+  const token = match ? match[1].trim() : '';
+  const tokenDigest = crypto.createHash('sha256').update(token).digest();
+  const keyDigest = crypto.createHash('sha256').update(SERVICE_API_KEY_EARLY).digest();
+  if (!crypto.timingSafeEqual(tokenDigest, keyDigest)) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
+  return next();
+}
+app.use('/api', requireServiceAuth);
+
 // 默认 100kb 上限会把合法的大工作流（上百节点）挡成 413，
 // 放宽到 10mb；超出仍会返回 413，属于有意的保护。
 app.use(bodyParser.json({ limit: '10mb' }));
@@ -87,27 +113,7 @@ if (LOG_LEVEL === 'debug') {
 
 // ============================================================================
 // Service Authentication (shared-secret gate for /api/*; /health stays open)
-// ============================================================================
-function requireServiceAuth(req, res, next) {
-  if (!SERVICE_API_KEY) {
-    if (NODE_ENV === 'production') {
-      return res.status(503).json({ success: false, error: 'SERVICE_API_KEY is required in production' });
-    }
-    // 非生产未配置密钥：默认拒绝，避免裸奔的独立服务被误暴露；本地联调可设置 SERVICE_API_KEY 后使用。
-    return res.status(401).json({ success: false, error: 'Unauthorized: SERVICE_API_KEY not configured' });
-  }
-  const header = req.get('authorization') || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  // R189-B: 常量时间比较，避免普通字符串比较的时序侧信道泄露密钥前缀。
-  // 先对两侧做 SHA-256 摘要再 timingSafeEqual（摘要恒为 32B，无长度分支泄露）。
-  const tokenDigest = crypto.createHash('sha256').update(token).digest();
-  const keyDigest = crypto.createHash('sha256').update(SERVICE_API_KEY).digest();
-  if (!crypto.timingSafeEqual(tokenDigest, keyDigest)) {
-    return res.status(401).json({ success: false, error: 'Unauthorized' });
-  }
-  return next();
-}
-app.use('/api', requireServiceAuth);
+// R189-B 常量时间比较 + R190-B 已前移至 body 解析之前（见 App Setup 处），此处不再重复挂载。
 
 // ============================================================================
 // Workflow Engine Initialization
@@ -265,9 +271,13 @@ app.post('/api/workflows/:id/execute', async (req, res) => {
     });
   } catch (error) {
     logger.error('Error executing workflow', { workflowId: req.params.id, error: error.message });
+    // R190-B: 不存在的工作流是客户端错误（404），其余内部错误不回吐原始信息。
+    if (/not found/i.test(error.message || '')) {
+      return res.status(404).json({ success: false, error: 'Workflow not found' });
+    }
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Internal server error'
     });
   }
 });
@@ -487,6 +497,9 @@ app.post('/api/templates/import', (req, res) => {
 app.post('/api/ai/generate', async (req, res) => {
   try {
     const { description } = req.body;
+    if (!description || typeof description !== 'string') {
+      return res.status(400).json({ success: false, error: 'description is required' });
+    }
     const workflow = await generateWorkflowWithAI(description);
     res.json({
       success: true,
@@ -496,7 +509,7 @@ app.post('/api/ai/generate', async (req, res) => {
     logger.error('Error generating workflow with AI', { error: error.message });
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Internal server error'
     });
   }
 });
@@ -507,6 +520,9 @@ app.post('/api/ai/generate', async (req, res) => {
 app.post('/api/ai/optimize', async (req, res) => {
   try {
     const { workflow } = req.body;
+    if (!workflow || !Array.isArray(workflow.nodes)) {
+      return res.status(400).json({ success: false, error: 'workflow.nodes is required' });
+    }
     const suggestions = await getOptimizationSuggestions(workflow);
     res.json({
       success: true,
@@ -516,7 +532,7 @@ app.post('/api/ai/optimize', async (req, res) => {
     logger.error('Error getting optimization suggestions', { error: error.message });
     res.status(500).json({
       success: false,
-      error: error.message
+      error: 'Internal server error'
     });
   }
 });

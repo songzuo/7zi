@@ -106,6 +106,49 @@ describe('Workflow Service HTTP Integration', () => {
     assert.strictEqual(res.status, 200)
   })
 
+  // ── R190-B: 鉴权复测 ────────────────────────────────────────────────────
+
+  test('R190-B lowercase bearer scheme passes auth (RFC 7235 case-insensitive)', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`, {
+      headers: { Authorization: 'bearer ' + process.env.SERVICE_API_KEY },
+    })
+    assert.strictEqual(res.status, 200)
+  })
+
+  test('R190-B unauthenticated malformed JSON returns 401 before body parsing', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{bad json',
+    })
+    assert.strictEqual(res.status, 401)
+  })
+
+  test('R190-B X-Powered-By header is not leaked', async () => {
+    const res = await _fetch(`${BASE_URL}/api/workflows`)
+    assert.strictEqual(res.headers.get('x-powered-by'), null)
+  })
+
+  test('R190-B POST /api/ai/generate without description returns 400', async () => {
+    const res = await fetch(`${BASE_URL}/api/ai/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.strictEqual(res.status, 400)
+  })
+
+  test('R190-B POST /api/ai/optimize without nodes returns 400 without leaking TypeError', async () => {
+    const res = await fetch(`${BASE_URL}/api/ai/optimize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.strictEqual(res.status, 400)
+    const text = await res.text()
+    assert.ok(!text.includes('Cannot read properties'), 'response must not leak runtime TypeError')
+  })
+
   // ── Health checks ───────────────────────────────────────────────────────
 
   test('GET /health returns 200 and healthy status', async () => {
@@ -362,15 +405,17 @@ describe('Workflow Service HTTP Integration', () => {
     assert.ok(body.data.variables.myVar, 42)
   })
 
-  test('POST /api/workflows/:id/execute returns 500 for unknown workflow', async () => {
+  // R190-B: 不存在的工作流是客户端错误，应为 404 而非 500，错误信息不带内部细节。
+  test('POST /api/workflows/:id/execute returns 404 for unknown workflow', async () => {
     const res = await fetch(`${BASE_URL}/api/workflows/ghost/execute`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     })
-    assert.strictEqual(res.status, 500)
+    assert.strictEqual(res.status, 404)
     const body = await res.json()
     assert.strictEqual(body.success, false)
+    assert.strictEqual(body.error, 'Workflow not found')
   })
 
   // ── Executions ─────────────────────────────────────────────────────────
