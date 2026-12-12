@@ -23,6 +23,21 @@ import { LogStorageFactory } from './storage/LogStorage.js';
 import { LogAnalysisEngine } from './analysis/AnalysisEngine.js';
 import { AlertManager } from './alerting/AlertManager.js';
 import { LogSearchApi } from './search/SearchApi.js';
+import { createLeveledLogger } from '../logger/T929-logger.js';
+
+/**
+ * T929：裸 console.log → 分级 logger
+ *
+ * 开关：`LOG_AGGREGATOR_LOG_LEVEL` 环境变量（debug|info|warn|error|fatal|off）
+ *  - 默认 'debug' —— 迁移前这批日志全部可见，迁移后仍全部可见，**无行为回退**；
+ *  - 生产建议设 'info'：逐 collector / 逐 parser 的初始化明细（debug 级）即被关闭，
+ *    只保留启动/停止等关键事件与错误；
+ *  - 设 'off' 可完全静默。
+ */
+const log = createLeveledLogger({
+  envVar: 'LOG_AGGREGATOR_LOG_LEVEL',
+  minLevel: 'debug',
+});
 
 /**
  * 日志聚合器主类
@@ -63,7 +78,7 @@ export class LogAggregator extends EventEmitter {
       throw new Error('LogAggregator is already running');
     }
 
-    console.log('Starting LogAggregator...');
+    log.info('Starting LogAggregator...');
 
     // Initialize collectors
     for (const collectorConfig of this._config.collectors) {
@@ -73,11 +88,13 @@ export class LogAggregator extends EventEmitter {
         
         // Setup batch event handler
         collector.on('batch', ((entries: unknown) => {
-          this.processBatch(entries as LogEntry[]).catch(console.error);
+          this.processBatch(entries as LogEntry[]).catch((error: unknown) => {
+            log.error('Failed to process collected batch', error);
+          });
         }) as (...args: unknown[]) => void);
 
         await collector.start();
-        console.log(`Started collector: ${collector.id} (${collector.type})`);
+        log.debug(`Started collector: ${collector.id} (${collector.type})`);
       }
     }
 
@@ -86,7 +103,7 @@ export class LogAggregator extends EventEmitter {
       if (parserConfig.enabled) {
         const parser = LogParserFactory.create(parserConfig);
         this._parsers.set(parserConfig.type, parser);
-        console.log(`Initialized parser: ${parserConfig.type}`);
+        log.debug(`Initialized parser: ${parserConfig.type}`);
       }
     }
 
@@ -95,12 +112,14 @@ export class LogAggregator extends EventEmitter {
 
     // Start processing timer
     this._processingTimer = setInterval(() => {
-      this.processQueue().catch(console.error);
+      this.processQueue().catch((error: unknown) => {
+        log.error('Failed to process queued log entries', error);
+      });
     }, 1000);
 
     this._isRunning = true;
     this.emit('started');
-    console.log('LogAggregator started successfully');
+    log.info('LogAggregator started successfully');
   }
 
   /**
@@ -111,12 +130,12 @@ export class LogAggregator extends EventEmitter {
       return;
     }
 
-    console.log('Stopping LogAggregator...');
+    log.info('Stopping LogAggregator...');
 
     // Stop collectors
     for (const collector of Array.from(this._collectors.values())) {
       await collector.stop();
-      console.log(`Stopped collector: ${collector.id}`);
+      log.debug(`Stopped collector: ${collector.id}`);
     }
 
     // Stop alert manager
@@ -135,7 +154,7 @@ export class LogAggregator extends EventEmitter {
 
     this._isRunning = false;
     this.emit('stopped');
-    console.log('LogAggregator stopped');
+    log.info('LogAggregator stopped');
   }
 
   /**
@@ -181,7 +200,7 @@ export class LogAggregator extends EventEmitter {
         size: 0,
       });
     } catch (error) {
-      console.error('Error processing log batch:', error);
+      log.error('Error processing log batch:', error);
       await this.emitEvent({
         type: 'error',
         component: 'log-aggregator',
@@ -283,7 +302,7 @@ export class LogAggregator extends EventEmitter {
       try {
         await listener(event);
       } catch (error) {
-        console.error(`Error in event listener:`, error);
+        log.error(`Error in event listener:`, error);
       }
     }
   }

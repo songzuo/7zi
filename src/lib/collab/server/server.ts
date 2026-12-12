@@ -7,6 +7,21 @@ import { EventEmitter } from 'events';
 import { WebSocket, WebSocketServer } from 'ws';
 import { CRDTTextImpl, Operation } from '../core/crdt';
 import { generateId } from '../utils/id';
+import { createLeveledLogger } from '../../logger/T929-logger';
+
+/**
+ * T929：裸 console.log → 分级 logger
+ *
+ * 开关：`COLLAB_SERVER_LOG_LEVEL` 环境变量（debug|info|warn|error|fatal|off）
+ *  - 默认 'debug' —— 迁移前这批日志全部可见，迁移后仍全部可见，**无行为回退**；
+ *  - 生产建议设 'info'：逐客户端/逐会话的连接日志（debug 级）即被关闭，
+ *    只保留服务端启动/关闭等关键事件；
+ *  - 设 'off' 可完全静默。
+ */
+const log = createLeveledLogger({
+  envVar: 'COLLAB_SERVER_LOG_LEVEL',
+  minLevel: 'debug',
+});
 
 // ============================================================================
 // Types
@@ -142,14 +157,14 @@ export class CollabServer extends EventEmitter {
       const clientId = generateId();
       this.wsToClient.set(ws, clientId);
 
-      console.log(`[CollabServer] Client connected: ${clientId}`);
+      log.debug(`[CollabServer] Client connected: ${clientId}`);
 
       ws.on('message', (data: Buffer) => {
         try {
           const message: ClientMessage = JSON.parse(data.toString());
           this.handleClientMessage(ws, clientId, message);
         } catch (error) {
-          console.error('[CollabServer] Invalid message:', error);
+          log.error('[CollabServer] Invalid message:', error);
           this.sendError(ws, 'Invalid message format');
         }
       });
@@ -159,11 +174,11 @@ export class CollabServer extends EventEmitter {
       });
 
       ws.on('error', (error) => {
-        console.error(`[CollabServer] WebSocket error for ${clientId}:`, error);
+        log.error(`[CollabServer] WebSocket error for ${clientId}:`, error);
       });
     });
 
-    console.log(`[CollabServer] Server started on port ${this.wss.options.port}`);
+    log.info(`[CollabServer] Server started on port ${this.wss.options.port}`);
   }
 
   /**
@@ -219,7 +234,7 @@ export class CollabServer extends EventEmitter {
       // Create new session
       session = this.createSession(message.sessionId, documentId);
       this.sessions.set(message.sessionId, session);
-      console.log(`[CollabServer] Created new session: ${message.sessionId}`);
+      log.debug(`[CollabServer] Created new session: ${message.sessionId}`);
     }
 
     // Add client to session
@@ -235,7 +250,7 @@ export class CollabServer extends EventEmitter {
     this.clientToSession.set(clientId, message.sessionId);
     session.lastActivity = Date.now();
 
-    console.log(`[CollabServer] Client ${clientId} joined session ${message.sessionId}`);
+    log.debug(`[CollabServer] Client ${clientId} joined session ${message.sessionId}`);
 
     // Send current document state to new client
     this.sendSync(ws, session);
@@ -259,7 +274,7 @@ export class CollabServer extends EventEmitter {
       session.clients.delete(clientId);
       this.clientToSession.delete(clientId);
 
-      console.log(`[CollabServer] Client ${clientId} left session ${sessionId}`);
+      log.debug(`[CollabServer] Client ${clientId} left session ${sessionId}`);
 
       // Broadcast presence update
       this.broadcastPresence(session);
@@ -269,7 +284,7 @@ export class CollabServer extends EventEmitter {
       // Clean up empty sessions
       if (session.clients.size === 0) {
         this.sessions.delete(sessionId);
-        console.log(`[CollabServer] Deleted empty session: ${sessionId}`);
+        log.debug(`[CollabServer] Deleted empty session: ${sessionId}`);
       }
     }
   }
@@ -430,7 +445,7 @@ export class CollabServer extends EventEmitter {
     }
 
     this.wsToClient.delete(ws);
-    console.log(`[CollabServer] Client disconnected: ${clientId}`);
+    log.debug(`[CollabServer] Client disconnected: ${clientId}`);
   }
 
   /**
@@ -478,7 +493,7 @@ export class CollabServer extends EventEmitter {
    */
   close(): void {
     this.wss.close();
-    console.log('[CollabServer] Server closed');
+    log.info('[CollabServer] Server closed');
   }
 }
 
