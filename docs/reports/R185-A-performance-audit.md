@@ -122,3 +122,9 @@
 | 依赖卫生 | ⚠️ lodash 双份、html2canvas 疑似未用、jspdf 静态导入 |
 
 优先处理序: P1-3(门禁退出码) + P0-2(图片) 是两行级低风险改动；P0-1 需要一次 `build:analyze` 定量拆解后再动 splitChunks，不建议盲改。
+
+## 9. 进展补记（2026-12-12，R186 批次）
+
+- P0-2/P1-3 已落地（提交 `46f9dc0247`）：生产恢复图片优化、`check-bundle-size.mjs` 超限/不可读/空 eager 收集一律 exit 1；黑盒直测 `tests/unit/scripts/check-bundle-size.test.ts` 5 例通过（提交 `c74fb99b30`）。
+- §3-5 部分落地：`src/lib/export/formats/pdf-exporter.ts` 的 jspdf 改为首次 `export()` 时动态加载（`createDocument` 转 async，既有测试已同步 await），不再静态进急加载链；`KnowledgeLatticeScene.tsx` 的 `Vector3` 改为 `three/src/math/Vector3.js` 深层导入。既有 pdf-exporter 与 KnowledgeLatticeScene 测试共 49 例通过，全仓 tsc 无相关报错。
+- 仍待：P0-1 splitChunks 收紧需先跑 `build:analyze` 定量拆解；lodash 双份/html2canvas 未用依赖清理需单独窗口验证构建后删除；dashboard chunk 细拆待排期。

@@ -91,14 +91,14 @@ describe('PDFExporter', () => {
   })
 
   describe('文档创建', () => {
-    it('应该成功创建新文档', () => {
-      exporter.createDocument()
+    it('应该成功创建新文档', async () => {
+      await exporter.createDocument()
       expect(exporter).toBeDefined()
     })
 
-    it('应该支持多次创建文档', () => {
-      exporter.createDocument()
-      exporter.createDocument()
+    it('应该支持多次创建文档', async () => {
+      await exporter.createDocument()
+      await exporter.createDocument()
       expect(exporter).toBeDefined()
     })
   })
@@ -236,7 +236,7 @@ describe('PDFExporter', () => {
 
   describe('保存功能', () => {
     it('应该成功保存 PDF', async () => {
-      exporter.createDocument()
+      await exporter.createDocument()
       const result = await exporter.save('test-save.pdf')
 
       expect(result.success).toBe(true)

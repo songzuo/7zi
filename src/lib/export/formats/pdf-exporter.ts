@@ -4,7 +4,15 @@
  * @version 1.0.0
  */
 
-import jsPDF from 'jspdf'
+// jspdf 不再静态导入：仅在 export() 首次建文档时动态加载，避免进入急加载 bundle（R185-A §3-5）。
+type JsPdfInstance = InstanceType<typeof import('jspdf').default>
+type JsPdfCtor = typeof import('jspdf').default
+
+let jsPdfCtorPromise: Promise<JsPdfCtor> | null = null
+function loadJsPdf(): Promise<JsPdfCtor> {
+  jsPdfCtorPromise ??= import('jspdf').then(m => m.default)
+  return jsPdfCtorPromise
+}
 
 // ============================================================================
 // 类型定义
@@ -118,7 +126,7 @@ export interface PDFExportResult {
  * PDF 导出器
  */
 export class PDFExporter {
-  private doc: jsPDF | null = null
+  private doc: JsPdfInstance | null = null
   private options: Required<PDFOptions>
   private currentPage: number = 1
 
@@ -143,8 +151,9 @@ export class PDFExporter {
   /**
    * 创建新文档
    */
-  createDocument(): void {
-    this.doc = new jsPDF({
+  async createDocument(): Promise<void> {
+    const Ctor = await loadJsPdf()
+    this.doc = new Ctor({
       orientation: this.options.orientation,
       unit: this.options.unit,
       format: this.options.format,
@@ -536,8 +545,8 @@ export class PDFExporter {
     }
   ): Promise<PDFExportResult> {
     try {
-      // 创建文档
-      this.createDocument()
+      // 创建文档（首调触发 jspdf 动态加载）
+      await this.createDocument()
 
       // 添加标题
       if (options.title || this.options.title) {
