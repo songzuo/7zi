@@ -163,3 +163,9 @@ rg -n '\bTODO\b|\bFIXME\b|\bHACK\b' -g '*.{ts,tsx,js,jsx,mjs,cjs}' \
 
 - **未做**：未执行 `next build` 全量构建、未跑 vitest/playwright 全套、未执行任何 `audit fix`/`install`/版本变更；`npm ls` 的 extraneous 输出为 pnpm 布局假象，已在 §2.2 说明，不作为依赖损坏证据。
 - **结论一句话**：根前端依赖当前健康（pnpm audit 0、树对齐、核心脚本齐全、代码层 0 FIXME/HACK），真正的风险不在漏洞而在**双 lockfile、`7zi-frontend` 与根包分叉、以及告警/测试桩两类空转 TODO**。
+
+## 8. 进展补记（2026-12-12）
+
+- 已补 `typecheck` 别名脚本（与 `type-check` 等价：`tsc --noEmit`），`npm run typecheck` 验证通过。
+- 根 `glob` 统一口径：`dependencies.glob` 由 `^13.0.7` 改为 `>=14.0.6`，与 npm `overrides.glob=$glob`、pnpm/workspace overrides 一致；`package-lock.json` 已同步到实际安装的 `glob@15.0.3`，`pnpm-lock.yaml` 无变化。`npm ls glob` 不再报 invalid。
+- 双 lockfile 并存仍保留（CI 以 npm 为主、pnpm 为辅的双通道现状未在本次裁决）；如后续裁决单锁，需同步 CI、部署脚本与本报告。
