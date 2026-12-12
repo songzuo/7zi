@@ -277,3 +277,7 @@ id_xmss
 
 # Next.js 生成文件（勿跟踪）
 next-env.d.ts
+
+# 运行时反馈上传目录（用户上传/测试产物，不入库）
+public/uploads/feedback/
+public/uploads/feedback-t710-test/
