@@ -5,8 +5,6 @@
 set -e
 
 PROJECT_DIR="/root/.openclaw/workspace/7zi-project"
-ROBOTS_TXT="$PROJECT_DIR/public/robots.txt"
-SITEMAP_XML="$PROJECT_DIR/public/sitemap.xml"
 
 echo "🔍 SEO 优化实施脚本"
 echo "======================"
@@ -21,89 +19,19 @@ fi
 echo "✅ 项目目录: $PROJECT_DIR"
 echo ""
 
-# 1. 备份现有文件
-echo "📦 1. 备份现有 SEO 文件..."
-if [ -f "$ROBOTS_TXT" ]; then
-  cp "$ROBOTS_TXT" "${ROBOTS_TXT}.backup.$(date +%Y%m%d_%H%M%S)"
-  echo "   ✅ 已备份: robots.txt"
-fi
-if [ -f "$SITEMAP_XML" ]; then
-  cp "$SITEMAP_XML" "${SITEMAP_XML}.backup.$(date +%Y%m%d_%H%M%S)"
-  echo "   ✅ 已备份: sitemap.xml"
-fi
+# 1. SEO 文件来源说明
+# robots.txt 与 sitemap.xml 由 Next.js 动态路由生成：
+#   src/app/robots.ts
+#   src/app/sitemap.ts
+# 域名回退统一为 https://7zi.com，可用 NEXT_PUBLIC_SITE_URL 覆盖。
+# 不再写入 public/robots.txt 或 public/sitemap.xml，避免静态文件遮蔽动态路由。
+echo "📦 1. SEO 文件由动态路由生成（src/app/robots.ts、src/app/sitemap.ts），跳过静态文件写入..."
 echo ""
 
-# 2. 更新 robots.txt
-echo "🤖 2. 更新 robots.txt..."
-cat > "$ROBOTS_TXT" << 'EOF'
-# 7zi Studio - robots.txt
-# https://7zi.studio/robots.txt
-
-# 允许所有搜索引擎，但排除特定目录
-User-agent: *
-Allow: /
-
-# 禁止爬取后端 API 目录（节省服务器资源，避免重复内容）
-Disallow: /api/
-Disallow: /api/v1/
-Disallow: /api/v2/
-
-# 禁止爬取管理后台（如存在）
-Disallow: /admin/
-Disallow: /dashboard/
-Disallow: /settings/
-
-# 禁止爬取开发工具和测试页面
-Disallow: /_next/
-Disallow: /test-*
-Disallow: /demo-*
-Disallow: /examples/
-Disallow: /offline/
-Disallow: /sse-demo/
-Disallow: /collaboration-demo/
-Disallow: /undo-redo-example/
-
-# 禁止爬取性能监控和健康检查页面
-Disallow: /performance/
-Disallow: /analytics/
-Disallow: /health-dashboard/
-
-# 禁止爬取敏感路由
-Disallow: /knowledge-lattice/
-Disallow: /portfolio/
-Disallow: /tasks/
-
-# 网站地图
-Sitemap: https://7zi.studio/sitemap.xml
-
-# 爬取延迟（避免服务器过载）
-Crawl-delay: 1
-
-# Google 特定设置
-User-agent: Googlebot
-Allow: /
-Crawl-delay: 1
-
-# Google Images
-User-agent: Googlebot-Image
-Allow: /
-
-# Google Mobile
-User-agent: Googlebot-Mobile
-Allow: /
-
-# Bing
-User-agent: Bingbot
-Allow: /
-Crawl-delay: 1
-
-# 百度
-User-agent: Baiduspider
-Allow: /
-Crawl-delay: 2
-EOF
-
-echo "   ✅ robots.txt 已更新"
+# 2. 展示当前动态 SEO 入口
+echo "🤖 2. 动态 SEO 路由..."
+echo "   ✅ robots: src/app/robots.ts"
+echo "   ✅ sitemap: src/app/sitemap.ts"
 echo ""
 
 # 3. 验证文件可访问性（如果项目正在运行）
@@ -220,7 +148,7 @@ cat > "$EXAMPLE_DIR/google-search-console-setup.txt" << 'EOF'
 
 1. 访问 https://search.google.com/search-console/
 2. 点击"添加资源"
-3. 输入域名: 7zi.studio
+3. 输入域名: 7zi.com
 4. 选择"HTML 标记"验证方法
 5. 将提供的 <meta> 标签添加到以下位置:
 
@@ -244,7 +172,7 @@ cat > "$EXAMPLE_DIR/google-search-console-setup.txt" << 'EOF'
 
 ## 验证后配置
 
-1. 提交站点地图: https://7zi.studio/sitemap.xml
+1. 提交站点地图: https://7zi.com/sitemap.xml
 2. 设置国际化目标: Settings > International targeting
 3. 监控索引覆盖和核心网页指标
 
@@ -264,7 +192,7 @@ echo "🚀 6. 后续实施步骤"
 echo "======================"
 echo ""
 echo "📋 高优先级任务（立即完成）："
-echo "   1. ✅ robots.txt 已更新（完成）"
+echo "   1. ✅ 动态 robots.txt 路由已就绪（完成）"
 echo "   2. ⏳ 博客文章添加 ArticleSchema (需要开发)"
 echo "   3. ⏳ 博客列表添加 BreadcrumbSchema (需要开发)"
 echo ""
@@ -273,7 +201,7 @@ echo "   4. ⏳ 各页面添加特定结构化数据 (需要开发)"
 echo "   5. ⏳ Google Search Console 集成 (需要 SEO 专员)"
 echo ""
 echo "📋 低优先级任务（下月完成）："
-echo "   6. ⏳ 自动生成 sitemap (需要开发)"
+echo "   6. ⏳ 动态 sitemap 路由维护 (已就绪，持续校验)"
 echo "   7. ⏳ 设置 SEO 监控和报警 (需要运维)"
 echo ""
 
@@ -297,10 +225,10 @@ echo "  curl http://localhost:3000/zh | grep -o 'application/ld+json'"
 echo ""
 echo "线上测试（部署后）："
 echo "  # 验证 robots.txt"
-echo "  curl -I https://7zi.studio/robots.txt"
+echo "  curl -I https://7zi.com/robots.txt"
 echo ""
 echo "  # 验证 sitemap.xml"
-echo "  curl -I https://7zi.studio/sitemap.xml"
+echo "  curl -I https://7zi.com/sitemap.xml"
 echo ""
 echo "  # Google 富媒体结果测试"
 echo "  # 访问: https://search.google.com/test/rich-results"

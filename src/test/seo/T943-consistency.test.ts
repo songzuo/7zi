@@ -9,6 +9,8 @@ import sitemap from '@/app/sitemap'
 import { siteConfig } from '@/lib/seo/metadata'
 import { seoConfig } from '@/lib/seo-metadata'
 import { locales } from '@/i18n/config'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 describe('T943 SEO 跨文件一致性', () => {
   it('robots.sitemap 与 sitemap 同源（同 baseUrl）', () => {
@@ -43,6 +45,11 @@ describe('T943 SEO 跨文件一致性', () => {
       expect(e.url).not.toContain('/api/')
       expect(e.url).not.toContain('/admin/')
     }
+  })
+
+  it('静态 public SEO 文件不应遮蔽动态路由', () => {
+    expect(existsSync(join(process.cwd(), 'public/robots.txt'))).toBe(false)
+    expect(existsSync(join(process.cwd(), 'public/sitemap.xml'))).toBe(false)
   })
 
   it('sitemap 无双斜杠、robots 无尾斜杠拼接', () => {
