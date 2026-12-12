@@ -16,7 +16,7 @@ vi.mock('@/middleware/auth.middleware', () => ({
 }))
 
 describe('Search API - GET /api/search', () => {
-  it('应该成功执行搜索', async () => {
+  it('未接入真实搜索索引时应明确返回 501', async () => {
     const request = new NextRequest('http://localhost:3000/api/search?q=test', {
       headers: {
         'x-user-id': 'user-1',
@@ -26,11 +26,9 @@ describe('Search API - GET /api/search', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.results).toBeInstanceOf(Array)
-    expect(data.data.query).toBeDefined()
-    expect(data.data.total).toBeDefined()
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 
   it('应该拒绝空的搜索关键词', async () => {
@@ -75,7 +73,7 @@ describe('Search API - GET /api/search', () => {
     expect(data.success).toBe(false)
   })
 
-  it('应该支持类型过滤', async () => {
+  it('类型参数为合法值时仍返回 501（未接线）', async () => {
     const request = new NextRequest('http://localhost:3000/api/search?q=test&type=projects', {
       headers: {
         'x-user-id': 'user-1',
@@ -85,9 +83,9 @@ describe('Search API - GET /api/search', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.filters.type).toBe('projects')
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 
   it('应该拒绝无效的类型参数', async () => {
@@ -104,7 +102,7 @@ describe('Search API - GET /api/search', () => {
     expect(data.success).toBe(false)
   })
 
-  it('应该支持排序方式', async () => {
+  it('排序参数为合法值时仍返回 501（未接线）', async () => {
     const request = new NextRequest('http://localhost:3000/api/search?q=test&sort=date', {
       headers: {
         'x-user-id': 'user-1',
@@ -114,9 +112,9 @@ describe('Search API - GET /api/search', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.filters.sortBy).toBe('date')
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 
   it('应该拒绝无效的排序参数', async () => {
@@ -133,7 +131,7 @@ describe('Search API - GET /api/search', () => {
     expect(data.success).toBe(false)
   })
 
-  it('应该清理搜索关键词（防止注入）', async () => {
+  it('清理搜索关键词后仍返回 501且不回显原始注入字符串', async () => {
     const request = new NextRequest(
       'http://localhost:3000/api/search?q=<script>alert(1)</script>',
       {
@@ -146,9 +144,9 @@ describe('Search API - GET /api/search', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.query).not.toContain('<script>')
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(JSON.stringify(data)).not.toContain('<script>')
   })
 
   // Auth middleware tests are covered in auth middleware unit tests

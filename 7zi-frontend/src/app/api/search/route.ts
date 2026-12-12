@@ -7,11 +7,18 @@
 import { NextRequest } from 'next/server'
 import { authMiddleware } from '@/middleware/auth.middleware'
 import { searchSchema } from '@/shared/lib/validation-schemas'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
-import { createHotDataCache, CachePresets } from '@/lib/cache'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
+import { getSuggestions } from '@/lib/search/suggestions'
 
-// Cache for search results (short TTL due to dynamic content)
-const searchCache = createHotDataCache<unknown>(CachePresets.SHORT)
+function createNotImplementedResponse(message: string) {
+  // 7zi-frontend 子项目尚未接入真实搜索索引/存储层；在接通前明确返回 501，
+  // 不再用模拟结果误报成功（与 auth 路由未实现时的 501 口径一致）。
+  return createErrorResponse(new Error(message), 501)
+}
 
 /**
  * GET /api/search - 搜索功能（需要认证）
@@ -68,71 +75,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Generate cache key
-    const cacheKey = {
-      endpoint: 'search',
-      params: { q: sanitizedQuery, page, limit, type, sortBy },
-      version: '1',
-    }
-
-    // Check cache first
-    const cachedResult = searchCache.get(cacheKey)
-    if (cachedResult) {
-      return createSuccessResponse(cachedResult)
-    }
-
-    // TODO: 执行搜索
-    // 1. 根据类型搜索不同资源
-    // 2. 使用全文搜索引擎 (如 Elasticsearch)
-    // 3. 返回结果
-    // 4. 记录搜索日志
-    // 5. 更新搜索热度
-
-    // 模拟搜索结果
-    const mockResults = [
-      {
-        id: '1',
-        type: 'project',
-        title: '示例项目 1',
-        description: '这是一个示例项目的描述',
-        url: '/projects/1',
-        score: 0.95,
-        highlights: {
-          title: '<em>示例</em>项目 1',
-          description: '这是一个<em>示例</em>项目的描述',
-        },
-      },
-      {
-        id: '2',
-        type: 'user',
-        title: '用户张三',
-        description: '前端开发工程师',
-        url: '/users/2',
-        score: 0.85,
-        highlights: {
-          title: '用户张三',
-          description: '前端开发工程师',
-        },
-      },
-    ]
-
-    const response = {
-      query: sanitizedQuery,
-      results: mockResults,
-      total: mockResults.length,
-      page,
-      limit,
-      filters: {
-        type: type || 'all',
-        sortBy: sortBy || 'relevance',
-      },
-      searchTime: 0.05, // 搜索耗时（秒）
-    }
-
-    // Cache the response
-    searchCache.set(cacheKey, response)
-
-    return createSuccessResponse(response)
+    // 7zi-frontend 子项目尚未接入按用户/租户隔离的真实搜索索引。
+    // 在完成存储层接线前返回 501，避免用硬编码示例结果误导调用方；
+    // 需要真实全局搜索时应使用根项目 src/app/api/search 的实现。
+    return createNotImplementedResponse('Search service not yet configured')
   } catch (error) {
     console.error('[Search API] Error:', error)
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
@@ -164,24 +110,14 @@ export async function SUGGESTIONS(request: NextRequest) {
     .trim()
     .substring(0, 50)
 
-  // TODO: 获取搜索建议
-  // 1. 基于历史搜索记录
-  // 2. 基于热门搜索
-  // 3. 基于内容索引
-
-  const mockSuggestions = [
-    {
-      text: sanitizedQuery + ' 项目',
-      type: 'auto',
-    },
-    {
-      text: sanitizedQuery + ' 用户',
-      type: 'history',
-    },
-  ]
+  const suggestions = await getSuggestions(sanitizedQuery, { limit: 10 })
 
   return createSuccessResponse({
     query: sanitizedQuery,
-    suggestions: mockSuggestions,
+    suggestions: suggestions.map((suggestion) => ({
+      text: suggestion.text,
+      type: suggestion.type,
+      score: suggestion.score,
+    })),
   })
 }

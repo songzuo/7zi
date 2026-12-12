@@ -250,6 +250,22 @@
 
 ---
 
+## [未发布] / 2026-12-13（R201：7zi-frontend 搜索/导入桩端点去假成功）
+
+> 版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。
+
+### 🔧 Fixed
+
+- **搜索与数据导入不再返回模拟成功（`7zi-frontend/src/app/api/search/route.ts`、`7zi-frontend/src/app/api/data/import/route.ts`）** — 子项目尚未接入真实搜索索引与导入存储层：`GET /api/search` 不再返回硬编码示例项目/用户结果，`POST /api/data/import` 不再模拟延迟后声称已导入 N 条，`GET /api/data/import` 不再用空列表冒充已查询到的历史；三者均改为明确的 **501** 未实现响应（与既有 auth 路由未实现口径一致），参数校验失败仍优先返回 400。真实全局搜索/导入继续使用根项目 `src/app/api/search` 与 `src/app/api/data/import`。
+- **搜索建议端点改为真实调用建议算法** — `SUGGESTIONS` 不再拼凑“<查询> 项目/用户”的假建议，改为调用 `@/lib/search/suggestions` 的 `getSuggestions` 并映射 `text/type/score`；空查询仍返回空建议，长查询仍截断至 50 字。
+
+### 🧪 Tests
+
+- **直测口径同步（21/21 通过）** — 更新 `search/__tests__/route.test.ts` 与 `data/import/__tests__/route.test.ts`：合法参数的成功断言改为 501 + 标准错误体断言，移除“模拟 500ms 延迟”断言，并新增“响应不包含 `imported` 计数”与“注入字符串不回显”断言。
+- **静态检查** — 触及的两个路由文件 `eslint` 0 error / 0 warning；全仓 `tsc` 仍有既有测试类型噪声，触及文件无新增类型错误。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed

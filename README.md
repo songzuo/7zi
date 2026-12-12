@@ -1276,6 +1276,12 @@ node scripts/gen-docs-index.mjs --check
 - **R198-B（retry 补测，`f335ddb301`）** — 新增 479 行分支测试，覆盖状态码、关键字、timeout、AbortSignal 与 RetryCache；无独立报告。
 - **R198-C（README 命令，`e3c4e054d8`）** — 补齐测试与构建分析脚本入口；后续巡检确认常用命令与三处 `package.json` scripts 对应存在。
 
+### R201 增量（2026-12-13，7zi-frontend 搜索/导入去假成功）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。
+
+- **未实现端点改为 501** — `7zi-frontend` 子项目的 `GET /api/search`、`POST /api/data/import` 与导入历史不再返回模拟结果/假成功计数（真实搜索与导入在根项目 `src/app/api/search`、`src/app/api/data/import`）；搜索建议端点改为真实调用 `@/lib/search/suggestions` 的 `getSuggestions`。定向直测 **21/21 通过**，触及路由 `eslint` 0 错误，详见 `CHANGELOG.md` 的 R201 段。
+
 ---
 
 ## 📋 版本历史
@@ -1290,6 +1296,7 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-12 (R196-D) | 📄 CHANGELOG 补齐 R186–R195 手工段落（此前停在 R172–R173）、📚 README「R186–R195 增量」补入 R190–R191 与 R192 复测收口条目、`docs/INDEX.md`「🆕 最新更新」登记 R196 补记口径与 `docs/reports/R191-A/B/C/D-*.md`；仅文档登记，无功能变更，版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R197) | 🔍 FTS 缓存失效与索引重建清理、🔎 统一搜索合并更新、🔐 跨租户邀请成员校验与邀请邮件接线、🧪 测试基础设施断裂修复及 WebSocket/workflow/utils 覆盖补齐、⏱️ 监控计时器生命周期修复、🚨 7zi-frontend 性能告警真实发送/超时/失败隔离与 Toast 桥接；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R198) | ♻️ `deepMerge` 提取 `isMergeableObject` 重构（R198-A）、🧪 `retry` 状态码/关键字/timeout/AbortSignal/RetryCache 分支补测（R198-B）、📄 README 常用命令补齐测试与构建分析脚本（R198-C）；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-13 (R201) | 🧹 `7zi-frontend` 搜索/数据导入桩端点去假成功：未接真实索引/存储层前返回 501（搜索建议改为真实调用 `getSuggestions`），直测 21/21 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |

@@ -1,6 +1,6 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-13（R197–R198 文档集中登记：补齐 R197-A/B/D/E 与 R198-A/B/C 的 README/CHANGELOG/INDEX 登记，新增 `docs/reports/R197-R198-docs-consolidation-20261213.md` 并刷新自动清单；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-13（R201：7zi-frontend 搜索/数据导入桩端点去假成功，直测 21/21 通过；并登记先前 R197–R198 集中登记与 CHANGELOG 历史链接清理/留档；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-13
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
@@ -976,6 +976,14 @@ docs/
 - **R198-B retry 补测（`f335ddb301`）** — 新增 479 行分支测试，覆盖状态码、关键字、timeout、AbortSignal 与 RetryCache；无独立报告。
 - **R198-C README 命令（`e3c4e054d8`）** — 补齐测试与构建分析脚本入口；后续巡检确认命令与三处 `package.json` scripts 对应存在，本地相对链接无失效。
 - **集中登记报告** — [`docs/reports/R197-R198-docs-consolidation-20261213.md`](./reports/R197-R198-docs-consolidation-20261213.md) 汇总本轮核对依据、提交编号与仍待生产配置的事项。
+
+#### R201 增量（2026-12-13，7zi-frontend 搜索/导入去假成功）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。
+
+- **未实现端点改为 501** — `7zi-frontend/src/app/api/search/route.ts` 的 `GET /api/search` 不再返回硬编码示例结果，`7zi-frontend/src/app/api/data/import/route.ts` 的 `POST /api/data/import` 与导入历史不再模拟成功（含删除 500ms 模拟延迟）；未接真实索引/存储层前统一返回 501，参数校验仍优先 400。真实实现位于根项目 `src/app/api/search` 与 `src/app/api/data/import`。
+- **搜索建议真实化** — `SUGGESTIONS` 改为调用 `@/lib/search/suggestions` 的 `getSuggestions`，不再拼凑固定后缀建议。
+- **直测** — 两份路由直测更新后 **21/21 通过**；触及路由 `eslint` 0 错误，全仓 `tsc` 既有测试类型噪声与本轮无关。详见 `CHANGELOG.md` 的 R201 段。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

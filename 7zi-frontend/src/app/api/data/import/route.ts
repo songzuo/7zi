@@ -14,7 +14,16 @@ import { NextRequest } from 'next/server'
 import { authMiddleware } from '@/middleware/auth.middleware'
 import { validateAndSanitizeBody } from '@/shared/lib/validation-schemas'
 import { z } from 'zod'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
+
+function createNotImplementedResponse(message: string) {
+  // 7zi-frontend 子项目尚未接入真实导入存储层；在接通前明确返回 501，
+  // 不再用“导入成功/N 条”的模拟响应误导调用方（与 auth 路由未实现口径一致）。
+  return createErrorResponse(new Error(message), 501)
+}
 
 /**
  * 导入数据验证模式
@@ -48,7 +57,7 @@ export async function POST(request: NextRequest) {
     return authResponse
   }
 
-  const userId = request.headers.get('x-user-id')
+  const _userId = request.headers.get('x-user-id')
   const _userRole = request.headers.get('x-user-role')
 
   try {
@@ -64,32 +73,17 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    const { data, format, options: _options } = validationResult.data
+    const { data } = validationResult.data
 
     // 验证数据格式
     if (!data || data.length === 0) {
       return createBadRequestError('导入数据不能为空')
     }
 
-    // TODO: 实际的数据导入逻辑
-    // 1. 根据格式解析数据 (JSON/CSV)
-    //    - xlsx 格式：使用 exceljs 库，不要使用 xlsx 包（存在安全漏洞）
-    // 2. 验证数据结构
-    // 3. 检查用户权限
-    // 4. 导入到数据库
-    // 5. 记录审计日志
-
-    // 模拟导入延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // 返回成功结果
-    return createSuccessResponse({
-      imported: data.length,
-      failed: 0,
-      format,
-      userId,
-      timestamp: new Date().toISOString(),
-    })
+    // 尚未接入真实导入存储层（目标表、权限、审计、去重规则均未接线）。
+    // 需要真实导入时应使用根项目 src/app/api/data/import 的实现；
+    // 本子项目在接通前返回 501，不再模拟“已导入 N 条”。
+    return createNotImplementedResponse('Data import service not yet configured')
   } catch (error) {
     console.error('[Import API] Error:', error)
     return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
@@ -117,12 +111,6 @@ export async function GET(request: NextRequest) {
     return createBadRequestError('分页参数无效')
   }
 
-  // TODO: 查询用户的导入历史
-
-  return createSuccessResponse({
-    imports: [],
-    total: 0,
-    page,
-    limit,
-  })
+  // 导入历史尚未接入持久化存储；在接通前返回 501，不再用空列表冒充已查询。
+  return createNotImplementedResponse('Data import history service not yet configured')
 }

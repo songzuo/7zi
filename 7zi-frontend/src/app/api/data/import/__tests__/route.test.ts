@@ -15,7 +15,7 @@ vi.mock('@/middleware/auth.middleware', () => ({
 }))
 
 describe('Data Import API - POST /api/data/import', () => {
-  it('应该成功导入 JSON 数据', async () => {
+  it('未接入真实导入存储层时应明确返回 501', async () => {
     const request = new NextRequest('http://localhost:3000/api/data/import', {
       method: 'POST',
       headers: {
@@ -38,10 +38,10 @@ describe('Data Import API - POST /api/data/import', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.imported).toBe(2)
-    expect(data.data.failed).toBe(0)
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
+    expect(JSON.stringify(data)).not.toContain('"imported"')
   })
 
   it('应该验证导入数据格式', async () => {
@@ -85,7 +85,7 @@ describe('Data Import API - POST /api/data/import', () => {
     expect(data.error.type).toBe('BAD_REQUEST')
   })
 
-  it('应该支持 CSV 格式', async () => {
+  it('CSV 格式合法时仍返回 501（未接线）', async () => {
     const request = new NextRequest('http://localhost:3000/api/data/import', {
       method: 'POST',
       headers: {
@@ -104,9 +104,9 @@ describe('Data Import API - POST /api/data/import', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.format).toBe('csv')
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 
   it('应该拒绝无效的格式参数', async () => {
@@ -129,30 +129,10 @@ describe('Data Import API - POST /api/data/import', () => {
     expect(data.success).toBe(false)
   })
 
-  it('应该处理导入延迟', async () => {
-    const startTime = Date.now()
-    const request = new NextRequest('http://localhost:3000/api/data/import', {
-      method: 'POST',
-      headers: {
-        'x-user-id': 'user-1',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        data: [{ id: '1', name: 'Test' }],
-        format: 'json',
-      }),
-    })
-
-    const response = await POST(request)
-    const endTime = Date.now()
-
-    expect(response.status).toBe(200)
-    expect(endTime - startTime).toBeGreaterThanOrEqual(500) // 模拟500ms延迟
-  })
 })
 
 describe('Data Import API - GET /api/data/import', () => {
-  it('应该返回导入历史', async () => {
+  it('导入历史未接线时应明确返回 501', async () => {
     const request = new NextRequest('http://localhost:3000/api/data/import?page=1&limit=10', {
       headers: {
         'x-user-id': 'user-1',
@@ -162,10 +142,9 @@ describe('Data Import API - GET /api/data/import', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.success).toBe(true)
-    expect(data.data.imports).toBeDefined()
-    expect(data.data.total).toBeDefined()
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 
   it('应该验证分页参数', async () => {
@@ -196,7 +175,7 @@ describe('Data Import API - GET /api/data/import', () => {
     expect(data.success).toBe(false)
   })
 
-  it('应该支持默认分页参数', async () => {
+  it('默认分页参数合法但历史未接线仍返回 501', async () => {
     const request = new NextRequest('http://localhost:3000/api/data/import', {
       headers: {
         'x-user-id': 'user-1',
@@ -206,8 +185,8 @@ describe('Data Import API - GET /api/data/import', () => {
     const response = await GET(request)
     const data = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(data.data.page).toBe(1)
-    expect(data.data.limit).toBe(20)
+    expect(response.status).toBe(501)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('INTERNAL_ERROR')
   })
 })
