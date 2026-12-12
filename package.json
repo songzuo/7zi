@@ -21,7 +21,7 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "type-check": "tsc --noEmit",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "pnpm run type-check",
     "type-check:test": "tsc --noEmit -p tsconfig.test.json",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css}\"",
@@ -52,7 +52,7 @@
     "benchmark:verbose": "npx tsx performance-benchmark.ts --verbose",
     "dep:check": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
     "dep:check:graph": "madge --visualization --image dependency-graph.svg --extensions ts,tsx --ts-config ./tsconfig.json src/",
-    "dep:warn": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "dep:warn": "pnpm run check:deps",
     "check:deps": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
     "prebuild:check-deps": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/ || echo '⚠️ Circular dependencies found'"
   },
