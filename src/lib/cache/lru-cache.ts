@@ -57,6 +57,10 @@ export class LRUCache<T> {
     // 否则 size>=maxSize(0) 恒成立、evictLRU 对空 Map 无操作后仍会 set 进去，
     // 容量约束被彻底绕过。
     if (this.maxSize <= 0) return
+    // ttl <= 0 表示「不缓存」：写入即过期，任何后续 get/has 都应未命中。
+    // 若仍落地，同一毫秒内 expiresAt == now 且比较为 now > expiresAt，
+    // 会错误命中一次，与调用方「禁用缓存」的意图相悖。
+    if (!(ttl > 0)) return
 
     const now = Date.now()
     const expiresAt = now + ttl

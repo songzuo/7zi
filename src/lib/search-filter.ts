@@ -31,7 +31,10 @@ const unifiedCache = new LRUCache<unknown>(100)
 function generateSearchKey<T>(items: T[], query: string, config: SearchConfig): string {
   const fieldsStr = config.fields?.join(',') || 'all'
   const fieldWeights = config.fieldWeights ? JSON.stringify(config.fieldWeights) : ''
-  return `${query}-${config.caseSensitive}-${config.exactMatch}-${config.fuzzyMatch || false}-${config.fuzzyThreshold || 1}-${config.pinyinMatch || false}-${fieldWeights}-${fieldsStr}-${items.length}-${query.length}`
+  // includeHighlights/minScore 改变结果形态与过滤门槛，必须进入缓存键，
+  // 否则 false 配置会命中 true 的高亮缓存（或不同 minScore 互相串味）。
+  const includeHighlights = config.includeHighlights !== false
+  return `${query}-${config.caseSensitive}-${config.exactMatch}-${config.fuzzyMatch || false}-${config.fuzzyThreshold || 1}-${config.pinyinMatch || false}-${includeHighlights}-${config.minScore ?? 0}-${fieldWeights}-${fieldsStr}-${items.length}-${query.length}`
 }
 
 /**

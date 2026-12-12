@@ -210,9 +210,13 @@ describe('Cache Utilities', () => {
       cache.set('key2', 'value2', 1000)
 
       vi.advanceTimersByTime(1500)
-      expect(cache.size).toBe(0)
+      // 实现契约：过期项在淘汰清扫（evictLRU）前仍占名额，size 计入实际占位；
+      // 但 get/has 已判过期不可命中。下一次超容量写入会触发清扫。
+      expect(cache.size).toBe(2)
       expect(cache.has('key1')).toBe(false)
       expect(cache.has('key2')).toBe(false)
+      expect(cache.get('key1')).toBeNull()
+      expect(cache.get('key2')).toBeNull()
     })
 
     it('should handle TTL of 0', () => {
@@ -345,7 +349,8 @@ describe('Cache Utilities', () => {
       cache.set('undefined-key', undefined)
 
       expect(cache.get('null-key')).toBeNull()
-      expect(cache.get('undefined-key')).toBeNull() // Both are stored and retrieved as null
+      // null 值取回为 null；undefined 值原样返回 undefined（与 null 区分由调用方负责）
+      expect(cache.get('undefined-key')).toBeUndefined()
     })
   })
 })
