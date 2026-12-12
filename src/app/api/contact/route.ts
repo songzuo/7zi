@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { emailService } from '@/lib/services/email'
 import { logger } from '@/lib/logger'
+import { withRateLimit } from '@/lib/middleware/rate-limit'
 
 interface ContactBody {
   name?: unknown
@@ -24,7 +25,7 @@ interface ContactBody {
 
 const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 
-export async function POST(request: NextRequest) {
+async function handleContact(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => null)) as ContactBody | null
 
@@ -117,3 +118,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
 }
+
+// 公开联系表单限流：每 IP 每分钟最多 20 次，防止邮件轰炸
+export const POST = withRateLimit(handleContact, {
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+})

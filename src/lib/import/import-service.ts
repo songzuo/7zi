@@ -399,6 +399,13 @@ export class DataImportService {
   }
 
   /**
+   * 获取所有任务（返回 tasks Map 的值）
+   */
+  getAllTasks(): ImportTask[] {
+    return Array.from(this.tasks.values())
+  }
+
+  /**
    * 获取任务进度
    */
   getProgress(taskId: string): ImportProgress | undefined {
