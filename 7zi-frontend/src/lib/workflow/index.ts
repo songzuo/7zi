@@ -80,4 +80,5 @@ export type {
   ExecutionEventListener,
   ExecutionConfig,
   ExecutionResult,
+  NodeLogicExecutor,
 } from './VisualWorkflowOrchestrator'

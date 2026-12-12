@@ -183,19 +183,25 @@ export function useRuleExecution() {
 
 /**
  * 使用规则执行历史
+ *
+ * 执行历史尚未接入持久化存储：`history` 在接通前保持为空，
+ * 并通过 `isHistoryWired=false` 与 `historyError` 明确告知调用方，
+ * 不再用空数组 + loading=false 冒充“已加载且无历史”。
  */
 export function useRuleExecutionHistory(ruleId: string) {
   const [history] = useState<ExecutionResult[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // TODO: 从存储加载执行历史
+    // 执行历史存储未接线：仅结束 loading，空历史不代表真实查询结果。
     setLoading(false)
   }, [ruleId])
 
   return {
     history,
     loading,
+    isHistoryWired: false as const,
+    historyError: '规则执行历史尚未接入持久化存储' as const,
   }
 }
 

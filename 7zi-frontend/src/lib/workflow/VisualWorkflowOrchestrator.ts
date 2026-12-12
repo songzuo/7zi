@@ -47,6 +47,19 @@ export interface ExecutionEvent {
 export type ExecutionEventListener = (event: ExecutionEvent) => void
 
 /**
+ * 节点逻辑执行器（由调用方按节点类型注入）。
+ *
+ * 未注入时节点执行会明确失败，绝不返回示例成功结果。
+ */
+export type NodeLogicExecutor = (request: {
+  node: WorkflowNodeData
+  workflowId: string
+  instanceId: string
+  inputs: Record<string, unknown>
+  outputs: Record<string, unknown>
+}) => Promise<unknown> | unknown
+
+/**
  * 执行配置
  */
 export interface ExecutionConfig {
@@ -58,6 +71,10 @@ export interface ExecutionConfig {
   timeout?: number
   /** 最大重试次数 */
   maxRetries?: number
+  /** 按节点类型注入的真实节点执行器 */
+  nodeExecutors?: Partial<Record<WorkflowNodeData['type'], NodeLogicExecutor>>
+  /** 兜底节点执行器（未按类型注册时使用） */
+  defaultNodeExecutor?: NodeLogicExecutor
 }
 
 /**
@@ -88,7 +105,20 @@ export class VisualWorkflowOrchestrator {
       autoSaveInterval: config.autoSaveInterval ?? 5000,
       timeout: config.timeout ?? 300000, // 5 分钟
       maxRetries: config.maxRetries ?? 3,
+      nodeExecutors: config.nodeExecutors ?? {},
+      defaultNodeExecutor: config.defaultNodeExecutor,
+    } as Required<ExecutionConfig>
+  }
+
+  /**
+   * 运行时注入/替换节点执行器（按节点类型注册，'*' 为兜底）。
+   */
+  registerNodeExecutor(type: WorkflowNodeData['type'] | '*', executor: NodeLogicExecutor): void {
+    if (type === '*') {
+      this.config.defaultNodeExecutor = executor
+      return
     }
+    this.config.nodeExecutors[type] = executor
   }
 
   /**
@@ -481,22 +511,27 @@ export class VisualWorkflowOrchestrator {
   }
 
   /**
-   * 执行节点逻辑（示例实现）
+   * 执行节点逻辑：必须由调用方注入真实执行器。
+   *
+   * 未按节点类型注册且未提供兜底执行器时明确抛错，使 executeNode
+   * 把该节点标记为 failed，绝不返回示例成功结果。
    */
   private async executeNodeLogic(node: WorkflowNodeData): Promise<unknown> {
-    // 这里需要根据节点类型实现具体的执行逻辑
-    // 例如：agent 节点调用 AI，condition 节点评估条件等
-
-    logger.debug(`[VisualWorkflowOrchestrator] 执行节点逻辑: ${node.type}`)
-
-    // 模拟执行延迟
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    // 返回示例结果
-    return {
-      success: true,
-      data: { nodeId: node.id, type: node.type },
+    const executor = this.config.nodeExecutors[node.type] ?? this.config.defaultNodeExecutor
+    if (!executor) {
+      throw new Error(
+        `节点执行器未装配：未为节点类型 ${node.type} 注入执行器（configure nodeExecutors 或 defaultNodeExecutor）`
+      )
     }
+
+    const instance = this.executionState?.instance
+    return executor({
+      node,
+      workflowId: instance?.workflowId ?? this.workflow?.id ?? '',
+      instanceId: instance?.id ?? '',
+      inputs: instance?.inputs ?? {},
+      outputs: instance?.outputs ?? {},
+    })
   }
 
   /**

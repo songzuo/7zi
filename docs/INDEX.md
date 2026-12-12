@@ -1,6 +1,6 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-13（R201：7zi-frontend 搜索/数据导入桩端点去假成功，直测 21/21 通过；并登记先前 R197–R198 集中登记与 CHANGELOG 历史链接清理/留档；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-13（R203：前端编排器节点执行注入化 + 执行历史 Hook 未接线显式化，相关直测 99/99 通过；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-13
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
@@ -992,6 +992,14 @@ docs/
 - **模拟执行下线** — `useWorkflowExecution` 删除固定时长返回 `COMPLETED` 的模拟实现；真实节点执行器（`VisualWorkflowOrchestrator.executeNodeLogic` 仍为示例实现）未接通前，启动仅记录警告日志，不伪造执行状态。
 - **自动化引擎依赖注入** — 新增 `AutomationEngineDependencies` 并由根门面/子项目 barrel 转发；未注入执行器、通知服务或未注册自定义处理器时对应动作明确失败，注入后以真实回执判定成败。
 - **直测** — 前端自动化与 Hook 直测 **81/81**、根自动化直测 **43/43 通过**。详见 `CHANGELOG.md` 的 R202 段。
+
+#### R203 增量（2026-12-13，节点执行器注入与执行历史未接线显式化）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。
+
+- **节点执行注入** — `VisualWorkflowOrchestrator` 删除示例节点逻辑，新增 `NodeLogicExecutor` 与 `nodeExecutors`/`defaultNodeExecutor`（含 `registerNodeExecutor`）；未装配时节点失败且不返回示例成功。根树独立编排器实现未改动。
+- **执行历史显式未接线** — `useRuleExecutionHistory` 返回 `isHistoryWired: false` 与 `historyError`，不再以空历史冒充已加载。
+- **直测** — 编排器行为测试（含 mock 对齐）与 Hook 历史测试新增 4 例，相关套件合计 **99/99 通过**。详见 `CHANGELOG.md` 的 R203 段。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 

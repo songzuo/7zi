@@ -1304,6 +1304,7 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-13 (R198) | ♻️ `deepMerge` 提取 `isMergeableObject` 重构（R198-A）、🧪 `retry` 状态码/关键字/timeout/AbortSignal/RetryCache 分支补测（R198-B）、📄 README 常用命令补齐测试与构建分析脚本（R198-C）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R201) | 🧹 `7zi-frontend` 搜索/数据导入桩端点去假成功：未接真实索引/存储层前返回 501（搜索建议改为真实调用 `getSuggestions`），直测 21/21 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R202) | 🧹 工作流编辑器模拟执行下线（未接真实节点执行器前只留警告）+ 自动化引擎依赖注入：未装配执行器/通知/自定义处理器时动作明确失败，前端 81/81、根 43/43 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-13 (R203) | 🎛️ 前端编排器节点执行改注入式（未装配即失败，删除示例结果）+ 执行历史 Hook 显式未接线标志，相关直测 99/99 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
@@ -2428,6 +2429,15 @@ Authorization: Bearer <token>
 **🌟 如果这个项目对你有帮助，请给个 Star！**
 
 [⭐ Star on GitHub](https://github.com/songzuo/7zi/stargazers)
+| [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
+| [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
+
+**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
+
+**v1.14.4 Released**
+
+</div>
+tar on GitHub](https://github.com/songzuo/7zi/stargazers)
 | [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
 | [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
 

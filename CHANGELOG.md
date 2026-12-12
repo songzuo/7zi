@@ -282,6 +282,25 @@
 
 ---
 
+## [未发布] / 2026-12-13（R203：节点执行器注入与执行历史未接线显式化）
+
+> 版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。
+
+### 🔧 Fixed
+
+- **前端编排器节点逻辑去示例化（`7zi-frontend/src/lib/workflow/VisualWorkflowOrchestrator.ts`）** — 删除固定 100ms 延迟并返回示例 `{success:true, data:{nodeId,type}}` 的 `executeNodeLogic`；新增导出的 `NodeLogicExecutor` 类型与 `ExecutionConfig.nodeExecutors` / `defaultNodeExecutor` 注入点（含运行时 `registerNodeExecutor(type|'*')`）。未按节点类型注册且未提供兜底执行器时节点执行明确抛错并被标记 `failed`，绝不以示例结果冒充成功；单例 `visualWorkflowOrchestrator` 保持未装配实例。根树 `src/lib/workflow/VisualWorkflowOrchestrator.ts` 已是独立的注册表实现，本轮不改动。
+
+### 🧪 Tests
+
+- **直测（前端相关 99/99 通过，其中新增 4 例）** — 编排器测试：对齐存储/Webhook mock 与生产方法名（`loadExecutionState`/`saveExecutionState`/`triggerEvent` 等，旧 mock 方法名与生产不符）；新增未装配失败、按类型注入执行、兜底执行器三例。Hook 历史：新增 `automation-hooks-history.test.ts` 断言未接线标志。
+- **执行历史 Hook 显式未接线（`automation-hooks.ts` 的 `useRuleExecutionHistory`）** — 删除 TODO 后用空数组冒充已加载：返回值新增 `isHistoryWired: false` 与 `historyError`（常量字面量），明确告知调用方历史尚未接入持久化存储；`history`/`loading` 字段保持兼容。
+
+### 📚 Docs
+
+- **静态检查** — 触及生产文件 `eslint` 0 错误；触及文件 `tsc` 无新增错误。
+
+---
+
 ## [未发布] / 2026-12-10（后续条目：T823 Bug修复）
 
 ### 🐛 Fixed
