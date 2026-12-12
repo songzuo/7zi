@@ -16,7 +16,21 @@ describe('AutomationEngine', () => {
   let engine: AutomationEngine
 
   beforeEach(() => {
-    engine = new AutomationEngine()
+    // 显式装配受控依赖：验证动作确实调用注入的执行器/通知/自定义处理器，
+    // 而不是旧实现的模拟成功回执。
+    engine = new AutomationEngine({
+      executeWorkflow: vi.fn(async ({ workflowId }) => ({
+        executionId: `exec-${workflowId}`,
+        success: true,
+        outputs: { workflowId },
+      })),
+      sendNotification: vi.fn(async () => ({ success: true, notificationId: 'notif-test' })),
+      customHandlers: {
+        myCustomHandler: vi.fn(async ({ params }) => ({ handled: true, params })),
+        customHandler: vi.fn(async () => ({ handled: true })),
+        noop: vi.fn(async () => ({ handled: true })),
+      },
+    })
   })
 
   afterEach(async () => {
@@ -1088,3 +1102,65 @@ function createTestAction(): AutomationRule['actions'][0] {
     },
   }
 }
+
+describe('AutomationEngine 未装配依赖时明确失败（R202）', () => {
+  let bareEngine: AutomationEngine
+
+  beforeEach(() => {
+    bareEngine = new AutomationEngine()
+  })
+
+  afterEach(async () => {
+    await bareEngine.cleanup()
+  })
+
+  it('未注入 executeWorkflow 时工作流动作失败且不返回模拟执行回执', async () => {
+    const rule = createTestRule('bare_wf')
+    rule.triggers = [{ type: 'manual', config: {} }]
+    rule.actions = [
+      { type: 'execute_workflow', config: { workflow: { workflowId: 'wf_123' } } },
+    ]
+    rule.status = 'active'
+    await bareEngine.registerRule(rule)
+
+    const result = await bareEngine.triggerRule('bare_wf')
+
+    expect(result.success).toBe(false)
+    expect(result.actionResults[0].success).toBe(false)
+    expect(result.actionResults[0].error).toContain('未注入 executeWorkflow')
+    expect(JSON.stringify(result.actionResults[0].result ?? null)).not.toContain('exec-')
+  })
+
+  it('未注入 sendNotification 时通知动作失败', async () => {
+    const rule = createTestRule('bare_notif')
+    rule.triggers = [{ type: 'manual', config: {} }]
+    rule.actions = [
+      {
+        type: 'send_notification',
+        config: { notification: { channels: ['telegram'], data: { message: 'x' } } },
+      },
+    ]
+    rule.status = 'active'
+    await bareEngine.registerRule(rule)
+
+    const result = await bareEngine.triggerRule('bare_notif')
+
+    expect(result.success).toBe(false)
+    expect(result.actionResults[0].error).toContain('未注入 sendNotification')
+  })
+
+  it('未注册的自定义处理器明确失败', async () => {
+    const rule = createTestRule('bare_custom')
+    rule.triggers = [{ type: 'manual', config: {} }]
+    rule.actions = [
+      { type: 'custom', config: { custom: { handler: 'not-registered' } } },
+    ]
+    rule.status = 'active'
+    await bareEngine.registerRule(rule)
+
+    const result = await bareEngine.triggerRule('bare_custom')
+
+    expect(result.success).toBe(false)
+    expect(result.actionResults[0].error).toContain('未注册')
+  })
+})

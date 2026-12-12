@@ -112,6 +112,33 @@ describe('useWorkflowExecution', () => {
       expect(typeof result.current.startExecution).toBe('function')
     })
 
+    it('未接真实节点执行器时拒绝模拟执行且不伪造完成状态（R202）', async () => {
+      const { useWorkflowExecution, WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE } = await import('../hooks/useWorkflowExecution')
+
+      const { result } = renderHook(() =>
+        useWorkflowExecution({
+          workflowId: 'test-workflow',
+          nodes: createMockNodes(),
+          edges: createMockEdges(),
+        })
+      )
+
+      await act(async () => {
+        await result.current.startExecution()
+      })
+
+      expect(result.current.isExecuting).toBe(false)
+      expect(result.current.executionState).toBeNull()
+      expect(result.current.logs).toHaveLength(1)
+      expect(result.current.logs[0].level).toBe('warn')
+      expect(result.current.logs[0].message).toBe(WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE)
+      expect(result.current.logs[0].data).toMatchObject({
+        workflowId: 'test-workflow',
+        nodeCount: 3,
+        edgeCount: 2,
+      })
+    })
+
     it('应该返回停止执行函数', async () => {
       const { useWorkflowExecution } = await import('../hooks/useWorkflowExecution')
 

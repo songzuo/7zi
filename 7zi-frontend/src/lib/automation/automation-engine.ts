@@ -227,6 +227,37 @@ export interface ValidationError {
   code: string
 }
 
+/**
+ * 自动化引擎的外部依赖（由调用方显式装配）。
+ *
+ * 未装配对应依赖时，相关动作会明确失败，绝不返回模拟成功结果。
+ */
+export interface AutomationEngineDependencies {
+  /** 按 workflowId 执行已注册的工作流定义并返回执行回执。 */
+  executeWorkflow?: (request: {
+    workflowId: string
+    version?: string
+    input: Record<string, unknown>
+    executionContext: ExecutionContext
+  }) => Promise<{ executionId: string; success: boolean; outputs?: Record<string, unknown>; error?: string }>
+  /** 发送通知并返回通知服务回执。 */
+  sendNotification?: (request: {
+    channels: NonNullable<ActionConfig['config']['notification']>['channels']
+    template?: string
+    data: Record<string, unknown>
+    priority?: NonNullable<ActionConfig['config']['notification']>['priority']
+    executionContext: ExecutionContext
+  }) => Promise<{ success: boolean; notificationId?: string; error?: string }>
+  /** 按名称调用调用方注册的自定义处理器。 */
+  customHandlers?: Record<
+    string,
+    (request: {
+      params?: Record<string, unknown>
+      executionContext: ExecutionContext
+    }) => Promise<unknown> | unknown
+  >
+}
+
 // ============================================================================
 // Rule Validator
 // ============================================================================
@@ -564,6 +595,11 @@ export class AutomationEngine {
   private eventListeners: Map<EventType, Set<string>> = new Map()
   private scheduleTimers: Map<string, NodeJS.Timeout> = new Map()
   private conditionEvaluators: Map<string, NodeJS.Timeout> = new Map()
+  private readonly dependencies: AutomationEngineDependencies
+
+  constructor(dependencies: AutomationEngineDependencies = {}) {
+    this.dependencies = dependencies
+  }
 
   /**
    * 注册规则
@@ -1019,16 +1055,35 @@ export class AutomationEngine {
       return { success: false, error: '工作流配置缺失' }
     }
 
-    // TODO: 集成到工作流执行系统
-    logger.debug(`执行工作流: ${workflowConfig.workflowId}`, {
+    if (!this.dependencies.executeWorkflow) {
+      return {
+        success: false,
+        error: '工作流执行器未装配：AutomationEngine 未注入 executeWorkflow 依赖，无法执行工作流',
+      }
+    }
+
+    const result = await this.dependencies.executeWorkflow({
+      workflowId: workflowConfig.workflowId,
+      version: workflowConfig.version,
       input: { ...workflowConfig.input, triggerData: context.triggerData },
       executionContext: context,
     })
 
-    // 模拟执行
+    if (!result.success) {
+      return {
+        success: false,
+        error: result.error ?? `工作流执行失败: ${workflowConfig.workflowId}`,
+        data: result,
+      }
+    }
+
     return {
       success: true,
-      data: { workflowId: workflowConfig.workflowId, executionId: `wf_${Date.now()}` },
+      data: {
+        workflowId: workflowConfig.workflowId,
+        executionId: result.executionId,
+        outputs: result.outputs,
+      },
     }
   }
 
@@ -1041,16 +1096,36 @@ export class AutomationEngine {
       return { success: false, error: '通知配置缺失' }
     }
 
-    logger.debug(`发送通知: ${notificationConfig.channels.join(', ')}`, {
+    if (!this.dependencies.sendNotification) {
+      return {
+        success: false,
+        error: '通知服务未装配：AutomationEngine 未注入 sendNotification 依赖，无法发送通知',
+      }
+    }
+
+    const result = await this.dependencies.sendNotification({
+      channels: notificationConfig.channels,
       template: notificationConfig.template,
       data: { ...notificationConfig.data, triggerData: context.triggerData },
       priority: notificationConfig.priority,
+      executionContext: context,
     })
 
-    // TODO: 集成到通知系统
+    if (!result.success) {
+      return {
+        success: false,
+        error: result.error ?? '通知发送失败',
+        data: result,
+      }
+    }
+
     return {
       success: true,
-      data: { channels: notificationConfig.channels, sentAt: new Date().toISOString() },
+      data: {
+        channels: notificationConfig.channels,
+        notificationId: result.notificationId,
+        sentAt: new Date().toISOString(),
+      },
     }
   }
 
@@ -1136,15 +1211,22 @@ export class AutomationEngine {
       return { success: false, error: '自定义配置缺失' }
     }
 
-    // TODO: 集成到自定义处理器注册表
-    logger.debug(`执行自定义动作: ${customConfig.handler}`, {
+    const handler = this.dependencies.customHandlers?.[customConfig.handler]
+    if (!handler) {
+      return {
+        success: false,
+        error: `自定义处理器未注册: ${customConfig.handler}`,
+      }
+    }
+
+    const result = await handler({
       params: customConfig.params,
-      context,
+      executionContext: context,
     })
 
     return {
       success: true,
-      data: { handler: customConfig.handler, executedAt: new Date().toISOString() },
+      data: { handler: customConfig.handler, result, executedAt: new Date().toISOString() },
     }
   }
 

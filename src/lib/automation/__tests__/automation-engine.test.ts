@@ -238,7 +238,13 @@ describe('AutomationEngine 触发与执行', () => {
   let engine: AutomationEngine
 
   beforeEach(() => {
-    engine = new AutomationEngine()
+    // 注入受控自定义处理器；未注册 handler 的路径在下方单独断言明确失败。
+    engine = new AutomationEngine({
+      customHandlers: {
+        noop: async () => ({ handled: true }),
+        second: async () => ({ handled: true }),
+      },
+    })
   })
 
   afterEach(async () => {
@@ -456,7 +462,9 @@ describe('AutomationEngine 定时器与限额', () => {
   let engine: AutomationEngine
 
   beforeEach(() => {
-    engine = new AutomationEngine()
+    engine = new AutomationEngine({
+      customHandlers: { noop: async () => ({ handled: true }) },
+    })
     vi.useFakeTimers()
   })
 

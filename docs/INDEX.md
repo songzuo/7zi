@@ -985,6 +985,14 @@ docs/
 - **搜索建议真实化** — `SUGGESTIONS` 改为调用 `@/lib/search/suggestions` 的 `getSuggestions`，不再拼凑固定后缀建议。
 - **直测** — 两份路由直测更新后 **21/21 通过**；触及路由 `eslint` 0 错误，全仓 `tsc` 既有测试类型噪声与本轮无关。详见 `CHANGELOG.md` 的 R201 段。
 
+#### R202 增量（2026-12-13，工作流编辑器与自动化动作去假成功）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。
+
+- **模拟执行下线** — `useWorkflowExecution` 删除固定时长返回 `COMPLETED` 的模拟实现；真实节点执行器（`VisualWorkflowOrchestrator.executeNodeLogic` 仍为示例实现）未接通前，启动仅记录警告日志，不伪造执行状态。
+- **自动化引擎依赖注入** — 新增 `AutomationEngineDependencies` 并由根门面/子项目 barrel 转发；未注入执行器、通知服务或未注册自定义处理器时对应动作明确失败，注入后以真实回执判定成败。
+- **直测** — 前端自动化与 Hook 直测 **81/81**、根自动化直测 **43/43 通过**。详见 `CHANGELOG.md` 的 R202 段。
+
 ### v1.14.4 (2026-10-19) ✅ 已发布
 
 #### 🔒 安全修复与依赖更新

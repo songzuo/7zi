@@ -30,6 +30,9 @@ export type {
 
   // 校验
   ValidationError,
+
+  // 依赖注入
+  AutomationEngineDependencies,
 } from '../../../7zi-frontend/src/lib/automation/automation-engine'
 
 export {

@@ -26,6 +26,9 @@ export type {
 
   // Validation
   ValidationError,
+
+  // Dependency injection
+  AutomationEngineDependencies,
 } from './automation-engine'
 
 // ============================================================================

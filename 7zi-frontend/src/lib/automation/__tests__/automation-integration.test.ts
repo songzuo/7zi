@@ -18,7 +18,19 @@ describe('AutomationEngine Integration Tests', () => {
   let engine: AutomationEngine
 
   beforeEach(() => {
-    engine = new AutomationEngine()
+    // 注入受控依赖，集成断言验证真实调用路径而非模拟成功。
+    engine = new AutomationEngine({
+      executeWorkflow: vi.fn(async ({ workflowId, input }) => ({
+        executionId: `exec-${workflowId}`,
+        success: true,
+        outputs: { workflowId, input },
+      })),
+      sendNotification: vi.fn(async () => ({ success: true, notificationId: 'notif-test' })),
+      customHandlers: {
+        handler1: vi.fn(async () => ({ handled: true })),
+        handler2: vi.fn(async () => ({ handled: true })),
+      },
+    })
   })
 
   afterEach(async () => {

@@ -1,13 +1,14 @@
 /**
  * useWorkflowExecution - 工作流执行 Hook
  *
- * 集成 EnhancedWorkflowExecutor 进行工作流执行
+ * 当前仅维护执行日志与执行中状态。真实节点执行尚未接通：
+ * VisualWorkflowOrchestrator 的 executeNodeLogic 仍是示例实现，
+ * 因此这里不再用固定时长的模拟执行伪造 COMPLETED 结果。
  */
 
 import { useState, useCallback } from 'react'
 import type { Edge, Node } from 'reactflow'
-import type { WorkflowInstance, ExecutionLog } from '../types'
-import type { ExecutionState } from '../types'
+import type { ExecutionLog, ExecutionState } from '../types'
 
 interface UseWorkflowExecutionProps {
   workflowId?: string
@@ -15,24 +16,8 @@ interface UseWorkflowExecutionProps {
   edges: Edge[]
 }
 
-/**
- * 工作流定义（用于执行）
- */
-interface WorkflowDefinitionForExecution {
-  id: string
-  name: string
-  nodes: Array<{
-    id: string
-    type: string
-    config: Record<string, unknown>
-  }>
-  edges: Array<{
-    id: string
-    source: string
-    target: string
-    conditionConfig?: Record<string, unknown>
-  }>
-}
+export const WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE =
+  '工作流执行尚未接入真实节点执行器（VisualWorkflowOrchestrator 节点逻辑仍为示例实现），已拒绝模拟执行'
 
 export function useWorkflowExecution({ workflowId, nodes, edges }: UseWorkflowExecutionProps) {
   const [executionState, setExecutionState] = useState<ExecutionState | null>(null)
@@ -50,59 +35,27 @@ export function useWorkflowExecution({ workflowId, nodes, edges }: UseWorkflowEx
   }, [])
 
   const startExecution = useCallback(async () => {
+    setLogs([])
+
     if (!workflowId) {
-      console.error('Workflow ID is required for execution')
+      const message = 'Workflow ID is required for execution'
+      console.error(message)
+      addLog({ level: 'error', message })
       return
     }
 
-    try {
-      setIsExecuting(true)
-      setLogs([])
-
-      addLog({
-        level: 'info',
-        message: '开始执行工作流',
-      })
-
-      // 构建工作流定义
-      const workflowDefinition = {
-        id: workflowId,
-        name: 'Workflow',
-        nodes: nodes.map(node => ({
-          id: node.data.id,
-          type: node.data.type,
-          config: node.data.config,
-        })),
-        edges: edges.map(edge => ({
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          conditionConfig: edge.data?.conditionConfig,
-        })),
-      }
-
-      // TODO: 集成真实的 EnhancedWorkflowExecutor
-      // 当前为模拟实现
-      const instance = await mockExecuteWorkflow(workflowDefinition)
-
-      setExecutionState({
-        instance,
-        nodeStates: {},
-      })
-
-      addLog({
-        level: 'info',
-        message: '工作流执行完成',
-      })
-    } catch (error) {
-      console.error('Workflow execution error:', error)
-      addLog({
-        level: 'error',
-        message: error instanceof Error ? error.message : 'Unknown error',
-      })
-    } finally {
-      setIsExecuting(false)
-    }
+    // 保留已构建定义的计数信息用于诊断，但不执行任何节点，
+    // 也绝不把未执行的工作流标记为完成。
+    addLog({
+      level: 'warn',
+      message: WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE,
+      data: {
+        workflowId,
+        nodeCount: nodes.length,
+        edgeCount: edges.length,
+      },
+    })
+    setExecutionState(null)
   }, [workflowId, nodes, edges, addLog])
 
   const stopExecution = useCallback(() => {
@@ -120,36 +73,4 @@ export function useWorkflowExecution({ workflowId, nodes, edges }: UseWorkflowEx
     startExecution,
     stopExecution,
   }
-}
-
-/**
- * 模拟工作流执行
- * TODO: 替换为真实的 EnhancedWorkflowExecutor 调用
- */
-async function mockExecuteWorkflow(
-  workflowDefinition: WorkflowDefinitionForExecution
-): Promise<WorkflowInstance> {
-  return new Promise(resolve => {
-    const instance: WorkflowInstance = {
-      id: `instance-${Date.now()}`,
-      workflowId: workflowDefinition.id,
-      status: 'COMPLETED',
-      startTime: Date.now(),
-      endTime: Date.now() + 5000,
-      progress: {
-        total: workflowDefinition.nodes.length,
-        completed: workflowDefinition.nodes.length,
-        failed: 0,
-        percentage: 100,
-      },
-      inputs: {},
-      outputs: {},
-      variables: {},
-      error: undefined,
-    }
-
-    setTimeout(() => {
-      resolve(instance)
-    }, 2000)
-  })
 }
