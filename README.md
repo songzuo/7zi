@@ -2239,16 +2239,17 @@ cd 7zi-backend
 npm start          # = concurrently 跑两个 node 进程，不加载 .env
 
 # 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
+# 若从仓库根执行，请改用等价的仓库根相对路径 7zi-backend/bin/start-*.sh
 # 同时启动两个服务（推荐，加载 .env 并注入 WS_PORT / WF_PORT）
-./bin/start-all.sh
+./bin/start-all.sh                # 仓库根等价路径：7zi-backend/bin/start-all.sh
 
 # 仅 WebSocket 服务
 npm run start:websocket          # 不加载 .env
-./bin/start-websocket.sh         # 加载 .env，注入 WS_PORT（默认 3010）
+./bin/start-websocket.sh         # 加载 .env，注入 WS_PORT（默认 3010）；仓库根等价路径：7zi-backend/bin/start-websocket.sh
 
 # 仅工作流引擎
 npm run start:workflow           # 不加载 .env
-./bin/start-workflow.sh          # 加载 .env，注入 WF_PORT（默认 3011）
+./bin/start-workflow.sh          # 加载 .env，注入 WF_PORT（默认 3011）；仓库根等价路径：7zi-backend/bin/start-workflow.sh
 
 # 开发模式（nodemon 热重载）
 npm run dev

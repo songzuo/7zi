@@ -257,6 +257,8 @@
 - **[WEB_VITALS_IMPLEMENTATION_SUMMARY.md](./WEB_VITALS_IMPLEMENTATION_SUMMARY.md)** - Web Vitals 实现总结
 - **[WEB_VITALS_OPTIMIZATION.md](./WEB_VITALS_OPTIMIZATION.md)** - Web Vitals 优化
 - **[VERIFICATION_REPORT.md](./VERIFICATION_REPORT.md)** - 验证报告
+- `DEV_TASK_LOG_20261212.md` - 开发任务生成器执行日志（2026-12-12 三条并行任务的生成与执行情况、文档核对结论与验证命令）
+  - ⚠️ **本地流水账，不做可点击链接**：该文件被 `.gitignore` 的 `DEV_TASK_*.md` 规则排除，**未纳入 git 跟踪**，因此不会出现在下方「🗂️ docs/ 目录自动清单」中（脚本收录口径为 git 跟踪文件），在 GitHub / 其它副本上不存在。
 
 ### 🔐 错误处理与安全
 
@@ -464,7 +466,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1047** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1048** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -840,8 +842,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 454 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 454 个文件）
+- **`reports/`** — 审查/审计报告归档 — 455 篇（1 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 455 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
