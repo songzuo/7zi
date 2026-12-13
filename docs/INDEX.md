@@ -438,7 +438,7 @@ docs/
 | **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
 | **报告归档目录（R187-D）** | 唯一归档目录 = `docs/reports/`；根目录**不再放** `T*_报告.md`；命名与轮次后缀规则见 [`docs/reports/README.md`](./reports/README.md) | 每次新增报告时遵守 |
 
-> **为什么不全量硬塞数百篇**：docs/ 下 1050 篇（`.md/.yaml`，以 `scripts/gen-docs-index.mjs` 自动清单统计为准，2026-12-13 核对，T1727）里有近半是任务流水账（`T###_报告.md`），
+> **为什么不全量硬塞数百篇**：docs/ 下 1062 篇（`.md/.yaml`，以 `scripts/gen-docs-index.mjs` 自动清单统计为准，2026-12-13 核对）里有近半是任务流水账（`T###_报告.md`），
 > 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
 > 规则是：**核心域逐文件列出 + 流水账按目录索引 + 根目录散落文档由脚本自动兜底**。
 
@@ -466,7 +466,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1058** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1062** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -829,6 +829,11 @@ docs/
   - `developer/AGENT_SCHEDULER_GUIDE.md`
   - `developer/PERFORMANCE_MONITORING.md`
   - `developer/WEBSOCKET_ROOMS_GUIDE.md`
+- **`dispatch/`** — 4 篇
+  - `dispatch/T-DISPATCH-5-backend-test-report.md`
+  - `dispatch/T-DISPATCH-6-frontend-check-report.md`
+  - `dispatch/T-DISPATCH-7-docs-index-report.md`
+  - `dispatch/T-DISPATCH-8-security-sync-report.md`
 - **`lib/`** — 库级设计说明 — 2 篇
   - `lib/agent-scheduler/dashboard/README.md`
   - `lib/websocket-monitoring.md`
