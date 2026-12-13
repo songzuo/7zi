@@ -279,17 +279,29 @@ jobs:
   contract-check:
     name: 契约一致性（env 示例 / OpenAPI）
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     needs: [setup]
     steps:
       - uses: actions/checkout@v4
 
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
       - name: 设置 Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
 
-      # 脚本为纯 Node 实现，无需安装依赖
+      # openapi-sync.mjs 通过 createRequire 引用 js-yaml（dependencies 中的 4.3.3），
+      # 并非纯 Node 实现。此前未装依赖直接运行，Job 一直以 MODULE_NOT_FOUND
+      # 崩溃、从未真正执行路由对照；须先安装依赖。
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
       - name: 环境变量示例与源码一致性
         run: node scripts/check-env-example.mjs
 
