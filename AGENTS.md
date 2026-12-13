@@ -1,6 +1,6 @@
 # AGENTS.md — 7zi（公司站 / SaaS 主仓）
 
-> **动手前必读**：`E:/hong/plcworks/docs/同步规范-多副本.md`（多副本同步铁律；当前服务器工作副本为 `/root/.openclaw/workspace`）。
+> **动手前必读**：[`docs/同步规范-多副本.md`](./docs/同步规范-多副本.md)（多副本同步铁律的**仓内自举版**；当前服务器工作副本为 `/root/.openclaw/workspace`）。
 > 本仓库同时存在于：本机 `E:/hong/7zi`、服务器 `/root/7zi-project`（及当前工作副本 `/root/.openclaw/workspace`）、
 > 网络盘 `\\Desktop-qdak65n\g\v\_7zi_local`、GitHub `songzuo/7zi`（权威源，remote `origin`/`7zi`）。
 > 文档入口见根目录 `README.md`（快速开始/仓库结构/常用命令/监控/部署），完整索引见 `docs/INDEX.md`。
@@ -24,8 +24,8 @@
 - 服务器 → GitHub 全通（推送走服务器）；本机 → GitHub 大 pack 会被代理掐断。
 - 本机/网络盘 → 服务器 git over SSH 正常；服务器 → 网络盘 445 关闭，必须经本机中转。
 - 拉大仓用 `git clone --depth 1 ssh://root@198.44.179.155/root/7zi-project`；
-  或服务器侧 `git bundle create` 后分片（`split`）传输 + `md5sum` 校验（注：原 `pull_robust.py`
-  脚本不在本工作区，2026-12-13 复核确认失效，已改为通用分片做法）。
+  或服务器侧 `git bundle create` 后分片（`split`）传输 + `md5sum` 校验（通用做法，
+  不依赖任何特定脚本；仓内自举版全文见 [`docs/同步规范-多副本.md`](./docs/同步规范-多副本.md)）。
 
 ## 已知坑
 

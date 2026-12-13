@@ -36,6 +36,7 @@
 
 ### 🚀 快速开始
 
+- **[同步规范-多副本.md](./同步规范-多副本.md)** - 多副本同步铁律（仓内自举版；新副本/服务器自举必读）⭐ 新增
 - **[README.md](../README.md)** - 项目介绍和快速开始 ⭐
 - **[QUICKSTART.md](./QUICKSTART.md)** - 5 分钟快速部署
 - **[DEPLOYMENT.md](../DEPLOYMENT.md)** - 部署文档（生产环境配置；根目录为唯一现行版，`docs/DEPLOYMENT.md` 为**归档副本**，快照时间 2026-05-10）
@@ -325,6 +326,8 @@
 >
 > **R185 系列（`docs/reports/`；R185-A/B 先行入库已由自动计数覆盖，R185-C 本篇报告见 `docs/reports/R185-C-docs-index-audit.md`）**：[R185-A 性能审计](./reports/R185-A-performance-audit.md)、[R185-B 工作区卫生审计](./reports/R185-B-worktree-hygiene.md)、[R185-C 文档索引完整性审计](./reports/R185-C-docs-index-audit.md)
 >
+> **根目录文档治理方案（R200 / T991，2026-12-13）**：[根目录文档治理方案 root-docs-governance-plan](./reports/root-docs-governance-plan.md) —— 根目录 504 个 `*.md` 的分类统计、逐条建议目标路径与「可安全移动 / 需人工确认」标注、分批执行步骤与回滚方式；**本次仅出方案，未移动任何文件**。
+>
 > **R186–R191 系列（`docs/reports/`）**：[R186-A 性能门禁修复验收](./reports/R186-A-performance-gate-fix.md)、[R186-A 图片/bundle 修复](./reports/R186-A-image-bundle-fix.md)、[R186-B bundle 门禁黑盒直测](./reports/R186-B-bundle-checker-test.md)、[R186-B standalone env 修复](./reports/R186-B-standalone-env-fix.md)、[R186-C 依赖卫生](./reports/R186-C-dependency-hygiene.md)、[R186-C gitignore/README 修复](./reports/R186-C-gitignore-readme-fixes.md)、[R186-D 仓库治理](./reports/R186-D-repo-governance.md)、[R187-B sleep 统一](./reports/R187-B-sleep-unification.md)、[R187-C 分支治理提案](./reports/R187-C-branch-governance.md)（[附录](./reports/R187-C-branch-governance-appendix.md)）、[R187-D 报告归档迁移](./reports/R187-D-reports-archive-migration.md)、[R191-A 前端性能/CLS](./reports/R191-A-frontend-perf.md)、[R191-B API 鉴权](./reports/R191-B-api-auth.md)、[R191-C 文档与配置一致性](./reports/R191-C-docs-config.md)、[R191-D 错误处理与测试健康](./reports/R191-D-error-test-health.md)、[R196-D CHANGELOG 补记同步](./reports/R196-D-changelog-sync.md)、[R197-C 监控计时器生命周期修复](./reports/R197-C-timer-lifecycle.md)、[R197-D/E 接通验证（R198-A）](./reports/R198-A-verify-R197-D-E.md)、[R197–R198 文档集中登记](./reports/R197-R198-docs-consolidation-20261213.md)
 
 ---
@@ -456,6 +459,7 @@ docs/
 - **[CONTRIBUTING.md](../CONTRIBUTING.md)** - 贡献指南
 - **[RELEASE_NOTES_v1.4.0.md](../RELEASE_NOTES_v1.4.0.md)** - v1.4.0 发布说明
 - **[AGENTS.md](../AGENTS.md)** - 多副本同步铁律（贡献前必读）
+- **[同步规范-多副本.md](./同步规范-多副本.md)** - 多副本同步规范（**仓内自举版**，AGENTS.md 首段必读指向此文件；2026-12-13 新增）
 - **[7zi-frontend/docs/INDEX.md](../7zi-frontend/docs/INDEX.md)** - 前端子项目文档索引（**快照于 2026-03-28 / v1.3.0，已过期**；文档导航以本文件与根 `README.md` 为准，此处仅作入口指针）
 - **[SECURITY.md](../SECURITY.md)** - 安全策略说明
 - **[ARCH_BACKEND_CONSOLIDATION_20261021.md](../ARCH_BACKEND_CONSOLIDATION_20261021.md)** - 后端目录整合迁移映射表
@@ -467,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1076** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
+> 统计：**1080** 个文档文件（.md/.yaml）；其中 **5** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -702,6 +706,8 @@ docs/
 - `dev-task-20261209-opt.md`
 - `dev-task-20261209-tests.md`
 - `dev-task-20261213-R199-T985-986-987.md` ⚠️未跟踪
+- `dev-task-20261213-R200-T988-991.md` ⚠️未跟踪
+- `dev-task-20261213-R201-T992.md` ⚠️未跟踪
 - `dev-task-20261213-T969-code-optimization.md`
 - `dev-task-20261213-T970-tests.md`
 - `dev-task-20261213-T971-docs.md`
@@ -787,6 +793,7 @@ docs/
 - `workflow-advanced-nodes.md`
 - `zustand-migration-phase2-plan.md`
 - `zustand-stores-usage.md`
+- `同步规范-多副本.md` ⚠️未跟踪
 - `技术栈升级建议报告.md`
 
 #### 子目录
@@ -862,8 +869,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 465 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 465 个文件）
+- **`reports/`** — 审查/审计报告归档 — 466 篇（1 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 466 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
