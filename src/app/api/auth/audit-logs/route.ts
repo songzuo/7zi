@@ -95,7 +95,14 @@ export async function GET(request: NextRequest) {
     const agentId = params.get('agentId') || undefined
     const eventTypesStr = params.get('eventTypes')
     const severityStr = params.get('severity')
-    const resultFilter = params.get('result') as 'success' | 'failure' | null
+    const resultRaw = params.get('result')
+    const resultFilter = (resultRaw === 'success' || resultRaw === 'failure') ? resultRaw : null
+    if (resultRaw !== null && resultFilter === null) {
+      return NextResponse.json<AuditLogsErrorResponse>(
+        { error: "Invalid 'result' parameter: expected 'success' or 'failure'" },
+        { status: 400 }
+      )
+    }
     const startDateStr = params.get('startDate')
     const endDateStr = params.get('endDate')
     // 数值守卫（T645）：非有限回落默认、负数回落下限、小数取整、limit 截断到 1000
@@ -110,17 +117,36 @@ export async function GET(request: NextRequest) {
       max: Number.MAX_SAFE_INTEGER,
     })
     const includeStats = params.get('stats') === 'true'
-    const exportFormat = params.get('export') as 'json' | 'csv' | null
+    const exportRaw = params.get('export')
+    const exportFormat = (exportRaw === 'json' || exportRaw === 'csv') ? exportRaw : null
+    if (exportRaw !== null && exportFormat === null) {
+      return NextResponse.json<AuditLogsErrorResponse>(
+        { error: "Invalid 'export' parameter: expected 'json' or 'csv'" },
+        { status: 400 }
+      )
+    }
+
+    const parseEnumList = <T extends string>(raw: string | null, values: readonly T[], paramName: string): T[] | undefined | NextResponse => {
+      if (raw === null || raw === '') return undefined
+      const allowed = new Set<string>(values)
+      const parsed = raw.split(',').map(item => item.trim()).filter(Boolean)
+      const invalid = parsed.filter(item => !allowed.has(item))
+      if (invalid.length > 0) {
+        return NextResponse.json<AuditLogsErrorResponse>(
+          { error: `Invalid '${paramName}' parameter value(s): ${invalid.join(', ')}` },
+          { status: 400 }
+        )
+      }
+      return parsed as T[]
+    }
 
     // Parse event types
-    const eventTypes = eventTypesStr 
-      ? eventTypesStr.split(',').map(e => e.trim() as AuditEventType)
-      : undefined
+    const eventTypes = parseEnumList(eventTypesStr, Object.values(AuditEventType), 'eventTypes')
+    if (eventTypes instanceof NextResponse) return eventTypes
 
     // Parse severity
-    const severity = severityStr
-      ? severityStr.split(',').map(s => s.trim() as AuditSeverity)
-      : undefined
+    const severity = parseEnumList(severityStr, Object.values(AuditSeverity), 'severity')
+    if (severity instanceof NextResponse) return severity
 
     // Parse dates
     const startDate = startDateStr ? new Date(startDateStr) : undefined

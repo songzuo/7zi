@@ -44,7 +44,8 @@ vi.mock('@/lib/auth/token-blacklist', () => ({ isTokenBlacklisted: h.isTokenBlac
 vi.mock('@/lib/auth/audit-logger', () => ({
   queryAuditLogs: h.queryAuditLogs, getAuditStats: h.getAuditStats,
   exportAuditLogs: h.exportAuditLogs, logAuditEvent: h.logAuditEvent,
-  AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED' },
+  AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED', LOGIN_SUCCESS: 'login_success', LOGOUT: 'logout' },
+  AuditSeverity: { INFO: 'info', WARNING: 'warning', ERROR: 'error', CRITICAL: 'critical' },
 }))
 vi.mock('@/lib/auth/enhanced-permissions', () => ({
   getEntityPermissions: h.getEntityPermissions,

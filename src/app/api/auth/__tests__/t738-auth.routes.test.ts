@@ -87,7 +87,8 @@ vi.mock('@/lib/auth/audit-logger', () => ({
   queryAuditLogs: (...a: unknown[]) => h.queryAuditLogs(...a),
   getAuditStats: (...a: unknown[]) => h.getAuditStats(...a),
   exportAuditLogs: (...a: unknown[]) => h.exportAuditLogs(...a),
-  AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED' },
+  AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED', LOGIN_SUCCESS: 'login_success', LOGOUT: 'logout' },
+  AuditSeverity: { INFO: 'info', WARNING: 'warning', ERROR: 'error', CRITICAL: 'critical' },
 }))
 
 vi.mock('@/lib/api/utils', async (importOriginal) => {
@@ -356,14 +357,33 @@ describe('GET /api/auth/audit-logs', () => {
   it('筛选参数透传（userId/eventTypes/severity/result/日期）', async () => {
     h.verify.mockResolvedValue(asUser({ role: 'admin' }))
     h.queryAuditLogs.mockResolvedValue([])
-    const res = await auditGET(auditReq('?userId=u9&eventTypes=LOGIN,LOGOUT&severity=high&result=failure&startDate=2026-01-01T00:00:00Z', VALID))
+    const res = await auditGET(auditReq('?userId=u9&eventTypes=login_success,logout&severity=warning,error&result=failure&startDate=2026-01-01T00:00:00Z', VALID))
     expect(res.status).toBe(200)
     const arg = h.queryAuditLogs.mock.calls[0][0]
     expect(arg.userId).toBe('u9')
-    expect(arg.eventTypes).toEqual(['LOGIN', 'LOGOUT'])
-    expect(arg.severity).toEqual(['high'])
+    expect(arg.eventTypes).toEqual(['login_success', 'logout'])
+    expect(arg.severity).toEqual(['warning', 'error'])
     expect(arg.result).toBe('failure')
     expect(arg.startDate).toBeInstanceOf(Date)
+  })
+
+  it('T1000：非法 export/result/eventTypes/severity → 400 且不查库', async () => {
+    h.verify.mockResolvedValue(asUser({ role: 'admin' }))
+    const cases = [
+      '?export=json%22%0d%0a',
+      '?export=xml',
+      '?result=partial',
+      '?eventTypes=login_success,LOGIN',
+      '?severity=high',
+    ]
+    for (const qs of cases) {
+      vi.clearAllMocks()
+      h.verify.mockResolvedValue(asUser({ role: 'admin' }))
+      const res = await auditGET(auditReq(qs, VALID))
+      expect(res.status).toBe(400)
+      expect(h.queryAuditLogs).not.toHaveBeenCalled()
+      expect(h.exportAuditLogs).not.toHaveBeenCalled()
+    }
   })
 
   it('stats=true 时附加统计，缺省不附加', async () => {
