@@ -534,13 +534,21 @@ class PerformanceAlertManager {
     acknowledgedCount: number
   } {
     const active = this.getActiveAlerts()
+    let criticalCount = 0
+    let warningCount = 0
+    let acknowledgedCount = 0
+    for (const a of active) {
+      if (a.rule.level === 'critical') criticalCount++
+      if (a.rule.level === 'warning') warningCount++
+      if (a.acknowledged) acknowledgedCount++
+    }
 
     return {
       totalAlerts: this.alertHistory.length,
       activeAlerts: active.length,
-      criticalCount: active.filter(a => a.rule.level === 'critical').length,
-      warningCount: active.filter(a => a.rule.level === 'warning').length,
-      acknowledgedCount: active.filter(a => a.acknowledged).length,
+      criticalCount,
+      warningCount,
+      acknowledgedCount,
     }
   }
 

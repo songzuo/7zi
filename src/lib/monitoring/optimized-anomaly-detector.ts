@@ -1424,9 +1424,14 @@ export class OptimizedAnomalyDetector extends EventEmitter {
       totalDataPoints += history.length
     })
 
-    const unacknowledgedEvents = this.anomalyEvents.filter(e => !e.acknowledged).length
-    const unresolvedEvents = this.anomalyEvents.filter(e => !e.resolved && !e.falsePositive).length
-    const falsePositiveCount = this.anomalyEvents.filter(e => e.falsePositive).length
+    let unacknowledgedEvents = 0
+    let unresolvedEvents = 0
+    let falsePositiveCount = 0
+    for (const e of this.anomalyEvents) {
+      if (!e.acknowledged) unacknowledgedEvents++
+      if (!e.resolved && !e.falsePositive) unresolvedEvents++
+      if (e.falsePositive) falsePositiveCount++
+    }
     const falsePositiveRate =
       this.anomalyEvents.length > 0 ? falsePositiveCount / this.anomalyEvents.length : 0
 

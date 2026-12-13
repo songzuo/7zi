@@ -71,8 +71,9 @@ export async function detailedHealthCheck(): Promise<HealthStatus> {
   checks.emailService = await checkResendAPI()
 
   // Determine overall status
-  const allOk = Object.values(checks).every(c => c.status === 'ok')
-  const someOk = Object.values(checks).some(c => c.status === 'ok')
+  const checkValues = Object.values(checks)
+  const allOk = checkValues.every(c => c.status === 'ok')
+  const someOk = checkValues.some(c => c.status === 'ok')
 
   // 依赖维度（DB / Redis）—— T962 新增。
   //

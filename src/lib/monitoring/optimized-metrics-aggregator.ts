@@ -169,9 +169,14 @@ function quickSelect(arr: number[], k: number): number {
   if (arr.length === 1) return arr[0]
 
   const pivot = arr[Math.floor(arr.length / 2)]
-  const lows = arr.filter(x => x < pivot)
-  const highs = arr.filter(x => x > pivot)
-  const pivots = arr.filter(x => x === pivot)
+  const lows: number[] = []
+  const highs: number[] = []
+  const pivots: number[] = []
+  for (const x of arr) {
+    if (x < pivot) lows.push(x)
+    else if (x > pivot) highs.push(x)
+    else pivots.push(x)
+  }
 
   if (k < lows.length) {
     return quickSelect(lows, k)

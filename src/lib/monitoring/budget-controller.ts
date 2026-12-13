@@ -436,9 +436,14 @@ export class BudgetController {
 
     const results = metrics ? this.checkMetrics(metrics) : []
 
-    const passedChecks = results.filter(r => r.passed).length
-    const warningChecks = results.filter(r => r.severity === 'warning').length
-    const criticalChecks = results.filter(r => r.severity === 'critical').length
+    let passedChecks = 0
+    let warningChecks = 0
+    let criticalChecks = 0
+    for (const r of results) {
+      if (r.passed) passedChecks++
+      if (r.severity === 'warning') warningChecks++
+      if (r.severity === 'critical') criticalChecks++
+    }
     const failedChecks = warningChecks + criticalChecks
 
     const passRate = results.length > 0 ? (passedChecks / results.length) * 100 : 100
@@ -657,8 +662,14 @@ export class BudgetController {
       }
     }
 
-    const criticalCount = results.filter(r => r.severity === 'critical').length
-    const warningCount = results.filter(r => r.severity === 'warning').length
+    let criticalCount = 0
+    let warningCount = 0
+    let passedCountSummary = 0
+    for (const r of results) {
+      if (r.severity === 'critical') criticalCount++
+      if (r.severity === 'warning') warningCount++
+      if (r.passed) passedCountSummary++
+    }
 
     const overallStatus: 'healthy' | 'warning' | 'critical' =
       criticalCount > 0 ? 'critical' : warningCount > 2 ? 'warning' : 'healthy'
@@ -691,7 +702,7 @@ export class BudgetController {
       .slice(0, 5)
 
     // Calculate score
-    const passRate = results.filter(r => r.passed).length / results.length
+    const passRate = passedCountSummary / results.length
     const penalty = criticalCount * 20 + warningCount * 10
     const score = Math.max(0, Math.round(passRate * 100 - penalty))
 
