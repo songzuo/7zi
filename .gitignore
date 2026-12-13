@@ -124,6 +124,9 @@ tsconfig.tsbuildinfo
 state/tasks.json
 state/*.runtime.json
 state/*.tmp
+# T969(2026-12-13): scheduler 每小时生成的运行态快照，与上同类——不要入库（文件保留本地，git status 不再噪音）
+state/scheduler-state-*.md
+cron-reports/
 !state/tasks.archive.json
 botmem
 memory/claw-mesh-state.json

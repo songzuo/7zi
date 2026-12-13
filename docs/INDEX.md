@@ -464,7 +464,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1043** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1046** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -698,6 +698,9 @@ docs/
 - `dev-task-20261209-bugs-docs.md`
 - `dev-task-20261209-opt.md`
 - `dev-task-20261209-tests.md`
+- `dev-task-20261213-T969-code-optimization.md` ⚠️未跟踪
+- `dev-task-20261213-T970-tests.md` ⚠️未跟踪
+- `dev-task-20261213-T971-docs.md` ⚠️未跟踪
 - `dev-task-report-2026-12-11.md`
 - `development-priority-matrix.md`
 - `disaster-recovery-plan.md`
@@ -1000,6 +1003,14 @@ docs/
 - **节点执行注入** — `VisualWorkflowOrchestrator` 删除示例节点逻辑，新增 `NodeLogicExecutor` 与 `nodeExecutors`/`defaultNodeExecutor`（含 `registerNodeExecutor`）；未装配时节点失败且不返回示例成功。根树独立编排器实现未改动。
 - **执行历史显式未接线** — `useRuleExecutionHistory` 返回 `isHistoryWired: false` 与 `historyError`，不再以空历史冒充已加载。
 - **直测** — 编排器行为测试（含 mock 对齐）与 Hook 历史测试新增 4 例，相关套件合计 **99/99 通过**。详见 `CHANGELOG.md` 的 R203 段。
+
+#### 2026-12-13 本轮任务台账框架（T969 / T970 / T971）
+
+> 本节为任务台账补记（登记框架，不臆造各任务标题、报告路径或完成状态；各任务结论以其独立报告/提交为准，待主代理回填）。版本口径不变：根 `package.json` = **v1.14.4**，仍未 bump。
+
+- **T969 代码优化** — 静态扫描与低风险落地：`.gitignore` 追加 `state/scheduler-state-*.md` 与 `cron-reports/` 两条窄规则；归档脚本 `scripts/archive/fix-unused-imports.js` 仅在本地加 `@deprecated` 注释（整目录被忽略、未入库）。报告见 [`docs/dev-task-20261213-T969-code-optimization.md`](./dev-task-20261213-T969-code-optimization.md)。
+- **T970 测试编写** — 新增 `scripts/env-scan-catalog.test.mjs`（14 例）覆盖此前零单测的 `scripts/env-scan.mjs` 与 `scripts/env-catalog.mjs` 纯函数底座，不改被测源码；报告见 [`docs/dev-task-20261213-T970-tests.md`](./dev-task-20261213-T970-tests.md)。
+- **T971 文档更新** — 校验根 `README.md`、`docs/INDEX.md`、`docs/README.md` 的 Markdown 相对链接存在性；可确定的失效链接就地修复，不确定的列待确认，不臆造不存在的文档内容；并将本轮 T969/T970/T971 框架补入本台账。报告见 [`docs/dev-task-20261213-T971-docs.md`](./dev-task-20261213-T971-docs.md)。
 
 ### v1.14.4 (2026-10-19) ✅ 已发布
 
