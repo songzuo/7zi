@@ -46,7 +46,7 @@
 | -------------- | --------------------------- | ------------------------------------------------------------ |
 | **Node.js**    | **22.x**（`.nvmrc` = `22`） | 主仓运行时；CI 也固定 Node 22                                |
 | **pnpm**       | **10.32.1**                 | **主仓与 CI 的标准包管理器**（根 `package.json` 的 `packageManager` 已钉死此版本，并以 `pnpm-lock.yaml` 为唯一根锁文件） |
-| **npm**        | 10+                         | 仅用于仍保留 npm 锁文件的独立后端子服务（如 `7zi-backend/`）；根主仓不要用 npm 安装依赖 |
+| **npm**        | 10+                         | 根主仓与各子项目统一用 pnpm；npm 仅在个别仍带 npm 锁文件的子服务目录临时可用，主仓不要用 npm 安装依赖 |
 | **Python 3**   | 3.x                         | 仅 `scripts/translate-i18n.py`、`scripts/fix-ja-i18n.py` 需要    |
 | **Redis**      | 7+（**可选**）              | 缓存 / 分布式限流；未配置时降级为进程内内存缓存               |
 | **SQLite**     | 内置                        | 运行时用 `better-sqlite3`，**无需额外安装数据库**              |
@@ -67,7 +67,7 @@ node -v   # 期望 v22.x
   根目录本地开发请用 `corepack enable`（或已装 pnpm 10.32.1）后运行 `pnpm install --frozen-lockfile`，**不要**用 npm 安装主仓依赖（会另生 `package-lock.json` 并与现行锁文件分叉）。
 - 新增/变更主仓依赖后，请同步更新并提交根 `pnpm-lock.yaml`。
 - **`7zi-frontend/` 子项目 → 用 pnpm**（有独立 `7zi-frontend/pnpm-lock.yaml`，须在本目录内执行 pnpm 命令）。
-- **`7zi-backend/` 子项目 → 用 npm + Jest**（该目录另有独立 `package-lock.json`/`pnpm-lock.yaml`，属子服务自己的依赖树，勿与根主仓混用）。
+- **`7zi-backend/` 子项目 → 用 pnpm + Jest**（CI 走 `pnpm-lock.yaml`；该目录另存历史遗留 `package-lock.json`，删除需主人批准，暂未执行）。
 
 ### 安装步骤
 
@@ -135,7 +135,7 @@ node scripts/gen-docs-index.mjs --write
 
 # 子项目（详细说明见「仓库结构与子项目」）
 cd 7zi-frontend && pnpm install && pnpm run storybook   # http://localhost:6006
-cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉起 WS(3002)+Workflow(3001)
+cd 7zi-backend && pnpm install --frozen-lockfile && pnpm test   # Jest；pnpm start 拉起 WS(3002)+Workflow(3001)
 ```
 
 ### 常见问题
@@ -1645,7 +1645,7 @@ node scripts/gen-docs-index.mjs --check
 ├── public/               # 静态资源（图标 / PWA 等，Next.js 直接托管）
 ├── prisma/               # T605 新增：Prisma 三表 schema / 迁移 / 种子 / 验证
 ├── 7zi-frontend/         # 前端子项目（Next.js，独立 pnpm 依赖树 + Storybook）
-├── 7zi-backend/          # 后端子项目（Node 服务，独立 npm 依赖树 + Jest）
+├── 7zi-backend/          # 后端子项目（Node 服务，独立 pnpm 依赖树 + Jest）
 ├── monitoring/           # Prometheus / Grafana / Alertmanager / Loki 监控栈
 ├── docs/                 # 文档中心（索引见 docs/INDEX.md）
 └── scripts/              # 运维与维护脚本
@@ -1667,7 +1667,7 @@ pnpm run lint          # ESLint
 
 组件库文档见 [`7zi-frontend/src/components/ui/README.md`](./7zi-frontend/src/components/ui/README.md)。
 
-### `7zi-backend/`（后端子项目，npm + Jest）
+### `7zi-backend/`（后端子项目，pnpm + Jest）
 
 包含 WebSocket 服务与工作流引擎的测试与服务代码：
 `7zi-backend/websocket/`（Jest 测试 + `lib/` 实现）、`7zi-backend/workflow-engine/`（Jest 测试）、
@@ -1675,14 +1675,18 @@ pnpm run lint          # ESLint
 
 ```bash
 cd 7zi-backend
-npm ci
+pnpm install --frozen-lockfile   # 与 CI（backend-ci.yml）一致，用 pnpm 锁文件
 # 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
-npm test               # = test:websocket + test:workflow（Jest）
-npm run test:websocket
-npm run test:workflow
-npm run lint
-npm start              # 同时拉起两个服务（入口见 7zi-backend/websocket/websocket-server.js 与 workflow-engine/server.js）
+pnpm test              # = test:websocket + test:workflow（Jest）
+pnpm run test:websocket
+pnpm run test:workflow
+pnpm run lint
+pnpm start             # 同时拉起两个服务（入口见 7zi-backend/websocket/websocket-server.js 与 workflow-engine/server.js）
 ```
+
+> ℹ️ 该目录同时存在历史遗留的 `package-lock.json`（npm）与在用的 `pnpm-lock.yaml`（pnpm）。
+> CI 全部走 pnpm；本地也建议用 pnpm，避免两份锁文件各自漂移。
+> 遗留 npm 锁文件的删除需主人批准，尚未执行。
 
 测试详见 [`docs/BACKEND_TESTING_GUIDE.md`](./docs/BACKEND_TESTING_GUIDE.md)。
 
@@ -1754,7 +1758,7 @@ node prisma/verify-t605.cjs
 | ------------------------ | ------------------------------------------------ |
 | 前端 Storybook（6006）   | `cd 7zi-frontend && pnpm run storybook`           |
 | 前端测试                 | `cd 7zi-frontend && pnpm run test`                |
-| 后端测试（Jest）         | `cd 7zi-backend && npm test`                     |
+| 后端测试（Jest）         | `cd 7zi-backend && pnpm test`                    |
 | T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
 | i18n 键位检查（CI 用）   | `node scripts/check-i18n-keys.mjs`                |
 
@@ -1950,7 +1954,7 @@ vercel --prod
 
 1. Fork → 建分支 → 提交 → 推送 → 提 PR。
 2. 遵循 [Conventional Commits](https://www.conventionalcommits.org/) 规范。
-3. 代码必须通过 `npm run lint` 与 `npm run type-check`，新功能需带测试。
+3. 代码必须通过 `pnpm run lint` 与 `pnpm run type-check`，新功能需带测试。
 4. 详细指南见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
 
 ---
@@ -2018,7 +2022,7 @@ vercel --prod
 | ----------------- | -------- | ----------------------------------------------------------------------- |
 | 主仓 `src/`、`tests/` | Vitest | `npm run test:run` / `npm run test:coverage`                    |
 | `7zi-frontend/`   | Vitest   | `cd 7zi-frontend && pnpm run test`                                   |
-| `7zi-backend/`    | Jest     | `cd 7zi-backend && npm test`（websocket + workflow-engine）          |
+| `7zi-backend/`    | Jest     | `cd 7zi-backend && pnpm test`（websocket + workflow-engine）         |
 | E2E               | Playwright | `npm run test:e2e`（需先 `npx playwright install`）               |
 | 数据库迁移        | node 脚本 | `node prisma/verify-t605.cjs`（内存 SQLite 端到端验证）             |
 
@@ -2116,14 +2120,14 @@ npx jest --selectProjects workflow-engine --coverage
 
 | Job | 门禁内容 |
 |-----|---------|
-| `setup-7zi-backend` | `7zi-backend/node_modules` 缓存 + `npm ci` |
-| `setup-workflow-engine` | `workflow-engine/backend/node_modules` 缓存 + `npm ci` |
-| `security-audit` | 4 个子目录 `npm audit --omit=dev --audit-level=moderate`（moderate 及以上直接失败）+ uuid 声明版本断言（≥ 11.1.1） |
-| `test-7zi-backend` | `npm run lint` + `npx jest --coverage`（lines ≥ 60% 阈值）+ 上传覆盖率 artifact |
-| `test-workflow-engine` | `npm run lint` + `npx jest --coverage`（lines ≥ 60% 阈值）+ 上传覆盖率 artifact |
+| `setup-7zi-backend` | `7zi-backend/node_modules` 缓存 + `pnpm install --frozen-lockfile` |
+| `setup-workflow-engine` | `workflow-engine/backend/node_modules` 缓存 + `pnpm install --frozen-lockfile` |
+| `security-audit` | 4 个子目录 `pnpm audit --omit=dev --audit-level=moderate`（moderate 及以上直接失败）+ uuid 声明版本断言（≥ 11.1.1） |
+| `test-7zi-backend` | `pnpm run lint` + `npx jest --coverage`（lines ≥ 60% 阈值）+ 上传覆盖率 artifact |
+| `test-workflow-engine` | `pnpm run lint` + `npx jest --coverage`（lines ≥ 60% 阈值）+ 上传覆盖率 artifact |
 
 - Node `'22'`，`permissions: contents: read`（最小权限），`concurrency` 取消同 ref 过期运行
-- 本地等价验证：`npm ci` → `npm run lint` → `npx jest --coverage` → `npm audit --omit=dev`
+- 本地等价验证：`pnpm install --frozen-lockfile` → `pnpm run lint` → `npx jest --coverage` → `pnpm audit --omit=dev`
 - 尚未在真实 GitHub Actions 上跑过首次运行，首次推送后建议观察一次
 
 > ⚠️ **实际覆盖范围（2026-10-24 05:40 实读 `.github/workflows/backend-ci.yml` 确认）**：
