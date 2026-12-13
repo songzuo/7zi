@@ -1113,7 +1113,7 @@ npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/
 npx eslint src
 
 # 4. 单元测试（按 shard 分片）
-npm run test:run
+pnpm run test:run
 
 # 5. 文档自动清单无漂移
 node scripts/gen-docs-index.mjs --check
@@ -1641,7 +1641,7 @@ node scripts/gen-docs-index.mjs --check
 ├── src/lib/              # 库代码（db / auth / cache / monitoring / workflow …）
 ├── src/app/, src/components/  # 页面与组件
 ├── tests/                # Vitest 测试
-├── e2e/                  # Playwright E2E 测试（npm run test:e2e，见 e2e/README.md）
+├── e2e/                  # Playwright E2E 测试（pnpm run test:e2e，见 e2e/README.md）
 ├── public/               # 静态资源（图标 / PWA 等，Next.js 直接托管）
 ├── prisma/               # T605 新增：Prisma 三表 schema / 迁移 / 种子 / 验证
 ├── 7zi-frontend/         # 前端子项目（Next.js，独立 pnpm 依赖树 + Storybook）
@@ -1694,7 +1694,7 @@ pnpm start             # 同时拉起两个服务（入口见 7zi-backend/websoc
 > 以及 `bin/start-*.sh` 指向的 `7zi-backend/websocket/websocket-server.js` 与
 > `7zi-backend/workflow-engine/server.js` **已在仓库中**（2026-12-11 核对，git 跟踪）；
 > 其中 `workflow-engine/server.js` 懒加载 `workflow-service/src/index.js` 的真实实现。
-> （此前「入口文件缺失」为过时表述，已更正；测试：`npm test` → Jest。）
+> （此前「入口文件缺失」为过时表述，已更正；测试：`pnpm test` → Jest。）
 
 ### `prisma/`（Prisma 数据库层，**尚未安装 prisma**）
 
@@ -1705,7 +1705,7 @@ pnpm start             # 同时拉起两个服务（入口见 7zi-backend/websoc
 >
 > 1. **仓库当前未安装 prisma**。使用前需先安装：
 >    ```bash
->    npm i -D prisma && npm i @prisma/client
+>    pnpm add -D prisma && pnpm add @prisma/client
 >    ```
 > 2. **空库必须先跑父表迁移** `src/lib/db/migrations/001_multi_tenant.sql`
 >    （它创建 `tenants` / `plans` 父表及默认租户 `default`）。
@@ -1735,12 +1735,12 @@ node prisma/verify-t605.cjs
 | 单元测试（监听）   | `pnpm test`                                   | Vitest watch                           |
 | 覆盖率             | `pnpm run test:coverage`                      | Vitest + coverage                      |
 | E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`） |
-| 构建               | `pnpm run build`                              | `next build`                           |
+| 构建               | `pnpm run build`                              | `NODE_ENV=production next build && node scripts/strip-standalone-env.mjs` |
 | 构建 + 包体检查    | `pnpm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
 | 开发服务器         | `pnpm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
 | 格式化             | `pnpm run format` / `pnpm run format:check`    | Prettier                               |
-| 循环依赖检查       | `pnpm run check:deps`                         | madge                                  |
-| 循环依赖（严格）   | `pnpm run dep:check` / `dep:warn`             | 同上；`dep:warn` 带 `--warning` 仅警告 |
+| 循环依赖检查       | `pnpm run check:deps`                         | madge（`--warning`；与 `dep:warn` 同模式） |
+| 循环依赖（严格）   | `pnpm run dep:check`                            | madge（无 `--warning`；检出循环即失败；`dep:warn` = `check:deps` 的告警模式） |
 | 依赖关系图         | `pnpm run dep:check:graph`                    | madge 生成 `dependency-graph.svg`      |
 | 测试类型检查       | `pnpm run type-check:test`                    | `tsc --noEmit -p tsconfig.test.json`   |
 | API 集成测试       | `pnpm run test:api`                           | `cd tests/api-integration && npx vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
@@ -1748,7 +1748,7 @@ node prisma/verify-t605.cjs
 | E2E 调试/报告      | `pnpm run test:e2e:ui` / `test:e2e:debug` / `test:e2e:report` | Playwright UI / 调试 / `playwright show-report` |
 | E2E 新套件         | `pnpm run test:e2e:new`                       | `--config=playwright.tests.config.ts`（另有 `:ui/:debug/:report` 变体）|
 | E2E v191 套件      | `pnpm run test:v191`                          | `--config=playwright.v191.config.ts`；另有 `:workflow`（`e2e/v191-workflow.spec.ts`）、`:task`（`e2e/v191-task-creation.spec.ts`）、`:stress`（stress-test project）、`:ui/:debug/:report` 变体 |
-| 构建分析           | `pnpm run build:analyze`                      | `ANALYZE=true next build`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
+| 构建分析           | `pnpm run build:analyze`                      | `NODE_ENV=production ANALYZE=true next build && node scripts/strip-standalone-env.mjs`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
 | 全量测试           | `pnpm run test:all`                           | 依次 `test:run` + `test:e2e`           |
 | 性能基准           | `pnpm run benchmark`                          | `npx tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
 
@@ -2003,12 +2003,12 @@ vercel --prod
 
 | 工具                | 版本       | 用途                                  |
 | ------------------- | ---------- | ------------------------------------- |
-| **Vitest**（主仓）  | ^4.1.12    | 单元测试框架（`npm run test:run`）    |
+| **Vitest**（主仓）  | ^4.1.12    | 单元测试框架（`pnpm run test:run`）    |
 | **Vitest**（前端）  | ^5.0.5     | `7zi-frontend/` 的单元测试            |
 | **Jest**（后端）    | 见 `7zi-backend/package.json` | `7zi-backend/` 的单元测试 |
 | **Testing Library** | ^16.3.3    | 组件测试                              |
 | **JSDOM**           | ^29.1.1    | 浏览器环境模拟                        |
-| **Playwright**      | ^1.65.2    | E2E 测试（`npm run test:e2e`）        |
+| **Playwright**      | ^1.65.2    | E2E 测试（`pnpm run test:e2e`）        |
 | **Storybook**       | ^10.6.2    | `7zi-frontend/` 组件预览（端口 6006） |
 | **prom-client**     | ^15.1.3    | 前端 Prometheus 指标导出              |
 
@@ -2020,10 +2020,10 @@ vercel --prod
 
 | 范围              | 框架     | 说明                                                                    |
 | ----------------- | -------- | ----------------------------------------------------------------------- |
-| 主仓 `src/`、`tests/` | Vitest | `npm run test:run` / `npm run test:coverage`                    |
+| 主仓 `src/`、`tests/` | Vitest | `pnpm run test:run` / `pnpm run test:coverage`                    |
 | `7zi-frontend/`   | Vitest   | `cd 7zi-frontend && pnpm run test`                                   |
 | `7zi-backend/`    | Jest     | `cd 7zi-backend && pnpm test`（websocket + workflow-engine）         |
-| E2E               | Playwright | `npm run test:e2e`（需先 `npx playwright install`）               |
+| E2E               | Playwright | `pnpm run test:e2e`（需先 `npx playwright install`）               |
 | 数据库迁移        | node 脚本 | `node prisma/verify-t605.cjs`（内存 SQLite 端到端验证）             |
 
 > 各域（错误上报 / 协作客户端 / 后端服务 / 监控 / 迁移等）的逐项测试现状与用例数，
@@ -2049,16 +2049,16 @@ vercel --prod
 
 ```bash
 # 运行所有测试 (监视模式)
-npm test
+pnpm test
 
 # 单次运行测试
-npm run test:run
+pnpm run test:run
 
 # 生成覆盖率报告
-npm run test:coverage
+pnpm run test:coverage
 
 # E2E 测试
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 > ✅ 前端 `error-reporting` 测试已全绿（2026-10-24 实测 `npx vitest run src/lib/error-reporting`
@@ -2085,16 +2085,16 @@ cd 7zi-backend
 
 # 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
 # 运行全部后端测试（websocket + workflow-engine）
-npm run test
+pnpm run test
 
 # 等价写法（直接调用 Jest）
 npx jest
 
 # 仅 WebSocket 服务（10 套件 / 128 用例，行覆盖率 96.95%）
-npm run test:websocket
+pnpm run test:websocket
 
 # 仅工作流引擎
-npm run test:workflow
+pnpm run test:workflow
 
 # 覆盖率报告（输出到 7zi-backend/coverage/）
 npx jest websocket/ --coverage
@@ -2236,7 +2236,7 @@ npx jest --selectProjects workflow-engine --coverage
 cd 7zi-backend
 
 # 同时启动两个服务（生产）
-npm start          # = concurrently 跑两个 node 进程，不加载 .env
+pnpm start          # = concurrently 跑两个 node 进程，不加载 .env
 
 # 以下命令均在 7zi-backend/ 目录内执行（根 package.json 无这些脚本）
 # 若从仓库根执行，请改用等价的仓库根相对路径 7zi-backend/bin/start-*.sh
@@ -2244,15 +2244,15 @@ npm start          # = concurrently 跑两个 node 进程，不加载 .env
 ./bin/start-all.sh                # 仓库根等价路径：7zi-backend/bin/start-all.sh
 
 # 仅 WebSocket 服务
-npm run start:websocket          # 不加载 .env
+pnpm run start:websocket          # 不加载 .env
 ./bin/start-websocket.sh         # 加载 .env，注入 WS_PORT（默认 3010）；仓库根等价路径：7zi-backend/bin/start-websocket.sh
 
 # 仅工作流引擎
-npm run start:workflow           # 不加载 .env
+pnpm run start:workflow           # 不加载 .env
 ./bin/start-workflow.sh          # 加载 .env，注入 WF_PORT（默认 3011）；仓库根等价路径：7zi-backend/bin/start-workflow.sh
 
 # 开发模式（nodemon 热重载）
-npm run dev
+pnpm run dev
 ```
 
 ### 端口分配
