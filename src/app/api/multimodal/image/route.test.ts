@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { GET, POST } from './route'
+import { GET } from './route'
 import { NextRequest } from 'next/server'
 
 // 鉴权：多模态路由自 T476 起受 requireMultimodalAuth 门控（未鉴权 401、只读角色 403）。
@@ -43,18 +43,40 @@ vi.mock('@/lib/db', () => ({
 // Mock logger
 // vi.hoisted：vi.mock 工厂被提升到文件顶部，工厂里引用的顶层 const 会在
 // 初始化前触发 TDZ（Cannot access 'mockLogger' before initialization）。
-const { mockLogger } = vi.hoisted(() => ({
+const { mockLogger, mockService } = vi.hoisted(() => ({
   mockLogger: {
     info: vi.fn(),
     error: vi.fn(),
     debug: vi.fn(),
     warn: vi.fn(),
   },
+  mockService: {
+    getProviders: vi.fn(() => [
+      { name: 'bailian', type: 'image', capabilities: ['image'] },
+      { name: 'volcengine', type: 'image', capabilities: ['image'] },
+    ]),
+    healthCheck: vi.fn(async () => ({ bailian: true, volcengine: false })),
+  },
 }))
 
 vi.mock('@/lib/logger', () => ({
   logger: mockLogger,
 }))
+
+vi.mock('@/lib/multimodal/multimodal-service', () => ({
+  getMultimodalService: vi.fn(() => mockService),
+}))
+
+const IMAGE_URL = 'http://localhost/api/multimodal/image'
+
+/** 构造带（可选）Authorization 头的请求 */
+function requestWithAuth(authHeader?: string): NextRequest {
+  const headers = new Headers()
+  if (authHeader !== undefined) {
+    headers.set('authorization', authHeader)
+  }
+  return new NextRequest(IMAGE_URL, { headers })
+}
 
 describe('Multimodal Image API - GET /api/multimodal/image', () => {
   beforeEach(() => {
@@ -66,29 +88,56 @@ describe('Multimodal Image API - GET /api/multimodal/image', () => {
     vi.restoreAllMocks()
   })
 
-  it('应该返回 API 信息', async () => {
-    const response = await GET()
+  it('应该返回各 provider 的健康状态', async () => {
+    const response = await GET(requestWithAuth('Bearer valid.admin.token'))
     const data = await response.json()
 
     expect(response.status).toBe(200)
-    expect(data).toHaveProperty('endpoint', '/api/multimodal/image')
-    expect(data).toHaveProperty('methods')
-    expect(Array.isArray(data.methods)).toBe(true)
+    expect(data.success).toBe(true)
+    expect(data.data).toHaveProperty('providers')
+    expect(Array.isArray(data.data.providers)).toBe(true)
+    expect(data.data.providers).toHaveLength(2)
   })
 
-  it('应该包含支持的图像类型', async () => {
-    const response = await GET()
+  it('应该给出 provider 总数与可用数量', async () => {
+    const response = await GET(requestWithAuth('Bearer valid.admin.token'))
     const data = await response.json()
 
-    expect(data).toHaveProperty('supportedTypes')
-    expect(Array.isArray(data.supportedTypes)).toBe(true)
+    expect(data.data.total).toBe(2)
+    // healthCheck 只返回 bailian: true
+    expect(data.data.operational).toBe(1)
   })
 
-  it('应该包含 API 版本信息', async () => {
-    const response = await GET()
+  it('应该标记每个 provider 的健康状态', async () => {
+    const response = await GET(requestWithAuth('Bearer valid.admin.token'))
     const data = await response.json()
 
-    expect(data).toHaveProperty('version')
-    expect(typeof data.version).toBe('string')
+    const bailian = data.data.providers.find((p: { name: string }) => p.name === 'bailian')
+    const volcengine = data.data.providers.find((p: { name: string }) => p.name === 'volcengine')
+
+    expect(bailian.healthy).toBe(true)
+    expect(bailian.status).toBe('operational')
+    expect(volcengine.healthy).toBe(false)
+    expect(volcengine.status).toBe('unavailable')
+  })
+
+  it('healthCheck 抛错时仍应返回 200，provider 全部标记为不可用', async () => {
+    mockService.healthCheck.mockRejectedValueOnce(new Error('health check failed'))
+
+    const response = await GET(requestWithAuth('Bearer valid.admin.token'))
+    const data = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(data.data.operational).toBe(0)
+    expect(mockLogger.error).toHaveBeenCalled()
+  })
+
+  it('未携带凭证时返回 401（requireMultimodalAuth 门控）', async () => {
+    const response = await GET(requestWithAuth())
+    const data = await response.json()
+
+    expect(response.status).toBe(401)
+    expect(data.success).toBe(false)
+    expect(data.error.type).toBe('UNAUTHORIZED')
   })
 })

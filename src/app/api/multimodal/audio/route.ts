@@ -187,6 +187,27 @@ interface AudioProcessingFormData {
 }
 
 /**
+ * 跨 realm 的上传文件判定
+ *
+ * `request.formData()` 返回的 File 来自底层 HTTP 实现（undici），
+ * 与全局 `File` 构造函数**不是同一个 realm**，`file instanceof File` 会恒为 false，
+ * 导致合法上传被误判为「Invalid ... file」并返回 400。
+ *
+ * 改用鸭子类型判定：既能识别真正的上传文件，又不依赖 realm 一致性；
+ * 校验强度不变（仍要求可读流、文件名与 MIME 都存在）。
+ */
+function isUploadedFile(value: unknown): value is File {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as Partial<File>
+  return (
+    typeof candidate.arrayBuffer === 'function' &&
+    typeof candidate.size === 'number' &&
+    typeof candidate.type === 'string' &&
+    typeof candidate.name === 'string'
+  )
+}
+
+/**
  * Validate and parse form data
  */
 function validateAndParseFormData(
@@ -198,7 +219,7 @@ function validateAndParseFormData(
     return { success: false, error: 'No audio file provided' }
   }
 
-  if (!(file instanceof File)) {
+  if (!isUploadedFile(file)) {
     return { success: false, error: 'Invalid audio file' }
   }
 
