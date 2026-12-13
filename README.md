@@ -2228,6 +2228,7 @@ npx jest --selectProjects workflow-engine --coverage
 > `workflow-service/src/index.js`（各自独立依赖树，可单独 `npm ci && npm start`）。
 
 ```bash
+# ⚠️ 以下脚本位于 7zi-backend/bin/，必须先 cd 到 7zi-backend/ 再执行 ./bin/*.sh（仓库根目录无 bin/）
 cd 7zi-backend
 
 # 同时启动两个服务（生产）
@@ -2251,7 +2252,7 @@ npm run dev
 
 ### 端口分配
 
-| 服务 | npm scripts（不加载 `.env`） | `bin/start-*.sh`（加载 `.env`） | 环境变量（优先级 `PORT` > `WS_PORT`/`WF_PORT`） |
+| 服务 | npm scripts（不加载 `.env`） | `7zi-backend/bin/start-*.sh`（加载 `.env`） | 环境变量（优先级 `PORT` > `WS_PORT`/`WF_PORT`） |
 |------|----------------------------|-------------------------------|-----------------------------------|
 | WebSocket | 3002 | 3010 | `PORT` / `WS_PORT` |
 | Workflow Engine | 3001 | 3011 | `PORT` / `WF_PORT` |

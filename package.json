@@ -111,7 +111,6 @@
   },
   "devDependencies": {
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
-    "@jest/globals": "^27.5.1",
     "@next/bundle-analyzer": "^16.5.1",
     "@playwright/test": "^1.65.2",
     "@rollup/plugin-terser": "1.0.0",
