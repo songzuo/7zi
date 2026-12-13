@@ -9,6 +9,7 @@ import { ExportService, ExportRequest } from '@/lib/export/service/export-servic
 import { FilterOperator, FilterCondition, SortOptions } from '@/lib/export/utils/filter-parser'
 import { authMiddleware } from '@/middleware/auth.middleware'
 import { logger } from '@/lib/logger'
+import { parseBoundedIntParam } from '@/lib/api/pagination'
 import {
   TASK_FIELDS,
   TASK_FIELD_NAMES,
@@ -91,6 +92,42 @@ function getExportService(): ExportService<TaskEntity> {
 // ============================================================================
 // 请求参数解析
 // ============================================================================
+
+/**
+ * T993：page/pageSize 解析 —— 保留现行「缺失/非法/≤0 → undefined」语义
+ * （undefined 时 fetchTasks 回落仓储默认 page=1、pageSize=
+ * FETCH_TASKS_DEFAULT_PAGE_SIZE=100；既有测试 pagination-caps-route.test.ts
+ * 锁定「0/负数落回缺省、第 1 页默认 100 行」），仅新增 pageSize 上限钳制
+ * （FETCH_TASKS_MAX_PAGE_SIZE=1000，与仓储层同口径，依据见
+ * reports/t993-remaining-numeric-parse-migration-20261213.md）。
+ * 实现：parseBoundedIntParam 用区间外哨兵（-1）承接缺失/非法（哨兵不能取
+ * 0/1——"0" 是合法有限数会被钳成下界），有限值 ≤0 再显式落 undefined，
+ * 与旧兜底（`x && x > 0 ? x : undefined`）逐点等价；上限钳制为新增语义。
+ */
+const UNDEFINED_SENTINEL = -1
+
+function parsePageParam(raw: string | number | null | undefined): number | undefined {
+  const parsed = parseBoundedIntParam(raw, {
+    defaultValue: UNDEFINED_SENTINEL,
+    min: 1,
+    max: Number.MAX_SAFE_INTEGER,
+  })
+  if (parsed === UNDEFINED_SENTINEL) return undefined
+  // 合法有限值 ≤0：与旧 `page && page > 0` 兜底一致，落回缺省而非钳 1
+  if (typeof raw === 'number' ? raw <= 0 : Number(raw) <= 0) return undefined
+  return parsed
+}
+
+function parsePageSizeParam(raw: string | number | null | undefined): number | undefined {
+  const parsed = parseBoundedIntParam(raw, {
+    defaultValue: UNDEFINED_SENTINEL,
+    min: 1,
+    max: FETCH_TASKS_MAX_PAGE_SIZE,
+  })
+  if (parsed === UNDEFINED_SENTINEL) return undefined
+  if (typeof raw === 'number' ? raw <= 0 : Number(raw) <= 0) return undefined
+  return parsed
+}
 
 /**
  * 解析并校验过滤条件
@@ -199,16 +236,11 @@ export async function GET(request: NextRequest) {
     const filename = searchParams.get('filename') || 'export'
     const selectedFields = parseSelectedFields(searchParams.get('fields')?.split(','))
 
-    const pageParam = searchParams.get('page')
-    const pageSizeParam = searchParams.get('pageSize')
-    const page = pageParam ? parseInt(pageParam, 10) : undefined
-    const pageSize = pageSizeParam ? parseInt(pageSizeParam, 10) : undefined
+    const page = parsePageParam(searchParams.get('page'))
+    const pageSize = parsePageSizeParam(searchParams.get('pageSize'))
 
     // 从真实数据库读取（过滤 / 排序在 SQL 层生效）
-    const { rows, degraded, reason, ignoredFields } = await fetchTasks({
-      page: page && page > 0 ? page : undefined,
-      pageSize: pageSize && pageSize > 0 ? pageSize : undefined,
-    })
+    const { rows, degraded, reason, ignoredFields } = await fetchTasks({ page, pageSize })
 
     const exportRequest: ExportRequest<TaskEntity> = {
       requestId: `export_${Date.now()}_${Math.random().toString(36).substring(7)}`,
@@ -316,8 +348,8 @@ export async function POST(request: NextRequest) {
     const { rows, degraded, reason, ignoredFields } = await fetchTasks({
       filters,
       sort,
-      page: body.page && body.page > 0 ? body.page : undefined,
-      pageSize: body.pageSize && body.pageSize > 0 ? body.pageSize : undefined,
+      page: parsePageParam(body.page),
+      pageSize: parsePageSizeParam(body.pageSize),
     })
 
     if (rows.length > MAX_EXPORT_ROWS) {

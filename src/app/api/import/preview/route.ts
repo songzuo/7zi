@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { dataImportService } from '@/lib/import'
 import type { ImportFormat } from '@/lib/import/types'
+import { parseBoundedIntParam } from '@/lib/api/pagination'
 
 /**
  * POST /api/import/preview - 预览文件
@@ -25,7 +26,13 @@ export async function POST(request: NextRequest) {
 
     // 解析格式
     const format = formData.get('format') as ImportFormat | null
-    const maxRows = Math.max(1, Math.min(parseInt(formData.get('maxRows') as string) || 10, 1000))
+    // T993：统一走 pagination 模块（Number() 语义，尾随垃圾/科学计数整串判定）。
+    // 语义变化见 reports/t993-remaining-numeric-parse-migration-20261213.md。
+    const maxRows = parseBoundedIntParam(formData.get('maxRows') as string | null, {
+      defaultValue: 10,
+      min: 1,
+      max: 1000,
+    })
 
     // format 枚举白名单
     if (format && !['csv', 'xlsx', 'json'].includes(format)) {

@@ -81,6 +81,7 @@ import {
   ErrorType,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { parseIntParamStrict, parseFloatParamStrict } from '@/lib/api/pagination'
 import { requireMultimodalAuth } from '../_auth'
 import { createSuccessResponse } from '@/lib/api/utils'
 
@@ -136,17 +137,21 @@ function validateAndParseFormData(
     }
   }
 
-  // Parse options
-  const maxSizeStr = formData.get('maxSize') as string
-  const maxSize = maxSizeStr ? parseInt(maxSizeStr, 10) : 10 * 1024 * 1024
+  // Parse options（T993：统一走 pagination 严格解析；判定顺序、错误文案与
+  // 「非法 → success:false」语义原样保留。语义差异仅剩 parseInt/parseFloat 的
+  // 前缀接受（"10abc"、"1e3" 等）收紧为整串 Number() 判定，见报告。）
+  const maxSize = parseIntParamStrict(formData.get('maxSize') as string | null, {
+    defaultValue: 10 * 1024 * 1024,
+  })
 
   if (isNaN(maxSize) || maxSize <= 0) {
     return { success: false, error: 'Invalid maxSize value' }
   }
 
   const compress = formData.get('compress') === 'true'
-  const qualityStr = formData.get('quality') as string
-  const quality = qualityStr ? parseFloat(qualityStr) : 0.8
+  const quality = parseFloatParamStrict(formData.get('quality') as string | null, {
+    defaultValue: 0.8,
+  })
 
   if (isNaN(quality) || quality < 0 || quality > 1) {
     return { success: false, error: 'Invalid quality value (must be between 0 and 1)' }

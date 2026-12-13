@@ -144,3 +144,32 @@ export function parseIntParamStrict(
   }
   return Math.trunc(num)
 }
+
+/**
+ * 严格浮点解析（不钳制、不截断；T993 新增，向后兼容追加）。
+ *
+ * 与 parseIntParamStrict 的浮点对应物，供「非法值必须报错（400）」且参数本身是
+ * 小数的端点使用（如 multimodal/image 的 quality）：
+ * - 缺失 / 空串 / 纯空白 -> defaultValue
+ * - 非数字 / 非有限值（含 "0.5abc" 这类尾随垃圾）-> NaN（由调用方判定并返回 400）
+ * - 其余 -> 原值（越界与否由调用方自行判断）
+ */
+export function parseFloatParamStrict(
+  raw: string | number | null | undefined,
+  opts: { defaultValue: number }
+): number {
+  if (raw === null || raw === undefined) {
+    return opts.defaultValue
+  }
+  let num: number
+  if (typeof raw === 'string') {
+    if (raw.trim() === '') return opts.defaultValue
+    num = Number(raw)
+  } else {
+    num = raw
+  }
+  if (!Number.isFinite(num)) {
+    return Number.NaN
+  }
+  return num
+}
