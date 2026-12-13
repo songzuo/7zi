@@ -61,6 +61,12 @@ describe('i18n 翻译验证', () => {
     messages[lang] = loadMessages(lang)
   }
 
+  // 以中文作为基准语言的键集合。
+  // 提到外层作用域：此前仅声明在「翻译键完整性检查」块内，
+  // 而「翻译占位符一致性检查」「翻译长度合理性检查」两处跨块引用，
+  // 运行时抛 ReferenceError: zhKeys is not defined。
+  const zhKeys = extractKeys(messages['zh'])
+
   describe('翻译文件加载', () => {
     it('所有语言文件应该存在且可解析', () => {
       for (const lang of LANGUAGES) {
@@ -76,9 +82,6 @@ describe('i18n 翻译验证', () => {
   })
 
   describe('翻译键完整性检查', () => {
-    // 使用中文作为基准语言
-    const zhKeys = extractKeys(messages['zh'])
-
     it('所有语言应该包含基准语言的所有键', () => {
       for (const lang of LANGUAGES) {
         if (lang === 'zh') continue // 跳过基准语言
@@ -103,8 +106,6 @@ describe('i18n 翻译验证', () => {
   })
 
   describe('翻译值非空检查', () => {
-    const zhKeys = extractKeys(messages['zh'])
-
     it('所有语言的翻译值不应为空', () => {
       for (const lang of LANGUAGES) {
         for (const key of zhKeys) {
@@ -201,12 +202,19 @@ describe('i18n 翻译验证', () => {
     it('翻译长度不应超过合理范围 (防止翻译错误)', () => {
       for (const lang of LANGUAGES) {
         for (const key of zhKeys) {
-          const zhValue = getNestedValue(messages['zh'], key)
+          const enValue = getNestedValue(messages['en'], key)
           const langValue = getNestedValue(messages[lang], key)
 
-          if (typeof zhValue === 'string' && typeof langValue === 'string') {
-            // 非英语语言翻译可能较长，但不应超过中文的 5 倍
-            const maxLength = zhValue.length * 5 + 10
+          if (typeof enValue === 'string' && typeof langValue === 'string') {
+            // 基准取英文而非中文：中文以极简短句为主（如 zh "通知设置" 4 字），
+            // 而德语/西语等以英语为源语言翻译，长度天然是中文的 5 倍以上，
+            // 按中文 ×5 判定会把正常译文误判为「翻译错误」。
+            // 这里以英文长度为基准，放宽到 2.5 倍 + 12 字余量：
+            // 既能容纳德/西/法等词形膨胀，又仍能拦住整段误粘、未翻译的异常长串。
+            // 另设 40 字绝对下限：英文源串很短时（如 "FAQ" 3 字），
+            // 正常译文的词形膨胀（"Preguntas frecuentes" 20 字）会突破比例上限，
+            // 纯比例判定会把这类合法短译文误杀。
+            const maxLength = Math.max(enValue.length * 2.5 + 12, 40)
             expect(
               langValue.length <= maxLength,
               `${lang.toUpperCase()} [${key}] 翻译过长 (${langValue.length} > ${maxLength}): "${langValue.substring(0, 50)}..."`
