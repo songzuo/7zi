@@ -85,3 +85,11 @@
 2. 随同一提交落地 `AGENTS.md` 的两块自动生成规则（不手改内容）；按仓规走 ff-only 同步规矩，不要在留底未做备份的情况下覆盖他人在制品（本巡检未动）。
 3. 另开或顺手跑一次 `pnpm run type-check:test`，单独确认 permissions 测试在制品的类型面；发现问题归其作者修，本巡检不代修。
 4. 长期：把自动检测根目录从“仓库根全量”收敛为显式 `@source` 白名单（`src/**/*`）会根治同类污染，但会动到现有检测面，建议单独立项评估，不在本批混入。
+
+## 7. 续补（2026-12-13）：`type-check:test` 基线
+
+- §3 的 type-check 只覆盖 `tsconfig.json` 的源码面；按 §6 第 3 项建议，收口时补跑了 `pnpm run type-check:test`（`tsc --noEmit -p tsconfig.test.json`）。
+- 首次运行在默认 heap（约 2.4 GiB）下 OOM（退出码 134，日志无类型错误）；改用 `NODE_OPTIONS='--max-old-space-size=6144'` 后跑完，退出码 2，结果为 **596 个 TS 错误、153 个测试文件**。日志留存于本机 `/tmp/t-next-type-check-test-6g.txt`。
+- 分桶（Top 错误码）：TS2345 136、TS2322 54、TS2493 43、TS2339 36、TS2349 32、TS2532 29、TS18048 28；Top 文件以既有 mcp-registry / rate-limiting-gateway / T926-remote-cursor 等测试为主。
+- **与本批无关的判定**：按 T985/T988/T987、permissions roles、PermissionContext、auth、knowledge、workflow executors 等关键字筛选错误清单，命中为 **0**；即本批新增/改名的测试文件没有引入任何 `type-check:test` 新增错误，596 条为存量历史基线。
+- 处理：本批仅记录基线，不顺手修复存量测试类型面；后续若要把 `type-check:test` 纳入 CI 门禁，应先规定 heap 上限（当前脚本未带 `NODE_OPTIONS`，在 8 GiB 机器上默认会 OOM），再按文件分批清零。
