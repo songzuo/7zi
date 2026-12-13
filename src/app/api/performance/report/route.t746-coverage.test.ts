@@ -8,11 +8,26 @@
 import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() } }))
+// 路由第一行即 requireBearerAuth 门控；按同仓惯例（backup/analytics 等）注入成功桩，
+// 下方单独一例用 mockResolvedValueOnce 锁未认证 401。
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
+}))
 import { GET } from './route'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
 
 const get = (qs = '') => GET(new NextRequest(`http://localhost/api/performance/report${qs}`))
 
 describe('T746 performance/report (empty-store actual behaviour)', () => {
+  it('未认证 → 401 且不产出报表（requireBearerAuth 门控）', async () => {
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const res = await get()
+    expect(res.status).toBe(401)
+  })
+
   it('default period 24h: empty metrics, summary zeros, rating good, period span ~24h', async () => {
     const before = Date.now()
     const j = await (await get()).json()

@@ -94,6 +94,23 @@ vi.mock('@/lib/auth/jwt', () => ({
   }),
 }))
 
+// 路由真实身份通道是 resolveOptionalAuth（只认 Bearer 验签结果）；
+// 按 token 映射确定性身份，避免真实模块与 jwt mock 的二次验签漂移与队列污染。
+vi.mock('@/lib/api/optional-auth', () => ({
+  resolveOptionalAuth: vi.fn(async (request: NextRequest) => {
+    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
+    if (token === 'user1-token') return { userId: 'user1', isAdmin: false }
+    if (token === 'admin-token') return { userId: 'admin-user', isAdmin: true }
+    if (token === 'user2-token') return { userId: 'user2', isAdmin: false }
+    return { userId: null, isAdmin: false }
+  }),
+  canAccessOwnedRecord: vi.fn((recordUserId: string | null | undefined, identity: { userId?: string | null; isAdmin?: boolean }) => {
+    if (identity.isAdmin) return true
+    if (!identity.userId) return false
+    return !!recordUserId && recordUserId === identity.userId
+  }),
+}))
+
 const mockDb = {
   query: vi.fn(),
   queryRows: vi.fn(),
@@ -113,7 +130,12 @@ const { getDatabaseAsync } = await import('@/lib/db/index')
 
 describe('GET /api/ratings', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // mockReset 必须清掉上一例残留的 mockReturnValueOnce 队列；
+    // ratings 路由还有模块级 LRU 列表缓存，用例间数据互串会让
+    // “不存在”用例命中缓存假 200、分页用例拿到旧 meta。
+    vi.resetAllMocks()
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
   })
 
@@ -194,7 +216,12 @@ describe('GET /api/ratings', () => {
 
 describe('POST /api/ratings', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // mockReset 必须清掉上一例残留的 mockReturnValueOnce 队列；
+    // ratings 路由还有模块级 LRU 列表缓存，用例间数据互串会让
+    // “不存在”用例命中缓存假 200、分页用例拿到旧 meta。
+    vi.resetAllMocks()
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
   })
 
@@ -374,7 +401,12 @@ describe('POST /api/ratings', () => {
 
 describe('GET_RATING /api/ratings/[id]', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // mockReset 必须清掉上一例残留的 mockReturnValueOnce 队列；
+    // ratings 路由还有模块级 LRU 列表缓存，用例间数据互串会让
+    // “不存在”用例命中缓存假 200、分页用例拿到旧 meta。
+    vi.resetAllMocks()
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
   })
 
@@ -399,7 +431,12 @@ describe('GET_RATING /api/ratings/[id]', () => {
 
 describe('DELETE_RATING /api/ratings/[id]', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // mockReset 必须清掉上一例残留的 mockReturnValueOnce 队列；
+    // ratings 路由还有模块级 LRU 列表缓存，用例间数据互串会让
+    // “不存在”用例命中缓存假 200、分页用例拿到旧 meta。
+    vi.resetAllMocks()
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
   })
 
@@ -468,7 +505,12 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
 
 describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // mockReset 必须清掉上一例残留的 mockReturnValueOnce 队列；
+    // ratings 路由还有模块级 LRU 列表缓存，用例间数据互串会让
+    // “不存在”用例命中缓存假 200、分页用例拿到旧 meta。
+    vi.resetAllMocks()
+    mockDb.queryRows.mockReset()
+    mockDb.exec.mockReset()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
   })
 

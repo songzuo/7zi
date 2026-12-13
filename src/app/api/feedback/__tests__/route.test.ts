@@ -78,8 +78,17 @@ vi.mock('@/lib/db/query-optimizations', () => ({
 vi.mock('@/lib/auth/jwt', () => ({
   verify: vi.fn(async () => ({
     valid: true,
-    payload: { sub: 'admin-1', role: 'admin', roles: ['admin'] },
+    payload: { sub: 'user-1', role: 'user', roles: [] },
   })),
+}))
+
+vi.mock('@/lib/feedback/anti-spam', () => ({
+  detectSpam: vi.fn(async () => ({ is_spam: false, reason: '', score: 0 })),
+}))
+
+vi.mock('@/lib/api/optional-auth', () => ({
+  resolveOptionalAuth: vi.fn(async () => ({ userId: null, isAdmin: false })),
+  canAccessOwnedRecord: vi.fn(() => false),
 }))
 
 const mockDb = {
@@ -106,7 +115,10 @@ describe('GET /api/feedback', () => {
   })
 
   it('should return feedbacks list', async () => {
-    mockDb.queryRows.mockReturnValueOnce([{ total: 3 }]).mockReturnValueOnce([
+    // 真实 GET 依次查询：COUNT、列表、附件批量查询（第三段不能为空实现）
+    mockDb.queryRows
+      .mockReturnValueOnce([{ total: 3 }])
+      .mockReturnValueOnce([
       {
         id: '1',
         user_id: 'user1',
@@ -118,7 +130,8 @@ describe('GET /api/feedback', () => {
         created_at: '2024-01-01',
         updated_at: '2024-01-01',
       },
-    ])
+      ])
+      .mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/feedback')
     const response = await GET(request)
@@ -207,6 +220,14 @@ describe('POST /api/feedback', () => {
   })
 
   it('should create a new feedback', async () => {
+    mockDb.queryRows.mockReturnValueOnce([{
+      id: 'new-feedback-id',
+      type: 'bug',
+      rating: 2,
+      title: 'Bug found',
+      description: 'Something is not working',
+      metadata: null,
+    }])
     const feedbackData = {
       type: 'bug',
       rating: 2,
@@ -289,8 +310,8 @@ describe('POST /api/feedback', () => {
   })
 
   it('should detect spam', async () => {
-    const { detectSpam } = require('@/lib/feedback/anti-spam')
-    detectSpam.mockResolvedValueOnce({ is_spam: true, reason: 'Spam detected', score: 0.95 })
+    const { detectSpam } = await import('@/lib/feedback/anti-spam')
+    vi.mocked(detectSpam).mockResolvedValueOnce({ is_spam: true, reason: 'Spam detected', score: 0.95 })
 
     const request = new NextRequest('http://localhost/api/feedback', {
       method: 'POST',
@@ -308,6 +329,14 @@ describe('POST /api/feedback', () => {
   })
 
   it('should handle image attachments', async () => {
+    mockDb.queryRows.mockReturnValueOnce([{
+      id: 'new-feedback-id',
+      type: 'bug',
+      rating: 2,
+      title: 'Bug with screenshot',
+      description: 'See screenshot',
+      metadata: null,
+    }])
     const feedbackData = {
       type: 'bug',
       rating: 2,
@@ -358,12 +387,12 @@ describe('GET_FEEDBACK /api/feedback/[id]', () => {
   })
 
   it('should return single feedback', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
+    mockDb.queryRows.mockReturnValueOnce([{
       id: '1',
       type: 'bug',
       rating: 2,
       metadata: JSON.stringify({ severity: 'high' }),
-    })
+    }])
 
     const request = new NextRequest('http://localhost/api/feedback/1')
     const response = await GET_FEEDBACK(request, { params: Promise.resolve({ id: '1' }) })
@@ -372,7 +401,7 @@ describe('GET_FEEDBACK /api/feedback/[id]', () => {
   })
 
   it('should return 404 for non-existent feedback', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/feedback/999')
     const response = await GET_FEEDBACK(request, { params: Promise.resolve({ id: '999' }) })
@@ -382,19 +411,24 @@ describe('GET_FEEDBACK /api/feedback/[id]', () => {
 })
 
 describe('PATCH /api/feedback/[id]', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    const { verify } = await import('@/lib/auth/jwt')
+    vi.mocked(verify).mockResolvedValue({
+      valid: true,
+      payload: { sub: 'admin-1', role: 'admin', roles: ['admin'] },
+    } as never)
   })
 
   it('should update feedback status', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      status: 'pending',
-    })
+    mockDb.queryRows
+      .mockReturnValueOnce([{ id: '1', status: 'pending', metadata: null }])
+      .mockReturnValueOnce([{ id: '1', status: 'reviewed', metadata: null }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         status: 'reviewed',
@@ -407,14 +441,13 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should set reviewed_at timestamp', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      status: 'pending',
-      reviewed_at: null,
-    })
+    mockDb.queryRows
+      .mockReturnValueOnce([{ id: '1', status: 'pending', reviewed_at: null, metadata: null }])
+      .mockReturnValueOnce([{ id: '1', status: 'reviewed', reviewed_at: '2026-12-13T00:00:00.000Z', metadata: null }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         status: 'reviewed',
@@ -431,14 +464,13 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should set resolved_at timestamp', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      status: 'reviewed',
-      resolved_at: null,
-    })
+    mockDb.queryRows
+      .mockReturnValueOnce([{ id: '1', status: 'reviewed', resolved_at: null, metadata: null }])
+      .mockReturnValueOnce([{ id: '1', status: 'resolved', resolved_at: '2026-12-13T00:00:00.000Z', metadata: null }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         status: 'resolved',
@@ -455,13 +487,13 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should update priority', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-      priority: 'low',
-    })
+    mockDb.queryRows
+      .mockReturnValueOnce([{ id: '1', priority: 'low', metadata: null }])
+      .mockReturnValueOnce([{ id: '1', priority: 'high', metadata: null }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         priority: 'high',
@@ -474,12 +506,13 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should update admin_notes', async () => {
-    mockDb.queryRows.mockReturnValueOnce({
-      id: '1',
-    })
+    mockDb.queryRows
+      .mockReturnValueOnce([{ id: '1', metadata: null }])
+      .mockReturnValueOnce([{ id: '1', admin_notes: 'Investigated and fixed', metadata: null }])
 
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         admin_notes: 'Investigated and fixed',
@@ -492,8 +525,16 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should reject non-admin updates', async () => {
+    // 默认普通用户验签结果（beforeEach 的管理员覆盖在 PATCH 入口前被本次
+    // mockResolvedValueOnce 替换为普通用户）→ 403
+    const { verify } = await import('@/lib/auth/jwt')
+    vi.mocked(verify).mockResolvedValueOnce({
+      valid: true,
+      payload: { sub: 'user-1', role: 'user', roles: [] },
+    } as never)
     const request = new NextRequest('http://localhost/api/feedback/1', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer user-token' },
       body: JSON.stringify({
         admin_id: 'user',
         status: 'reviewed',
@@ -506,17 +547,18 @@ describe('PATCH /api/feedback/[id]', () => {
   })
 
   it('should return 404 for non-existent feedback', async () => {
-    mockDb.queryRows.mockReturnValueOnce(undefined)
+    mockDb.queryRows.mockReturnValueOnce([])
 
     const request = new NextRequest('http://localhost/api/feedback/999', {
       method: 'PATCH',
+      headers: { authorization: 'Bearer admin-token' },
       body: JSON.stringify({
         admin_id: 'admin',
         status: 'reviewed',
       }),
     })
 
-    const response = await PATCH(request, { params: Promise.resolve({ id: '1' }) })
+    const response = await PATCH(request, { params: Promise.resolve({ id: '999' }) })
 
     expect(response.status).toBe(404)
   })
