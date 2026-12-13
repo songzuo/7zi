@@ -1,6 +1,6 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-13（R203：前端编排器节点执行注入化 + 执行历史 Hook 未接线显式化，相关直测 99/99 通过；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-13（R204 收口订正：T993/T994 已完成并回填结论，T995 台账已登记；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
 **文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-13
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1080** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
+> 统计：**1082** 个文档文件（.md/.yaml）；其中 **5** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -708,6 +708,8 @@ docs/
 - `dev-task-20261213-R199-T985-986-987.md` ⚠️未跟踪
 - `dev-task-20261213-R200-T988-991.md` ⚠️未跟踪
 - `dev-task-20261213-R201-T992.md` ⚠️未跟踪
+- `dev-task-20261213-R204-T993-995.md` ⚠️未跟踪
+- `dev-task-20261213-R205-T996-999.md` ⚠️未跟踪
 - `dev-task-20261213-T969-code-optimization.md`
 - `dev-task-20261213-T970-tests.md`
 - `dev-task-20261213-T971-docs.md`
@@ -1032,6 +1034,15 @@ docs/
 - **节点执行注入** — `VisualWorkflowOrchestrator` 删除示例节点逻辑，新增 `NodeLogicExecutor` 与 `nodeExecutors`/`defaultNodeExecutor`（含 `registerNodeExecutor`）；未装配时节点失败且不返回示例成功。根树独立编排器实现未改动。
 - **执行历史显式未接线** — `useRuleExecutionHistory` 返回 `isHistoryWired: false` 与 `historyError`，不再以空历史冒充已加载。
 - **直测** — 编排器行为测试（含 mock 对齐）与 Hook 历史测试新增 4 例，相关套件合计 **99/99 通过**。详见 `CHANGELOG.md` 的 R203 段。
+
+#### R204 增量（2026-12-13，统一分页迁移收尾与路由级契约补测，登记中）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。本段登记于 2026-12-13（T995），收口订正同日回填：三项报告均已落盘。
+
+- **T993 代码迁移（已完成）** — 3 个裸数值解析路由（`multimodal/image`、`export/sync`、`import/preview`）已迁移到统一分页模块，`pagination.ts` 追加 `parseFloatParamStrict`（理由见报告 §5）；新增 3 个单测文件 69 例。报告：`reports/t993-remaining-numeric-parse-migration-20261213.md`。
+- **T994 路由级契约测试（已完成）** — `src/app/api/__tests__/pagination-routes-contract.test.ts`（77 例）覆盖 8 个已迁移 GET 端点的恶意参数，无真实 NaN 泄漏；报告：`reports/t994-pagination-route-contract-tests-20261213.md`。
+- **T995 台账与收口核对（已完成）** — 本段登记与未跟踪计数订正；报告：`reports/t995-r204-ledger-and-closeout-20261213.md`。
+- **收口状态订正（2026-12-13，`git status --porcelain` 实证）** — T988 的 8 个路由改动与 8 个路由单测、T989 纯函数契约测试仍未提交（在制品，勿丢弃/覆盖）；T991 报告已入库（`7b50a6ad73`/`81e0d6bab2`），T990 报告文件存在于本地但被 `.gitignore` 的 `*secret*` 规则忽略、未纳入跟踪（详见 T995 报告）。自动清单未跟踪由 3 增至 4、总数 1080→1081（新增 R204 派单文件）；`dev-task-20261213-R199-T985-986-987.md`、`dev-task-20261213-R200-T988-991.md`、`dev-task-20261213-R201-T992.md` 三项经实证仍为「文件存在且未跟踪」，⚠️标记属实，仅总计数随 R204 文件加入而变化。T992 仍无报告（`reports/t992*` 不存在），其全仓预扫剩余清单待补；T993 已覆盖其预扫的 3 个真实残留点。
 
 #### 2026-12-13 本轮任务台账框架（T969 / T970 / T971）
 
