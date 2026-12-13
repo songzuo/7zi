@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1080** 个文档文件（.md/.yaml）；其中 **5** 个尚未纳入 git 跟踪。
+> 统计：**1080** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -793,7 +793,7 @@ docs/
 - `workflow-advanced-nodes.md`
 - `zustand-migration-phase2-plan.md`
 - `zustand-stores-usage.md`
-- `同步规范-多副本.md` ⚠️未跟踪
+- `同步规范-多副本.md`
 - `技术栈升级建议报告.md`
 
 #### 子目录
@@ -869,7 +869,7 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 466 篇（1 个未跟踪）
+- **`reports/`** — 审查/审计报告归档 — 466 篇
   - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 466 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
