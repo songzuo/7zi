@@ -100,11 +100,13 @@ test('scanEnvUsage: 点式 process.env.X 与括号式两种语法均命中，重
 test('scanEnvUsage: 测试文件、不合规命名与无 env 文件均不产生条目', () => {
   const root = makeTree({
     'src/__tests__/t.ts': 'process.env.IN_TEST',
+    'src/env.test.ts': 'process.env.IN_TEST_FILE',
     'src/ok.ts': 'process.env._PRIVATE_OK; process.env.9BAD; const x = 1;',
   });
   try {
     const usage = scanEnvUsage(root);
     assert.equal(usage.has('IN_TEST'), false);
+    assert.equal(usage.has('IN_TEST_FILE'), false);
     assert.equal(usage.has('_PRIVATE_OK'), true);
     assert.deepEqual([...usage.keys()], ['_PRIVATE_OK']);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -186,6 +188,13 @@ test('env-catalog: LEGACY_ONLY 条目结构与 GROUPS 同口径', () => {
     assert.equal(e.length, 4);
     assert.match(e[0], NAME_RE);
     assert.ok(LEVELS.includes(e[2]), `${e[0]} level=${e[2]}`);
+  }
+});
+
+test('env-catalog: T970 后补登记的健康与工作流变量均已在册', () => {
+  const names = new Set([...GROUPS.flatMap((g) => g.entries.map((e) => e[0])), ...LEGACY_ONLY.map((e) => e[0])]);
+  for (const name of ['HEALTH_MEMORY_LIMIT_MB', 'HEALTH_PROBE_TIMEOUT_MS', 'WORKFLOW_API_URL']) {
+    assert.ok(names.has(name), `${name} 应登记在 env-catalog`);
   }
 });
 

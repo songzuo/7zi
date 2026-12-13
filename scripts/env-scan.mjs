@@ -21,6 +21,7 @@ export const EXCLUDED_DIRS = new Set([
 ]);
 
 const TEST_PATH_RE = /(^|\/)(__tests__|__mocks__|tests?|e2e|spec|__spec__)\//i;
+const TEST_FILE_RE = /(?:\.test|\.spec)\.[^.]+$/i;
 const SOURCE_EXT_RE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
 
 const DOT_RE = /process\.env\.([A-Za-z_][A-Za-z0-9_]*)/g;
@@ -53,7 +54,7 @@ export function collectSourceFiles(root, opts = {}) {
         walk(full);
       } else if (entry.isFile() && SOURCE_EXT_RE.test(entry.name)) {
         const rel = path.relative(root, full);
-        if (TEST_PATH_RE.test(rel)) continue;
+        if (TEST_PATH_RE.test(rel) || TEST_FILE_RE.test(rel)) continue;
         out.push(full);
       }
     }

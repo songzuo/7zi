@@ -125,6 +125,8 @@ function main() {
       unused: unusedProd,
     },
     possibleSecretLeaks: leaks,
+    // 与 missing* 区分：这些变量可能已写入示例文件，但尚未在 env-catalog 登记用途与级别。
+    uncataloged,
     realValueFilesPresent,
   };
 
@@ -160,6 +162,15 @@ function main() {
   if (leaks.length) {
     console.log(`✖ 示例文件中疑似包含真实凭据 ${leaks.length} 处（不打印值）:`);
     for (const l of leaks) console.log(`   - ${l.file}:${l.line}  KEY=${l.key}`);
+    console.log('');
+  }
+
+  if (uncataloged.length) {
+    console.log(`⚠ 有 ${uncataloged.length} 个源码变量尚未登记到 env-catalog:`);
+    for (const v of uncataloged) {
+      const where = [...(usage.get(v) ?? [])].slice(0, 2).join(', ');
+      console.log(`   - ${v}   (引用: ${where})`);
+    }
     console.log('');
   }
 
