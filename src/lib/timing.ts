@@ -391,6 +391,11 @@ export function withTiming<T extends (...args: unknown[]) => unknown>(
     const startMark = `${name}-start`;
     const endMark = `${name}-end`;
 
+    const finish = (): void => {
+      performanceMark(endMark);
+      performanceMeasure(`${name}-duration`, startMark, endMark);
+    };
+
     performanceMark(startMark);
 
     try {
@@ -399,22 +404,18 @@ export function withTiming<T extends (...args: unknown[]) => unknown>(
       // 处理 Promise 返回值
       if (result && typeof (result as Promise<unknown>).then === 'function') {
         return (result as Promise<unknown>).then((value: unknown) => {
-          performanceMark(endMark);
-          performanceMeasure(`${name}-duration`, startMark, endMark);
+          finish();
           return value;
         }).catch((error: unknown) => {
-          performanceMark(endMark);
-          performanceMeasure(`${name}-duration`, startMark, endMark);
+          finish();
           throw error;
         });
       }
 
-      performanceMark(endMark);
-      performanceMeasure(`${name}-duration`, startMark, endMark);
+      finish();
       return result;
     } catch (error) {
-      performanceMark(endMark);
-      performanceMeasure(`${name}-duration`, startMark, endMark);
+      finish();
       throw error;
     }
   }) as T;

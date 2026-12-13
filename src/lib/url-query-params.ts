@@ -53,8 +53,12 @@ export const DANGEROUS_QUERY_KEYS: ReadonlySet<string> = new Set([
   'prototype',
 ]);
 
+const PLUS_RE = /\+/g;
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
+const ABSOLUTE_URL_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
+
 function safeDecode(raw: string): string {
-  const plusAsSpace = raw.replace(/\+/g, ' ');
+  const plusAsSpace = raw.replace(PLUS_RE, ' ');
   try {
     return decodeURIComponent(plusAsSpace);
   } catch {
@@ -73,7 +77,7 @@ function extractQueryString(input: string): string {
   let s = input.trim();
   // 完整 URL（含 scheme:// 或以 / 开头的路径含 ?）
   const q = s.indexOf('?');
-  if (q >= 0 && (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s) || s.startsWith('/'))) {
+  if (q >= 0 && (ABSOLUTE_URL_RE.test(s) || s.startsWith('/'))) {
     s = s.slice(q + 1);
   } else if (s.startsWith('?')) {
     s = s.slice(1);
@@ -97,22 +101,21 @@ export function parseQueryParams(
   assertLimit(maxValueLength, 'maxValueLength');
 
   let query: string;
-  if (typeof input === 'string') {
-    if (input.length > maxInputLength) {
+  const assertInputLength = (s: string): void => {
+    if (s.length > maxInputLength) {
       throw new RangeError(`Query string exceeds maxInputLength (${maxInputLength})`);
     }
+  };
+  if (typeof input === 'string') {
+    assertInputLength(input);
     query = extractQueryString(input);
   } else if (input instanceof URL) {
     query = input.search;
-    if (query.length > maxInputLength) {
-      throw new RangeError(`Query string exceeds maxInputLength (${maxInputLength})`);
-    }
+    assertInputLength(query);
     query = query.startsWith('?') ? query.slice(1) : query;
   } else if (input instanceof URLSearchParams) {
     query = input.toString();
-    if (query.length > maxInputLength) {
-      throw new RangeError(`Query string exceeds maxInputLength (${maxInputLength})`);
-    }
+    assertInputLength(query);
   } else {
     throw new TypeError('parseQueryParams input must be string | URL | URLSearchParams');
   }
@@ -141,7 +144,7 @@ export function parseQueryParams(
     }
     if (DANGEROUS_QUERY_KEYS.has(key)) continue;
     // 去除 NUL 等控制字符，防止下游日志/头注入面
-    const cleanKey = key.replace(/[\u0000-\u001f\u007f]/g, '');
+    const cleanKey = key.replace(CONTROL_CHARS_RE, '');
     if (cleanKey.length === 0 || DANGEROUS_QUERY_KEYS.has(cleanKey)) continue;
 
     const existing = result[cleanKey];

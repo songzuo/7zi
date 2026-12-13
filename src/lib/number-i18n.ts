@@ -3,6 +3,9 @@
  * @description 支持多语言的数字、货币、百分比格式化
  */
 
+const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] as const
+const NUMBER_SHORT_SUFFIXES = ['', 'K', 'M', 'B', 'T'] as const
+
 /**
  * 格式化数字（添加千位分隔符）
  * @param num - 要格式化的数字
@@ -74,22 +77,21 @@ export function formatPercent(
  * @param locale - 语言代码 (如 'zh-CN', 'en-US')
  */
 export function formatFileSize(bytes: number, locale: string = 'zh-CN'): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
   const threshold = 1024
 
   if (bytes < threshold) {
-    return formatNumber(bytes, locale) + ' ' + units[0]
+    return formatNumber(bytes, locale) + ' ' + FILE_SIZE_UNITS[0]
   }
 
   let size = bytes
   let unitIndex = 0
 
-  while (size >= threshold && unitIndex < units.length - 1) {
+  while (size >= threshold && unitIndex < FILE_SIZE_UNITS.length - 1) {
     size /= threshold
     unitIndex++
   }
 
-  return formatNumber(size, locale, { maximumFractionDigits: 1 }) + ' ' + units[unitIndex]
+  return formatNumber(size, locale, { maximumFractionDigits: 1 }) + ' ' + FILE_SIZE_UNITS[unitIndex]
 }
 
 /**
@@ -100,7 +102,6 @@ export function formatFileSize(bytes: number, locale: string = 'zh-CN'): string 
  * @param locale - 语言代码 (如 'zh-CN', 'en-US')
  */
 export function formatNumberShort(num: number, locale: string = 'zh-CN'): string {
-  const suffixes = ['', 'K', 'M', 'B', 'T']
   const threshold = 1000
 
   if (Math.abs(num) < threshold) {
@@ -110,11 +111,11 @@ export function formatNumberShort(num: number, locale: string = 'zh-CN'): string
   let absNum = Math.abs(num)
   let suffixIndex = 0
 
-  while (absNum >= threshold && suffixIndex < suffixes.length - 1) {
+  while (absNum >= threshold && suffixIndex < NUMBER_SHORT_SUFFIXES.length - 1) {
     absNum /= threshold
     suffixIndex++
   }
 
   const sign = num < 0 ? '-' : ''
-  return sign + formatNumber(absNum, locale, { maximumFractionDigits: 1 }) + suffixes[suffixIndex]
+  return sign + formatNumber(absNum, locale, { maximumFractionDigits: 1 }) + NUMBER_SHORT_SUFFIXES[suffixIndex]
 }

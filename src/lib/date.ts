@@ -7,14 +7,20 @@
  * 获取今天的日期（使用系统时区保持一致）
  * @param daysOffset 天数偏移（0=今天，1=昨天）
  */
-function getCachedDate(daysOffset: number): Date {
+function getLocalDateDaysAgo(daysOffset: number): Date {
   // 使用 Date.now() 获取当前时间戳，配合 fake timers 工作
-  const nowMs = Date.now()
-  const now = new Date(nowMs)
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const targetDate = new Date(today)
+  const now = new Date(Date.now())
+  const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   targetDate.setDate(targetDate.getDate() - daysOffset)
   return targetDate
+}
+
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
 }
 
 /**
@@ -76,9 +82,7 @@ export function formatDateTime(date: Date | string): string {
  * @param date - 日期字符串或 Date 对象
  */
 export function isToday(date: Date | string): boolean {
-  const d = new Date(date)
-  const today = getCachedDate(0)
-  return d.toDateString() === today.toDateString()
+  return isSameLocalDay(new Date(date), getLocalDateDaysAgo(0))
 }
 
 /**
@@ -86,7 +90,5 @@ export function isToday(date: Date | string): boolean {
  * @param date - 日期字符串或 Date 对象
  */
 export function isYesterday(date: Date | string): boolean {
-  const d = new Date(date)
-  const yesterday = getCachedDate(1)
-  return d.toDateString() === yesterday.toDateString()
+  return isSameLocalDay(new Date(date), getLocalDateDaysAgo(1))
 }
