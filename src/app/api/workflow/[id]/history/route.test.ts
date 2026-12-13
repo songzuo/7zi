@@ -107,6 +107,16 @@ describe('GET /api/workflow/[id]/history', () => {
     )
   })
 
+  it('T1005：非法 operation → 忽略该过滤', async () => {
+    const request = createRequest('/api/workflow/wf_1/history?operation=bogus')
+    const response = await GET(request, { params: Promise.resolve({ id: 'wf_1' }) })
+    expect(response.status).toBe(200)
+    expect(mockHistoryService.queryHistory).toHaveBeenCalledWith(
+      { workflowId: 'wf_1' },
+      { limit: 100, offset: 0 }
+    )
+  })
+
   it('should return 400 when limit is out of range', async () => {
     const request = createRequest('/api/workflow/wf_1/history?limit=0')
 

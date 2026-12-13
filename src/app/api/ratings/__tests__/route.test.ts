@@ -157,6 +157,15 @@ describe('GET /api/ratings', () => {
     expect(response.status).toBe(200)
   })
 
+  it('T1005：非法 target_type/status → 忽略过滤', async () => {
+    mockDb.queryRows.mockReturnValueOnce([{ total: 0 }]).mockReturnValueOnce([])
+    const request = new NextRequest('http://localhost/api/ratings?target_type=bogus&status=banana')
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const joined = JSON.stringify(mockDb.queryRows.mock.calls)
+    expect(joined).not.toContain('bogus')
+  })
+
   it('should handle pagination', async () => {
     mockDb.queryRows.mockReturnValueOnce([{ total: 100 }]).mockReturnValueOnce([])
 

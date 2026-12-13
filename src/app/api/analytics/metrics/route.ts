@@ -465,7 +465,15 @@ function getDateRange(filters: AnalyticsFilters): { startDate: string; endDate: 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const timeRange = (searchParams.get('timeRange') as TimeRange) || 'week'
+    // T1005：timeRange 白名单回落 week（非法值记录 warn 后忽略，不再 as 强转进下游映射）
+    const TIME_RANGES: TimeRange[] = ['today', 'week', 'month', 'quarter', 'year', 'custom']
+    const timeRangeRaw = searchParams.get('timeRange')
+    const timeRange: TimeRange = timeRangeRaw && TIME_RANGES.includes(timeRangeRaw as TimeRange)
+      ? timeRangeRaw as TimeRange
+      : 'week'
+    if (timeRangeRaw && !TIME_RANGES.includes(timeRangeRaw as TimeRange)) {
+      logger.warn('Ignored invalid timeRange filter', { category: 'analytics', timeRange: timeRangeRaw })
+    }
     const customRange = searchParams.get('customRange')
     // T988：统一分页解析（src/lib/api/pagination.ts）。
     // 该端点原本对非法分页返回 400，故使用 parseIntParamStrict：

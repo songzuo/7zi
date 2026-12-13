@@ -104,16 +104,33 @@ export async function GET(request: NextRequest) {
       max: 100,
     })
 
+    // T1005：target_type/status 白名单——非法值忽略该过滤并 warn
+    const TARGET_TYPES = ['agent', 'task', 'feature', 'project', 'overall'] as const
+    const targetTypeRaw = searchParams.get('target_type')
+    const targetType = targetTypeRaw && (TARGET_TYPES as readonly string[]).includes(targetTypeRaw)
+      ? targetTypeRaw as RatingFilters['target_type']
+      : undefined
+    if (targetTypeRaw && !targetType) {
+      logger.warn(`[ratings] ignored invalid target_type filter: ${targetTypeRaw}`)
+    }
+    const statusRaw = searchParams.get('status')
+    const status = statusRaw && (Object.values(FeedbackStatus) as string[]).includes(statusRaw)
+      ? statusRaw as FeedbackStatus
+      : undefined
+    if (statusRaw && !status) {
+      logger.warn(`[ratings] ignored invalid status filter: ${statusRaw}`)
+    }
+
     // Build filters
     const filters: RatingFilters = {
       user_id: searchParams.get('user_id') || undefined,
-      target_type: searchParams.get('target_type') || undefined,
+      target_type: targetType,
       target_id: searchParams.get('target_id') || undefined,
       // T988：rating 过滤条件改为严格解析，非法值视为未提供（NaN / "10abc"
       // 不再以带病值的形式进 SQL）。
       rating_min: parseOptionalRatingBound(searchParams.get('rating_min')),
       rating_max: parseOptionalRatingBound(searchParams.get('rating_max')),
-      status: searchParams.get('status') as FeedbackStatus | undefined,
+      status,
       start_date: searchParams.get('start_date') || undefined,
       end_date: searchParams.get('end_date') || undefined,
       sort_by: sortBy,

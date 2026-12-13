@@ -39,7 +39,15 @@ export async function GET(request: NextRequest) {
       min: 0,
       max: SEARCH_LIST_MAX_OFFSET,
     })
-    const engine = (searchParams.get('engine') || 'fuse') as SearchEngineType
+    // T1005：engine 白名单回落 fuse（下游未知值本就回落 fuse，此处显式收口）
+    const ENGINES: SearchEngineType[] = ['memory', 'fuse', 'sqlite-fts']
+    const engineRaw = searchParams.get('engine')
+    const engine: SearchEngineType = engineRaw && ENGINES.includes(engineRaw as SearchEngineType)
+      ? engineRaw as SearchEngineType
+      : 'fuse'
+    if (engineRaw && !ENGINES.includes(engineRaw as SearchEngineType)) {
+      logger.warn('Ignored invalid search engine', { engine: engineRaw })
+    }
     const sort = searchParams.get('sort') || 'relevance'
     const includeHighlights = searchParams.get('highlights') !== 'false'
     const fuzzySearch = searchParams.get('fuzzy') !== 'false'

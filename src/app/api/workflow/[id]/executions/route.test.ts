@@ -24,6 +24,17 @@ describe('GET /api/workflow/[id]/executions', () => {
     })
   })
 
+  it('T1005：非法 status/triggerType/orderBy/order → 忽略过滤并回落默认排序', async () => {
+    const response = await GET(new NextRequest('http://localhost:3000/api/workflow/123/executions?status=bogus&triggerType=banana&orderBy=evil&order=sideways'), { params: Promise.resolve({ id: '123' }) })
+    expect(response.status).toBe(200)
+    const arg = mockGetExecutions.mock.calls.at(-1)![0] as Record<string, unknown>
+    // 路由以 `status: status || undefined` 透传；断言「属性值为 undefined」而非不存在
+    expect(arg.status).toBeUndefined()
+    expect(arg.triggerType).toBeUndefined()
+    expect(arg.orderBy).toBeUndefined()
+    expect(arg.order).toBeUndefined()
+  })
+
   it('should return list of executions', async () => {
     const response = await GET(new NextRequest('http://localhost:3000/api/workflow/123/executions'), { params: Promise.resolve({ id: '123' }) })
     expect(response.status).toBe(200)

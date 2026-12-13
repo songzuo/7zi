@@ -172,6 +172,14 @@ describe('GET /api/workflow', () => {
     expect(data.data.workflows).toHaveLength(0)
   })
 
+  it('T1005：非法 status → 忽略过滤（返回全量）', async () => {
+    const request = createRequest('/api/workflow?status=bogus')
+    const response = await GET(request)
+    const data = await response.json()
+    expect(response.status).toBe(200)
+    expect(data.data.total).toBe(1)
+  })
+
   it('should honour limit and offset query parameters', async () => {
     const request = createRequest('/api/workflow?limit=1&offset=0')
 

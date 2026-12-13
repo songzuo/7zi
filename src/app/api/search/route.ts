@@ -28,7 +28,15 @@ export async function GET(request: NextRequest) {
 
     // Parse query parameters
     const query = searchParams.get('q') || '';
-    const target = (searchParams.get('target') || 'all') as 'all' | 'tasks' | 'projects' | 'members';
+    // T1005：target 白名单回落 all；禁止任意值拼成 `${target}s` 索引名
+    const TARGETS = ['all', 'tasks', 'projects', 'members'] as const;
+    const targetRaw = searchParams.get('target');
+    const target = targetRaw && (TARGETS as readonly string[]).includes(targetRaw)
+      ? targetRaw as (typeof TARGETS)[number]
+      : 'all';
+    if (targetRaw && !(TARGETS as readonly string[]).includes(targetRaw)) {
+      logger.warn('Ignored invalid search target', { target: targetRaw });
+    }
     // T985: use bounded guards so that garbage input can never leak NaN
     // into slice()/pagination math (JSON would serialize NaN as null).
     const limit = parseBoundedIntParam(searchParams.get('limit'), {

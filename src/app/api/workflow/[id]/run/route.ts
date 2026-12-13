@@ -141,7 +141,14 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     const { searchParams } = new URL(request.url)
-    const status = searchParams.get('status')
+    // T1005：status 白名单（InstanceStatus 值域），非法值忽略该过滤
+    const statusRaw = searchParams.get('status')
+    const status = statusRaw && (Object.values(InstanceStatus) as string[]).includes(statusRaw)
+      ? statusRaw as InstanceStatus
+      : null
+    if (statusRaw && !status) {
+      console.warn(`[workflow/run] ignored invalid status filter: ${statusRaw}`)
+    }
     const limit = parseBoundedIntParam(searchParams.get('limit'), {
       defaultValue: 50,
       min: API_MIN_LIMIT,

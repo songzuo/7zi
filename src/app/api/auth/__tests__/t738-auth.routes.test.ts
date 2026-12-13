@@ -386,6 +386,8 @@ describe('GET /api/auth/audit-logs', () => {
       '?result=partial',
       '?eventTypes=login_success,LOGIN',
       '?severity=high',
+      '?startDate=not-a-date',
+      '?endDate=2026-99-99',
     ]
     for (const qs of cases) {
       vi.clearAllMocks()

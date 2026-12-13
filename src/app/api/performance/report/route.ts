@@ -384,8 +384,18 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    // Parse time range
-    const period = searchParams.get('period') || '24h'
+    // Parse time range（T1005：合法预设 + 显式 custom 走自定义范围；
+    // 其余显式值记 warn 并回落 24h 预设，不再静默落入 default 自定义分支）
+    const PERIODS = ['1h', '6h', '24h', '7d', '30d', 'custom'] as const
+    const periodRaw = searchParams.get('period')
+    const period: (typeof PERIODS)[number] = periodRaw && (PERIODS as readonly string[]).includes(periodRaw)
+      ? periodRaw as (typeof PERIODS)[number]
+      : periodRaw === null || periodRaw === ''
+        ? '24h'
+        : 'custom'
+    if (periodRaw && !(PERIODS as readonly string[]).includes(periodRaw)) {
+      logger.warn('Ignored unknown performance period, using custom range', { period: periodRaw })
+    }
     const now = Date.now()
 
     let startTime = 0

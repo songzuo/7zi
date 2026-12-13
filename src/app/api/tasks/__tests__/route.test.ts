@@ -139,6 +139,37 @@ describe('Tasks API Route', () => {
       expect(data.data.items[0].status).toBe('pending')
     })
 
+    it('T1005：非法 status/priority/sortBy → 忽略过滤并回落默认排序', async () => {
+      mockDb.prepare.mockReturnValue({
+        get: vi.fn().mockReturnValue({ total: 1 }),
+        all: vi.fn().mockReturnValue([
+          {
+            id: 'task-1',
+            title: 'Fallback Task',
+            description: 'Fallback',
+            priority: 'high',
+            status: 'pending',
+            due_date: null,
+            created_by: 'user-123',
+            assigned_to: null,
+            created_at: '2026-03-23T10:00:00Z',
+            updated_at: '2026-03-23T10:00:00Z',
+          },
+        ]),
+      })
+
+      const request = new NextRequest('http://localhost:3000/api/tasks?status=bogus&priority=banana&sortBy=evil;DROP&sortOrder=sideways')
+      const response = await GET(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(data.data.items[0].id).toBe('task-1')
+      const preparedSql = mockDb.prepare.mock.calls.map((c: unknown[]) => String(c[0])).join('\n')
+      expect(preparedSql).not.toContain('bogus')
+      expect(preparedSql).not.toContain('banana')
+      expect(preparedSql).not.toContain('DROP')
+    })
+
     it('should filter tasks by priority', async () => {
       mockDb.prepare.mockReturnValue({
         get: vi.fn().mockReturnValue({ total: 1 }),

@@ -35,9 +35,17 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       workflowId,
     }
 
-    const operation = searchParams.get('operation') as OperationType | null
-    if (operation) {
-      filter.operation = operation
+    // T1005：operation 13 值白名单，非法值忽略该过滤并 warn
+    const OPERATIONS: OperationType[] = [
+      'create', 'update', 'delete', 'execute', 'stop', 'pause', 'resume',
+      'export', 'import', 'version_create', 'version_rollback',
+      'permission_change', 'settings_update',
+    ]
+    const operationRaw = searchParams.get('operation')
+    if (operationRaw && OPERATIONS.includes(operationRaw as OperationType)) {
+      filter.operation = operationRaw as OperationType
+    } else if (operationRaw) {
+      console.warn(`[workflow/history] ignored invalid operation filter: ${operationRaw}`)
     }
 
     const userId = searchParams.get('userId')

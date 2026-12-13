@@ -155,10 +155,11 @@ describe('T746 analytics/metrics aggregation', () => {
     expect(j.data.pagination.total).toBe(2)
   })
 
-  it('GET invalid timeRange falls back via multiplier/days default (still 200)', async () => {
+  it('T1005：GET invalid timeRange 回落 week（仍 200，filters 不回显非法值）', async () => {
     const j = await body(await GET(req('http://localhost/api/analytics/metrics?timeRange=bogus')))
-    // getTimeMultiplier: multipliers[bogus] undefined -> ||1，故 100*1=100（实际行为锁定）
-    expect(j.data.metrics.tasks.total).toBe(100)
+    // week multiplier=7，mock 基数 100 → 700（旧 bogus 语义为 multiplier 兜底 1 → 100）
+    expect(j.data.metrics.tasks.total).toBe(700)
+    expect(j.data.filters.timeRange).toBe('week')
   })
 
   it('GET cache-hit branch returns cached metrics/timeSeries without DB', async () => {

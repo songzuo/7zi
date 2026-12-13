@@ -445,16 +445,37 @@ export async function GET(request: NextRequest) {
       })
       const offset = (page - 1) * limit
 
+      // T1005：复用既有 isValidStatus/isValidPriority；非法过滤值忽略并 warn；
+      // sortBy 经 sortFieldMap 白名单映射，未命中回落 createdAt，禁止未校验值进 ORDER BY。
+      const statusRaw = searchParams.get('status')
+      const statusFilter = statusRaw && isValidStatus(statusRaw) ? statusRaw : undefined
+      if (statusRaw && !statusFilter) {
+        console.warn(`[tasks] ignored invalid status filter: ${statusRaw}`)
+      }
+      const priorityRaw = searchParams.get('priority')
+      const priorityFilter = priorityRaw && isValidPriority(priorityRaw) ? priorityRaw : undefined
+      if (priorityRaw && !priorityFilter) {
+        console.warn(`[tasks] ignored invalid priority filter: ${priorityRaw}`)
+      }
+      const sortByRaw = searchParams.get('sortBy')
+      const sortBy = sortByRaw && sortByRaw in sortFieldMap
+        ? sortByRaw as keyof typeof sortFieldMap
+        : 'createdAt'
+      if (sortByRaw && !(sortByRaw in sortFieldMap)) {
+        console.warn(`[tasks] ignored invalid sortBy: ${sortByRaw}`)
+      }
+      const sortOrderRaw = searchParams.get('sortOrder')
+
       const params: TaskQueryParams = {
         page,
         limit,
-        status: searchParams.get('status') as TaskStatus | undefined,
-        priority: searchParams.get('priority') as TaskPriority | undefined,
+        status: statusFilter,
+        priority: priorityFilter,
         createdBy: searchParams.get('createdBy') || undefined,
         assignedTo: searchParams.get('assignedTo') || undefined,
         search: searchParams.get('search') || undefined,
-        sortBy: (searchParams.get('sortBy') as keyof typeof sortFieldMap) || 'createdAt',
-        sortOrder: (searchParams.get('sortOrder') as 'asc' | 'desc') || 'desc',
+        sortBy,
+        sortOrder: sortOrderRaw === 'asc' ? 'asc' : 'desc',
       }
 
       // 构建查询

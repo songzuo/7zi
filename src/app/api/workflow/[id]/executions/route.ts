@@ -28,8 +28,22 @@ export async function GET(
     
     // 解析查询参数
     const searchParams = request.nextUrl.searchParams
-    const status = searchParams.get('status') as WorkflowExecutionStatus | null
-    const triggerType = searchParams.get('triggerType')
+    // T1005：status/triggerType/orderBy/order 白名单回落（非法值忽略过滤或默认排序）
+    const statusRaw = searchParams.get('status')
+    const status = statusRaw && (Object.values(WorkflowExecutionStatus) as string[]).includes(statusRaw)
+      ? statusRaw as WorkflowExecutionStatus
+      : null
+    if (statusRaw && !status) {
+      logger.warn('Ignored invalid execution status filter', { status: statusRaw })
+    }
+    const TRIGGER_TYPES = ['manual', 'api', 'scheduled', 'webhook'] as const
+    const triggerTypeRaw = searchParams.get('triggerType')
+    const triggerType = triggerTypeRaw && (TRIGGER_TYPES as readonly string[]).includes(triggerTypeRaw)
+      ? triggerTypeRaw
+      : undefined
+    if (triggerTypeRaw && !triggerType) {
+      logger.warn('Ignored invalid triggerType filter', { triggerType: triggerTypeRaw })
+    }
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     const limit = parseBoundedIntParam(searchParams.get('limit'), {
@@ -42,8 +56,19 @@ export async function GET(
       min: API_MIN_OFFSET,
       max: API_MAX_OFFSET,
     })
-    const orderBy = searchParams.get('orderBy') as 'startTime' | 'duration' | 'status' | undefined
-    const order = searchParams.get('order') as 'asc' | 'desc' | undefined
+    const ORDER_BY_FIELDS = ['startTime', 'duration', 'status'] as const
+    const orderByRaw = searchParams.get('orderBy')
+    const orderBy = orderByRaw && (ORDER_BY_FIELDS as readonly string[]).includes(orderByRaw)
+      ? orderByRaw as (typeof ORDER_BY_FIELDS)[number]
+      : undefined
+    if (orderByRaw && !orderBy) {
+      logger.warn('Ignored invalid orderBy', { orderBy: orderByRaw })
+    }
+    const orderRaw = searchParams.get('order')
+    const order = orderRaw === 'asc' || orderRaw === 'desc' ? orderRaw : undefined
+    if (orderRaw && !order) {
+      logger.warn('Ignored invalid order', { order: orderRaw })
+    }
 
     // 获取执行历史
     const result = workflowMonitoring.getExecutions({

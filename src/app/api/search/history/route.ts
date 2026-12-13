@@ -24,8 +24,20 @@ export async function GET(request: NextRequest) {
       min: 1,
       max: SEARCH_LIST_MAX_LIMIT,
     });
-    const type = searchParams.get('type') || 'recent'; // 'recent', 'popular', 'trending'
-    const target = searchParams.get('target') as 'all' | 'tasks' | 'projects' | 'members' | 'agents' | null;
+    // T1005：type/target 白名单回落（非法 type 走 recent 分支、非法 target 视为未传）
+    const typeRaw = searchParams.get('type');
+    const type = typeRaw === 'popular' || typeRaw === 'trending' ? typeRaw : 'recent';
+    if (typeRaw && typeRaw !== 'recent' && typeRaw !== 'popular' && typeRaw !== 'trending') {
+      logger.warn('Ignored invalid history type', { type: typeRaw });
+    }
+    const TARGETS = ['all', 'tasks', 'projects', 'members', 'agents'] as const;
+    const targetRaw = searchParams.get('target');
+    const target = targetRaw && (TARGETS as readonly string[]).includes(targetRaw)
+      ? targetRaw as (typeof TARGETS)[number]
+      : null;
+    if (targetRaw && !(TARGETS as readonly string[]).includes(targetRaw)) {
+      logger.warn('Ignored invalid history target', { target: targetRaw });
+    }
 
     const historyManager = getGlobalHistoryManager();
 

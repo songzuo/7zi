@@ -141,6 +141,19 @@ describe('GET /api/feedback', () => {
     expect(response.status).toBe(200)
   })
 
+  it('T1005：非法 type/status/priority → 忽略过滤，SQL 不含非法值', async () => {
+    mockDb.queryRows.mockReturnValueOnce([{ total: 0 }]).mockReturnValueOnce([])
+    const request = new NextRequest(
+      'http://localhost/api/feedback?type=bogus&status=banana&priority=critical-ish'
+    )
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const whereSql = String(mockDb.queryRows.mock.calls.at(-1)?.[0] ?? '')
+    expect(whereSql).not.toContain('bogus')
+    expect(whereSql).not.toContain('banana')
+    expect(whereSql).not.toContain('critical-ish')
+  })
+
   it('should handle search query', async () => {
     mockDb.queryRows.mockReturnValueOnce([{ total: 1 }]).mockReturnValueOnce([])
 

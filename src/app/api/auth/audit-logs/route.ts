@@ -148,9 +148,15 @@ export async function GET(request: NextRequest) {
     const severity = parseEnumList(severityStr, Object.values(AuditSeverity), 'severity')
     if (severity instanceof NextResponse) return severity
 
-    // Parse dates
+    // Parse dates（非法日期与 audit/logs 同口径：400，不再静默 Invalid Date 空集）
     const startDate = startDateStr ? new Date(startDateStr) : undefined
     const endDate = endDateStr ? new Date(endDateStr) : undefined
+    if ((startDate && isNaN(startDate.getTime())) || (endDate && isNaN(endDate.getTime()))) {
+      return NextResponse.json<AuditLogsErrorResponse>(
+        { error: 'Invalid date format. Use ISO 8601 format.' },
+        { status: 400 }
+      )
+    }
 
     // Handle export
     if (exportFormat) {

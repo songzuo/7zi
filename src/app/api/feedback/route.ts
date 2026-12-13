@@ -80,12 +80,20 @@ export async function GET(request: NextRequest) {
       max: 100,
     })
 
+    // T1005：列表过滤枚举白名单——非法值忽略该过滤并 warn（与 audit sort 同口径）
+    const enumFilter = <T extends string>(raw: string | null, values: readonly T[], name: string): T | undefined => {
+      if (!raw) return undefined
+      if ((values as readonly string[]).includes(raw)) return raw as T
+      logger.warn(`[feedback] ignored invalid ${name} filter: ${raw}`)
+      return undefined
+    }
+
     // Build filters
     const filters: FeedbackFilters = {
       user_id: searchParams.get('user_id') || undefined,
-      type: searchParams.get('type') as FeedbackType | undefined,
-      status: searchParams.get('status') as FeedbackStatus | undefined,
-      priority: searchParams.get('priority') as FeedbackPriority | undefined,
+      type: enumFilter(searchParams.get('type'), Object.values(FeedbackType), 'type'),
+      status: enumFilter(searchParams.get('status'), Object.values(FeedbackStatus), 'status'),
+      priority: enumFilter(searchParams.get('priority'), Object.values(FeedbackPriority), 'priority'),
       // T988：rating 过滤条件改为严格解析，非法值视为未提供（NaN / "10abc"
       // 不再以带病值的形式进 SQL）。
       rating_min: parseOptionalRatingBound(searchParams.get('rating_min')),

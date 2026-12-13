@@ -18,7 +18,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     const query = searchParams.get('q') || '';
-    const target = searchParams.get('target') || 'all';
+    // T1005：兼容既有 target=task 单数写法（映射为 tasks 索引）；其余非法值回落 all
+    const TARGET_ALIASES: Record<string, string> = {
+      task: 'tasks',
+      project: 'projects',
+      member: 'members',
+    };
+    const targetRaw = searchParams.get('target');
+    const target = !targetRaw || targetRaw === 'all'
+      ? 'all'
+      : TARGET_ALIASES[targetRaw] ?? (['tasks', 'projects', 'members'] as const).includes(targetRaw as 'tasks' | 'projects' | 'members')
+        ? (TARGET_ALIASES[targetRaw] ?? targetRaw)
+        : 'all';
+    if (targetRaw && target === 'all' && targetRaw !== 'all') {
+      console.warn(`[search/autocomplete] ignored invalid target: ${targetRaw}`);
+    }
     const limit = parseBoundedIntParam(searchParams.get('limit'), {
       defaultValue: 10,
       min: 1,
@@ -28,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     const searchManager = getGlobalSearchManager();
 
-    const indices = target === 'all' ? undefined : [`${target}s`];
+    const indices = target === 'all' ? undefined : [target];
 
     const allSuggestions = await searchManager.getAutocompleteSuggestions(query, {
       indices,
