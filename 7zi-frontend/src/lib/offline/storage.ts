@@ -211,6 +211,8 @@ export class OfflineStorage {
       const transaction = this.db!.transaction([STORES.CACHE], 'readonly');
       const store = transaction.objectStore(STORES.CACHE);
       const index = store.index('url');
+      // 注：同一 url 可被 storeCache 多次 add 产生多条记录；此处 index.get(url)
+      // 只返回其中一条（哪条取决于实现/时间戳），不是「最新一条」的保证。
       const request = index.get(url);
 
       request.onsuccess = () => {
