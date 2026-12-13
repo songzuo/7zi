@@ -11,6 +11,7 @@
 @source not "../../reports";
 @source not "../../memory";
 @source not "../../archive";
+@source not "../../botmem";
 
 @import './animations.css';
 
