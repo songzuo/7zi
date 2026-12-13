@@ -25,3 +25,10 @@
 ## 处置状态
 
 本报告仅登记，未改 `package.json`、lockfile 或 CI。涉及 overrides 收敛与 npx 改 pnpm exec 的修改，待裁决后另行派发，并须同步更新 lockfile 与跑通相关脚本。
+
+## 后续处置补记（2026-12-13 晚）
+
+- 第 2 项已处理（`8f8c17462d`）：`test:api*`、`benchmark*` 不再经 `npx` 解析；验证 `test:api` 15 files / 450 tests 与 `benchmark` 均通过。
+- 第 5 项已处理（`468892dfab`）：`.github/workflows/README.md` 本地测试示例已统一为 pnpm 口径。
+- 第 6 项 `@types/three` 小漂移已核查、**不做版本对齐升级**：注册表不存在 `@types/three@0.183.2`（`pnpm view` 返回 404，`0.183.x` 仅有 `0.183.0` / `0.183.1`），故无法与运行时 `three ^0.183.2` 精确同名对齐；当前 `pnpm run type-check`（`tsc --noEmit`）通过，无实际类型影响。后续如升级 `three`，应再看 `@types/three` 是否有对应发布，而非机械追平补丁号。
+- 第 1 项 overrides 收敛仍待裁决，未动配置。
