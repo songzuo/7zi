@@ -38,6 +38,14 @@ on:
         required: false
         default: false
         type: boolean
+      # 部署到 Staging 需要 SSH_PRIVATE_KEY / STAGING_HOST / DEPLOY_USER 三个 secret，
+      # 目前仓库未配置（未配置时该 Job 必红）。故改为显式 opt-in，默认不部署，
+      # 避免「手动触发只为验证 CI」时被动执行有实际副作用的部署步骤。
+      deploy_staging:
+        description: '部署到 Staging（需仓库已配置 SSH_PRIVATE_KEY / STAGING_HOST / DEPLOY_USER）'
+        required: false
+        default: false
+        type: boolean
       environment:
         description: '部署环境'
         required: true
@@ -701,7 +709,10 @@ jobs:
     #     并不跑这个 Next 应用，自动部署它没有意义。
     #  3) 该步骤会 `docker-compose up -d --build`，误触发有实际副作用。
     # 要恢复自动部署，先把目标目录、脚本、健康检查端口确认清楚再改回来。
-    if: github.event_name == 'workflow_dispatch'
+    #
+    # 另：仓库当前未配置 SSH_PRIVATE_KEY / STAGING_HOST / DEPLOY_USER，
+    # 未配置时本 Job 必然失败，故再加一层显式开关 deploy_staging（默认 false）。
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true
     environment:
       name: staging
       url: https://staging.7zi.com
