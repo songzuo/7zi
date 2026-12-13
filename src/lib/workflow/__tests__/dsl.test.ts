@@ -91,10 +91,16 @@ name: 测试工作流
 version: 1
 nodes:
   - id: start
-    type: invalid_type
+    type: start
     name: 开始
     position:
       x: 100
+      y: 100
+  - id: unknown_node
+    type: invalid_type
+    name: 未知类型节点
+    position:
+      x: 150
       y: 100
   - id: end
     type: end
@@ -111,7 +117,7 @@ edges:
       const result = parser.parse(yamlContent, DSLFormat.YAML)
 
       expect(result.success).toBe(true) // 仍然成功，但会警告
-      expect(result.warnings).toContain('节点 start 使用了未知的类型: invalid_type')
+      expect(result.warnings).toContain('节点 unknown_node 使用了未知的类型: invalid_type')
     })
   })
 
@@ -293,10 +299,22 @@ edges:
         version: 1,
         nodes: [
           {
+            id: 'start',
+            type: NodeType.START,
+            name: '开始',
+            position: { x: 100, y: 100 },
+          },
+          {
+            id: 'end',
+            type: NodeType.END,
+            name: '结束',
+            position: { x: 300, y: 100 },
+          },
+          {
             id: 'agent1',
             type: NodeType.AGENT,
             name: 'Agent 节点',
-            position: { x: 100, y: 100 },
+            position: { x: 100, y: 200 },
             config: {
               agentId: 'test-agent',
               agentType: 'task',
@@ -308,7 +326,7 @@ edges:
             id: 'condition1',
             type: NodeType.CONDITION,
             name: '条件节点',
-            position: { x: 300, y: 100 },
+            position: { x: 300, y: 200 },
             config: {
               expression: '${result.success}',
               trueLabel: '是',
@@ -319,7 +337,7 @@ edges:
             id: 'wait1',
             type: NodeType.WAIT,
             name: '等待节点',
-            position: { x: 500, y: 100 },
+            position: { x: 500, y: 200 },
             config: {
               duration: 10,
             },

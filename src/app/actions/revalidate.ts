@@ -7,7 +7,7 @@ import { Locale } from '@/i18n/config'
  * 重新验证博客相关页面
  *
  * Next.js 16 revalidateTag API:
- * revalidateTag(tag: string)
+ * revalidateTag(tag: string, profile: string)
  */
 export async function revalidateBlogPost(slug?: string) {
   // 重新验证博客列表页（所有语言）
@@ -21,8 +21,7 @@ export async function revalidateBlogPost(slug?: string) {
   }
 
   // 重新验证标签
-  // @ts-expect-error - Next.js 16 requires 2 args but semantically 1 is valid
-  revalidateTag('posts')
+  revalidateTag('posts', 'max')
 }
 
 /**
@@ -40,8 +39,7 @@ export async function revalidateProject(slug?: string) {
   }
 
   // 重新验证标签
-  // @ts-expect-error - Next.js 16 requires 2 args but semantically 1 is valid
-  revalidateTag('projects')
+  revalidateTag('projects', 'max')
 }
 
 /**
@@ -69,8 +67,6 @@ export async function revalidateAll() {
   }
 
   // 重新验证标签
-  // @ts-expect-error - Next.js 16 requires 2 args but semantically 1 is valid
-  revalidateTag('posts')
-  // @ts-expect-error - Next.js 16 requires 2 args but semantically 1 is valid
-  revalidateTag('projects')
+  revalidateTag('posts', 'max')
+  revalidateTag('projects', 'max')
 }

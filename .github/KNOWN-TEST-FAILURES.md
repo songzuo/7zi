@@ -53,6 +53,16 @@
 - `AssertionError: expected 'Validation error' to be 'Invalid import options'`
 - `AssertionError: expected 200 to be 500`
 
+#### T954 批次 A 收口（2026-12-13，本批次已修，详见 `reports/t954-assertion-drift-batch-a-20261213.md`）
+
+本批 5 套件原失败签名已在本地复跑确认消除（5 文件 166/166，含同契约关联文件 176/176）。
+第二节上方泛化行多为 CI 日志转写、签名不唯一，未逐行删除；以下为本批精确签名，后续采集不应再出现：
+
+- `AssertionError: expected "vi.fn()" to be called with arguments: [ 'posts', 'max' ]`（`tests/app/actions/revalidate.test.ts`，实现侧补 `revalidateTag(tag, 'max')`）
+- `AssertionError: expected false to be true`（`src/lib/workflow/__tests__/dsl.test.ts` 两例：样本补合法 START/END 节点后消除）
+- `Error: Task failed` 未捕获中断（`tests/workflow/concurrency.test.ts`「应该正确统计失败的实例」：改用例为先失败后注册成功执行器）
+- `getOrSet` undefined 边界、`KnowledgeLattice3D` 渲染断言两项在 HEAD 已绿（后者由提交 `8a8a134a9e` 修复），本批仅复核无改动。
+
 ## 三、修法建议（按投入产出排序）
 
 1. **先归堆**：`expected 200 to be 400/404/500` 这一族大概率是同一类问题 ——

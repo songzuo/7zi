@@ -624,12 +624,23 @@ describe('WorkflowConcurrency - 并发限制', () => {
         validate: () => ({ valid: true, errors: [] }),
       }
 
+      const successExecutor: NodeExecutorHandler = {
+        execute: async () => ({
+          success: true,
+          nodeId: 'task',
+          duration: 0,
+          logs: [],
+          output: {},
+        }),
+        validate: () => ({ valid: true, errors: [] }),
+      }
+
       const orchestrator = new VisualWorkflowOrchestrator()
       orchestrator.registerExecutor(NodeType.AGENT, errorExecutor)
 
       const workflow = createSimpleWorkflow()
 
-      // 一些成功，一些失败
+      // 一些失败
       try {
         await orchestrator.execute(workflow)
       } catch (error) {}
@@ -638,6 +649,8 @@ describe('WorkflowConcurrency - 并发限制', () => {
         await orchestrator.execute(workflow)
       } catch (error) {}
 
+      // 切换为成功执行器，再成功执行一次
+      orchestrator.registerExecutor(NodeType.AGENT, successExecutor)
       await orchestrator.execute(workflow)
 
       const stats = orchestrator.getStatistics(workflow.id)

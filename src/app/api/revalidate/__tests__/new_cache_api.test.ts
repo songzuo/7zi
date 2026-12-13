@@ -36,13 +36,13 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
       await revalidateBlogPost()
 
       // 验证 revalidateTag 被调用
-      expect(revalidateTag).toHaveBeenCalledWith('posts')
+      expect(revalidateTag).toHaveBeenCalledWith('posts', 'max')
     })
 
     it('应该重新验证项目', async () => {
       await revalidateProject()
 
-      expect(revalidateTag).toHaveBeenCalledWith('projects')
+      expect(revalidateTag).toHaveBeenCalledWith('projects', 'max')
     })
 
     it('应该为博客 slug 重新验证具体页面', async () => {
@@ -50,7 +50,7 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
 
       expect(revalidatePath).toHaveBeenCalledWith('/zh/blog/test-slug')
       expect(revalidatePath).toHaveBeenCalledWith('/en/blog/test-slug')
-      expect(revalidateTag).toHaveBeenCalledWith('posts')
+      expect(revalidateTag).toHaveBeenCalledWith('posts', 'max')
     })
 
     it('应该为项目 slug 重新验证具体页面', async () => {
@@ -58,7 +58,7 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
 
       expect(revalidatePath).toHaveBeenCalledWith('/zh/portfolio/test-project')
       expect(revalidatePath).toHaveBeenCalledWith('/en/portfolio/test-project')
-      expect(revalidateTag).toHaveBeenCalledWith('projects')
+      expect(revalidateTag).toHaveBeenCalledWith('projects', 'max')
     })
 
     it('revalidateAll 应该使用 max profile', async () => {
@@ -71,8 +71,8 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
       expect(revalidatePath).toHaveBeenCalledWith('/en/about')
 
       // 验证使用新的 cacheLife profile
-      expect(revalidateTag).toHaveBeenCalledWith('posts')
-      expect(revalidateTag).toHaveBeenCalledWith('projects')
+      expect(revalidateTag).toHaveBeenCalledWith('posts', 'max')
+      expect(revalidateTag).toHaveBeenCalledWith('projects', 'max')
     })
   })
 
@@ -95,7 +95,7 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
       )
 
       expect(postsCalls.length).toBeGreaterThan(0)
-      expect(postsCalls[0]).toEqual(['posts'])
+      expect(postsCalls[0]).toEqual(['posts', 'max'])
     })
 
     it('projects 应该使用 max profile（最大缓存）', async () => {
@@ -106,7 +106,7 @@ describe('Server Actions 缓存 API - cacheLife profile', () => {
       )
 
       expect(projectsCalls.length).toBeGreaterThan(0)
-      expect(projectsCalls[0]).toEqual(['projects'])
+      expect(projectsCalls[0]).toEqual(['projects', 'max'])
     })
   })
 })
@@ -115,7 +115,7 @@ describe('cacheLife profile 类型验证', () => {
   it('应该接受有效的 cacheLife profile 值', async () => {
     // 验证 'max' 是有效的 profile
     await revalidateBlogPost()
-    expect(revalidateTag).toHaveBeenCalledWith('posts')
+    expect(revalidateTag).toHaveBeenCalledWith('posts', 'max')
 
     vi.clearAllMocks()
 
