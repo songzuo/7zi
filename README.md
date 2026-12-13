@@ -1016,7 +1016,7 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 | `Z` ∩ 活代码（被其它源码 import） | **39** |
 | `Z` ∩ 活代码 ∩ ≥120 行 | **20** ← **下一轮补测的真正目标集** |
 
-（R165 任务书记载的「233 个零直测源码文件」是更早一轮、不同过滤口径的统计值；本轮用同一脚本重跑得 186，两者**口径不同、不可直接比较**，详见 `T894_报告.md` 的「锁定怪癖清单」#2。）
+（R165 任务书记载的「233 个零直测源码文件」是更早一轮、不同过滤口径的统计值；本轮用同一脚本重跑得 186，两者**口径不同、不可直接比较**，详见 `docs/reports/T894_报告.md` 的「锁定怪癖清单」#2。）
 
 详见各轮任务书 `DEV_TASKS_2026*_R16*.md`。
 
@@ -1052,9 +1052,9 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 
 > 本节为上文「R160–R168 质量收口摘要」的增量补充，版本口径同上：**根 `package.json` 的 `version` = `1.14.4`，仍属未发布，未 bump 版本号**。质量门禁的完整运行方法见新增运行手册 `docs/QUALITY-GATES.md`。
 
-#### 1️⃣ lint 告警收敛：47 → 1（详见 `T895_报告.md`）
+#### 1️⃣ lint 告警收敛：47 → 1（详见 `docs/reports/T895_报告.md`）
 
-巡检实测 `npx eslint src` → **47 problems（0 errors，47 warnings）**，全部命中 18 个文件（其中 12 个在 `src/lib/websocket/handlers/__tests__/helpers.ts`、7 个在中间件示例、各 2 个在 tasks 页面与插件探针、4 个在 `fake-db.ts` 夹具等）。R169-A（代码路）按以下方向清零**生产源码**告警，**实测终值（T895）：`npx eslint src` → errors = 0、warnings = 1（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`）**，具体逐文件清单与等价性证明见 `T895_报告.md`：
+巡检实测 `npx eslint src` → **47 problems（0 errors，47 warnings）**，全部命中 18 个文件（其中 12 个在 `src/lib/websocket/handlers/__tests__/helpers.ts`、7 个在中间件示例、各 2 个在 tasks 页面与插件探针、4 个在 `fake-db.ts` 夹具等）。R169-A（代码路）按以下方向清零**生产源码**告警，**实测终值（T895）：`npx eslint src` → errors = 0、warnings = 1（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`）**，具体逐文件清单与等价性证明见 `docs/reports/T895_报告.md`：
 
 | 类别 | 发现 | 处理方向（不改变运行行为） |
 | ---- | ---- | -------------------------- |
@@ -1062,7 +1062,7 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 | 失效 disable 注释 | `input-validation.ts` 2×、`safe-expression.ts` 2×、`xss.ts`/`url-query-params.ts` 各 1× | 删除已失效的 `eslint-disable` 注释（不改语义） |
 | **真缺陷** | `src/components/UserSettings/UserSettingsPage.tsx` `@next/next/no-location-assign-relative-destination`：`window.location.href` 直接赋值跳转 | 改用 `useRouter().push()`（客户端组件内、走应用路由） |
 | hooks 派生状态 | `src/app/[locale]/tasks/page.tsx` 2× `react-hooks/set-state-in-effect` | 局部 disable + 注明理由（改派生 state 有回归风险，不动行为） |
-| 环境类 | `useWebSocket.ts` 1× `exhaustive-deps`、`v192_users_orders_payments.ts` 1× `ban-types` | 按 `T895_报告.md` 分文件处置 |
+| 环境类 | `useWebSocket.ts` 1× `exhaustive-deps`、`v192_users_orders_payments.ts` 1× `ban-types` | 按 `docs/reports/T895_报告.md` 分文件处置 |
 | 可保留残留 | `websocket/handlers/__tests__/helpers.ts`（12× any）、`middleware/examples/api-route-examples.ts`（7 条）、`db/migrations/__tests__/fake-db.ts`、`offline/__tests__/helpers/fake-indexeddb.ts`、`plugins/__probe__/probe.ts` | 测试夹具/示例文件，不进入生产链路门禁；保留但在报告说明理由 |
 
 **门禁阈值（写给后续任务书）**：`npx eslint src` errors 必须为 0、warnings 上限 6；总数回退超过 6 即视为回归。复现命令见下方「复现命令」与 `docs/QUALITY-GATES.md` 第 3 节。
@@ -1071,11 +1071,11 @@ R160–R168 的补测选点不是靠人工浏览，而是用一套可复现的**
 
 R168 时的方法论（下文 4️⃣ 小节）为 **Z=186 / Z∩活=39 / Z∩活∩≥120=20 三档口径**。R169 巡检（`DEV_TASKS_20261211_1613_R169.md` 背景段）把口径收紧为**单一 v2 口径**：
 
-> **非测试文件且未被任何测试文件 import、行数 ≥ 120 行 → 原记 955 个；该数字已由 T898 复核判定作废（上轮未解析 `@/` 别名导入），更正后的基数为 56 个（其中生产面 40 个），见 `T898_报告.md` §4。**
+> **非测试文件且未被任何测试文件 import、行数 ≥ 120 行 → 原记 955 个；该数字已由 T898 复核判定作废（上轮未解析 `@/` 别名导入），更正后的基数为 56 个（其中生产面 40 个），见 `docs/reports/T898_报告.md` §4。**
 
 即 v2 直接以「零直测 + ≥120 行」为判定，不再前置「是否被其它源码 import」的活性二次筛 —— 目的是把「值得写直测的规模」放在第一位，活性只在挑选补测目标时再叠加。**两个数字不可直接比较**（口径不同，类同 §4️⃣ 注记与 R165 的 233）：原记的 955 不再作为排期基数（见上），R168 的 20 是「活代码 ∩ ≥120 行」的当轮真正目标集。
 
-R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，见 `T896_报告.md`）：
+R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，见 `docs/reports/T896_报告.md`）：
 
 | 文件 | 行数 |
 | ---- | ---- |
@@ -1090,7 +1090,7 @@ R169-B 据此对 6 个生产面零直测大文件补直测（≥15 例/文件，
 
 #### 3️⃣ utils 去重第一批落地项（零行为变化）
 
-承接上文 5️⃣ 小节盘点（15 组）中标为「零行为变化、低风险」的三项，R169-A 落地为**第一批**（落地结果与逐项等价性结论以 `T895_报告.md` 为准）：
+承接上文 5️⃣ 小节盘点（15 组）中标为「零行为变化、低风险」的三项，R169-A 落地为**第一批**（落地结果与逐项等价性结论以 `docs/reports/T895_报告.md` 为准）：
 
 | # | 项 | 目标实现 | 做法 |
 | - | -- | -------- | ---- |
@@ -1180,7 +1180,7 @@ node scripts/gen-docs-index.mjs --check
 4. **规模筛**：行数 ≥ **120**。
 5. **排除规则**：`src/test/**`、`*examples*`（目录名或文件名）、demo 页（`src/app/demo/**`、`src/app/api/demo/**`、文件名含 demo）、`*.md`、`*.json`、`fixtures|mocks|__mocks__` 目录，以及**手工/示例脚本型文件**（`*.manual.*`、`*.test-light.*`、`*.optimized.*`、`*.example.*`、`*.legacy.*`、`*.deprecated.*` —— 这些不是活代码）。
 
-**2026-12-12 实测结果**（脚本现场重扫，R171-C 报告 `T905_报告.md` 存档口径）：
+**2026-12-12 实测结果**（脚本现场重扫，R171-C 报告 `docs/reports/T905_报告.md` 存档口径）：
 
 | 口径 | 数量 |
 | ---- | ---- |
@@ -1232,13 +1232,13 @@ node scripts/gen-docs-index.mjs --check
 
 ### R172–R173 增量（2026-12-12，文档巡检补记）
 
-> 本小节由 2026-12-12 文档/Bug 巡检子代理按 `git log` 与既有报告（`T906`/`T908`–`T913_报告.md`）补记，取代此前「R172/R173 已提交但 README/INDEX/CHANGELOG 仍停在 R171 口径」的漂移。版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。
+> 本小节由 2026-12-12 文档/Bug 巡检子代理按 `git log` 与既有报告（`T906`/`T908`–`docs/reports/T913_报告.md`）补记，取代此前「R172/R173 已提交但 README/INDEX/CHANGELOG 仍停在 R171 口径」的漂移。版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。
 
 - **zod v4 迁移（R172-A/R173-A，`f33f3dca6c`，报告 `T906`/`T910`）** — 生产 4 文件 8 处：`z.nativeEnum→z.enum`（backup/protocol）、`z.string().datetime()→z.iso.datetime()`（api validation）、`z.string().email()→z.email()`（auth token），测试区同步 3 处；同输入新旧对比 DIFF=0。注意 `z.iso.datetime()` 默认拒绝 `+08:00` 偏移（与旧默认等价），接受偏移需 `{offset:true}`，属契约变更、未做。
 - **env 可配置收敛（R172-D，`ec9adad4d4`，报告 `T909`）** — 调度测试端口 `3002` 改读 `SCHEDULER_TEST_PORT`、开发 CORS 来源改读 `CORS_DEV_ORIGINS`，缺省/非法值回退原行为。
 - **真实 Bug 修复（`deb9a693ac`）** — export 千分位格式化返回 `NaN`、filter-parser OR 组合求值顺序错误；另 `873555612f` 做时间单位常量化（`src/lib/common.ts`、`src/lib/date.ts`，报告见 `docs/audit-2026-12-12-code-optimization.md`）。
 - **零直测补测续批** — R172-C/T908 为 4 文件补 110 例（ai-report hooks / ErrorBoundary / user-settings-api / team constants）；R173-C/T912 补 76 例（require-bearer / translations / Skeleton / bull-stub）。R171 的 v3 清单数字（`Z∩活∩≥120=15`）为补测前基线，未按新测试重扫，引用时以报告为准。
-- **测试类型收敛（R173-B，`62e5b7d036`/`17b7166788`/`e0e58caec7`，报告 `T911`）** — `tsconfig.test.json` 口径错误数官方三段计数：783（基线）→ 681（官方复计）；其后 T817 清零与 T798 SearchFilter 泛型修复落地后投影约 654（**非官方全量复计**，见 `T911_报告.md` 怪癖#1）。主仓 `tsc --noEmit` 仍为门禁口径。
+- **测试类型收敛（R173-B，`62e5b7d036`/`17b7166788`/`e0e58caec7`，报告 `T911`）** — `tsconfig.test.json` 口径错误数官方三段计数：783（基线）→ 681（官方复计）；其后 T817 清零与 T798 SearchFilter 泛型修复落地后投影约 654（**非官方全量复计**，见 `docs/reports/T911_报告.md` 怪癖#1）。主仓 `tsc --noEmit` 仍为门禁口径。
 
 ### R186–R195 增量（2026-12-12，开发巡检补记）
 
@@ -1297,9 +1297,9 @@ node scripts/gen-docs-index.mjs --check
 | 版本       | 日期       | 主要更新                                                                                                                                                                |
 | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **未发布** | 2026-12-11 (R160–R168) | 🛡️ 类型检查 `tsc` 0 错误、🔁 `madge` 无循环依赖（修正 `--ts-config` 别名解析口径）、🧪 R160–R168 补测 2000+ 例（零直测清单方法论：import 图谱扫描）、🔧 bundle 门禁区分急加载/懒加载、🔐 安全加固（env 脱库 / API 鉴权门控 / CSRF / XSS / RBAC）、📦 `packageManager` 钉死 `pnpm@10.32.1` + overrides 消除 minimatch/glob ReDoS、📄 文档版本口径统一 v1.14.4 |
-| **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
+| **未发布** | 2026-12-11 (R169) | 🧹 lint 告警收敛 47 → 1（`UserSettingsPage` 的 `window.location.href` 改 `router.push` 为真缺陷修复；仅剩示例文件 `@ts-nocheck` 1 条，详见 `docs/reports/T895_报告.md`）、🧩 utils 去重第一批落地（`formatBytes` 私有副本收敛至 `formatFileSize`、`groupBy`/`uniqueBy` 收敛至 `src/lib/utils/array.ts`）、🧪 R169-B 为 6 个零直测生产面大文件补直测（详见 `docs/reports/T896_报告.md`）、📄 新增质量门禁运行手册 `docs/QUALITY-GATES.md`（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
 | **未发布** | 2026-12-12 (R170–R171) | 🔴 `src/lib/utils-core.test.ts` 过期断言归零（`statusCode` 断言 `undefined` → `500`，对齐 `UnifiedAppError` 推导链，70 例全绿）、🧩 错误体系重复实现收敛（`createAppError` / `formatErrorMessage` / `getUserFriendlyMessage` 收敛到 `@/lib/error/core/error-factory` 唯一事实源；`isNetworkError` / `getErrorCode` 同名不同义**保留不合并**，加交叉 JSDoc）、🧪 零直测清单口径升级为 **v3**（实测：S=1268、Z=144、Z∩≥120行=**39**、Z∩活∩≥120行=**15**）、🛡️ lint 现状 **0 errors / 1 warning**（唯一残留为示例文件 `@ts-nocheck`）、📄 新增「🛡️ R170–R171 质量收口摘要」章节与 `docs/QUALITY-GATES.md`「零直测收敛口径 v3」小节（版本口径仍为 `package.json` 的 v1.14.4，未 bump） |
-| **未发布** | 2026-12-12 (R172–R173) | 🧩 zod v4 新 API 迁移（`nativeEnum→enum`/`datetime→iso.datetime`/`string().email()→email()`，新旧对比 DIFF=0，详见 `T906`/`T910_报告.md`）、🔧 测试端口 `3002` 与开发 CORS 改 env 可配置（`T909`）、🐛 export 千分位 NaN 与 filter-parser OR 求值顺序修复、🧪 T908 补 110 例 + T912 补 76 例零直测、🔬 测试类型收敛官方计数 783→681（投影约 654 非官方，`T911_报告.md`）、⏱️ 时间单位常量化；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-12 (R172–R173) | 🧩 zod v4 新 API 迁移（`nativeEnum→enum`/`datetime→iso.datetime`/`string().email()→email()`，新旧对比 DIFF=0，详见 `T906`/`docs/reports/T910_报告.md`）、🔧 测试端口 `3002` 与开发 CORS 改 env 可配置（`T909`）、🐛 export 千分位 NaN 与 filter-parser OR 求值顺序修复、🧪 T908 补 110 例 + T912 补 76 例零直测、🔬 测试类型收敛官方计数 783→681（投影约 654 非官方，`docs/reports/T911_报告.md`）、⏱️ 时间单位常量化；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-12 (R186–R195) | 🛡️ bundle 门禁与 standalone 构建修复、🧹 lodash 直依赖移除与 gitignore 加固（R186）、🔁 sleep 统一转发 / 陈旧分支仅提案不删除 / 报告 5 批迁入 `docs/reports/`（R187）、📱 PWA manifest・health HEAD・移动端 a11y 修复（R188）、🖼️ 图片懒加载与 workflow-service 鉴权/错误响应收敛（R189）、🔐 日志脱敏保形・API 500 不泄露内部错误・`withAdmin` 门控・自适应阈值 Tukey 栅栏（R190–R191）、🔧 standalone/gitignore 续修、middleware barrel 与 retry 上限修正（R192–R195）、🧹 根 lint 收敛为 `eslint src`、🧪 根 Vitest 排除 Playwright 用例目录；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-12 (R196-D) | 📄 CHANGELOG 补齐 R186–R195 手工段落（此前停在 R172–R173）、📚 README「R186–R195 增量」补入 R190–R191 与 R192 复测收口条目、`docs/INDEX.md`「🆕 最新更新」登记 R196 补记口径与 `docs/reports/R191-A/B/C/D-*.md`；仅文档登记，无功能变更，版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R197) | 🔍 FTS 缓存失效与索引重建清理、🔎 统一搜索合并更新、🔐 跨租户邀请成员校验与邀请邮件接线、🧪 测试基础设施断裂修复及 WebSocket/workflow/utils 覆盖补齐、⏱️ 监控计时器生命周期修复、🚨 7zi-frontend 性能告警真实发送/超时/失败隔离与 Toast 桥接；版本仍为 `package.json` 的 v1.14.4，未 bump |
@@ -2140,7 +2140,7 @@ npx jest --selectProjects workflow-engine --coverage
 |------|------|------|
 | 后端 | `cd 7zi-backend && npx eslint .` | ✅ **0 errors / 0 warnings**（exit 0，无输出） |
 | 前端 | `cd 7zi-frontend && npx eslint src` | ✅ **0 errors / 0 warnings**（exit 0，无输出） |
-| 根级 `src/` lint | `npx eslint src` | ✅ **0 errors / 1630 warnings**（exit 0）—— ⚠️ 该数字为 2026-10-24 快照，**已被 R169 取代**：2026-12-11 实测为 **0 errors / 1 warning**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`），详见下文 R169 补充与 `T895_报告.md` |
+| 根级 `src/` lint | `npx eslint src` | ✅ **0 errors / 1630 warnings**（exit 0）—— ⚠️ 该数字为 2026-10-24 快照，**已被 R169 取代**：2026-12-11 实测为 **0 errors / 1 warning**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`），详见下文 R169 补充与 `docs/reports/T895_报告.md` |
 | 根级 `src/` 类型 | `npx tsc --noEmit` | ✅ **0 errors**（exit 0） |
 | 后端测试 | `cd 7zi-backend && npx jest` | ✅ **16 套件 / 342 用例 全绿**，15.3s（附 worker 未优雅退出提示，见遗留） |
 | 前端 error-reporting | `cd 7zi-frontend && npx vitest run src/lib/error-reporting` | ✅ **4 文件 / 89 用例 全绿**（4.81s） |

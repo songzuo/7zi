@@ -312,7 +312,7 @@
 
 > 📌 **报告归档唯一目录（R187-D 起）**：`docs/reports/` 是**唯一报告归档目录**，新报告一律写入此目录；**仓库根目录冻结，不再新增 `T*_报告.md`**（R187-D 已用 `git mv` 把根目录存量 280 篇迁入 `docs/reports/`，历史保留可 `git log --follow` 追溯）。归档约定与命名规范见 **[`docs/reports/README.md`](./reports/README.md)**（含轮次后缀规则）。
 >
-> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件，R185-C 时点）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `R186-A-performance-gate-fix.md`、`R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
+> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件，R185-C 时点）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `./reports/R186-A-performance-gate-fix.md`、`./reports/R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
 >
 > **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
 >
@@ -890,9 +890,9 @@ docs/
 
 #### R169 增量（2026-12-11）
 
-- **代码规范门禁** — `npx eslint src` 基线 **47 problems（0 errors / 47 warnings，18 文件）** → R169-A **实测终值 errors = 0、warnings = 1**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`，逐项以 `T895_报告.md` 为准）；含 `UserSettingsPage.tsx` 的 `window.location` 直跳真缺陷改 `useRouter().push()`。
-- **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——已落地，逐项结论以 `T895_报告.md` 为准。
-- **测试** — R169-B 为 6 个生产面零直测大文件补直测 **167 例**（详见 `T896_报告.md`）；零直测清单口径收紧为 v2（零直测 + ≥120 行），原记 955 已由 T898 复核作废、基数更正为 **56（生产面 40）**，与 R168 三档口径不可直接比较。
+- **代码规范门禁** — `npx eslint src` 基线 **47 problems（0 errors / 47 warnings，18 文件）** → R169-A **实测终值 errors = 0、warnings = 1**（仅剩示例文件 `api-route-examples.ts` 的 `@ts-nocheck`，逐项以 `./reports/T895_报告.md` 为准）；含 `UserSettingsPage.tsx` 的 `window.location` 直跳真缺陷改 `useRouter().push()`。
+- **utils 去重第一批（零行为变化）** — `formatBytes` 私有副本统一到 `formatFileSize`、`groupBy` 回 `utils/array`、`uniqueBy` 在 `utils/array` 新增——已落地，逐项结论以 `./reports/T895_报告.md` 为准。
+- **测试** — R169-B 为 6 个生产面零直测大文件补直测 **167 例**（详见 `./reports/T896_报告.md`）；零直测清单口径收紧为 v2（零直测 + ≥120 行），原记 955 已由 T898 复核作废、基数更正为 **56（生产面 40）**，与 R168 三档口径不可直接比较。
 - **门禁手册** — 新增 [`QUALITY-GATES.md`](./QUALITY-GATES.md)：tsc / madge（必带 `--ts-config`）/ eslint / vitest / bundle size 五道门禁的运行口径与假阳性说明。
 
 #### R170–R171 增量（2026-12-12）
@@ -908,7 +908,7 @@ docs/
 
 #### R172–R173 增量（2026-12-12，文档巡检补记）
 
-> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。事实来源：`git log`（`f33f3dca6c`/`ec9adad4d4`/`873555612f`/`deb9a693ac`/`16be20ee07`/`62e5b7d036`/`e0e58caec7`）与报告 `T906`、`T908`–`T913_报告.md`。
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。事实来源：`git log`（`f33f3dca6c`/`ec9adad4d4`/`873555612f`/`deb9a693ac`/`16be20ee07`/`62e5b7d036`/`e0e58caec7`）与报告 `T906`、`T908`–`./reports/T913_报告.md`。
 > 详细条目见根目录 `README.md` 的「R172–R173 增量」小节与 `CHANGELOG.md` 的 `[未发布] / 2026-12-12（R172–R173）` 段落。
 
 - **zod v4（R172-A/R173-A）** — `z.nativeEnum→z.enum`、`z.string().datetime()→z.iso.datetime()`、`z.string().email()→z.email()`，生产 8 处 + 测试 3 处，新旧同输入对比 DIFF=0（`T906`/`T910`）。
@@ -936,7 +936,7 @@ docs/
 
 #### R186–R195 增量（2026-12-12，开发巡检补记）
 
-> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。事实来源：`git log`（R186 `4cebb7ac82`/`5e2dfdf339`/`746a6bbcf9`/`73cbc838e9`；R187 `a62108e911`/`24374d6e9a`/`3b2579d552`；R188 `1d84f7dd65`/`9744b76734`/`6064b96e10`/`2af65dbb9f`；R189 `771c975f52`/`12537dd599`/`f67a087f64`；R192–R195 `8bd8d7e35d`/`9e84421709`/`c1d654142e`/`422fc64fe0`/`df10cf0a74`；根 lint `db5fdc4816`）与报告 `docs/reports/R186-A-*.md`、`R186-B-*.md`、`R186-C-*.md`、`R186-D-repo-governance.md`、`R187-B/C/D-*.md`。详细条目见根 `README.md`「R186–R195 增量」小节。
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。事实来源：`git log`（R186 `4cebb7ac82`/`5e2dfdf339`/`746a6bbcf9`/`73cbc838e9`；R187 `a62108e911`/`24374d6e9a`/`3b2579d552`；R188 `1d84f7dd65`/`9744b76734`/`6064b96e10`/`2af65dbb9f`；R189 `771c975f52`/`12537dd599`/`f67a087f64`；R192–R195 `8bd8d7e35d`/`9e84421709`/`c1d654142e`/`422fc64fe0`/`df10cf0a74`；根 lint `db5fdc4816`）与报告 `docs/reports/R186-A-*.md`、`R186-B-*.md`、`R186-C-*.md`、`./reports/R186-D-repo-governance.md`、`R187-B/C/D-*.md`。详细条目见根 `README.md`「R186–R195 增量」小节。
 > 巡检实测：`node scripts/gen-docs-index.mjs --check` 通过；根 `package.json` = 1.14.4 与 README/CHANGELOG/本文件一致；schema/结构章节（快速开始、仓库结构、常用命令、监控/部署）与当前磁盘结构一致，未做重写。
 
 - **R186** — bundle 门禁与图片优化复核、standalone 排除 env、移除未用 lodash 直依赖、gitignore 敏感文件加固。
