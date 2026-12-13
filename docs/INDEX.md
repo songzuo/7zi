@@ -436,7 +436,7 @@ docs/
 | **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
 | **报告归档目录（R187-D）** | 唯一归档目录 = `docs/reports/`；根目录**不再放** `T*_报告.md`；命名与轮次后缀规则见 [`docs/reports/README.md`](./reports/README.md) | 每次新增报告时遵守 |
 
-> **为什么不全量硬塞数百篇**：docs/ 下 700+ 篇（以 `scripts/gen-docs-index.mjs` 自动清单为准）里有近半是任务流水账（`T###_报告.md`），
+> **为什么不全量硬塞数百篇**：docs/ 下 1046 篇（`.md/.yaml`，以 `scripts/gen-docs-index.mjs` 自动清单统计为准，2026-12-13）里有近半是任务流水账（`T###_报告.md`），
 > 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
 > 规则是：**核心域逐文件列出 + 流水账按目录索引 + 根目录散落文档由脚本自动兜底**。
 
@@ -464,7 +464,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1046** 个文档文件（.md/.yaml）；其中 **3** 个尚未纳入 git 跟踪。
+> 统计：**1047** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -698,9 +698,9 @@ docs/
 - `dev-task-20261209-bugs-docs.md`
 - `dev-task-20261209-opt.md`
 - `dev-task-20261209-tests.md`
-- `dev-task-20261213-T969-code-optimization.md` ⚠️未跟踪
-- `dev-task-20261213-T970-tests.md` ⚠️未跟踪
-- `dev-task-20261213-T971-docs.md` ⚠️未跟踪
+- `dev-task-20261213-T969-code-optimization.md`
+- `dev-task-20261213-T970-tests.md`
+- `dev-task-20261213-T971-docs.md`
 - `dev-task-report-2026-12-11.md`
 - `development-priority-matrix.md`
 - `disaster-recovery-plan.md`
@@ -840,8 +840,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 453 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 453 个文件）
+- **`reports/`** — 审查/审计报告归档 — 454 篇（1 个未跟踪）
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 454 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
