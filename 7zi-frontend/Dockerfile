@@ -27,7 +27,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json pnpm-lock.yaml .npmrc ./
 
 # 补全 devDependencies（构建需要 typescript/postcss 等工具链）
-RUN pnpm install --frozen-lockfile
+RUN corepack enable && corepack prepare pnpm@10.32.1 --activate && pnpm install --frozen-lockfile
 
 COPY . .
 
@@ -39,11 +39,12 @@ ENV NODE_ENV=${NODE_ENV}
 ENV TURBOPACK_ENABLED=${TURBOPACK_ENABLED}
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Build the application
+# Build the application（默认 webpack：Next 16 Turbopack 在容器内处理 PostCSS 时
+# 子进程异常退出；仅显式 TURBOPACK_ENABLED=1 时使用 Turbopack）
 RUN if [ "$TURBOPACK_ENABLED" = "1" ]; then \
       npx next build --turbo; \
     else \
-      pnpm run build; \
+      npx next build --webpack; \
     fi
 
 # ============================================
