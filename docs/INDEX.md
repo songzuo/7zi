@@ -38,9 +38,9 @@
 
 - **[README.md](../README.md)** - 项目介绍和快速开始 ⭐
 - **[QUICKSTART.md](./QUICKSTART.md)** - 5 分钟快速部署
-- **[DEPLOYMENT.md](../DEPLOYMENT.md)** - 部署文档（生产环境配置；根目录为唯一现行版，`docs/DEPLOYMENT.md` 仅为历史副本）
-- **[CHANGELOG.md](../CHANGELOG.md)** - 版本变更日志（根目录为唯一现行版，`docs/CHANGELOG.md` 仅为历史副本）
-- **[API.md](../API.md)** - API 完整文档（根目录为唯一现行版，`docs/API.md` 仅为历史副本；端点数以源码路由扫描为准）
+- **[DEPLOYMENT.md](../DEPLOYMENT.md)** - 部署文档（生产环境配置；根目录为唯一现行版，`docs/DEPLOYMENT.md` 为**归档副本**，快照时间 2026-05-10）
+- **[CHANGELOG.md](../CHANGELOG.md)** - 版本变更日志（根目录为唯一现行版，`docs/CHANGELOG.md` 为**归档副本**，快照时间 2026-10-23）
+- **[API.md](../API.md)** - API 完整文档（根目录为唯一现行版，`docs/API.md` 为**归档副本**，快照时间 2026-04-30；端点数以源码路由扫描为准）
 - **[v1.14.0 多模型路由指南](../src/lib/ai/MULTIMODEL_GUIDE.md)** - 多模型智能路由使用指南 ⭐ 新增
 - **[v1.14.0 实现总结](../src/lib/ai/MULTIMODEL_IMPLEMENTATION_SUMMARY.md)** - 多模型路由实现总结 ⭐ 新增
 - **[v1.10.0 AI 增强路线图](../v110_AI_ENHANCEMENT_ROADMAP.md)** - AI 增强功能路线图 ⭐
@@ -89,7 +89,7 @@
 
 ### 🔌 API 文档
 
-- **[API.md](../API.md)** - API 完整文档 ⭐（根目录为唯一现行版，`docs/API.md` 仅为历史副本）
+- **[API.md](../API.md)** - API 完整文档 ⭐（根目录为唯一现行版，`docs/API.md` 为**归档副本**，快照时间 2026-04-30）
   - 自定义 Hooks
   - 公开组件
   - API 端点列表
@@ -442,7 +442,7 @@ docs/
 
 > 根映射提示：文档中的 `src/lib/...` 默认指仓库根目录 `src/lib/`（与 `7zi-frontend/src/lib/` 并存，勿混淆）；`prisma/`、`7zi-frontend/`、`7zi-backend/` 为仓库根下子项目/目录，不在 docs/ 自动清单内。
 
-> **Canonical 定版（2026-12-12）**：`README.md` / `API.md` / `DEPLOYMENT.md` / `CHANGELOG.md` 的唯一现行入口均为仓库根目录文件；`docs/` 下同名文件已在文件头标注为历史副本并跳转至根版。后续增量只改根版，`docs/` 副本不再同步维护。
+> **Canonical 定版（2026-12-12，2026-12-13 R179/T959 横幅补强）**：`README.md` / `API.md` / `DEPLOYMENT.md` / `CHANGELOG.md` 的唯一现行入口均为仓库根目录文件；`docs/` 下同名文件已在文件头以**统一格式横幅**标注为**归档副本**（含快照时间，并跳转至根版）。后续增量只改根版，`docs/` 副本不再同步维护。
 
 ### 🗂️ 根目录高价值文档登记（2026-12-12 审计补记）
 
