@@ -106,6 +106,19 @@ export {
   type CheckResult,
 } from './health'
 
+// 依赖探针（T962）
+export {
+  checkDependencies,
+  probeDatabase,
+  probeRedis,
+  classifyDependencyError,
+  resolveProbeTimeoutMs,
+  type DependencyCheck,
+  type DependencyOverallStatus,
+  type DependencyReport,
+  type DependencyStatus,
+} from './dependency-health'
+
 // ============================================
 // React Hooks
 // NOTE: React hooks moved to './hooks/' to avoid circular dependencies

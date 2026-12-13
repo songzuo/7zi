@@ -4,6 +4,16 @@
  */
 
 import { NextResponse } from 'next/server'
+import { checkDependencies, type DependencyReport } from './dependency-health'
+
+/**
+ * 依赖维度状态。
+ *
+ * - `healthy`：所有受管依赖都探测成功
+ * - `degraded`：没有依赖 down，但存在 `not_configured`（未配置 = 不判定）
+ * - `unhealthy`：至少一个依赖 down（真故障）
+ */
+export type { DependencyReport }
 
 /**
  * Health check status
@@ -15,6 +25,13 @@ export interface HealthStatus {
   uptime: number
   environment: string
   checks?: Record<string, CheckResult>
+  /**
+   * 依赖维度（DB / Redis）的探测结果。
+   *
+   * 字段是可选的 —— 既有调用方（basicHealthCheck、旧版消费者）不提供它，
+   * 响应结构保持向后兼容。
+   */
+  dependencies?: DependencyReport
 }
 
 /**
@@ -57,13 +74,40 @@ export async function detailedHealthCheck(): Promise<HealthStatus> {
   const allOk = Object.values(checks).every(c => c.status === 'ok')
   const someOk = Object.values(checks).some(c => c.status === 'ok')
 
+  // 依赖维度（DB / Redis）—— T962 新增。
+  //
+  // 顶层 status 的升级规则（只增不减，绝不因为新维度把既有语义改坏）：
+  // - 依赖里有 `down`（真故障） → 顶层 status 强制为 `error`（HTTP 503）
+  // - 依赖里有 `not_configured`（未配置 = 不判定） → **只**在依赖维度记为
+  //   `degraded`，顶层 status 保持原判定。理由：线上很多实例根本没部署
+  //   Redis，把它算进顶层就会让 readiness 永远不 ready（假红）。
+  // - 依赖全 up → 顶层 status 不变。
+  let dependencies: DependencyReport
+  try {
+    dependencies = await checkDependencies()
+  } catch {
+    // 依赖探测自身炸了也不能拖垮整个健康检查 —— 视为未配置（不判定）。
+    dependencies = {
+      status: 'degraded',
+      checks: {
+        database: { status: 'not_configured', latencyMs: 0, reason: 'probe_failed' },
+        redis: { status: 'not_configured', latencyMs: 0, reason: 'probe_failed' },
+      },
+    }
+  }
+
+  const dependencyDown = Object.values(dependencies.checks).some(c => c.status === 'down')
+
+  const baseStatus: HealthStatus['status'] = allOk ? 'ok' : someOk ? 'degraded' : 'error'
+
   return {
-    status: allOk ? 'ok' : someOk ? 'degraded' : 'error',
+    status: dependencyDown ? 'error' : baseStatus,
     timestamp: new Date().toISOString(),
     version: process.env.NEXT_PUBLIC_SENTRY_RELEASE ?? 'unknown',
     uptime: Math.floor(process.uptime()),
     environment: process.env.NODE_ENV ?? 'unknown',
     checks,
+    dependencies,
   }
 }
 
