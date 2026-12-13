@@ -322,7 +322,9 @@ describe('GET /api/search', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.data.results.length).toBe(0)
+      // T985: limit=0 视为非法，钳到下界 1（不再返回空数组）
+      expect(data.data.pageSize).toBe(1)
+      expect(data.data.results.length).toBe(1)
     })
 
     it('应该处理多个过滤器', async () => {

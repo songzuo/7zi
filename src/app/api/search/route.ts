@@ -10,6 +10,12 @@ import { getGlobalHistoryManager } from '@/lib/search/history-manager';
 import type   { AdvancedSearchQuery } from '@/lib/search/types';
 import { createErrorResponse, createSuccessResponse } from '@/lib/api/error-handler';
 import { logger } from '@/lib/logger';
+import {
+  parseBoundedFloatParam,
+  parseBoundedIntParam,
+  SEARCH_LIST_MAX_LIMIT,
+  SEARCH_LIST_MAX_OFFSET,
+} from './params';
 
 /**
  * GET /api/search - Perform a global search
@@ -23,8 +29,18 @@ export async function GET(request: NextRequest) {
     // Parse query parameters
     const query = searchParams.get('q') || '';
     const target = (searchParams.get('target') || 'all') as 'all' | 'tasks' | 'projects' | 'members';
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
-    const offset = parseInt(searchParams.get('offset') || '0', 10);
+    // T985: use bounded guards so that garbage input can never leak NaN
+    // into slice()/pagination math (JSON would serialize NaN as null).
+    const limit = parseBoundedIntParam(searchParams.get('limit'), {
+      defaultValue: 50,
+      min: 1,
+      max: SEARCH_LIST_MAX_LIMIT,
+    });
+    const offset = parseBoundedIntParam(searchParams.get('offset'), {
+      defaultValue: 0,
+      min: 0,
+      max: SEARCH_LIST_MAX_OFFSET,
+    });
     const includeHistory = searchParams.get('history') === 'true';
 
     // Parse filters
@@ -48,7 +64,11 @@ export async function GET(request: NextRequest) {
     if (updatedBefore) filters.updatedBefore = updatedBefore;
 
     // Parse search config
-    const fuzzyThreshold = parseFloat(searchParams.get('fuzzyThreshold') || '0.3');
+    const fuzzyThreshold = parseBoundedFloatParam(searchParams.get('fuzzyThreshold'), {
+      defaultValue: 0.3,
+      min: 0,
+      max: 1,
+    });
     const enableFuzzy = searchParams.get('fuzzy') !== 'false';
     const caseSensitive = searchParams.get('caseSensitive') === 'true';
     const includeHighlights = searchParams.get('highlights') !== 'false';
