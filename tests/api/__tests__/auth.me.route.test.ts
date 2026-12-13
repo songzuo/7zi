@@ -26,6 +26,10 @@ vi.mock('@/lib/logger', () => ({
     warn: vi.fn(),
     info: vi.fn(),
     auth: vi.fn(),
+    api: vi.fn(),
+    debug: vi.fn(),
+    perf: vi.fn(),
+    security: vi.fn(),
   },
 }))
 

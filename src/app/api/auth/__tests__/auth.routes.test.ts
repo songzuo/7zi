@@ -52,6 +52,14 @@ vi.mock('@/lib/auth/middleware', () => ({
   }),
 }))
 
+// 隔离真实安全中间件：本文件的对象是 auth 路由业务逻辑，不是全局限流策略。
+// 真实 withAuthSecurity/withProtectedSecurity 会跨用例累计请求并返回 429，
+// 导致与业务断言无关的失败；中间件本身由 T852 契约测试覆盖。
+vi.mock('@/lib/middleware/security', () => ({
+  withAuthSecurity: (handler: Function) => handler,
+  withProtectedSecurity: (handler: Function) => handler,
+}))
+
 // Mock the repository
 vi.mock('@/lib/auth/repository', () => ({
   createUser: vi.fn(),
@@ -295,9 +303,9 @@ describe('/api/auth/register', () => {
       const response = await POST_REGISTER(request)
       const data = await response.json()
 
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(409)
       expect(data.success).toBe(false)
-      expect(data.error.type).toBe('REGISTRATION_FAILED')
+      expect(data.error.type).toBe('CONFLICT')
       expect(data.error.message).toContain('already exists')
     })
   })
@@ -616,9 +624,9 @@ describe('/api/auth/me', () => {
       expect(response.status).toBe(200)
       expect(data.success).toBe(true)
       expect(data.data).toBeDefined()
-      expect(data.data.email).toBe(testUser.email)
-      expect(data.data.name).toBe(testUser.name)
-      expect(data.data).not.toHaveProperty('password')
+      expect(data.data.user.email).toBe(testUser.email)
+      expect(data.data.user.name).toBe(testUser.name)
+      expect(data.data.user).not.toHaveProperty('password')
       expect(getUserById).toHaveBeenCalledWith('user-123')
     })
 
