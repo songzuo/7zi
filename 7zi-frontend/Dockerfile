@@ -7,11 +7,13 @@ FROM node:20-alpine AS deps
 WORKDIR /app
 
 # Install dependencies only when needed
-COPY package.json package-lock.json* ./
+COPY package.json pnpm-lock.yaml ./
 
-# Install dependencies
-RUN npm ci --only=production && \
-    npm cache clean --force
+# Corepack 启用 pnpm（版本由 package.json 的 packageManager 字段锁定：pnpm@10.32.1）
+RUN corepack enable && corepack prepare pnpm@10.32.1 --activate
+
+# Install dependencies（仅生产依赖，builder 阶段再全量安装）
+RUN pnpm install --frozen-lockfile --prod
 
 # ============================================
 # Stage 2: Builder
@@ -20,8 +22,13 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy dependencies from deps stage
+# Copy dependencies from deps stage（含 pnpm 虚拟存储 .pnpm，随镜像层一并带走）
 COPY --from=deps /app/node_modules ./node_modules
+COPY package.json pnpm-lock.yaml .npmrc ./
+
+# 补全 devDependencies（构建需要 typescript/postcss 等工具链）
+RUN pnpm install --frozen-lockfile
+
 COPY . .
 
 # Build arguments
@@ -36,7 +43,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN if [ "$TURBOPACK_ENABLED" = "1" ]; then \
       npx next build --turbo; \
     else \
-      npm run build; \
+      pnpm run build; \
     fi
 
 # ============================================

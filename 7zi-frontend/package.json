@@ -1,6 +1,7 @@
 {
   "name": "7zi-frontend",
   "version": "1.14.4",
+  "packageManager": "pnpm@10.32.1",
   "private": true,
   "engines": {
     "node": ">=22.0.0"

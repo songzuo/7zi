@@ -26,11 +26,13 @@ WORKDIR /app
 FROM base AS deps
 
 # 先复制依赖描述文件（利用 Docker 缓存层）
-COPY package.json package-lock.json* ./
+COPY package.json pnpm-lock.yaml .npmrc ./
+
+# Corepack 启用 pnpm（版本由 package.json 的 packageManager 字段锁定：pnpm@10.32.1）
+RUN corepack enable && corepack prepare pnpm@10.32.1 --activate
 
 # 安装所有依赖（构建需要 devDependencies）
-RUN npm ci --legacy-peer-deps && \
-    npm cache clean --force
+RUN pnpm install --frozen-lockfile
 
 # ============================================
 # Stage 3: Builder (构建阶段)
@@ -54,8 +56,7 @@ ENV NODE_ENV=production \
 RUN npx next build --webpack --experimental-build-mode compile
 
 # 清理不必要的文件以减小 runner 镜像大小
-RUN npm prune --production && \
-    rm -rf .next/cache
+RUN rm -rf .next/cache
 
 # ============================================
 # Stage 4: Runner (运行阶段 - 最小化镜像)
