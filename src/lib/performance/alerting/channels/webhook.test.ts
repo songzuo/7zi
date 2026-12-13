@@ -224,6 +224,16 @@ describe('WebhookChannel', () => {
     expect(options.headers?.['Content-Type']).toBe('application/json')
   })
 
+  it('keeps constructor options inert; overrides apply through updateOptions', async () => {
+    const channel = new WebhookChannel(
+      { url: 'https://hooks.example.com/configured' },
+      { url: 'https://hooks.example.com/ignored', headers: { 'X-Ignored': 'yes' } }
+    )
+    await channel.send(makeAlert())
+    expect(calls()[0].url).toBe('https://hooks.example.com/configured')
+    expect(calls()[0].init.headers).not.toMatchObject({ 'X-Ignored': 'yes' })
+  })
+
   it('serializes alerts with missing optional fields as undefined keys', async () => {
     const channel = new WebhookChannel({ url: 'https://hooks.example.com/a' })
     await channel.send(

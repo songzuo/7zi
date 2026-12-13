@@ -41,7 +41,9 @@ export class WebhookChannel {
   private defaultTemplate?: WebhookConfig['template']
   private defaultTimeoutMs: number
 
-  constructor(config: WebhookConfig, options?: WebhookAlertOptions) {
+  // `options` is retained for constructor-signature compatibility; per-alert
+  // overrides are applied later via updateOptions().
+  constructor(config: WebhookConfig, _options?: WebhookAlertOptions) {
     this.url = config.url
     this.method = config.method || 'POST'
     this.defaultHeaders = {
