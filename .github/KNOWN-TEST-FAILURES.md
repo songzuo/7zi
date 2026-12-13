@@ -236,6 +236,14 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 
 ---
 
+#### T1007 精确收口（2026-12-13，详见 `reports/t1007-workflow-execution-legacy-cleanup-20261213.md`）
+
+以下精确签名本批已消除，后续采集不应再出现：
+
+- workflow execution details/cancel 旧 integration 测试 27 例基线红（未带 Bearer 被 `requireBearerAuth` 以 401 截断、旧顶层字段/旧 `nodeExecutions` 名、归属不匹配旧 400）→ 与现代同路由测试一并 42/42 全绿（补门控桩、统一信封、`nodes`、归属不匹配 404）。本批未修改任何生产代码。
+
+---
+
 #### T1006 精确收口（2026-12-13，详见 `reports/t1006-legacy-red-test-cleanup-20261213.md`）
 
 第二节上方泛化签名不唯一，未逐行删除；以下精确签名本批已消除，后续采集不应再出现：

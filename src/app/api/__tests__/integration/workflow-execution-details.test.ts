@@ -5,6 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { GET } from '../../../../../src/app/api/workflow/[id]/executions/[execId]/route'
 
 // Mock execution data
@@ -98,7 +99,7 @@ vi.mock('../../../../../src/lib/workflow/monitoring', () => {
         if (execId === 'exec_001') {
           return {
             execution: mockExecution,
-            nodeExecutions: mockNodeExecutions,
+            nodes: mockNodeExecutions,
             metrics: mockMetrics,
             alerts: mockAlerts,
           }
@@ -106,12 +107,12 @@ vi.mock('../../../../../src/lib/workflow/monitoring', () => {
         if (execId === 'exec_002') {
           return {
             execution: { ...mockExecution, id: 'exec_002', status: 'running' as const },
-            nodeExecutions: [mockNodeExecutions[0]],
+            nodes: [mockNodeExecutions[0]],
             metrics: { totalDuration: 0, avgNodeDuration: 0, successRate: 0, nodeMetrics: {} },
             alerts: [],
           }
         }
-        return { execution: undefined, nodeExecutions: [], metrics: undefined, alerts: [] }
+        return { execution: undefined, nodes: [], metrics: undefined, alerts: [] }
       }),
 
       getExecutionAlerts: vi.fn(() => []),
@@ -145,10 +146,10 @@ describe('Workflow Execution Details API - GET', () => {
       const json = await response.json()
 
       expect(response.status).toBe(200)
-      expect(json).toHaveProperty('execution')
-      expect(json).toHaveProperty('nodeExecutions')
-      expect(json).toHaveProperty('metrics')
-      expect(json).toHaveProperty('alerts')
+      expect(json.data).toHaveProperty('execution')
+      expect(json.data).toHaveProperty('nodes')
+      expect(json.data).toHaveProperty('metrics')
+      expect(json.data).toHaveProperty('alerts')
     })
 
     it('should return execution with full details', async () => {
@@ -161,18 +162,18 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(json.execution).toHaveProperty('id')
-      expect(json.execution.id).toBe(execId)
-      expect(json.execution).toHaveProperty('workflowId')
-      expect(json.execution).toHaveProperty('workflowName')
-      expect(json.execution).toHaveProperty('workflowVersion')
-      expect(json.execution).toHaveProperty('status')
-      expect(json.execution).toHaveProperty('startTime')
-      expect(json.execution).toHaveProperty('endTime')
-      expect(json.execution).toHaveProperty('duration')
-      expect(json.execution).toHaveProperty('nodeCount')
-      expect(json.execution).toHaveProperty('triggeredBy')
-      expect(json.execution).toHaveProperty('triggerType')
+      expect(json.data.execution).toHaveProperty('id')
+      expect(json.data.execution.id).toBe(execId)
+      expect(json.data.execution).toHaveProperty('workflowId')
+      expect(json.data.execution).toHaveProperty('workflowName')
+      expect(json.data.execution).toHaveProperty('workflowVersion')
+      expect(json.data.execution).toHaveProperty('status')
+      expect(json.data.execution).toHaveProperty('startTime')
+      expect(json.data.execution).toHaveProperty('endTime')
+      expect(json.data.execution).toHaveProperty('duration')
+      expect(json.data.execution).toHaveProperty('nodeCount')
+      expect(json.data.execution).toHaveProperty('triggeredBy')
+      expect(json.data.execution).toHaveProperty('triggerType')
     })
 
     it('should return node executions array', async () => {
@@ -185,8 +186,8 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(Array.isArray(json.nodeExecutions)).toBe(true)
-      expect(json.nodeExecutions.length).toBe(3)
+      expect(Array.isArray(json.data.nodes)).toBe(true)
+      expect(json.data.nodes.length).toBe(3)
     })
 
     it('should return metrics when available', async () => {
@@ -199,10 +200,10 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(json.metrics).toHaveProperty('totalDuration')
-      expect(json.metrics).toHaveProperty('avgNodeDuration')
-      expect(json.metrics).toHaveProperty('successRate')
-      expect(json.metrics).toHaveProperty('nodeMetrics')
+      expect(json.data.metrics).toHaveProperty('totalDuration')
+      expect(json.data.metrics).toHaveProperty('avgNodeDuration')
+      expect(json.data.metrics).toHaveProperty('successRate')
+      expect(json.data.metrics).toHaveProperty('nodeMetrics')
     })
   })
 
@@ -217,9 +218,9 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(json.execution.status).toBe('completed')
-      expect(json.execution).toHaveProperty('endTime')
-      expect(json.execution).toHaveProperty('outputs')
+      expect(json.data.execution.status).toBe('completed')
+      expect(json.data.execution).toHaveProperty('endTime')
+      expect(json.data.execution).toHaveProperty('outputs')
     })
 
     it('should return details for running execution', async () => {
@@ -233,7 +234,7 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(json.execution.status).toBe('running')
+      expect(json.data.execution.status).toBe('running')
       // Running execution may or may not have endTime depending on implementation
     })
 
@@ -248,8 +249,8 @@ describe('Workflow Execution Details API - GET', () => {
       const json = await response.json()
 
       // Execution with failed status would have error field
-      if (json.execution.status === 'failed') {
-        expect(json.execution).toHaveProperty('error')
+      if (json.data.execution.status === 'failed') {
+        expect(json.data.execution).toHaveProperty('error')
       }
     })
   })
@@ -265,7 +266,7 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      const nodeExec = json.nodeExecutions[0]
+      const nodeExec = json.data.nodes[0]
       expect(nodeExec).toHaveProperty('id')
       expect(nodeExec).toHaveProperty('executionId')
       expect(nodeExec).toHaveProperty('nodeId')
@@ -285,7 +286,7 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      const nodeExec = json.nodeExecutions[0]
+      const nodeExec = json.data.nodes[0]
       expect(nodeExec).toHaveProperty('endTime')
       expect(nodeExec).toHaveProperty('duration')
     })
@@ -300,7 +301,7 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      const agentNode = json.nodeExecutions.find(
+      const agentNode = json.data.nodes.find(
         (n: { nodeType: string }) => n.nodeType === 'agent'
       )
       expect(agentNode).toHaveProperty('output')
@@ -321,12 +322,12 @@ describe('Workflow Execution Details API - GET', () => {
 
       expect(response.status).toBe(404)
       expect(json).toHaveProperty('error')
-      expect(json.error).toContain('not found')
+      expect(json.error.message).toContain('not found')
     })
   })
 
   describe('error handling - workflow ID mismatch', () => {
-    it('should return 400 when workflow ID does not match execution', async () => {
+    it('should return 404 when workflow ID does not match execution', async () => {
       mockRequest = new NextRequest(
         `http://localhost/api/workflow/wrong_workflow/executions/${execId}`
       )
@@ -336,9 +337,9 @@ describe('Workflow Execution Details API - GET', () => {
       })
       const json = await response.json()
 
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(404)
       expect(json).toHaveProperty('error')
-      expect(json.error.toLowerCase()).toContain('belong')
+      expect(json.error.message).toContain('not found')
     })
   })
 
@@ -386,7 +387,7 @@ describe('Workflow Execution Details API - GET', () => {
       const json = await response.json()
 
       // Should handle missing output gracefully
-      json.nodeExecutions.forEach((node: { output?: unknown }) => {
+      json.data.nodes.forEach((node: { output?: unknown }) => {
         // output is optional
         if (node.output === undefined) {
           expect(node).not.toHaveProperty('output')
@@ -405,7 +406,7 @@ describe('Workflow Execution Details API - GET', () => {
       const json = await response.json()
 
       // Metrics should still be present (may be undefined for running)
-      expect(json).toHaveProperty('metrics')
+      expect(json.data).toHaveProperty('metrics')
     })
   })
 })

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import type { WorkflowExecution, WorkflowExecutionStatus } from '@/lib/workflow/monitoring/types'
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { POST } from '../../../../../src/app/api/workflow/[id]/executions/[execId]/cancel/route'
 
 // Mock execution data for different states
@@ -156,8 +157,8 @@ describe('Workflow Execution Cancel API - POST', () => {
       expect(response.status).toBe(200)
       expect(json).toHaveProperty('success')
       expect(json.success).toBe(true)
-      expect(json).toHaveProperty('execution')
-      expect(json.execution.status).toBe('cancelled')
+      expect(json.data).toHaveProperty('execution')
+      expect(json.data.execution.status).toBe('cancelled')
     })
 
     it('should cancel a pending execution', async () => {
@@ -188,11 +189,11 @@ describe('Workflow Execution Cancel API - POST', () => {
       })
       const json = await response.json()
 
-      expect(json.execution).toHaveProperty('id')
-      expect(json.execution.id).toBe(execId)
-      expect(json.execution).toHaveProperty('workflowId')
-      expect(json.execution).toHaveProperty('status')
-      expect(json.execution).toHaveProperty('endTime')
+      expect(json.data.execution).toHaveProperty('id')
+      expect(json.data.execution.id).toBe(execId)
+      expect(json.data.execution).toHaveProperty('workflowId')
+      expect(json.data.execution).toHaveProperty('status')
+      expect(json.data.execution).toHaveProperty('endTime')
     })
   })
 
@@ -211,12 +212,12 @@ describe('Workflow Execution Cancel API - POST', () => {
 
       expect(response.status).toBe(404)
       expect(json).toHaveProperty('error')
-      expect(json.error.toLowerCase()).toContain('not found')
+      expect(json.error.message).toContain('not found')
     })
   })
 
   describe('error handling - workflow ID mismatch', () => {
-    it('should return 400 when workflow ID does not match execution', async () => {
+    it('should return 404 when workflow ID does not match execution', async () => {
       const execId = 'exec_running'
       mockRequest = new NextRequest(
         `http://localhost/api/workflow/wrong_workflow/executions/${execId}/cancel`,
@@ -228,9 +229,9 @@ describe('Workflow Execution Cancel API - POST', () => {
       })
       const json = await response.json()
 
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(404)
       expect(json).toHaveProperty('error')
-      expect(json.error.toLowerCase()).toContain('belong')
+      expect(json.error.message).toContain('not found')
     })
   })
 
@@ -249,7 +250,7 @@ describe('Workflow Execution Cancel API - POST', () => {
 
       expect(response.status).toBe(400)
       expect(json).toHaveProperty('error')
-      expect(json.error.toLowerCase()).toContain('cannot cancel')
+      expect(json.error.message).toContain('Cannot cancel')
     })
   })
 
@@ -268,7 +269,7 @@ describe('Workflow Execution Cancel API - POST', () => {
 
       expect(response.status).toBe(400)
       expect(json).toHaveProperty('error')
-      expect(json.error.toLowerCase()).toContain('cancelled')
+      expect(json.error.message).toContain('cancelled')
     })
   })
 
@@ -301,7 +302,7 @@ describe('Workflow Execution Cancel API - POST', () => {
 
       expect(response.status).toBe(200)
       expect(json).toHaveProperty('success')
-      expect(json).toHaveProperty('execution')
+      expect(json.data).toHaveProperty('execution')
     })
   })
 
@@ -318,8 +319,8 @@ describe('Workflow Execution Cancel API - POST', () => {
       })
       const json = await response.json()
 
-      expect(json.execution).toHaveProperty('endTime')
-      expect(json.execution.endTime).toBeDefined()
+      expect(json.data.execution).toHaveProperty('endTime')
+      expect(json.data.execution.endTime).toBeDefined()
     })
 
     it('should mark cancelled status in execution', async () => {
@@ -334,7 +335,7 @@ describe('Workflow Execution Cancel API - POST', () => {
       })
       const json = await response.json()
 
-      expect(json.execution.status).toBe('cancelled')
+      expect(json.data.execution.status).toBe('cancelled')
     })
 
     it('should track node completion at cancellation time', async () => {
@@ -350,8 +351,8 @@ describe('Workflow Execution Cancel API - POST', () => {
       const json = await response.json()
 
       // At cancellation time, should track how many nodes were completed
-      expect(json.execution).toHaveProperty('completedNodes')
-      expect(json.execution).toHaveProperty('skippedNodes')
+      expect(json.data.execution).toHaveProperty('completedNodes')
+      expect(json.data.execution).toHaveProperty('skippedNodes')
     })
   })
 
