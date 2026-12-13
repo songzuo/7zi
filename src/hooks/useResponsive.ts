@@ -200,9 +200,11 @@ export function useSwipeGesture(config: SwipeConfig) {
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    const touch = e.touches[0]
+    if (!touch) return
     touchStart.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
+      x: touch.clientX,
+      y: touch.clientY,
     }
   }, [])
 
@@ -210,9 +212,12 @@ export function useSwipeGesture(config: SwipeConfig) {
     (e: React.TouchEvent) => {
       if (!touchStart.current) return
 
+      const changedTouch = e.changedTouches[0]
+      if (!changedTouch) return
+
       const touchEnd = {
-        x: e.changedTouches[0].clientX,
-        y: e.changedTouches[0].clientY,
+        x: changedTouch.clientX,
+        y: changedTouch.clientY,
       }
 
       const deltaX = touchEnd.x - touchStart.current.x

@@ -2,7 +2,7 @@
  * @fileoverview Long press gesture hook for mobile interactions
  */
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface UseLongPressOptions {
   delay?: number
@@ -28,9 +28,10 @@ export function useLongPress(options: UseLongPressOptions = {}) {
     (e: React.TouchEvent | React.MouseEvent) => {
       e.preventDefault?.()
 
-      // Get start position
-      const x = 'touches' in e ? e.touches[0].clientX : e.clientX
-      const y = 'touches' in e ? e.touches[0].clientY : e.clientY
+      // Get start position (touches may be empty on some events)
+      const touch = 'touches' in e ? e.touches[0] : undefined
+      const x = touch?.clientX ?? ('clientX' in e ? e.clientX : 0)
+      const y = touch?.clientY ?? ('clientY' in e ? e.clientY : 0)
       startPosRef.current = { x, y }
 
       isLongPressTriggeredRef.current = false
@@ -54,9 +55,10 @@ export function useLongPress(options: UseLongPressOptions = {}) {
     (e: React.TouchEvent | React.MouseEvent) => {
       if (!shouldPreventDefault) return
 
-      // Check if movement exceeds threshold
-      const x = 'touches' in e ? e.touches[0].clientX : e.clientX
-      const y = 'touches' in e ? e.touches[0].clientY : e.clientY
+      // Check if movement exceeds threshold (touches may be empty)
+      const touch = 'touches' in e ? e.touches[0] : undefined
+      const x = touch?.clientX ?? ('clientX' in e ? e.clientX : startPosRef.current.x)
+      const y = touch?.clientY ?? ('clientY' in e ? e.clientY : startPosRef.current.y)
 
       const deltaX = Math.abs(x - startPosRef.current.x)
       const deltaY = Math.abs(y - startPosRef.current.y)
@@ -91,6 +93,9 @@ export function useLongPress(options: UseLongPressOptions = {}) {
     setIsLongPressing(false)
     isLongPressTriggeredRef.current = false
   }, [])
+
+  // Cancel pending long-press timer on unmount to avoid setState after unmount
+  useEffect(() => () => clearTimeout(timeoutRef.current), [])
 
   // Memoized event handlers
   const handlers = {
