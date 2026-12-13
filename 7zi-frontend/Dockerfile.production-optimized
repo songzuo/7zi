@@ -13,7 +13,7 @@
 # ============================================
 # Stage 1: Builder (构建阶段)
 # ============================================
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -52,7 +52,7 @@ RUN rm -rf .next/cache
 # ============================================
 # Stage 2: Production Runner (运行阶段)
 # ============================================
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 # 元数据
 LABEL maintainer="7zi.studio" \
@@ -68,9 +68,9 @@ ENV NODE_ENV=production \
     HOSTNAME="0.0.0.0" \
     NODE_OPTIONS="--max-old-space-size=512"
 
-# 创建非 root 用户
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 --gid nodejs nextjs && \
+# 创建非 root 用户（Alpine/BusyBox 语法；与主 Dockerfile 一致）
+RUN addgroup -S -g 1001 nodejs && \
+    adduser -S -u 1001 -G nodejs nextjs && \
     chown -R nextjs:nodejs /app
 
 # 复制构建产物（仅必需文件）
