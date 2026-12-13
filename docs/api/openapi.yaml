@@ -2168,14 +2168,14 @@ paths:
             $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/route.ts
-  /v2/permissions/roles/{id}:
+  /v2/permissions/roles/{roleId}:
     get:
       tags:
         - Permissions
       summary: 获取单个角色
       operationId: getV2Role
       parameters:
-        - name: id
+        - name: roleId
           in: path
           required: true
           description: 角色 ID
@@ -2197,14 +2197,14 @@ paths:
           "500":
             $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
-      x-source: src/app/api/v2/permissions/roles/[id]/route.ts
+      x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
     put:
       tags:
         - Permissions
       summary: 更新角色
       operationId: updateV2Role
       parameters:
-        - name: id
+        - name: roleId
           in: path
           required: true
           description: 角色 ID
@@ -2236,14 +2236,14 @@ paths:
           "500":
             $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
-      x-source: src/app/api/v2/permissions/roles/[id]/route.ts
+      x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
     delete:
       tags:
         - Permissions
       summary: 删除角色
       operationId: deleteV2Role
       parameters:
-        - name: id
+        - name: roleId
           in: path
           required: true
           description: 角色 ID
@@ -2265,7 +2265,7 @@ paths:
           "500":
             $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
-      x-source: src/app/api/v2/permissions/roles/[id]/route.ts
+      x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
   /v2/permissions/roles/{roleId}/permissions:
     get:
       tags:
