@@ -188,56 +188,74 @@ describe('performance-optimization.ts', () => {
   })
 
   describe('runInChunks', () => {
+    // 现行签名：runInChunks(items, processor, options?) -> Promise<R[]>
+    // 旧测试以 runInChunks(task) 方式调用一个函数，属旧版本 API，已按现行契约订正。
+
     it('should execute synchronous tasks', async () => {
-      const task = vi.fn(() => 42)
+      const processor = vi.fn((item: number) => item * 2)
 
-      const result = await runInChunks(task)
+      const result = await runInChunks([1, 2, 3], processor)
 
-      expect(task).toHaveBeenCalled()
-      expect(result).toBe(42)
+      expect(processor).toHaveBeenCalledTimes(3)
+      expect(processor).toHaveBeenCalledWith(1, 0)
+      expect(processor).toHaveBeenCalledWith(3, 2)
+      expect(result).toEqual([2, 4, 6])
     })
 
     it('should handle tasks that complete quickly', async () => {
-      const task = vi.fn(() => {
+      const processor = vi.fn((item: number) => {
         let sum = 0
-        for (let i = 0; i < 1000; i++) {
+        for (let i = 0; i < item; i++) {
           sum += i
         }
         return sum
       })
 
-      const result = await runInChunks(task, { maxDuration: 100 })
+      const result = await runInChunks([1000], processor, { chunkSize: 50 })
 
-      expect(result).toBe(499500)
+      expect(processor).toHaveBeenCalledWith(1000, 0)
+      expect(result).toEqual([499500])
     })
 
     it('should handle custom options', async () => {
-      const task = vi.fn(() => 'test')
+      const processor = vi.fn((item: string) => item)
 
-      const result = await runInChunks(task, {
-        maxDuration: 50,
+      const result = await runInChunks(['test'], processor, {
+        chunkSize: 1,
         yieldDuration: 10,
       })
 
-      expect(result).toBe('test')
+      expect(result).toEqual(['test'])
     })
 
     it('should handle task errors', async () => {
-      const task = vi.fn(() => {
+      const processor = vi.fn(() => {
         throw new Error('Task failed')
       })
 
-      await expect(runInChunks(task)).rejects.toThrow('Task failed')
+      await expect(runInChunks(['x'], processor)).rejects.toThrow('Task failed')
     })
 
     it('should work with async-like tasks', async () => {
-      const task = vi.fn(() => {
-        return { success: true }
+      const processor = vi.fn(async (item: number) => {
+        return { item, success: true }
       })
 
-      const result = await runInChunks(task)
+      const result = await runInChunks([7], processor)
 
-      expect(result).toEqual({ success: true })
+      expect(result).toEqual([{ item: 7, success: true }])
+    })
+
+    it('should process iterable inputs in order', async () => {
+      const processor = vi.fn((item: number) => item + 1)
+      function* gen() {
+        yield 10
+        yield 20
+      }
+
+      const result = await runInChunks(gen(), processor, { chunkSize: 1 })
+
+      expect(result).toEqual([11, 21])
     })
   })
 
@@ -263,29 +281,43 @@ describe('performance-optimization.ts', () => {
   describe('scheduleIdleTask', () => {
     it('should schedule idle task when requestIdleCallback is available', () => {
       const callback = vi.fn()
-      const mockRequestIdleCallback = vi.fn(cb => setTimeout(cb, 10) as unknown as number)
-      global.requestIdleCallback = mockRequestIdleCallback
+      const mockRequestIdleCallback = vi.fn(() => 4242)
+      Object.defineProperty(globalThis, 'requestIdleCallback', {
+        value: mockRequestIdleCallback,
+        configurable: true,
+        writable: true,
+      })
 
       const handle = scheduleIdleTask(callback, { timeout: 1000 })
 
       expect(mockRequestIdleCallback).toHaveBeenCalledWith(callback, { timeout: 1000 })
-      expect(typeof handle).toBe('number')
+      expect(handle).toBe(4242)
     })
 
     it('should fallback to setTimeout when requestIdleCallback is not available', () => {
-      const originalRIC = global.requestIdleCallback
-      // @ts-expect-error
-      delete global.requestIdleCallback
+      const originalRIC = globalThis.requestIdleCallback
+      Object.defineProperty(globalThis, 'requestIdleCallback', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      })
 
       const callback = vi.fn()
-      const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
+      const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
 
       const handle = scheduleIdleTask(callback)
 
       expect(setTimeoutSpy).toHaveBeenCalled()
-      expect(typeof handle).toBe('number')
+      // spyOn(setTimeout) 后返回值是 spy 的返回值对象，不再断言类型；
+      // 改为锁定回退语义：scheduleIdleTask 把任务交给 setTimeout 调度（延时 1ms）。
+      expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1)
+      expect(handle).toBeDefined()
 
-      global.requestIdleCallback = originalRIC
+      Object.defineProperty(globalThis, 'requestIdleCallback', {
+        value: originalRIC,
+        configurable: true,
+        writable: true,
+      })
     })
 
     it('should handle callback without options', () => {

@@ -58,17 +58,19 @@ export function preloadCriticalResources(resources: {
   if (typeof document === 'undefined') return
 
   const preloadLink = (href: string, as: string, type?: string) => {
+    // 先判重再建节点：已预加载的资源直接跳过，避免无谓的 DOM 分配。
+    // href 中的引号/反斜杠需转义，否则会破坏选择器语法。
+    const escapedHref = href.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+    const existing = document.querySelector(`link[href="${escapedHref}"][rel="preload"]`)
+    if (existing) return
+
     const link = document.createElement('link')
     link.rel = 'preload'
     link.href = href
     link.as = as
     if (type) link.type = type
 
-    // 高优先级预加载
-    const existing = document.querySelector(`link[href="${href}"][rel="preload"]`)
-    if (!existing) {
-      document.head.appendChild(link)
-    }
+    document.head.appendChild(link)
   }
 
   // 预加载图片
@@ -122,8 +124,13 @@ export function removeUnusedCSS() {
 
   // 在页面加载完成后执行
   window.addEventListener('load', () => {
-    // TODO: 使用 PurgeCSS 或类似工具清理未使用的 CSS
-    // 这里只是占位符
+    // 未集成 PurgeCSS（刻意为之）：本项目已使用 Tailwind CSS v4
+    // （@tailwindcss/postcss，postcss.config.mjs），其构建期基于内容扫描
+    // 只生成实际用到的工具类 CSS，等价于 PurgeCSS 的职责。再引入
+    // PurgeCSS 需新增构建依赖并处理它与 Tailwind v4/PostCSS 链路的顺序、
+    // 以及动态类名的误删风险，收益为 0 而风险不小，故不引入。
+    // 运行时动态删除样式表既无必要、也容易误删晚加载的样式，
+    // 保留本空监听仅作占位，如后续确有运行时场景再在此实现。
   })
 }
 
@@ -180,12 +187,13 @@ export async function runInChunks<T, R>(
     })
   }
 
-  // 处理一个批次
+  // 处理一个批次；处理完毕后清空 chunk 数组（复用同一数组对象，不再每批次新建）
   const processChunk = async (chunk: T[]): Promise<void> => {
     for (let i = 0; i < chunk.length; i++) {
       results[i + index] = await processor(chunk[i], index + i)
     }
     index += chunk.length
+    chunk.length = 0
   }
 
   // 将数组分块处理
@@ -212,46 +220,32 @@ export async function runInChunks<T, R>(
       throw new Error('runInChunks: items must be an array or iterable')
     }
 
-    let chunk: T[] = []
+    const chunk: T[] = []
 
-    if ('next' in iter && typeof iter.next === 'function') {
-      // AsyncIterable
-      while (true) {
-        const { value, done } = await (iter as AsyncIterator<T>).next()
-        if (done) break
+    // 同步/异步迭代器在 next() 上同构，用 await 统一为一条循环：
+    // 对同步迭代器 await 已完成的值仅额外增加一个微任务 tick，
+    // 不改变结果顺序与 processor 的调用顺序。区分方式与旧实现相同
+    // （检查是否存在可用的 next 方法）。
+    const isAsync = 'next' in iter && typeof iter.next === 'function'
+    const next = isAsync
+      ? (iter as AsyncIterator<T>).next.bind(iter)
+      : (iter as Iterator<T>).next.bind(iter)
 
-        chunk.push(value)
+    while (true) {
+      const { value, done } = await next()
+      if (done) break
 
-        if (chunk.length >= chunkSize) {
-          await processChunk(chunk)
-          chunk = []
-          await yieldControl()
-        }
-      }
+      chunk.push(value)
 
-      // 处理剩余的最后一组
-      if (chunk.length > 0) {
+      if (chunk.length >= chunkSize) {
         await processChunk(chunk)
+        await yieldControl()
       }
-    } else {
-      // Sync Iterable
-      while (true) {
-        const { value, done } = (iter as Iterator<T>).next()
-        if (done) break
+    }
 
-        chunk.push(value)
-
-        if (chunk.length >= chunkSize) {
-          await processChunk(chunk)
-          chunk = []
-          await yieldControl()
-        }
-      }
-
-      // 处理剩余的最后一组
-      if (chunk.length > 0) {
-        await processChunk(chunk)
-      }
+    // 处理剩余的最后一组（processChunk 已清空数组，无需再新建）
+    if (chunk.length > 0) {
+      await processChunk(chunk)
     }
   }
 
