@@ -7,8 +7,37 @@ import { POST } from '@/app/api/multimodal/image/route'
 import { NextRequest } from 'next/server'
 import { vi as vitest } from 'vitest'
 
+// 鉴权：多模态路由自 T476 起受 requireMultimodalAuth 门控（未鉴权 401、只读角色 403）。
+// 本文件写于加固之前，从未带凭证；此处按同仓 T477/T480 既有做法补 verify 桩 + Bearer 头。
+vi.mock('@/lib/auth/jwt', () => ({
+  verify: vi.fn(),
+}))
+
+import { verify } from '@/lib/auth/jwt'
+import type { TokenVerifyResult } from '@/lib/auth/jwt'
+
+const mockedVerify = vi.mocked(verify)
+
+function validPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    sub: 'multimodal-user-1',
+    email: 'multimodal@example.com',
+    role: 'admin',
+    roles: ['admin'],
+    type: 'user' as const,
+    ...overrides,
+  }
+}
+
+function verifyResult(partial: Partial<TokenVerifyResult>): TokenVerifyResult {
+  return partial as TokenVerifyResult
+}
+
 // Mock dependencies
-const mockAnalyzeImage = vi.fn(() =>
+// vi.hoisted：vi.mock 工厂被提升到文件顶部，工厂里引用的顶层 const 会在
+// 初始化前触发 TDZ（Cannot access 'mockAnalyzeImage' before initialization）。
+const { mockAnalyzeImage, mockDetectText, mockDetectFaces } = vi.hoisted(() => {
+  const mockAnalyzeImage = vi.fn(() =>
   Promise.resolve({
     description: 'A beautiful sunset over the ocean',
     confidence: 0.92,
@@ -23,7 +52,7 @@ const mockAnalyzeImage = vi.fn(() =>
   })
 )
 
-const mockDetectText = vi.fn(() =>
+  const mockDetectText = vi.fn(() =>
   Promise.resolve({
     text: 'Hello World',
     confidence: 0.95,
@@ -43,7 +72,7 @@ const mockDetectText = vi.fn(() =>
   })
 )
 
-const mockDetectFaces = vi.fn(() =>
+  const mockDetectFaces = vi.fn(() =>
   Promise.resolve({
     faces: [
       {
@@ -61,12 +90,17 @@ const mockDetectFaces = vi.fn(() =>
     count: 1,
   })
 )
-
-const mockLogger = {
-  error: vi.fn(),
-  info: vi.fn(),
-  warn: vi.fn(),
-}
+  return { mockAnalyzeImage, mockDetectText, mockDetectFaces }
+})
+// vi.hoisted：vi.mock 工厂被提升到文件顶部，工厂里引用的顶层 const 会在
+// 初始化前触发 TDZ（Cannot access 'mockLogger' before initialization）。
+const { mockLogger } = vi.hoisted(() => ({
+  mockLogger: {
+    error: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  },
+}))
 
 vi.mock('@/lib/multimodal/image-utils', () => ({
   analyzeImage: mockAnalyzeImage,
@@ -102,6 +136,7 @@ vi.mock('@/lib/api/error-handler', () => ({
 describe('POST /api/multimodal/image', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockedVerify.mockResolvedValue(verifyResult({ valid: true, payload: validPayload() }))
   })
 
   it('should analyze image and return description', async () => {
@@ -109,6 +144,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -123,6 +159,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('other', 'data')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -137,6 +174,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['data'], { type: 'text/plain' }), 'test.txt')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -172,6 +210,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', largeBlob, 'large.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -187,6 +226,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('detect_text', 'true')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -202,6 +242,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('detect_faces', 'true')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -216,6 +257,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -230,6 +272,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -240,13 +283,15 @@ describe('POST /api/multimodal/image', () => {
   })
 
   it('should handle analysis errors', async () => {
-    const { analyzeImage } = require('../../../lib/multimodal/image-utils')
+    // ESM/Vitest 下相对路径 require 不可用：改用已 hoist 的 mock 引用
+    const analyzeImage = mockAnalyzeImage
     analyzeImage.mockRejectedValueOnce(new Error('Analysis failed'))
 
     const formData = new FormData()
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -276,6 +321,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('language', 'zh-CN')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -290,6 +336,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -309,6 +356,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -323,6 +371,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob([], { type: 'image/jpeg' }), 'empty.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -338,6 +387,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('callback_url', 'https://example.com/callback')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -355,6 +405,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('detect_faces', 'true')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -372,6 +423,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('detect_text', 'true')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })
@@ -388,6 +440,7 @@ describe('POST /api/multimodal/image', () => {
     formData.append('image', new Blob(['image data'], { type: 'image/jpeg' }), 'test.jpg')
 
     const request = new NextRequest('http://localhost/api/multimodal/image', {
+      headers: { authorization: 'Bearer multimodal-test-token' },
       method: 'POST',
       body: formData,
     })

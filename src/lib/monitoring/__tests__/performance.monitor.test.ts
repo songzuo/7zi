@@ -775,14 +775,19 @@ describe('Performance Monitor Module', () => {
     it('should track successful API call', async () => {
       await performanceCollector.init()
 
-      class TestService {
-        @trackApiPerformance('test-api')
-        async testMethod() {
-          return { result: 'success' }
-        }
+      // 不用 legacy 装饰器语法：Vite 的 oxc 变换不读 tsconfig 的
+      // experimentalDecorators，装饰器会原样输出成非法 JS，
+      // 整个文件在加载期就抛 SyntaxError: Invalid or unexpected token。
+      // 这里按装饰器契约手动包装 descriptor，测的是同一份实现逻辑。
+      const original = async function () {
+        return { result: 'success' }
       }
-
-      const service = new TestService()
+      const descriptor = trackApiPerformance('test-api')(
+        undefined,
+        'testMethod',
+        { value: original } as TypedPropertyDescriptor<(...args: unknown[]) => Promise<unknown>>
+      )
+      const service = { testMethod: descriptor.value as () => Promise<unknown> }
       const result = await service.testMethod()
 
       expect(result).toEqual({ result: 'success' })
@@ -795,14 +800,15 @@ describe('Performance Monitor Module', () => {
     it('should track failed API call', async () => {
       await performanceCollector.init()
 
-      class TestService {
-        @trackApiPerformance('test-api')
-        async testMethod() {
-          throw new Error('API Error')
-        }
+      const original = async function () {
+        throw new Error('API Error')
       }
-
-      const service = new TestService()
+      const descriptor = trackApiPerformance('test-api')(
+        undefined,
+        'testMethod',
+        { value: original } as TypedPropertyDescriptor<(...args: unknown[]) => Promise<unknown>>
+      )
+      const service = { testMethod: descriptor.value as () => Promise<unknown> }
 
       await expect(service.testMethod()).rejects.toThrow('API Error')
 

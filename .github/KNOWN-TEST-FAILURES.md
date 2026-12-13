@@ -236,6 +236,21 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 
 ---
 
+#### T1025 monitoring 存量根因（2026-12-14，详见 `reports/t1025-monitoring-legacy-red-rootcause-20261214.md`）
+
+- `src/lib/monitoring/__tests__/performance.monitor.test.ts` 整文件加载失败
+  （`SyntaxError: Invalid or unexpected token`，49 个用例**从未运行**）：
+  测试用了 legacy 装饰器 `@trackApiPerformance(...)`，而 Vite 的 oxc 变换不读
+  tsconfig 的 `experimentalDecorators`，产出非法 JS。已改为按装饰器契约手动包装
+  descriptor（不改实现），该文件 49/49 全绿。
+- `performance.config.test.ts` 2 例：`shouldReport` 现行语义是严格小于
+  （`Math.random() < rate`），旧用例断言相等也为 true；采样率字段实名是
+  `tracesSampleRate`/`webVitalsSampleRate`/`customMetricsSampleRate`，旧用例解构
+  `traces`/`webVitals`/`customMetrics` 得 undefined。均按现行契约订正。
+- 本批未修改任何生产代码。
+
+---
+
 #### T1024 auth/logout 与 github 存量收口（2026-12-14，详见 `reports/t1024-auth-logout-github-legacy-cleanup-20261214.md`）
 
 以下精确签名本批已消除，后续采集不应再出现：

@@ -397,13 +397,18 @@ describe('Performance Config Module', () => {
     })
 
     it('should handle boundary cases', () => {
+      // 现行契约：shouldReport(rate) === (Math.random() < rate)，严格小于。
+      // 因此 random 与 rate 相等时不命中（0.1 < 0.1 为 false）。
       vi.spyOn(Math, 'random').mockReturnValue(0.1)
-      expect(shouldReport(0.1)).toBe(true)
+      expect(shouldReport(0.1)).toBe(false)
 
       vi.spyOn(Math, 'random').mockReturnValue(0.5)
-      expect(shouldReport(0.5)).toBe(true)
+      expect(shouldReport(0.5)).toBe(false)
 
       vi.spyOn(Math, 'random').mockReturnValue(0.01)
+      expect(shouldReport(0.01)).toBe(false)
+
+      vi.spyOn(Math, 'random').mockReturnValue(0.009)
       expect(shouldReport(0.01)).toBe(true)
     })
 
@@ -507,14 +512,15 @@ describe('Performance Config Module', () => {
     })
 
     it('should have valid sample rates', () => {
-      const { traces, webVitals, customMetrics } = REPORTING_CONFIG.sentry
+      // 现行配置的字段名是 tracesSampleRate / webVitalsSampleRate / customMetricsSampleRate
+      const { tracesSampleRate, webVitalsSampleRate, customMetricsSampleRate } = REPORTING_CONFIG.sentry
 
-      expect(traces).toBeGreaterThanOrEqual(0)
-      expect(traces).toBeLessThanOrEqual(1)
-      expect(webVitals).toBeGreaterThanOrEqual(0)
-      expect(webVitals).toBeLessThanOrEqual(1)
-      expect(customMetrics).toBeGreaterThanOrEqual(0)
-      expect(customMetrics).toBeLessThanOrEqual(1)
+      expect(tracesSampleRate).toBeGreaterThanOrEqual(0)
+      expect(tracesSampleRate).toBeLessThanOrEqual(1)
+      expect(webVitalsSampleRate).toBeGreaterThanOrEqual(0)
+      expect(webVitalsSampleRate).toBeLessThanOrEqual(1)
+      expect(customMetricsSampleRate).toBeGreaterThanOrEqual(0)
+      expect(customMetricsSampleRate).toBeLessThanOrEqual(1)
     })
 
     it('should have valid alert level priorities', () => {
