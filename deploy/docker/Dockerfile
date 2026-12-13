@@ -66,6 +66,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV CI=true
+ENV TURBOPACK=0
 
 # 构建 Next.js 应用
 # Next.js 16+ 支持 Turbopack 生产构建

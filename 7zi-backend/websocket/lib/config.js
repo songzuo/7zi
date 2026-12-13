@@ -8,7 +8,8 @@
  */
 
 const DEFAULT_PORT = 3002
-const DEFAULT_ALLOWED_ORIGIN = 'http://localhost:3000'
+// Default allowed origin - reads from env var or uses localhost fallback for dev
+const DEFAULT_ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 const DEFAULT_LOG_LEVEL = 'info'
 
 function loadConfig(env = process.env) {
@@ -21,7 +22,7 @@ function loadConfig(env = process.env) {
 
   return {
     PORT: Number.isFinite(parsedPort) ? parsedPort : DEFAULT_PORT,
-    ALLOWED_ORIGIN: env.NEXT_PUBLIC_SITE_URL || DEFAULT_ALLOWED_ORIGIN,
+    ALLOWED_ORIGIN: env.ALLOWED_ORIGIN || env.NEXT_PUBLIC_SITE_URL || DEFAULT_ALLOWED_ORIGIN,
     LOG_LEVEL: env.LOG_LEVEL || DEFAULT_LOG_LEVEL,
   }
 }

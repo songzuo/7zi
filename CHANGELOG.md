@@ -274,6 +274,7 @@
 
 - **工作流编辑器不再模拟执行（`7zi-frontend/src/components/WorkflowEditor/hooks/useWorkflowExecution.ts`）** — 删除固定 2 秒后返回 `COMPLETED`、100% 进度的 `mockExecuteWorkflow`；`startExecution` 在真实节点执行器接通前只记录一条 `warn` 日志（导出常量 `WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE`，含 workflowId 与节点/边计数供诊断），保持 `isExecuting=false`、`executionState=null`，绝不把未执行的工作流标记为完成。核查发现 `VisualWorkflowOrchestrator.executeNodeLogic` 仍是示例实现（固定延迟 + 示例结果），故本轮不接线、只去假成功。
 - **自动化引擎动作改为显式依赖注入（`automation-engine.ts`，含根目录门面与子项目 barrel 转发）** — 新增并导出 `AutomationEngineDependencies`（`executeWorkflow` / `sendNotification` / `customHandlers`），`AutomationEngine` 构造时接收依赖注入：未注入执行器、未注入通知服务或未注册自定义处理器时，`execute_workflow` / `send_notification` / `custom` 动作明确返回失败及原因，不再生成模拟 `executionId`/`sentAt` 回执；注入后分别调用真实依赖并以其回执判定成败。模块单例 `automationEngine` 仍为未装配依赖的实例（保持既有导入兼容），调用方接真实服务时须显式注入。
+- **新增安全ID生成函数（`src/lib/utils/id.ts`）** — `generateSecureId(prefix?, length=9)` 通过 `crypto.getRandomValues` 生成随机字符串，支持自定义前缀与长度，提供更安全的 ID 生成能力，取代旧版 `generateId` 的非安全实现。
 
 ### 🧪 Tests
 

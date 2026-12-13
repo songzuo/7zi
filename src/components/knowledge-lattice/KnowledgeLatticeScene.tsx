@@ -3,7 +3,7 @@
 import { Suspense, useMemo } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Text, Line } from '@react-three/drei'
-import { Vector3 } from 'three/src/math/Vector3.js'
+import { Vector3 } from 'three'
 
 interface NodeData {
   id: string

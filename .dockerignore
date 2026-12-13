@@ -97,6 +97,9 @@ vercel/
 bot6/
 mem9/
 
+# 独立子应用（有自己的 package.json 与 node_modules，根镜像构建不需要）
+7zi-frontend/
+
 # Deployment scripts
 deploy-scripts/
 deploy*.sh

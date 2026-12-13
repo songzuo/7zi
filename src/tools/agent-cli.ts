@@ -644,7 +644,7 @@ scheduleCmd
 program
   .command('dashboard')
   .description('Open the web dashboard URL')
-  .option('--url <url>', 'Custom dashboard URL', 'http://localhost:3000/dashboard')
+  .option('--url <url>', 'Custom dashboard URL', process.env.BASE_URL || 'http://localhost:3000/dashboard')
   .action((options: Record<string, unknown>) => {
     console.log(`🌐 Opening dashboard: ${options.url}`)
     console.log('')

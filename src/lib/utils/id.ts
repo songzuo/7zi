@@ -68,3 +68,32 @@ export function generateId(prefix: string = ''): string {
 export function generateUUID(): string {
   return generateId()
 }
+
+/**
+ * Generate a cryptographically secure random ID (short form).
+ *
+ * 后移植自 7zi-frontend 子应用 `src/lib/utils.ts` 的同名实现，
+ * 供根 `src/lib/automation/automation-engine.ts` 及未来根代码使用，
+ * 避免根代码再反向相对导入子应用（构建镜像须排除 5.4G 子应用）。
+ * 格式与子应用一致：可选前缀 `prefix_` + base36 随机串（默认长 9）。
+ *
+ * @param {string} prefix - Optional prefix
+ * @param {number} length - Length of random part (default 9)
+ * @returns {string} Secure random ID string
+ * @example
+ * generateSecureId('user') // "user_a1b2c3d4e"
+ */
+export function generateSecureId(prefix?: string, length = 9): string {
+  let randomPart: string
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const array = new Uint8Array(length)
+    crypto.getRandomValues(array)
+    randomPart = Array.from(array, byte => byte.toString(36).padStart(2, '0'))
+      .join('')
+      .slice(0, length)
+  } else {
+    // Fallback for older environments
+    randomPart = Math.random().toString(36).substring(2, 2 + length)
+  }
+  return prefix ? `${prefix}_${randomPart}` : randomPart
+}
