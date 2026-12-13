@@ -1,0 +1,324 @@
+{
+  "ci.yml": [
+    {
+      "workflow": "ci.yml",
+      "line": 207,
+      "job": "lint",
+      "step": "运行 ESLint",
+      "command": "pnpm run lint",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 222,
+      "job": "lint",
+      "step": "检查代码格式",
+      "command": "pnpm run format:check",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 356,
+      "job": "test-unit",
+      "step": "运行单元测试",
+      "command": "pnpm run test:run -- --shard=${{ matrix.shard }}/4",
+      "category": "unit-tests"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 525,
+      "job": "test-e2e",
+      "step": "运行 E2E 测试",
+      "command": "pnpm run test:e2e -- --project=${{ matrix.browser }}",
+      "category": "e2e-tests"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 940,
+      "job": "test-nested-frontend",
+      "step": "ESLint（7zi-frontend）",
+      "command": "pnpm run lint",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 947,
+      "job": "test-nested-frontend",
+      "step": "类型检查（7zi-frontend）",
+      "command": "pnpm run typecheck",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 953,
+      "job": "test-nested-frontend",
+      "step": "单元测试（7zi-frontend）",
+      "command": "pnpm run test",
+      "category": "unit-tests"
+    },
+    {
+      "workflow": "ci.yml",
+      "line": 959,
+      "job": "test-nested-frontend",
+      "step": "构建（7zi-frontend）",
+      "command": "pnpm run build",
+      "category": "unit-tests"
+    }
+  ],
+  "performance-audit.yml": [
+    {
+      "workflow": "performance-audit.yml",
+      "line": 259,
+      "job": "lighthouse-local",
+      "step": "Install Lighthouse CI",
+      "command": "echo \"target: @lhci/cli@${LHCI_VERSION}\"",
+      "category": "performance-audit"
+    },
+    {
+      "workflow": "performance-audit.yml",
+      "line": 276,
+      "job": "lighthouse-local",
+      "step": "Run Lighthouse CI",
+      "command": "( cd .next/standalone && exec env PORT=3000 HOSTNAME=127.0.0.1 node server.js ) &",
+      "category": "performance-audit"
+    },
+    {
+      "workflow": "performance-audit.yml",
+      "line": 558,
+      "job": "lighthouse-staging",
+      "step": "Install Lighthouse CI",
+      "command": "echo \"target: @lhci/cli@${LHCI_VERSION}\"",
+      "category": "performance-audit"
+    },
+    {
+      "workflow": "performance-audit.yml",
+      "line": 630,
+      "job": "performance-budget",
+      "step": "Download Lighthouse reports",
+      "command": "actions/download-artifact@v4",
+      "category": "performance-audit"
+    }
+  ],
+  "security-scan-daily.yml": [
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 89,
+      "job": "dependencies",
+      "step": "pnpm audit",
+      "command": "pnpm audit --audit-level=high > npm-audit.txt 2>&1",
+      "category": "dependency-scan"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 116,
+      "job": "dependencies",
+      "step": "Snyk scan",
+      "command": "snyk/actions/node@master",
+      "category": "secret-scan"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 148,
+      "job": "secrets",
+      "step": "TruffleHog Secret Scan",
+      "command": "trufflesecurity/trufflehog@main",
+      "category": "secret-scan"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 159,
+      "job": "secrets",
+      "step": "Full-history secret scan (gitleaks)",
+      "command": "docker run --rm -v \"$PWD:/repo\" zricethezav/gitleaks:latest \\",
+      "category": "secret-scan"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 205,
+      "job": "code",
+      "step": "Run ESLint with security rules",
+      "command": "pnpm run lint -- --format json --output-file eslint-report.json || true",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 210,
+      "job": "code",
+      "step": "Check for security issues",
+      "command": "if [ ! -s eslint-report.json ]; then",
+      "category": "code-quality"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 274,
+      "job": "container",
+      "step": "Build test image",
+      "command": "docker build -t 7zi-test:latest -f \"${{ steps.df.outputs.file }}\" .",
+      "category": "other"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 282,
+      "job": "container",
+      "step": "Run Trivy vulnerability scanner",
+      "command": "aquasecurity/trivy-action@master",
+      "category": "secret-scan"
+    },
+    {
+      "workflow": "security-scan-daily.yml",
+      "line": 292,
+      "job": "container",
+      "step": "Upload Trivy results to GitHub Security tab",
+      "command": "github/codeql-action/upload-sarif@v3",
+      "category": "other"
+    }
+  ],
+  "security.yml": [
+    {
+      "workflow": "security.yml",
+      "line": 163,
+      "job": "dependency-audit",
+      "step": "Run pnpm audit",
+      "command": "LEVEL=\"${{ inputs.audit_level || 'high' }}\"",
+      "category": "dependency-scan"
+    }
+  ],
+  "tests.yml": [
+    {
+      "workflow": "tests.yml",
+      "line": 64,
+      "job": "unit-tests",
+      "step": "Run unit tests",
+      "command": "pnpm run test:run -- --shard=${{ matrix.shard }}/4",
+      "category": "unit-tests"
+    },
+    {
+      "workflow": "tests.yml",
+      "line": 128,
+      "job": "e2e-tests",
+      "step": "Run E2E tests",
+      "command": "pnpm run test:e2e -- --project=${{ matrix.browser }}",
+      "category": "e2e-tests"
+    },
+    {
+      "workflow": "tests.yml",
+      "line": 167,
+      "job": "test-report",
+      "step": "Download coverage report",
+      "command": "actions/download-artifact@v4",
+      "category": "unit-tests"
+    }
+  ],
+  "v191-e2e-tests.yml": [
+    {
+      "workflow": "v191-e2e-tests.yml",
+      "line": 78,
+      "job": "unit-tests",
+      "step": "Run unit tests",
+      "command": "pnpm run test:coverage",
+      "category": "unit-tests"
+    },
+    {
+      "workflow": "v191-e2e-tests.yml",
+      "line": 92,
+      "job": "unit-tests",
+      "step": "Upload coverage",
+      "command": "codecov/codecov-action@v4",
+      "category": "unit-tests"
+    },
+    {
+      "workflow": "v191-e2e-tests.yml",
+      "line": 136,
+      "job": "e2e-tests",
+      "step": "Run E2E tests",
+      "command": "npx playwright test --config=playwright.v191.config.ts --project=${{ matrix.project }}",
+      "category": "e2e-tests"
+    },
+    {
+      "workflow": "v191-e2e-tests.yml",
+      "line": 193,
+      "job": "stress-tests",
+      "step": "Run stress tests",
+      "command": "npx playwright test --config=playwright.v191.config.ts --project=stress-test",
+      "category": "e2e-tests"
+    },
+    {
+      "workflow": "v191-e2e-tests.yml",
+      "line": 223,
+      "job": "test-report",
+      "step": "Download all artifacts",
+      "command": "actions/download-artifact@v4",
+      "category": "unit-tests"
+    }
+  ],
+  "7zi-frontend/ci-merged.yml": [
+    {
+      "workflow": "7zi-frontend/ci-merged.yml",
+      "line": 351,
+      "job": "parallel-checks",
+      "step": "Upload test results",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    },
+    {
+      "workflow": "7zi-frontend/ci-merged.yml",
+      "line": 354,
+      "job": "parallel-checks",
+      "step": "Upload test results",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    },
+    {
+      "workflow": "7zi-frontend/ci-merged.yml",
+      "line": 357,
+      "job": "parallel-checks",
+      "step": "Upload test results",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    }
+  ],
+  "7zi-frontend/ci-optimized.yml": [
+    {
+      "workflow": "7zi-frontend/ci-optimized.yml",
+      "line": 174,
+      "job": "parallel-checks",
+      "step": "Upload build artifacts",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    },
+    {
+      "workflow": "7zi-frontend/ci-optimized.yml",
+      "line": 177,
+      "job": "parallel-checks",
+      "step": "Upload build artifacts",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    },
+    {
+      "workflow": "7zi-frontend/ci-optimized.yml",
+      "line": 180,
+      "job": "parallel-checks",
+      "step": "Upload build artifacts",
+      "command": "actions/upload-artifact@v4",
+      "category": "other"
+    }
+  ],
+  "7zi-frontend/ci.yml": [
+    {
+      "workflow": "7zi-frontend/ci.yml",
+      "line": 270,
+      "job": "security-scan",
+      "step": "Run npm audit",
+      "command": "npm audit --audit-level=moderate",
+      "category": "dependency-scan"
+    },
+    {
+      "workflow": "7zi-frontend/ci.yml",
+      "line": 274,
+      "job": "security-scan",
+      "step": "Run Snyk security scan",
+      "command": "snyk/actions/node@master",
+      "category": "secret-scan"
+    }
+  ]
+}

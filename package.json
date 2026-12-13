@@ -54,6 +54,8 @@
     "dep:check:graph": "madge --visualization --image dependency-graph.svg --extensions ts,tsx --ts-config ./tsconfig.json src/",
     "dep:warn": "pnpm run check:deps",
     "check:deps": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
+    "ci:gate:gen": "node scripts/ci/generate-registry.cjs && node scripts/ci/generate-registry-md.cjs",
+    "ci:gate:check": "node scripts/ci/gate-registry-check.cjs",
     "prebuild:check-deps": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/ || echo '⚠️ Circular dependencies found'"
   },
   "browserslist": [
