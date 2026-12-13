@@ -13,10 +13,10 @@
 | 1   | 218  | lint                 | 检查代码格式             | `pnpm run format:check`                                | Code Quality (Lint) |
 | 2   | 352  | test-unit            | 运行单元测试             | `pnpm run test:run -- --shard=${{ matrix.shard }}/4`   | Unit Tests          |
 | 3   | 521  | test-e2e             | 运行 E2E 测试            | `pnpm run test:e2e -- --project=${{ matrix.browser }}` | E2E Tests           |
-| 4   | 936  | test-nested-frontend | ESLint（7zi-frontend）   | `pnpm run lint`                                        | Code Quality (Lint) |
-| 5   | 943  | test-nested-frontend | 类型检查（7zi-frontend） | `pnpm run typecheck`                                   | Code Quality (Lint) |
-| 6   | 949  | test-nested-frontend | 单元测试（7zi-frontend） | `pnpm run test`                                        | Unit Tests          |
-| 7   | 955  | test-nested-frontend | 构建（7zi-frontend）     | `pnpm run build`                                       | Unit Tests          |
+| 4   | 934  | test-nested-frontend | ESLint（7zi-frontend）   | `pnpm run lint`                                        | Code Quality (Lint) |
+| 5   | 941  | test-nested-frontend | 类型检查（7zi-frontend） | `pnpm run typecheck`                                   | Code Quality (Lint) |
+| 6   | 947  | test-nested-frontend | 单元测试（7zi-frontend） | `pnpm run test`                                        | Unit Tests          |
+| 7   | 953  | test-nested-frontend | 构建（7zi-frontend）     | `pnpm run build`                                       | Unit Tests          |
 
 ### performance-audit.yml（4 处）
 

@@ -26,7 +26,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 936,
+      "line": 934,
       "job": "test-nested-frontend",
       "step": "ESLint（7zi-frontend）",
       "command": "pnpm run lint",
@@ -34,7 +34,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 943,
+      "line": 941,
       "job": "test-nested-frontend",
       "step": "类型检查（7zi-frontend）",
       "command": "pnpm run typecheck",
@@ -42,7 +42,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 949,
+      "line": 947,
       "job": "test-nested-frontend",
       "step": "单元测试（7zi-frontend）",
       "command": "pnpm run test",
@@ -50,7 +50,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 955,
+      "line": 953,
       "job": "test-nested-frontend",
       "step": "构建（7zi-frontend）",
       "command": "pnpm run build",
