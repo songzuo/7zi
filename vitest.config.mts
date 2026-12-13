@@ -39,6 +39,11 @@ export default defineConfig({
       'src/**/*.{test,spec}.{js,ts,jsx,tsx}',
       'app/**/*.{test,spec}.{js,ts,jsx,tsx}',
       'tests/**/*.{test,spec}.{js,ts,jsx,tsx}',
+      // T987：scripts/ 下的 Vitest 用例（env 变量总表生成器）。
+      // 只白名单这一个文件——scripts/ 下其余 *.test.mjs 用的是 node:test API
+      // （env-scan-catalog.test.mjs / dev-task-health-summary.test.mjs），
+      // 直接把整个 scripts/ 纳入 include 会让全量 `npm test` 失败。
+      'scripts/gen-env-doc-table.test.mjs',
     ],
 
     // Playwright 的 *.spec.ts 不是 Vitest 用例。仓库里 Playwright 用例分布在
