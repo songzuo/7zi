@@ -456,6 +456,7 @@ docs/
 - **[CONTRIBUTING.md](../CONTRIBUTING.md)** - 贡献指南
 - **[RELEASE_NOTES_v1.4.0.md](../RELEASE_NOTES_v1.4.0.md)** - v1.4.0 发布说明
 - **[AGENTS.md](../AGENTS.md)** - 多副本同步铁律（贡献前必读）
+- **[7zi-frontend/docs/INDEX.md](../7zi-frontend/docs/INDEX.md)** - 前端子项目文档索引（**快照于 2026-03-28 / v1.3.0，已过期**；文档导航以本文件与根 `README.md` 为准，此处仅作入口指针）
 - **[SECURITY.md](../SECURITY.md)** - 安全策略说明
 - **[ARCH_BACKEND_CONSOLIDATION_20261021.md](../ARCH_BACKEND_CONSOLIDATION_20261021.md)** - 后端目录整合迁移映射表
 - **[v1.13.0_ROADMAP_PREVIEW.md](../v1.13.0_ROADMAP_PREVIEW.md)** - v1.13.0 路线图预览（历史规划稿）

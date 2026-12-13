@@ -1648,8 +1648,37 @@ node scripts/gen-docs-index.mjs --check
 ├── 7zi-backend/          # 后端子项目（Node 服务，独立 pnpm 依赖树 + Jest）
 ├── monitoring/           # Prometheus / Grafana / Alertmanager / Loki 监控栈
 ├── docs/                 # 文档中心（索引见 docs/INDEX.md）
-└── scripts/              # 运维与维护脚本
+├── scripts/              # 运维与维护脚本
+└── botmem/               # ❌ 外部独立仓（git submodule → songzuo/botmem）：勿在本仓改其内容
 ```
+
+> ℹ️ 上方结构树仅列**源码与受维护目录**；`exports/`、`archive/`、`backups/`、`logs/`、`state/`、
+> `reports/`、`test/`、`tools/`、`commander/`、`server/`、`mem9/`、`xunshi-inspector/` 等
+> 运行时产物、历史归档与工具目录不在树内，但仍是仓库的一部分（清单见 `docs/INDEX.md` 末尾「顶层目录登记表」）。
+>
+> ℹ️ `botmem/` 是**独立仓**（submodule，remote → `songzuo/botmem`）：本仓只跟踪它的指针，
+> 其内部改动必须**在 `botmem` 仓内提交**，否则不会被本仓记录。
+
+### 🔁 多副本同步（动手前必读）
+
+本仓同时存在于多个副本，**同步只允许快进**，完整铁律见 [`AGENTS.md`](./AGENTS.md)：
+
+| 副本 | 位置 | 说明 |
+|---|---|---|
+| 本机 | `E:/hong/7zi` | 开发主副本 |
+| 服务器（部署） | `/root/7zi-project` | 生产部署副本 |
+| 服务器（当前工作副本） | `/root/.openclaw/workspace` | OpenClaw 运行时工作副本 |
+| 网络盘 | `\\Desktop-qdak65n\g\v\_7zi_local` | 需经本机中转（服务器→网络盘 445 关闭） |
+| GitHub | `songzuo/7zi` | **权威源**，推送走服务器 |
+
+```bash
+git fetch origin && git merge --ff-only    # 唯一允许的同步方式
+```
+
+- ❌ 禁止 `force push`、删分支、未备份的 `git reset --hard` / `git clean -fd`。
+- ⚠️ 本仓有多个指向同一 GitHub 仓的远程别名（`origin` / `7zi` / `ssh`），**推一次即可**；
+  看到别处「领先若干提交」多半只是本地远程跟踪引用陈旧，先 `git fetch` 再判断，勿重复推送。
+- ⚠️ `.env.production` 不随上游走（本地文件、被 `.gitignore` 排除），换副本同步后须复核其存在与端口配置。
 
 ### `7zi-frontend/`（前端子项目，pnpm + Storybook）
 
