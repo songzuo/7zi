@@ -1,9 +1,16 @@
 /**
  * @fileoverview Data Export API 集成测试
  * @description 测试 /api/data/export 端点
+ *
+ * 契约对齐（T1009）：
+ * - 路由受 `requireBearerAuth` 门控 → mock 成 always ok
+ * - 路由实际调用 `_exportData`（下划线前缀的内部实现），不是 `exportData`
+ * - 成功响应是「文件下载」语义（裸文本 body + Content-Disposition/Cache-Control），
+ *   不是 {success,data} 信封
+ * - 错误响应是 { success:false, error: string, details? }，error 是字符串不是对象
  */
 
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { GET, POST } from '@/app/api/data/export/route'
 import { NextRequest } from 'next/server'
 
@@ -14,7 +21,7 @@ vi.mock('@/lib/data-import-export', async () => {
   )
   return {
     ...actual,
-    exportData: vi.fn(),
+    _exportData: vi.fn(),
     exportToCSV: vi.fn(),
     exportToJSON: vi.fn(),
     getSupportedTables: vi.fn(),
@@ -30,8 +37,13 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+// 鉴权门控：路由首行就是 requireBearerAuth，未鉴权一律 401
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
+}))
+
 import {
-  exportData,
+  _exportData as exportData,
   exportToCSV,
   exportToJSON,
   getSupportedTables,
@@ -39,7 +51,8 @@ import {
 } from '@/lib/data-import-export'
 
 describe('/api/data/export', () => {
-  beforeAll(() => {
+  beforeEach(() => {
+    vi.clearAllMocks()
     vi.mocked(getSupportedTables).mockReturnValue([
       'agents',
       'agent_tokens',
@@ -47,10 +60,11 @@ describe('/api/data/export', () => {
       'user_preferences',
       'audit_logs',
     ])
+    vi.mocked(getExportFileName).mockReturnValue('export-agents-20240101.json')
   })
 
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
   })
 
   // ============================================================================
@@ -94,7 +108,7 @@ describe('/api/data/export', () => {
 
       expect(response.status).toBe(500)
       expect(data.success).toBe(false)
-      expect(data.error).toBeDefined()
+      expect(data.error).toBe('Database connection failed')
     })
   })
 
@@ -163,6 +177,7 @@ describe('/api/data/export', () => {
         filters: undefined,
         includeSchema: false,
       })
+      expect(exportToJSON).toHaveBeenCalledWith(mockExportResult)
     })
 
     it('should export multiple tables in JSON format', async () => {
@@ -470,7 +485,13 @@ describe('/api/data/export', () => {
         body: 'invalid json',
       })
 
-      await expect(POST(request)).rejects.toThrow()
+      // 路由把 body 解析异常兜在 try/catch 里 → 500（不是 reject）
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(500)
+      expect(data.success).toBe(false)
+      expect(data.error).toBeDefined()
     })
 
     it('should handle unsupported table', async () => {

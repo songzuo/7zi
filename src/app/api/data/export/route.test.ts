@@ -8,11 +8,16 @@ import { NextRequest } from 'next/server'
 
 // Mock the data import/export module
 vi.mock('@/lib/data-import-export', () => ({
-  exportData: vi.fn(),
+  _exportData: vi.fn(),
   exportToCSV: vi.fn(),
   exportToJSON: vi.fn(),
   getSupportedTables: vi.fn(),
   getExportFileName: vi.fn(),
+}))
+
+// 鉴权门控：路由首行 requireBearerAuth，未鉴权一律 401
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
 }))
 
 // Mock logger
@@ -25,7 +30,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import {
-  exportData,
+  _exportData as exportData,
   exportToCSV,
   exportToJSON,
   getSupportedTables,

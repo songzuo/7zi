@@ -1,9 +1,16 @@
 /**
  * @fileoverview Data Import API 集成测试
  * @description 测试 /api/data/import 端点
+ *
+ * 契约对齐（T1009）：
+ * - 路由受 `requireBearerAuth` 门控 → mock 成 always ok
+ * - 路由实际调用 `_importData`（下划线前缀的内部实现），不是 `importData`
+ * - 成功响应是 { success, backup, stats, errors, importedAt, message } 平铺结构，
+ *   不是 {success,data} 信封
+ * - 错误响应是 { success:false, error: string, details? }，error 是字符串不是对象
  */
 
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { GET, POST } from '@/app/api/data/import/route'
 import { NextRequest } from 'next/server'
 import type { ImportExample } from '@/app/api/data/import/route'
@@ -15,7 +22,7 @@ vi.mock('@/lib/data-import-export', async () => {
   )
   return {
     ...actual,
-    importData: vi.fn(),
+    _importData: vi.fn(),
     parseCSV: vi.fn(),
     parseJSON: vi.fn(),
     validateImportOptions: vi.fn(),
@@ -31,8 +38,13 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+// 鉴权门控：路由首行就是 requireBearerAuth，未鉴权一律 401
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
+}))
+
 import {
-  importData,
+  _importData as importData,
   parseCSV,
   parseJSON,
   validateImportOptions,
@@ -40,8 +52,13 @@ import {
 } from '@/lib/data-import-export'
 
 describe('/api/data/import', () => {
-  afterEach(() => {
+  beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(validateImportOptions).mockReturnValue({ valid: true, errors: [] })
+  })
+
+  afterEach(() => {
+    vi.resetAllMocks()
   })
 
   // ============================================================================
@@ -93,15 +110,16 @@ describe('/api/data/import', () => {
       expect(csvExample).toBeDefined()
     })
 
-    it('should handle errors gracefully', async () => {
+    it('should not depend on request body parsing', async () => {
       const request = new NextRequest('http://localhost:3000/api/data/import')
       request.json = vi.fn().mockRejectedValue(new Error('Test error'))
 
       const response = await GET(request)
       const data = await response.json()
 
-      expect(data.success).toBe(false)
-      expect(data.error).toBeDefined()
+      // GET 不读 body，走的是纯元信息分支 → 200
+      expect(response.status).toBe(200)
+      expect(data.success).toBe(true)
     })
   })
 
@@ -288,6 +306,15 @@ describe('/api/data/import', () => {
       expect(data.success).toBe(true)
       expect(data.stats.totalRows).toBe(2)
       expect(parseCSV).toHaveBeenCalledWith(csvData)
+      // CSV 分支由路由自己拼 ExportResult（tables/stats 来自 parseCSV 结果）
+      expect(importData).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format: 'csv',
+          tables: ['agents'],
+          stats: expect.objectContaining({ totalRows: 2 }),
+        }),
+        expect.objectContaining({ format: 'csv', mode: 'insert' })
+      )
     })
 
     it('should handle CSV with header row', async () => {
@@ -486,7 +513,9 @@ describe('/api/data/import', () => {
         dryRun: true,
         stats: {
           totalRows: 1,
-          tables: { agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 } },
+          tables: {
+            agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 },
+          },
         },
         errors: [],
         importedAt: '2024-01-01T00:00:00.000Z',
@@ -531,7 +560,9 @@ describe('/api/data/import', () => {
         dryRun: true,
         stats: {
           totalRows: 1,
-          tables: { agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 } },
+          tables: {
+            agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 },
+          },
         },
         errors: [],
         importedAt: '2024-01-01T00:00:00.000Z',
@@ -680,7 +711,7 @@ describe('/api/data/import', () => {
       expect(data.details).toBeDefined()
     })
 
-    it('should handle invalid JSON format', async () => {
+    it('should handle invalid import options', async () => {
       const parsedData = {
         format: 'json' as const,
         tables: ['agents'],
@@ -700,7 +731,6 @@ describe('/api/data/import', () => {
         body: JSON.stringify({
           format: 'json',
           mode: 'upsert',
-          batchSize: 2000, // Invalid batch size
           data: parsedData,
         }),
       })
@@ -711,6 +741,37 @@ describe('/api/data/import', () => {
       expect(response.status).toBe(400)
       expect(data.success).toBe(false)
       expect(data.error).toBe('Invalid import options')
+      expect(data.details).toBeDefined()
+      expect(importData).not.toHaveBeenCalled()
+    })
+
+    it('should reject out-of-range batchSize at schema level', async () => {
+      const parsedData = {
+        format: 'json' as const,
+        tables: ['agents'],
+        data: { agents: [] },
+        stats: { totalRows: 0, tables: { agents: 0 } },
+        exportedAt: '2024-01-01T00:00:00.000Z',
+      }
+
+      vi.mocked(parseJSON).mockReturnValue(parsedData)
+
+      const request = new NextRequest('http://localhost:3000/api/data/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          format: 'json',
+          mode: 'upsert',
+          batchSize: 2000, // 超出 schema 上限 1000
+          data: parsedData,
+        }),
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(400)
+      expect(data.success).toBe(false)
+      expect(data.error).toBe('Validation error')
       expect(data.details).toBeDefined()
     })
 

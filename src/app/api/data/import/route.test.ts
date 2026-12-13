@@ -8,11 +8,16 @@ import { NextRequest } from 'next/server'
 
 // Mock the data import/export module
 vi.mock('@/lib/data-import-export', () => ({
-  importData: vi.fn(),
+  _importData: vi.fn(),
   parseCSV: vi.fn(),
   parseJSON: vi.fn(),
   validateImportOptions: vi.fn(),
   createBackup: vi.fn(),
+}))
+
+// 鉴权门控：路由首行 requireBearerAuth，未鉴权一律 401
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
 }))
 
 import type { ImportMode } from '@/lib/data-import-export'
@@ -27,7 +32,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import {
-  importData,
+  _importData as importData,
   parseCSV,
   parseJSON,
   validateImportOptions,
@@ -111,7 +116,7 @@ describe('/api/data/import', () => {
         body: JSON.stringify({
           format: 'json',
           mode: 'upsert',
-          data: mockExportData,
+          data: JSON.stringify(mockExportData),
         }),
       })
 
@@ -122,7 +127,7 @@ describe('/api/data/import', () => {
       expect(data.success).toBe(true)
       expect(data.stats.totalRows).toBe(1)
       expect(data.message).toBe('Data imported successfully')
-      expect(parseJSON).toHaveBeenCalledWith(mockExportData)
+      expect(parseJSON).toHaveBeenCalledWith(JSON.stringify(mockExportData))
       expect(importData).toHaveBeenCalledWith(mockExportData, {
         format: 'json',
         mode: 'upsert',
@@ -281,7 +286,7 @@ describe('/api/data/import', () => {
         method: 'POST',
         body: JSON.stringify({
           format: 'json',
-          mode: 'invalid',
+          mode: 'upsert',
           data: {},
         }),
       })
@@ -289,6 +294,7 @@ describe('/api/data/import', () => {
       const response = await POST(request)
       const data = await response.json()
 
+      // mode 合法 → 走到 validateImportOptions 分支
       expect(response.status).toBe(400)
       expect(data.success).toBe(false)
       expect(data.error).toBe('Invalid import options')
@@ -297,7 +303,7 @@ describe('/api/data/import', () => {
 
     it('should handle JSON parse errors', async () => {
       vi.mocked(parseJSON).mockImplementation(() => {
-        throw new Error('Invalid JSON')
+        throw new SyntaxError('Invalid JSON')
       })
 
       const request = new NextRequest('http://localhost/api/data/import', {
