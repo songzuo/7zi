@@ -37,7 +37,7 @@
 
 ## 🚀 快速开始（从 clone 到本地跑起来）
 
-> 本节是**当前仓库的真实安装与使用说明**（2026-12 核对）。
+> 本节是**当前仓库的真实安装与使用说明**（2026-12-13 核对，T1727）。
 > 文末的「版本历史 / 最新进展」章节保留为历史记录，口径可能与现状不一致，以本节为准。
 
 ### 环境要求
@@ -1963,7 +1963,7 @@ vercel --prod
 
 ### 前端技术
 
-（版本号取自根目录 `package.json` / `7zi-frontend/package.json` 的当前声明，2026-12 核对）
+（版本号取自根目录 `package.json` / `7zi-frontend/package.json` 的当前声明，2026-12-13 核对，T1727）
 
 | 技术                | 版本      | 用途                                     |
 | ------------------- | --------- | ---------------------------------------- |
@@ -1984,9 +1984,9 @@ vercel --prod
 | **Node.js**        | 22.x LTS   | 运行时环境（`.nvmrc` = 22）             |
 | **OpenClaw**       | 最新       | AI 代理框架                             |
 | **Socket.IO**      | ^4.8.4     | 实时通信                                |
-| **Bull**           | ^4.16.5    | 任务队列                                |
+| **Bull**（stub）   | 未安装依赖 | 任务队列（仅 `src/lib/export/queue/bull-stub.ts` 存根，无 `bull` 依赖，2026-12-13 核对） |
 | **better-sqlite3** | ^12.11.1   | 运行时数据库（SQLite，无需外部 DB）      |
-| **Redis / ioredis**| ^4.7.1 / ^5.11.1 | 缓存和限流（可选，缺失时降级内存缓存） |
+| **Redis / ioredis**| ioredis ^5.11.1（无 `redis` 依赖） | 缓存和限流（可选，缺失时降级内存缓存） |
 | **jose**           | ^6.3.1     | JWT 认证                                |
 | **Prisma**（可选） | 未安装     | `prisma/` 目录的 schema/迁移/种子       |
 
@@ -2437,15 +2437,6 @@ Authorization: Bearer <token>
 **🌟 如果这个项目对你有帮助，请给个 Star！**
 
 [⭐ Star on GitHub](https://github.com/songzuo/7zi/stargazers)
-| [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
-| [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
-
-**Made with ❤️ by 11 AI Members & 🧑 宋琢环球旅行**
-
-**v1.14.4 Released**
-
-</div>
-tar on GitHub](https://github.com/songzuo/7zi/stargazers)
 | [📋 提交 Issue](https://github.com/songzuo/7zi/issues)
 | [🍴 Fork 项目](https://github.com/songzuo/7zi/fork)
 
