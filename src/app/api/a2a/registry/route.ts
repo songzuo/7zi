@@ -54,9 +54,19 @@ async function GETHandler(request: NextRequest, auth: A2AAuthContext) {
       agents = agents.filter(agent => agent.skills.includes(skill))
     }
 
+    // T1003：status 白名单（合法值域 online/offline/busy，见 lib types）；
+    // 非法值只忽略该过滤并记 warn，不与 available 独立通道叠加成矛盾结果。
+    const VALID_STATUSES = ['online', 'offline', 'busy'] as const
+    const statusFilter = status && (VALID_STATUSES as readonly string[]).includes(status)
+      ? status as (typeof VALID_STATUSES)[number]
+      : null
+    if (status && !statusFilter) {
+      console.warn(`[a2a/registry] ignored invalid status filter: ${status}`)
+    }
+
     // Filter by status
-    if (status) {
-      agents = agents.filter(agent => agent.status === status)
+    if (statusFilter) {
+      agents = agents.filter(agent => agent.status === statusFilter)
     }
 
     // Filter available agents

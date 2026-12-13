@@ -9,10 +9,11 @@ import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import { reportGenerator } from '@/lib/ai/reports'
-import { ReportLanguage } from '@/lib/ai/reports/types'
+import { ReportLanguage, ReportTemplateType } from '@/lib/ai/reports/types'
 import {
   createErrorResponse,
   createSuccessResponse,
+  createValidationError,
 } from '@/lib/api/error-handler'
 
 /**
@@ -27,12 +28,20 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get('type')
     const language = searchParams.get('language')
 
+    // T1004：枚举白名单——非法值明确 400（区别于「合法无匹配 → 200 空列表」）
+    if (type !== null && !(Object.values(ReportTemplateType) as string[]).includes(type)) {
+      return createValidationError('Invalid type parameter', { allowed: Object.values(ReportTemplateType) })
+    }
+    if (language !== null && !(Object.values(ReportLanguage) as string[]).includes(language)) {
+      return createValidationError('Invalid language parameter', { allowed: Object.values(ReportLanguage) })
+    }
+
     // 获取所有模板
     let templates = reportGenerator.getTemplates()
 
     // 按类型过滤
     if (type) {
-      templates = templates.filter(t => t.type === type)
+      templates = templates.filter(t => t.type === (type as ReportTemplateType))
     }
 
     // 按语言过滤

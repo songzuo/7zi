@@ -3,7 +3,7 @@
  * 管理系统所有权限
  */
 
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { withAdmin } from '@/lib/auth/middleware-rbac'
 import { Permission } from '@/lib/permissions/types'
 import { getAllPermissions } from '@/lib/permissions/repository'
@@ -18,6 +18,14 @@ export async function GET(request: NextRequest) {
     try {
       const searchParams = request.nextUrl.searchParams
       const groupBy = searchParams.get('groupBy') // 'resource' or 'action'
+
+      // T1004：非空且不在白名单 → 400（消除「非法值静默平铺」误用面）
+      if (groupBy !== null && groupBy !== 'resource' && groupBy !== 'action') {
+        return NextResponse.json(
+          { error: "Invalid 'groupBy' parameter: expected 'resource' or 'action'" },
+          { status: 400 }
+        )
+      }
 
       const permissions = await getAllPermissions()
 

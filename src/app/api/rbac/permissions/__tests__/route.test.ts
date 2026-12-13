@@ -90,14 +90,11 @@ describe('GET /api/rbac/permissions', () => {
     expect(data.data.delete).toBeDefined()
   })
 
-  it('should handle invalid groupBy parameter', async () => {
+  it('T1004：should handle invalid groupBy parameter → 400', async () => {
     const request = new NextRequest('http://localhost/api/rbac/permissions?groupBy=invalid')
     const response = await GET(request)
 
-    expect(response.status).toBe(200)
-
-    const data = await response.json()
-    expect(Array.isArray(data.data)).toBe(true)
+    expect(response.status).toBe(400)
   })
 
   it('should return correct count', async () => {

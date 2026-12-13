@@ -153,6 +153,15 @@ async function DELETEHandler(request: NextRequest) {
         queueSize: queue.size(),
       })
     } else if (priority) {
+      // T1003：路由层校验 priority（复用 lib 既有 isValidPriority），非法直接 400；
+      // 不再以 200「Removed 0」掩盖无效删除，也不再回显未校验原值。
+      const VALID_PRIORITIES: TaskPriority[] = ['low', 'normal', 'high', 'critical']
+      if (!VALID_PRIORITIES.includes(priority as TaskPriority)) {
+        return NextResponse.json(
+          { error: 'Invalid priority', message: `Priority must be one of: ${VALID_PRIORITIES.join(', ')}` },
+          { status: 400 }
+        )
+      }
       // Remove all messages with a specific priority
       const messages = queue.getMessagesByPriority(priority as TaskPriority)
       let removed = 0

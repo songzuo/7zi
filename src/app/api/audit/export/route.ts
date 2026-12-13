@@ -12,6 +12,9 @@ import type { AuditLogExportOptions, AuditAction, AuditStatus } from '@/lib/audi
 const DEFAULT_MAX_RECORDS = 10000;
 /** 导出硬上限（既有常量，保留；配合下方 90 天时间窗约束） */
 const MAX_RECORDS_LIMIT = 100000;
+/** T1002：action/status 白名单，与 audit/logs 端点同口径（回落忽略 + warn） */
+const AUDIT_ACTIONS = ['CREATE', 'READ', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'EXPORT', 'ADMIN'] as const;
+const AUDIT_STATUSES = ['success', 'failure'] as const;
 
 /**
  * GET /api/audit/export
@@ -84,16 +87,32 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // T1002：action/status 白名单（与 audit/logs 同口径；非法值忽略过滤并记 warn）
+    const actionParam = params.get('action');
+    const action = actionParam && (AUDIT_ACTIONS as readonly string[]).includes(actionParam)
+      ? actionParam as AuditAction
+      : undefined;
+    if (actionParam && !action) {
+      console.warn(`[audit/export] ignored invalid action filter: ${actionParam}`);
+    }
+    const statusParam = params.get('status');
+    const status = statusParam && (AUDIT_STATUSES as readonly string[]).includes(statusParam)
+      ? statusParam as AuditStatus
+      : undefined;
+    if (statusParam && !status) {
+      console.warn(`[audit/export] ignored invalid status filter: ${statusParam}`);
+    }
+
     // 构建导出选项
     const options: AuditLogExportOptions = {
       format,
       startTime,
       endTime,
       userId: params.get('userId') || undefined,
-      action: params.get('action') as AuditAction | undefined,
+      action,
       resource: params.get('resource') || undefined,
       resourceId: params.get('resourceId') || undefined,
-      status: params.get('status') as AuditStatus | undefined,
+      status,
       ipAddress: params.get('ipAddress') || undefined,
       // 数值守卫：非有限回落默认 10000、负数/0 回落下限 1、小数取整、超上限截断到 100000
       maxRecords: parseBoundedIntParam(params.get('maxRecords'), {

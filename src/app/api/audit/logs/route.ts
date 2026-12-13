@@ -10,6 +10,8 @@ import type { AuditLogQueryOptions, AuditAction, AuditStatus } from '@/lib/audit
 
 const SORTABLE_FIELDS = ['timestamp', 'userId', 'action'] as const;
 const SORT_ORDERS = ['asc', 'desc'] as const;
+const AUDIT_ACTIONS = ['CREATE', 'READ', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'EXPORT', 'ADMIN'] as const;
+const AUDIT_STATUSES = ['success', 'failure'] as const;
 
 /**
  * GET /api/audit/logs
@@ -45,16 +47,44 @@ export async function GET(request: NextRequest) {
     const sortByParam = params.get('sortBy') as (typeof SORTABLE_FIELDS)[number] | null;
     const sortOrderParam = params.get('sortOrder') as (typeof SORT_ORDERS)[number] | null;
 
+    // T1002：action/status 与本文件 sort 同口径（白名单回落：非法值忽略该过滤并记 warn）
+    const actionParam = params.get('action');
+    const action = actionParam && (AUDIT_ACTIONS as readonly string[]).includes(actionParam)
+      ? actionParam as AuditAction
+      : undefined;
+    if (actionParam && !action) {
+      console.warn(`[audit/logs] ignored invalid action filter: ${actionParam}`);
+    }
+    const statusParam = params.get('status');
+    const status = statusParam && (AUDIT_STATUSES as readonly string[]).includes(statusParam)
+      ? statusParam as AuditStatus
+      : undefined;
+    if (statusParam && !status) {
+      console.warn(`[audit/logs] ignored invalid status filter: ${statusParam}`);
+    }
+
+    // T1002：日期非法 → 400（与 audit/export 端点 L64-69 同口径，不再静默 Invalid Date 空集）
+    const startTimeStr = params.get('startTime');
+    const endTimeStr = params.get('endTime');
+    const startTime = startTimeStr ? new Date(startTimeStr) : undefined;
+    const endTime = endTimeStr ? new Date(endTimeStr) : undefined;
+    if ((startTime && isNaN(startTime.getTime())) || (endTime && isNaN(endTime.getTime()))) {
+      return NextResponse.json(
+        { error: 'Invalid date format. Use ISO 8601 format.' },
+        { status: 400 }
+      );
+    }
+
     // 构建查询选项（分页参数经有限性/下限/上限守卫后进入查询）
     const options: AuditLogQueryOptions = {
       userId: params.get('userId') || undefined,
       username: params.get('username') || undefined,
-      action: params.get('action') as AuditAction | undefined,
+      action,
       resource: params.get('resource') || undefined,
       resourceId: params.get('resourceId') || undefined,
-      status: params.get('status') as AuditStatus | undefined,
-      startTime: params.get('startTime') ? new Date(params.get('startTime')!) : undefined,
-      endTime: params.get('endTime') ? new Date(params.get('endTime')!) : undefined,
+      status,
+      startTime,
+      endTime,
       ipAddress: params.get('ipAddress') || undefined,
       search: params.get('search') || undefined,
       sortBy: sortByParam && SORTABLE_FIELDS.includes(sortByParam) ? sortByParam : 'timestamp',

@@ -80,6 +80,8 @@ vi.mock('@/lib/auth/enhanced-permissions', () => ({
   getEntityPermissions: (...a: unknown[]) => h.getEntityPermissions(...a),
   getPermissionSummary: (...a: unknown[]) => h.getPermissionSummary(...a),
   checkPermission: (...a: unknown[]) => h.checkPermission(...a),
+  PermissionResource: { USER: 'user', TASK: 'task', PROJECT: 'project' },
+  PermissionAction: { READ: 'read', DELETE: 'delete' },
 }))
 
 vi.mock('@/lib/auth/audit-logger', () => ({
@@ -312,6 +314,15 @@ describe('GET /api/auth/permissions', () => {
     expect(data.allowed).toBe(false)
     expect(data.resource).toBe('task')
     expect(h.getEntityPermissions).not.toHaveBeenCalled()
+  })
+
+  it('T1001：越界枚举与 * 通配探针 → 400 且不查权限', async () => {
+    h.verify.mockResolvedValue(asUser())
+    for (const qs of ['?resource=*&action=read', '?resource=task&action=*', '?resource=users&action=read', '?resource=task&action=fly']) {
+      const res = await permGET(permReq(qs, VALID))
+      expect(res.status).toBe(400)
+      expect(h.checkPermission).not.toHaveBeenCalled()
+    }
   })
 
   it('权限目录抛错 → 500', async () => {

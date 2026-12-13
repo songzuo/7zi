@@ -178,10 +178,10 @@ npx tsc --noEmit --pretty false
    与路径 `src/app/api/multimodal/image/route.test.ts` 的陈旧 mock 一并，
    建议另立测试修复任务；本任务按铁律未动既有测试文件。
 2. export/sync POST body 的 `page/pageSize` 若传 JSON 字符串数字（如 `"50"`），
-   新旧均可解析（Number()）；若传 boolean/object，旧为 `>0` 比较恒 false → undefined，
-   新为 `Number(true)=1`/`Number({...})=NaN` —— boolean 分支存在 1 与 undefined 的
-   差异，属病态输入、且仓储层另有钳制兜底，未单测锁定；如需严控可后续在
-   `parsePageParam` 入口加 `typeof` 白名单（本次按最小改动未加）。
+   新旧均可解析（Number()）。**订正（T996 D4）**：`page:true` 时旧 POST 公式
+   `true && true > 0` 透传 `true`（非 undefined），新 helper 对非有限 boolean 落哨兵
+   → undefined；二者均非本报告原述「旧 undefined / 新 1」。属病态输入、仓储层另有兜底，
+   未单测锁定；如需严控可后续在 `parsePageParam` 入口加 `typeof` 白名单（本次按最小改动未加）。
 3. T988 的 8 个路由、T989 契约、T994 路由级契约仍由各任务/主管统一提交；
    本报告文件与 3 个新测试文件、4 处业务改动一并待提交（本任务未执行任何 git 写操作）。
 

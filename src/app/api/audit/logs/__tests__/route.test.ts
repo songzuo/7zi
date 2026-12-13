@@ -157,6 +157,32 @@ describe('T645 audit/logs numeric guards', () => {
     expect(opts.sortBy).toBe('timestamp')
     expect(opts.sortOrder).toBe('desc')
   })
+
+  it('T1002：合法 action/status 透传', async () => {
+    const opts = await queryOpts('/api/audit/logs?action=CREATE&status=success')
+    expect(opts.action).toBe('CREATE')
+    expect(opts.status).toBe('success')
+  })
+
+  it('T1002：非法 action/status → 忽略该过滤（回落 undefined）', async () => {
+    const opts = await queryOpts('/api/audit/logs?action=BOGUS&status=partial')
+    expect(opts.action).toBeUndefined()
+    expect(opts.status).toBeUndefined()
+  })
+
+  it('T1002：startTime/endTime 非法日期 → 400 且不查询', async () => {
+    for (const qs of ['?startTime=abc', '?endTime=2026-99-99']) {
+      const res = await GET(req(`/api/audit/logs${qs}`, 'admin-token'))
+      expect(res.status).toBe(400)
+    }
+    expect(mockQuery).not.toHaveBeenCalled()
+  })
+
+  it('T1002：合法 startTime/endTime 透传为 Date', async () => {
+    const opts = await queryOpts('/api/audit/logs?startTime=2026-01-01T00:00:00Z&endTime=2026-01-02T00:00:00Z')
+    expect(opts.startTime).toBeInstanceOf(Date)
+    expect(opts.endTime).toBeInstanceOf(Date)
+  })
 })
 
 describe('T645 audit/logs/[id] auth', () => {

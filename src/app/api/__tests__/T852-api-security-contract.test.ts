@@ -51,6 +51,8 @@ vi.mock('@/lib/auth/enhanced-permissions', () => ({
   getEntityPermissions: h.getEntityPermissions,
   getPermissionSummary: h.getPermissionSummary,
   checkPermission: h.checkPermission,
+  PermissionResource: { USER: 'user', TASK: 'task', PROJECT: 'project' },
+  PermissionAction: { READ: 'read', DELETE: 'delete' },
 }))
 vi.mock('@/lib/rate-limit-dashboard/database', () => ({
   repositories: {
@@ -220,8 +222,14 @@ describe('T852 GET /api/auth/permissions', () => {
     expect(res.status).toBe(200); const b = await res.json(); expect(b.summary.totalPermissions).toBe(1)
   })
   it('200 resource+action 查权限', async () => {
-    const res = await permsGET(req(`${U}?resource=users&action=read`, undefined, await jwt()))
+    const res = await permsGET(req(`${U}?resource=task&action=read`, undefined, await jwt()))
     expect(res.status).toBe(200); expect((await res.json()).allowed).toBe(true)
+  })
+  it('400：resource/action 越界枚举或 * 通配探针', async () => {
+    for (const qs of ['?resource=users&action=read', '?resource=*&action=read', '?resource=task&action=*', '?resource=task&action=fly']) {
+      const res = await permsGET(req(`${U}${qs}`, undefined, await jwt()))
+      expect(res.status).toBe(400)
+    }
   })
 })
 

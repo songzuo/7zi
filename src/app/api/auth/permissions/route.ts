@@ -78,8 +78,22 @@ export async function GET(request: NextRequest) {
     const { payload } = result
 
     // Check for specific permission query
-    const resource = request.nextUrl.searchParams.get('resource') as PermissionResource | null
-    const action = request.nextUrl.searchParams.get('action') as PermissionAction | null
+    const resourceRaw = request.nextUrl.searchParams.get('resource')
+    const actionRaw = request.nextUrl.searchParams.get('action')
+    const resource = (resourceRaw && Object.values(PermissionResource).includes(resourceRaw as PermissionResource))
+      ? resourceRaw as PermissionResource
+      : null
+    const action = (actionRaw && Object.values(PermissionAction).includes(actionRaw as PermissionAction))
+      ? actionRaw as PermissionAction
+      : null
+
+    // T1001：显式拒绝 '*' 通配探针与越界枚举，避免权限面探测且不回显原始输入
+    if ((resourceRaw !== null && resource === null) || (actionRaw !== null && action === null)) {
+      return NextResponse.json<PermissionsErrorResponse>(
+        { error: 'Invalid resource or action parameter' },
+        { status: 400 }
+      )
+    }
 
     if (resource && action) {
       // Check specific permission

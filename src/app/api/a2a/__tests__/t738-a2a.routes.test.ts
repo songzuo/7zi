@@ -152,6 +152,15 @@ describe('a2a queue', () => {
     expect(data.queueSize).toBe(0)
   })
 
+  it('T1003：DELETE 非法 priority → 400 且不回显原值、不删消息', async () => {
+    await queuePOST(qReq('POST', 'http://localhost/api/a2a/queue', { id: 'm1', taskId: 't1', agentId: 'agent-a', priority: 'high' }))
+    const res = await queueDELETE(qReq('DELETE', 'http://localhost/api/a2a/queue?priority=urgent'))
+    const data = await res.json()
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(data)).not.toContain('urgent')
+    expect(getMessageQueue().size()).toBe(1)
+  })
+
   it('DELETE 按 priority 移除', async () => {
     await queuePOST(qReq('POST', 'http://localhost/api/a2a/queue', { id: 'm1', taskId: 't1', agentId: 'agent-a', priority: 'high' }))
     await queuePOST(qReq('POST', 'http://localhost/api/a2a/queue', { id: 'm2', taskId: 't2', agentId: 'agent-a', priority: 'low' }))
@@ -210,6 +219,15 @@ describe('a2a registry', () => {
     expect(byStatus.data.count).toBe(1)
     const avail = await (await regGET(qReq('GET', 'http://localhost/api/a2a/registry?available=true'))).json()
     expect(avail.data.agents[0].id).toBe('agent-a')
+  })
+
+  it('T1003：非法 status 只忽略该过滤（返回全量）', async () => {
+    getAgentRegistry().register(seedAgent() as never)
+    getAgentRegistry().register(seedAgent({ id: 'agent-b', name: 'B', status: 'busy' }) as never)
+    const res = await regGET(qReq('GET', 'http://localhost/api/a2a/registry?status=banana'))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data.data.count).toBe(2)
   })
 
   it('scoped API Key 在 workspace 仅见自身 agent / 7zi 无鉴权层全量可见（双树锁定）', async () => {

@@ -6,7 +6,7 @@
 
 import { NextRequest } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
-import { createSuccessResponse, createErrorResponse, createServiceUnavailableError, createNotFoundError } from '@/lib/api/error-handler'
+import { createSuccessResponse, createErrorResponse, createServiceUnavailableError, createNotFoundError, createValidationError } from '@/lib/api/error-handler'
 
 export async function GET(request: NextRequest) {
   // 测试端点默认关闭：生产未显式开启时按不存在处理，避免被反复刷 Sentry 事件/配额。
@@ -16,6 +16,11 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const type = searchParams.get('type') || 'message'
+
+  // T1004：非白名单 type 不再静默落 message 分支（测试信号失真收口）
+  if (type !== 'error' && type !== 'message') {
+    return createValidationError("Invalid 'type' parameter: expected 'error' or 'message'")
+  }
 
   // Check if Sentry is configured
   const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN

@@ -220,12 +220,10 @@ describe('T930 reports/templates', () => {
     expect((body.data?.templates?.[0] as { id: string }).id).toBe('tpl-team-performance')
   })
 
-  it('?type= 无匹配 -> 200 且 total=0', async () => {
+  it('T1004：?type= 非法值 -> 400', async () => {
     const mod = await loadTemplatesRoute()
     const res = await mod.GET(authRequest('http://localhost/api/reports/templates?type=__nope__'))
-    const body = (await res.json()) as SuccessEnvelope
-    expect(res.status).toBe(200)
-    expect(body.data?.total).toBe(0)
+    expect(res.status).toBe(400)
   })
 
   it('?language= 按语言过滤', async () => {
@@ -242,12 +240,10 @@ describe('T930 reports/templates', () => {
     expect(body.data?.total).toBe(0)
   })
 
-  it('非法 language 值 -> 200 且 0 条（不报错）', async () => {
+  it('T1004：非法 language 值 -> 400', async () => {
     const mod = await loadTemplatesRoute()
     const res = await mod.GET(authRequest('http://localhost/api/reports/templates?language=xx-XX'))
-    const body = (await res.json()) as SuccessEnvelope
-    expect(res.status).toBe(200)
-    expect(body.data?.total).toBe(0)
+    expect(res.status).toBe(400)
   })
 
   it('模板引擎抛异常 -> 500 且返回标准错误结构', async () => {
@@ -272,11 +268,10 @@ describe('T930 reports/templates', () => {
     expect(((await res.json()) as SuccessEnvelope).success).toBe(false)
   })
 
-  it('超长 type 参数（50k）-> 200 不崩溃', async () => {
+  it('T1004：超长 type 参数（50k）-> 400 不崩溃', async () => {
     const mod = await loadTemplatesRoute()
     const res = await mod.GET(authRequest(`http://localhost/api/reports/templates?type=${'t'.repeat(50_000)}`))
-    expect(res.status).toBe(200)
-    expect(((await res.json()) as SuccessEnvelope).data?.total).toBe(0)
+    expect(res.status).toBe(400)
   })
 
   it('路由只导出 GET（POST/PUT/DELETE → 405）', async () => {

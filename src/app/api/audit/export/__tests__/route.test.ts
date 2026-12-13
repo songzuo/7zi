@@ -114,3 +114,21 @@ describe('T645 audit/export maxRecords numeric guards', () => {
     expect(await exportedMaxRecords('&maxRecords=500')).toBe(500)
   })
 })
+
+describe('T1002 audit/export action/status whitelist', () => {
+  it('合法 action/status 透传', async () => {
+    const res = await GET(req(`${BASE}&action=EXPORT&status=failure`, 'admin-token'))
+    expect(res.status).toBe(200)
+    const opts = mockExport.mock.calls.at(-1)![0] as Record<string, unknown>
+    expect(opts.action).toBe('EXPORT')
+    expect(opts.status).toBe('failure')
+  })
+
+  it('非法 action/status → 忽略该过滤', async () => {
+    const res = await GET(req(`${BASE}&action=BOGUS&status=partial`, 'admin-token'))
+    expect(res.status).toBe(200)
+    const opts = mockExport.mock.calls.at(-1)![0] as Record<string, unknown>
+    expect(opts.action).toBeUndefined()
+    expect(opts.status).toBeUndefined()
+  })
+})
