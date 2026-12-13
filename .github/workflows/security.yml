@@ -156,21 +156,28 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       # 审计只需要 lockfile；完整报告存 artifact，正文写 Step Summary。
-      # 当前基线未清零，故 continue-on-error：只报告不判红（与 ci.yml 的 security job 一致）。
-      # 清零后把此行去掉即升级为硬门（见 docs/ci-cd.md「收紧标准」）。
+      # 已收紧：默认 high 级别无已知漏洞时通过（当前基线已清零，见 T969 收口报告）；
+      # audit 失败照样上传随后置的 artifact，但步骤本身会标红。
       - name: Run pnpm audit
         id: audit
-        continue-on-error: true
         run: |
           LEVEL="${{ inputs.audit_level || 'high' }}"
           echo "audit_level=${LEVEL}" >> "$GITHUB_OUTPUT"
-          pnpm audit --json --audit-level="$LEVEL" > npm-audit.json || true
+          set +e
+          pnpm audit --json --audit-level="$LEVEL" > npm-audit.json
+          audit_rc=$?
+          set -e
+          echo "audit_exit_code=${audit_rc}" >> "$GITHUB_OUTPUT"
           {
             echo "## 🛡️ pnpm audit (level=${LEVEL})"
             echo ""
-            echo "完整 JSON 报告见 artifact \`npm-audit\`；本 job 默认只报告不判红。"
+            echo "完整 JSON 报告见 artifact \`npm-audit\`；默认 high 级别命中即标红。"
             echo "漏洞基线与收紧计划见 \`docs/ci-cd.md\`。"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$audit_rc" -ne 0 ]; then
+            echo "pnpm audit failed with exit code ${audit_rc} (level=${LEVEL})" >&2
+            exit "$audit_rc"
+          fi
 
       - name: Upload audit report
         if: always()

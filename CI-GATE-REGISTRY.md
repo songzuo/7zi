@@ -6,18 +6,17 @@
 
 ## 1. 根仓 Workflow `continue-on-error` 明细
 
-### ci.yml（8 处）
+### ci.yml（7 处）
 
 | #   | Line | Job                  | Step                     | Command                                                | Category            |
 | --- | ---- | -------------------- | ------------------------ | ------------------------------------------------------ | ------------------- |
-| 1   | 207  | lint                 | 运行 ESLint              | `pnpm run lint`                                        | Code Quality (Lint) |
-| 2   | 222  | lint                 | 检查代码格式             | `pnpm run format:check`                                | Code Quality (Lint) |
-| 3   | 356  | test-unit            | 运行单元测试             | `pnpm run test:run -- --shard=${{ matrix.shard }}/4`   | Unit Tests          |
-| 4   | 525  | test-e2e             | 运行 E2E 测试            | `pnpm run test:e2e -- --project=${{ matrix.browser }}` | E2E Tests           |
-| 5   | 940  | test-nested-frontend | ESLint（7zi-frontend）   | `pnpm run lint`                                        | Code Quality (Lint) |
-| 6   | 947  | test-nested-frontend | 类型检查（7zi-frontend） | `pnpm run typecheck`                                   | Code Quality (Lint) |
-| 7   | 953  | test-nested-frontend | 单元测试（7zi-frontend） | `pnpm run test`                                        | Unit Tests          |
-| 8   | 959  | test-nested-frontend | 构建（7zi-frontend）     | `pnpm run build`                                       | Unit Tests          |
+| 1   | 218  | lint                 | 检查代码格式             | `pnpm run format:check`                                | Code Quality (Lint) |
+| 2   | 352  | test-unit            | 运行单元测试             | `pnpm run test:run -- --shard=${{ matrix.shard }}/4`   | Unit Tests          |
+| 3   | 521  | test-e2e             | 运行 E2E 测试            | `pnpm run test:e2e -- --project=${{ matrix.browser }}` | E2E Tests           |
+| 4   | 936  | test-nested-frontend | ESLint（7zi-frontend）   | `pnpm run lint`                                        | Code Quality (Lint) |
+| 5   | 943  | test-nested-frontend | 类型检查（7zi-frontend） | `pnpm run typecheck`                                   | Code Quality (Lint) |
+| 6   | 949  | test-nested-frontend | 单元测试（7zi-frontend） | `pnpm run test`                                        | Unit Tests          |
+| 7   | 955  | test-nested-frontend | 构建（7zi-frontend）     | `pnpm run build`                                       | Unit Tests          |
 
 ### performance-audit.yml（4 处）
 
@@ -41,12 +40,6 @@
 | 7   | 274  | container    | Build test image                            | `docker build -t 7zi-test:latest -f "${{ steps.df.outputs.file }}" .`       | Other               |
 | 8   | 282  | container    | Run Trivy vulnerability scanner             | `aquasecurity/trivy-action@master`                                          | Secret Scan         |
 | 9   | 292  | container    | Upload Trivy results to GitHub Security tab | `github/codeql-action/upload-sarif@v3`                                      | Other               |
-
-### security.yml（1 处）
-
-| #   | Line | Job              | Step           | Command                                         | Category        |
-| --- | ---- | ---------------- | -------------- | ----------------------------------------------- | --------------- |
-| 1   | 163  | dependency-audit | Run pnpm audit | `LEVEL="${{ inputs.audit_level \|\| 'high' }}"` | Dependency Scan |
 
 ### tests.yml（3 处）
 
@@ -93,17 +86,17 @@
 
 ## 3. 汇总
 
-总计 `continue-on-error`：**38 处**（覆盖 9 个 workflow 文件）
+总计 `continue-on-error`：**36 处**（覆盖 8 个 workflow 文件）
 
 | Category            | Count |
 | ------------------- | ----- |
 | Unit Tests          | 8     |
 | Other               | 8     |
-| Code Quality (Lint) | 6     |
+| Code Quality (Lint) | 5     |
 | Secret Scan         | 5     |
 | E2E Tests           | 4     |
 | Performance Audit   | 4     |
-| Dependency Scan     | 3     |
+| Dependency Scan     | 2     |
 
 > 说明：统计口径为**去掉注释行后**的真实 `continue-on-error: true` 步骤。
 > workflow 中大量注释在解释「为何此处软门禁」，其文本含 `continue-on-error` 字样但并非门禁步骤，已排除。

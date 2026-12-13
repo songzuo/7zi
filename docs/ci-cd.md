@@ -8,15 +8,14 @@
 
 | 文件 | 名称 | 触发 | 用途 | 判红策略 |
 |------|------|------|------|----------|
-| `.github/workflows/ci.yml` | CI/CD Pipeline | push（main/develop，忽略纯文档改动）、PR、手动 workflow_dispatch | 主流水线：安装依赖 → lint / 类型检查 / 单元测试（4 分片）→ 构建 → Docker → 预部署检查 → staging/production 部署（见 §3） | 硬门：**类型检查 + 构建**；lint / 单测 / E2E 为报告项（见 §2） |
-| `.github/workflows/security.yml` | Security Gate（本任务新增） | push/PR（仅依赖清单或本文件变更）、手动 | 敏感文件守卫 + npm audit + gitleaks 密钥扫描 | 守卫、gitleaks 命中为硬失败意图；npm audit 当前只报告（见 §4） |
+| `.github/workflows/ci.yml` | CI/CD Pipeline | push（main/develop，忽略纯文档改动）、PR、手动 workflow_dispatch | 主流水线：安装依赖 → lint / 类型检查 / 单元测试（4 分片）→ 构建 → Docker → 预部署检查 → staging/production 部署（见 §3） | 硬门：**类型检查 + 构建 + 根 ESLint**；单测 / E2E / format 为报告项（见 §2） |
+| `.github/workflows/security.yml` | Security Gate（本任务新增） | push/PR（仅依赖清单或本文件变更）、手动 | 敏感文件守卫 + npm audit + gitleaks 密钥扫描 | 守卫、gitleaks 命中为硬失败；npm audit 默认 high 已收紧为硬门（见 §4） |
 | `.github/workflows/security-scan-daily.yml` | Security Scan | 每日 cron（UTC 02:00）、手动 | 每日全面体检：依赖漏洞、密钥（TruffleHog --only-verified）、代码扫描 | 只报告不判红（避免每日失败邮件），除非手动时开 `fail_on_issues` |
 | 其他（`tests.yml`、`performance-audit.yml`、`backend-ci.yml`、`v191-e2e-tests.yml` 等） | — | 见各自文件 | 历史测试/审计工作流 | 不在本文档范围内，勿与主流水线混改 |
 
 ### 包管理器与构建命令（现状核查结果）
 
-- 根目录 `package.json`（`name: 7zi-frontend`）+ `package-lock.json`；同时存在 `pnpm-lock.yaml`。
-  **流水线以 npm 为准**（`npm ci --prefer-offline`，`actions/setup-node` 的 `cache: npm`），与双锁并存的现状一致；pnpm 锁文件视为遗留，新增依赖后请同步清理，避免 CI 与本地不一致。
+- 根目录以 `package.json` + `pnpm-lock.yaml` + `pnpm-workspace.yaml` 为唯一包管理事实源（T969 已删除漂移的根 `package-lock.json` 并在 `.gitignore` 仅忽略根目录误生成）；**流水线以 pnpm 为准**（`pnpm install --frozen-lockfile`）。`7zi-backend/` 子服务如另有独立 lock，须单独声明归属，勿与根应用混用。
 - Node 版本：`.nvmrc` = `22`，工作流 `env.NODE_VERSION: '22'`。
 - 关键脚本（根目录）：`lint` = `eslint`、`type-check` = `tsc --noEmit`、`test:run` = `vitest run`、`build` = `next build`。
 - 子项目：`7zi-frontend/`（Next.js，有 `pnpm-lock.yaml`）、`7zi-backend/`（Node + Jest，有独立 `package-lock.json`）。
@@ -34,7 +33,7 @@
 ### 并发、缓存、超时
 
 - 并发组：`github.workflow + ref`，同分支新提交自动取消旧运行（`cancel-in-progress: true`）。
-- 缓存：`node_modules` + `~/.npm`（键含 `package-lock.json` 哈希）；构建额外缓存 `.next/cache`（Next.js Turbo）。
+- 缓存：`node_modules`（键含 `pnpm-lock.yaml` 哈希）；构建额外缓存 `.next/cache`（Next.js Turbo）。
 - 超时：每 job 均设 `timeout-minutes`（5–25 分钟不等；单测 4 分片各 25 分钟，防止历史上 10 分钟撞顶被杀）。
 - 权限：`contents: read`、`deployments/packages/actions/pull-requests: write`（最小必要）。
 
@@ -45,8 +44,8 @@
 
 ⚠️ **当前报告项（非阻断）与历史债**，删掉 `continue-on-error` 前必须先看 `.github/KNOWN-TEST-FAILURES.md`：
 
-1. ESLint：全仓既有积压（实测 410 errors / 1375 warnings），`lint` job 只记录结果到 Step Summary；
-   另有 `format:check` 同为报告项，及 i18n key 审计（**只拦新增**缺失 key，补丁基线见 `.github/i18n-missing-baseline.json`，有真实事故背景：`Navigation.tsx` 的 `MISSING_MESSAGE` 导致整页白屏）。
+1. ESLint：已按 `pnpm run lint`（= `eslint src`）实测收紧为硬门（0 errors / 1 warning，见 T969）；
+   `format:check` 仍为报告项（存量未格式化文件较多，见 T969 报告），i18n key 审计**只拦新增**缺失 key（补丁基线见 `.github/i18n-missing-baseline.json`，有真实事故背景：`Navigation.tsx` 的 `MISSING_MESSAGE` 导致整页白屏）。
 2. 单元测试（4 分片）：约 15 项/分片既有断言失败，只报告；硬门是 `typecheck` + `build`，`summary` job 明确只以两者定成败。
 
 ## 3. 部署（仅 main，当前为手动确认）
@@ -86,7 +85,7 @@
 路径过滤：依赖清单、源码、env 与凭据类路径（`**/.env*`、`**/*.pem`、`**/*.key`、`**/id_rsa*`、`**/id_ed25519*`）或本文件变更时在 push/PR 触发；手动 `workflow_dispatch` 可全量复跑。
 
 1. **Sensitive-file guard**：`git ls-files` 检查（只看路径，不读内容）——`.env.secrets*` 或 `.env.production` 被跟踪均**硬失败**（2026-12-12 存量已清零并收紧；此前 `.env.production` 仅告警）。并提示 `.gitignore` 是否覆盖。
-2. **Dependency audit（当前只报告）**：`npm audit --json --audit-level=<级别>`，完整 JSON 存 artifact `npm-audit`（14 天）。与 `ci.yml` 内嵌 audit 保持一致（`|| true`）。**收紧标准**：当 `npm audit --audit-level=high` 输出为 0 时，去掉该 job 的 `continue-on-error: true`，即可升级为硬门。
+2. **Dependency audit（已收紧为硬门）**：`pnpm audit --json --audit-level=<级别>`（默认 high），完整 JSON 存 artifact `npm-audit`（14 天）；T969 实测 high 为 0 后去掉 `continue-on-error` 并去掉 `|| true`，命中即标红（artifact 仍随后置步骤上传）。
 3. **Secret scan（gitleaks，增量硬门）**：只扫本次 diff，已用掩码报告位置；`GITHUB_TOKEN` 为平台自动注入，不需要额外 Secret。2026-12-12 已去掉 `continue-on-error`，命中即判红。每日全量仍由 `security-scan-daily.yml` 的 TruffleHog（`--only-verified`）承担。命中密钥时**先轮换、再清除历史**，不要把命中内容复制到 Issue/评论。
 
 与既有审计的关系：`ci.yml` 的 `security` job 在 push 时跑 `npm audit --audit-level=moderate || true`；`security.yml` 负责 PR 门禁与可下载报告；每日扫描负责趋势。不要把三者合并成一条「全红全绿」的流水线——历史教训是那样会把既有债变成每日失败邮件。
@@ -111,9 +110,9 @@
 
 ## 6. 适配点 / 后续改造清单
 
-- [ ] `pnpm-lock.yaml` 与 `package-lock.json` 双锁并存，选择单一包管理器后在 README 与本文件同步更新。
+- [x] 根应用双锁已收敛：仅保留 pnpm（T969 删除根 `package-lock.json`）。
 - [ ] `7zi-frontend/`、`7zi-backend/` 是否独立纳管 CI；若纳管，给各子项目加独立 job，不要把根流水线改成全仓扫描。
-- [ ] 清零 lint / 单测基线（见 `.github/KNOWN-TEST-FAILURES.md`）后，逐项去掉对应 job 的 `continue-on-error: true`，并把 `security.yml` 的 npm audit 升级为硬门。
+- [x] 根 ESLint 与 `security.yml` npm audit（默认 high）已收紧为硬门（T969）；单测/E2E/format 与前端 nested、多为历史存量问题，仍按 `CI-GATE-REGISTRY` 逐项报告，待基线清零后继续收紧。
 - [ ] 恢复 staging 自动部署前，确认 `/opt/7zi-frontend` 目录状态、`deploy-zero-downtime.sh` 是否存在、健康检查端口。
 - [ ] 新增任何 Secret 时，只在本文件补「名称 + 用途」，禁止写值。
 

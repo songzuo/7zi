@@ -233,3 +233,11 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 `nav.mobileMenu.*` / `nav.siteNameShort` 这些重复项删掉、组件改成
 `useTranslations('mobileMenu')` / `useTranslations('common')`，而不是继续往
 `nav` 里堆副本。
+
+---
+
+## 九、T969 收口（2026-12-13）：根 ESLint 与 audit high 已硬化
+
+- `ci.yml` 根 ESLint：`pnpm run lint`（=`eslint src`）实测退出 0（0 errors / 1 warning），已去掉该步 `continue-on-error`，成为硬门禁；`format:check` 未通过完整实测（存量未格式化文件与一处语法错误），仍保留报告项。
+- `security.yml` pnpm audit：默认 high 实测 `No known vulnerabilities found` / JSON 中 high=0、critical=0，已去掉 `continue-on-error` 与 `|| true`，命中即标红（artifact 仍上传）。
+- 前端 nested lint/typecheck/test 实测均非零（lint 2 errors、typecheck 多项既存测试类型错误、test 43 文件失败），未硬化；根 unit/E2E、format、性能与安全扫描等其余软门禁仍登记在 `CI-GATE-REGISTRY.json`（36 处），不得在未复跑通过前摘除。

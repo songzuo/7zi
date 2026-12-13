@@ -198,22 +198,18 @@ jobs:
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
 
-      # 现状：`npm run lint` = `eslint`（不带参数）→ 扫全仓库，含根目录临时脚本
-      # 与 websocket-manager/，实测 410 errors / 1375 warnings，全是既有积压，
-      # 不是某次提交引入的。要真修得先收敛 lint 范围（见 KNOWN-TEST-FAILURES.md）。
-      # 在那之前这一步只记录不阻断 —— 否则每次 push 都是一封失败邮件。
+      # 已收紧为硬门禁：`pnpm run lint` 当前实测 0 errors（1 warning），见 T969 收口报告。
       - name: 运行 ESLint
         id: eslint
-        continue-on-error: true
         run: pnpm run lint
 
       - name: 汇总 ESLint 结果
         if: steps.eslint.outcome == 'failure'
         run: |
           {
-            echo "### 代码检查失败（非阻断）"
+            echo "### 代码检查失败"
             echo ""
-            echo "全仓库既有 ESLint 积压，本步只报告。"
+            echo "ESLint 失败：阻断本 job，修复后重新提交。"
             echo "收敛计划见 \`.github/KNOWN-TEST-FAILURES.md\`。"
           } >> "$GITHUB_STEP_SUMMARY"
 
