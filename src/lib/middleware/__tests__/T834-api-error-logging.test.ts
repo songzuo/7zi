@@ -35,7 +35,7 @@ import {
 } from '../api-error-logging'
 import { logger } from '@/lib/logger'
 import { captureError } from '@/lib/monitoring/errors'
-import { ApiError, ApiErrorCode } from '@/lib/api/api-error'
+import { ApiError, ApiErrorCode, type ApiErrorResponse } from '@/lib/api/api-error'
 
 const L = logger as unknown as typeof mockLogger
 const capture = captureError as unknown as ReturnType<typeof vi.fn>
@@ -54,9 +54,9 @@ function req(
 function errResponse(
   status = 500,
   opts: { requestId?: string; body?: unknown; statusText?: string } = {}
-): NextResponse {
-  return NextResponse.json(
-    opts.body ?? { code: 'INTERNAL_SERVER_ERROR', message: '服务器内部错误', timestamp: 't' },
+): NextResponse<ApiErrorResponse> {
+  return NextResponse.json<ApiErrorResponse>(
+    (opts.body ?? { code: 'INTERNAL_SERVER_ERROR', message: '服务器内部错误', timestamp: 't' }) as ApiErrorResponse,
     {
       status,
       ...(opts.requestId ? { headers: { 'X-Request-ID': opts.requestId } } : {}),
@@ -195,7 +195,7 @@ describe('logApiError', () => {
   })
 
   it('QUIRK LOCK: non-JSON response body does NOT fall into catch (async) — error is a rejecting Promise', async () => {
-    const res = new NextResponse('not json', { status: 502 }) as unknown as NextResponse
+    const res = new NextResponse('not json', { status: 502 }) as unknown as NextResponse<ApiErrorResponse>
     await logApiError(req(), res, undefined, BASE_CFG)
     expect(L.error).toHaveBeenCalledTimes(1)
     const ctx = L.error.mock.calls[0][1] as Record<string, unknown>

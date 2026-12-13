@@ -10,7 +10,8 @@ import { executeQuery, batchInsert, batchUpdate, batchDelete } from '../query-ex
 import '../query-executor'
 import '../query-analytics'
 
-interface FakeRow {
+// type 别名（而非 interface）带隐式索引签名，可赋值给 Record<string, unknown>[]
+type FakeRow = {
   id: number
   name: string
 }

@@ -15,7 +15,7 @@
  *  - RemoteCursorComponent 的 svg 为 aria-hidden，光标容器 role="img"、
  *    aria-label="<用户名> 的光标"。
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { render, renderHook, act } from '@testing-library/react'
 import React, { createRef } from 'react'
 
@@ -29,12 +29,15 @@ type Handler = (...args: unknown[]) => void
 
 type WsState = 'connecting' | 'connected' | 'disconnected' | 'reconnecting'
 
+// on/off/emit 必须使用真实签名类型：写成 ReturnType<typeof vi.fn> 会得到
+// Mock<Procedure | Constructable>，无法赋给 WebSocketManager 的具体方法签名
+// （TS2345: Types of property 'on' are incompatible）。
 interface FakeWs extends Omit<WebSocketManager, 'on' | 'off' | 'emit'> {
   _state: WsState
   handlers: Map<string, Handler>
-  on: ReturnType<typeof vi.fn>
-  off: ReturnType<typeof vi.fn>
-  emit: ReturnType<typeof vi.fn>
+  on: Mock<(event: string, handler: Handler) => void>
+  off: Mock<(event: string, handler: Handler) => void>
+  emit: Mock<(event: string, ...args: unknown[]) => void>
   fire(ev: string, data?: unknown): void
 }
 
@@ -52,7 +55,7 @@ function makeWs(state: WsState = 'disconnected'): FakeWs {
     off: vi.fn((ev: string, h: Handler) => {
       if (handlers.get(ev) === h) handlers.delete(ev)
     }),
-    emit: vi.fn(),
+    emit: vi.fn((_ev: string, ..._args: unknown[]) => {}),
     getState: vi.fn(() => ws._state) as unknown as WebSocketManager['getState'],
     fire(ev: string, data?: unknown) {
       handlers.get(ev)?.(data)
@@ -550,7 +553,8 @@ describe('RemoteCursorContainerComponent（T926）', () => {
 
   it('contentRef 为 null 时渲染不崩溃', () => {
     const ws = makeWs()
-    const ref: React.RefObject<HTMLElement | null> = { current: null }
+    // 组件 props 要求 React.RefObject<HTMLElement>（非 | null），此处对齐组件契约
+    const ref = { current: null } as unknown as React.RefObject<HTMLElement>
     expect(() =>
       render(<RemoteCursorContainerComponent wsManager={ws} contentRef={ref} />)
     ).not.toThrow()

@@ -207,7 +207,7 @@ describe('useRemoteCursors (T751)', () => {
 describe('RemoteCursorContainerComponent (T751)', () => {
   function setup(track = true) {
     const ws = makeWs(); const ref = createRef<HTMLElement>()
-    const view = render(<div><div ref={ref as any} style={{ width: 200, height: 200 }} /><RemoteCursorContainerComponent wsManager={ws} contentRef={ref} trackLocalCursor={track} /></div>)
+    const view = render(<div><div ref={ref as any} style={{ width: 200, height: 200 }} /><RemoteCursorContainerComponent wsManager={ws} contentRef={ref as unknown as React.RefObject<HTMLElement>} trackLocalCursor={track} /></div>)
     // jsdom getBoundingClientRect returns zeros; stub content rect
     if (ref.current) { ref.current.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON: () => {} }) as DOMRect }
     return { ws, ref, ...view }
@@ -218,7 +218,7 @@ describe('RemoteCursorContainerComponent (T751)', () => {
   })
   it('custom className applied', () => {
     const ws = makeWs(); const ref = createRef<HTMLElement>()
-    const { container } = render(<RemoteCursorContainerComponent wsManager={ws} contentRef={ref} className="wrapX" />)
+    const { container } = render(<RemoteCursorContainerComponent wsManager={ws} contentRef={ref as unknown as React.RefObject<HTMLElement>} className="wrapX" />)
     expect(container.querySelector('[aria-label="远程用户光标"]')?.className).toContain('wrapX')
   })
   it('renders remote cursors pushed via ws (capped at 20)', () => {
