@@ -466,7 +466,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1072** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1073** 个文档文件（.md/.yaml）；其中 **1** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -829,7 +829,7 @@ docs/
   - `developer/AGENT_SCHEDULER_GUIDE.md`
   - `developer/PERFORMANCE_MONITORING.md`
   - `developer/WEBSOCKET_ROOMS_GUIDE.md`
-- **`dispatch/`** — 14 篇
+- **`dispatch/`** — 15 篇（1 个未跟踪）
   - `dispatch/T-DISPATCH-10-todo-scan-report.md`
   - `dispatch/T-DISPATCH-12-env-hygiene-report.md`
   - `dispatch/T-DISPATCH-13-docs-consistency-report.md`
@@ -839,6 +839,7 @@ docs/
   - `dispatch/T-DISPATCH-17-sync-status-report.md`
   - `dispatch/T-DISPATCH-18-code-health-report.md`
   - `dispatch/T-DISPATCH-19-docs-consistency-report.md`
+  - `dispatch/T-DISPATCH-20-build-check-report.md` ⚠️未跟踪
   - `dispatch/T-DISPATCH-5-backend-test-report.md`
   - `dispatch/T-DISPATCH-6-frontend-check-report.md`
   - `dispatch/T-DISPATCH-7-docs-index-report.md`
