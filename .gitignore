@@ -226,6 +226,7 @@ __dbg.test.ts
 **/secrets/
 !**/secrets/*.example
 *secret*
+!tests/**/T957-jwt-secret.test.ts
 *credential*
 *.key.json
 auth.json
