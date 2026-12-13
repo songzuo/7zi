@@ -1,4 +1,17 @@
 @import 'tailwindcss';
+
+/* T986: Tailwind v4 自动源码检测默认会扫描仓库根下未被 gitignore 的所有文本文件，
+   docs/、reports/、memory/、archive/ 里的 Markdown 文档中出现过无效类名
+   `dark:bg-[var(--color-blue-900/30)]` 等（示例代码片段，非真实源码）。
+   这些片段被生成为 `background-color: var(--color-blue-900/30)`，
+   在 dev 模式下 PostCSS 解析失败抛 "Parsing CSS source code failed /
+   Unexpected token Delim('/')"，导致 GET /zh 稳定 500。
+   显式排除非源码目录，避免文档片段污染生产 CSS。 */
+@source not "../../docs";
+@source not "../../reports";
+@source not "../../memory";
+@source not "../../archive";
+
 @import './animations.css';
 
 /* ============================================

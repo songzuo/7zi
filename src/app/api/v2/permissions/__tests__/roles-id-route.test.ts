@@ -1,5 +1,5 @@
 /**
- * T-H3 — /api/v2/permissions/roles/[id] 路由测试（角色详情 / 更新 / 删除）
+ * T-H3 — /api/v2/permissions/roles/[roleId] 路由测试（角色详情 / 更新 / 删除）
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -48,7 +48,7 @@ vi.mock('@/lib/permissions/v2/audit', () => ({
 }))
 
 import { NextRequest } from 'next/server'
-import { GET, PUT, DELETE } from '../roles/[id]/route'
+import { GET, PUT, DELETE } from '../roles/[roleId]/route'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -57,7 +57,7 @@ beforeEach(() => {
   boundary.userContext = { userId: 'u1', roles: ['admin'] }
 })
 
-const ctx = (id = 'r1') => ({ params: Promise.resolve({ id }) })
+const ctx = (roleId = 'r1') => ({ params: Promise.resolve({ roleId }) })
 
 const mkGet = (id = 'r1') =>
   new NextRequest(`http://localhost/api/v2/permissions/roles/${id}`, { method: 'GET' })
@@ -72,7 +72,7 @@ const mkPut = (id: string, body: unknown) =>
 const mkDelete = (id = 'r1') =>
   new NextRequest(`http://localhost/api/v2/permissions/roles/${id}`, { method: 'DELETE' })
 
-describe('GET /api/v2/permissions/roles/[id]', () => {
+describe('GET /api/v2/permissions/roles/[roleId]', () => {
   it('返回角色详情', async () => {
     boundary.repo.getEnhancedRoleById.mockResolvedValue({ id: 'r1', name: 'editor' })
     const res = await GET(mkGet('r1'), ctx('r1'))
@@ -100,7 +100,7 @@ describe('GET /api/v2/permissions/roles/[id]', () => {
   })
 })
 
-describe('PUT /api/v2/permissions/roles/[id]', () => {
+describe('PUT /api/v2/permissions/roles/[roleId]', () => {
   it('更新成功', async () => {
     boundary.repo.updateEnhancedRole.mockResolvedValue({ id: 'r1', name: 'new' })
     const res = await PUT(mkPut('r1', { name: 'new' }), ctx('r1'))
@@ -127,7 +127,7 @@ describe('PUT /api/v2/permissions/roles/[id]', () => {
   })
 })
 
-describe('DELETE /api/v2/permissions/roles/[id]', () => {
+describe('DELETE /api/v2/permissions/roles/[roleId]', () => {
   it('删除成功', async () => {
     boundary.repo.deleteEnhancedRole.mockResolvedValue(true)
     const res = await DELETE(mkDelete('r1'), ctx('r1'))
