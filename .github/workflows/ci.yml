@@ -598,7 +598,9 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: ./Dockerfile.optimized
+          # 根 Dockerfile.optimized 已在 d95557324e 被删（其为 npm ci 旧版，锁文件已漂移）；
+          # 现行根 Dockerfile 即优化版（pnpm + frozen-lockfile），指向它。
+          file: ./Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
