@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1082** 个文档文件（.md/.yaml）；其中 **4** 个尚未纳入 git 跟踪。
+> 统计：**1083** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-13
 
 #### 根目录文档（docs/*.md）
@@ -577,6 +577,7 @@ docs/
 - `OPERATIONS_MANUAL.md`
 - `OPTIMIZATION_REPORT.md`
 - `PAGE-STRUCTURE.md`
+- `PAGINATION-GUARD-DESIGN.md`
 - `PERFORMANCE-OPTIMIZATION-REPORT.md`
 - `PERFORMANCE.md`
 - `PERFORMANCE_AUDIT.md`
@@ -705,11 +706,11 @@ docs/
 - `dev-task-20261209-bugs-docs.md`
 - `dev-task-20261209-opt.md`
 - `dev-task-20261209-tests.md`
-- `dev-task-20261213-R199-T985-986-987.md` ⚠️未跟踪
-- `dev-task-20261213-R200-T988-991.md` ⚠️未跟踪
-- `dev-task-20261213-R201-T992.md` ⚠️未跟踪
+- `dev-task-20261213-R199-T985-986-987.md`
+- `dev-task-20261213-R200-T988-991.md`
+- `dev-task-20261213-R201-T992.md`
 - `dev-task-20261213-R204-T993-995.md`
-- `dev-task-20261213-R205-T996-999.md` ⚠️未跟踪
+- `dev-task-20261213-R205-T996-999.md`
 - `dev-task-20261213-T969-code-optimization.md`
 - `dev-task-20261213-T970-tests.md`
 - `dev-task-20261213-T971-docs.md`
