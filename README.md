@@ -2229,7 +2229,7 @@ npx jest --selectProjects workflow-engine --coverage
 > `7zi-backend/workflow-engine/server.js` **均已在仓库中且被 git 跟踪**；
 > 后者懒加载 `workflow-service/src/index.js` 的真实实现。
 > 另有可独立 Docker 部署的 `websocket-service/src/index.js` 与
-> `workflow-service/src/index.js`（各自独立依赖树，可单独 `npm ci && npm start`）。
+> `workflow-service/src/index.js`（各自独立依赖树，可单独 `pnpm install --frozen-lockfile && pnpm start`）。
 
 ```bash
 # ⚠️ 以下脚本位于 7zi-backend/bin/，必须先 cd 到 7zi-backend/ 再执行 ./bin/*.sh（仓库根目录无 bin/）

@@ -23,16 +23,16 @@ npm install          # 首次需要（Node.js >= 18）
 
 | 命令 | 作用 | 当前结果 |
 |------|------|---------|
-| `npm run test` | 依次跑 websocket + workflow-engine | **16 suites / 342 tests 全绿**（10 + 6） |
-| `npm run test:websocket` | 仅 WebSocket 服务 | 10 suites / 128 tests，行覆盖率 96.95% |
-| `npm run test:workflow` | 仅 workflow-engine | 6 suites / 214 tests，行覆盖率 93.46% |
+| `pnpm run test` | 依次跑 websocket + workflow-engine | **16 suites / 342 tests 全绿**（10 + 6） |
+| `pnpm run test:websocket` | 仅 WebSocket 服务 | 10 suites / 128 tests，行覆盖率 96.95% |
+| `pnpm run test:workflow` | 仅 workflow-engine | 6 suites / 214 tests，行覆盖率 93.46% |
 | `npx jest --coverage` | 全量 + 覆盖率报告 | 16 suites / 342 tests，All files 94.74% |
 | `npx jest --selectProjects workflow-engine --coverage` | 仅 workflow-engine + 覆盖率 | 6 suites / 214 tests，All files 93.46% |
 | `npx jest websocket/ --coverage` | 覆盖率报告 | 输出到 `7zi-backend/coverage/` |
-| `npm run lint` | ESLint | `eslint websocket/ workflow-engine/`（全量 `npx eslint .` → **0 errors** / 11 warnings） |
-| `npm run dev` | nodemon 热重载两个服务 | 调试用 |
+| `pnpm run lint` | ESLint | `eslint websocket/ workflow-engine/`（全量 `npx eslint .` → **0 errors** / 11 warnings） |
+| `pnpm run dev` | nodemon 热重载两个服务 | 调试用 |
 
-> **注意**：`npm run test:workflow` 使用的是 `7zi-backend/package.json` 中的根级 jest 配置（`testMatch: **/__tests__/**/*.test.js`），
+> **注意**：`pnpm run test:workflow` 使用的是 `7zi-backend/package.json` 中的根级 jest 配置（`testMatch: **/__tests__/**/*.test.js`），
 > 只匹配 `7zi-backend/workflow-engine/__tests__/` 下的文件。
 > `workflow-engine/jest.config.js`（`testMatch: **/test/**/*.test.js`）指向的是软链接目标 `workflow-engine/backend/test/` 下的历史测试，
 > 若要跑那一套需显式指定 rootDir（见 §6）。
@@ -146,22 +146,26 @@ npm install          # 首次需要（Node.js >= 18）
 
 | Job | 内容 |
 |-----|------|
-| `setup-7zi-backend` | `7zi-backend/node_modules` 缓存 + `npm ci` |
-| `setup-workflow-engine` | `workflow-engine/backend/node_modules` 缓存 + `npm ci` |
-| `security-audit` | 4 个子目录 `npm audit --omit=dev --audit-level=moderate`（moderate 及以上直接失败）+ uuid 声明版本断言（≥ 11.1.1） |
-| `test-7zi-backend` | `npm run lint` + `npx jest --coverage`（阈值 lines ≥ 60%）+ 上传覆盖率 artifact |
-| `test-workflow-engine` | `npm run lint` + `npx jest --coverage`（阈值 lines ≥ 60%）+ 上传覆盖率 artifact |
+| `setup-7zi-backend` | `7zi-backend/node_modules` 缓存 + `pnpm install --frozen-lockfile` |
+| `setup-workflow-engine` | `workflow-engine/backend/node_modules` 缓存 + `pnpm install --frozen-lockfile` |
+| `security-audit` | 4 个子目录 `pnpm audit --omit=dev --audit-level=moderate`（moderate 及以上直接失败）+ uuid 声明版本断言（≥ 11.1.1） |
+| `test-7zi-backend` | `pnpm run lint` + `npx jest --coverage`（阈值 lines ≥ 60%）+ 上传覆盖率 artifact |
+| `test-workflow-engine` | `pnpm run lint` + `npx jest --coverage`（阈值 lines ≥ 60%）+ 上传覆盖率 artifact |
+
+> 口径说明（T981 核对）：`backend-ci.yml` 全部 job 使用 pnpm（`pnpm/action-setup` + `cache: pnpm` +
+> `cache-dependency-path` 指向各子项目 `pnpm-lock.yaml`），权威锁文件是 `7zi-backend/pnpm-lock.yaml`。
+> 各子目录仍留有历史 `package-lock.json`（npm），删除需主人批准，本地请统一用 pnpm 以免两份锁文件漂移。
 
 - 触发：`push` / `pull_request` 到 `main` / `develop`（path 过滤 `7zi-backend/**`、`workflow-engine/backend/**`）+ `workflow_dispatch`
 - Node `'22'`；`permissions: contents: read`（最小权限）；`concurrency` 取消同 ref 过期运行
-- 本地等价验证：`npm ci` → `npm run lint` → `npx jest --coverage` → `npm audit --omit=dev`
+- 本地等价验证：`pnpm install --frozen-lockfile` → `pnpm run lint` → `npx jest --coverage` → `pnpm audit --omit=dev`
 - ⚠️ 该 workflow **尚未在真实 GitHub Actions 上跑过首次运行**，首次推送后建议观察一次
 
 ### 4.3 依赖安全状态（2026-10-23 实测）
 
 - `uuid` 在 `7zi-backend/`、`7zi-backend/workflow-service/`、`7zi-backend/websocket-service/`、
   `workflow-engine/backend/` 四处依赖声明统一为 `^11.1.1`
-- `npm audit --omit=dev --audit-level=moderate` 四处均为 **`found 0 vulnerabilities`**
+- `pnpm audit --omit=dev --audit-level=moderate` 四处均为 **`found 0 vulnerabilities`**
 - `workflow-engine/backend` 另通过 `express` → `^4.22.3` + `overrides.qs: ^6.16.1` 修复 `qs` 漏洞链
 
 ### 4.4 后端 ESLint 现状（2026-10-23 实测）
@@ -283,7 +287,7 @@ describe('server integration', () => {
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| `npm run test:workflow` 只跑 1 个 suite | 根级 jest `testMatch` 只认 `__tests__/` | 历史测试在 `workflow-engine/backend/test/`（软链接目标），需显式指定：<br>`npx jest --config workflow-engine/jest.config.js --rootDir ../workflow-engine/backend` |
+| `pnpm run test:workflow` 只跑 1 个 suite | 根级 jest `testMatch` 只认 `__tests__/` | 历史测试在 `workflow-engine/backend/test/`（软链接目标），需显式指定：<br>`npx jest --config workflow-engine/jest.config.js --rootDir ../workflow-engine/backend` |
 | `npx jest --selectProjects workflow-engine --coverage` 显示 `All files 0%` | 使用了 babel coverage provider，且 workflow-engine 在 cwd 之外不被插桩 | 设置 `coverageProvider: "v8"`（已修复，见 §4.1） |
 | workflow-engine 测试结束提示 "A worker process has failed to exit gracefully" | 测试存在未清理的定时器 / socket 句柄 | 已存在（非致命，不影响断言结果）；根治需在各测试的 `afterAll` 中 `unref()` 定时器或关闭 socket |
 | 覆盖率报告只统计 websocket | 根级 `collectCoverageFrom` 只含 `<rootDir>/websocket/lib/**/*.js` | 需分 project 统计：`npx jest --selectProjects workflow-engine --coverage` |
@@ -294,10 +298,10 @@ describe('server integration', () => {
 
 ## 7. 提交前自检清单
 
-- [ ] `cd 7zi-backend && npm run test` 全绿
+- [ ] `cd 7zi-backend && pnpm run test` 全绿
 - [ ] `npx jest websocket/ --coverage` lines ≥ 60%
 - [ ] `npx eslint .` 无 error
-- [ ] `npm audit --omit=dev --audit-level=moderate` 无 moderate 及以上漏洞
+- [ ] `pnpm audit --omit=dev --audit-level=moderate` 无 moderate 及以上漏洞
 - [ ] 新测试放在 `__tests__/` 内且文件名以 `.test.js` 结尾
 - [ ] 未使用生产端口、未访问外网、未新增依赖
 - [ ] 所有 `afterAll` 已清理 server / 定时器，无 "failed to exit gracefully" 警告
