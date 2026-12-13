@@ -12,6 +12,7 @@ import {
   CardErrorFallback,
   ErrorFallback,
 } from '../ErrorFallback'
+import type { RetryResult } from '@/lib/error-reporting/retry'
 
 // Mock logger
 vi.mock('@/lib/logger', () => ({
@@ -122,8 +123,11 @@ describe('ErrorFallback Components', () => {
       const resetError = vi.fn()
       const onRetry = vi.fn().mockResolvedValue(undefined)
 
-      withRetry.mockImplementation(async (fn: () => Promise<void>) => {
-        return fn()
+      vi.mocked(withRetry).mockImplementation(async (fn: () => Promise<unknown>) => {
+        // 操作本身会抛出 'Success' 以触发组件的成功分支，这里保持原行为：
+        // 先 await 操作（抛错则直接向上传播），未抛错时返回合法 RetryResult。
+        await fn()
+        return { success: true, attempts: 1, totalTime: 0 }
       })
 
       render(
@@ -152,7 +156,7 @@ describe('ErrorFallback Components', () => {
       const { withRetry } = await import('@/lib/error-reporting/retry')
       const resetError = vi.fn()
 
-      withRetry.mockResolvedValue({
+      vi.mocked(withRetry).mockResolvedValue({
         success: false,
         error: new Error('Retry failed'),
         attempts: 3,
@@ -184,12 +188,12 @@ describe('ErrorFallback Components', () => {
       const { withRetry } = await import('@/lib/error-reporting/retry')
       const resetError = vi.fn()
 
-      let resolveRetry: (value: unknown) => void
-      const retryPromise = new Promise(resolve => {
+      let resolveRetry!: (value: RetryResult<unknown>) => void
+      const retryPromise = new Promise<RetryResult<unknown>>(resolve => {
         resolveRetry = resolve
       })
 
-      withRetry.mockReturnValue(retryPromise)
+      vi.mocked(withRetry).mockReturnValue(retryPromise)
 
       render(
         <FullErrorFallback
@@ -303,12 +307,12 @@ describe('ErrorFallback Components', () => {
     it('should disable buttons while retrying', async () => {
       const { withRetry } = await import('@/lib/error-reporting/retry')
 
-      let resolveRetry: (value: unknown) => void
-      const retryPromise = new Promise(resolve => {
+      let resolveRetry!: (value: RetryResult<unknown>) => void
+      const retryPromise = new Promise<RetryResult<unknown>>(resolve => {
         resolveRetry = resolve
       })
 
-      withRetry.mockReturnValue(retryPromise)
+      vi.mocked(withRetry).mockReturnValue(retryPromise)
 
       render(
         <FullErrorFallback

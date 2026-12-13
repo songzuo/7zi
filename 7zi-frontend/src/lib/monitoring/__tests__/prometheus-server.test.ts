@@ -179,7 +179,7 @@ describe('GET /api/metrics route auth', () => {
   })
 
   it('fails closed in production when METRICS_TOKEN is unset', async () => {
-    process.env.NODE_ENV = 'production'
+    vi.stubEnv('NODE_ENV', 'production')
     delete process.env.METRICS_TOKEN
     const { GET } = await loadRoute()
     const res = await GET(new Request('http://localhost/api/metrics'))

@@ -4,8 +4,15 @@
  * 🚀 优化版本：减少重复初始化，提升测试性能
  */
 
-import '@testing-library/jest-dom'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
+import * as matchers from '@testing-library/jest-dom/matchers'
+
+// 在本子应用实际使用的 vitest 实例上注册 jest-dom matcher。
+// 注意不能用 `import '@testing-library/jest-dom/vitest'`：该入口位于 pnpm store 内，
+// 其内部 require('vitest') 会解析到根仓的 vitest（版本与本子应用不一致），
+// matcher 注册到错误的 expect 上 → 全部 DOM matcher 断言在运行时失效
+// （类型侧同理，见 src/vitest.d.ts 的本地增强说明）。
+expect.extend(matchers)
 import 'fake-indexeddb/auto' // 🚀 添加 IndexedDB mock
 
 // 🚀 全局缓存标志，避免重复初始化

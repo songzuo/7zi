@@ -394,11 +394,12 @@ describe('Validation Schemas - Security Tests', () => {
 
   describe('createValidationErrorResponse', () => {
     it('应该创建正确的错误响应格式', () => {
+      // zod v4 已移除 invalid_string，字符串格式类问题统一为 invalid_format + format
       const mockIssue = {
         path: ['username'],
         message: '用户名格式无效',
-        code: z.ZodIssueCode.invalid_string,
-        validation: 'email' as const,
+        code: 'invalid_format',
+        format: 'email',
       } satisfies z.ZodIssue
 
       const response = createValidationErrorResponse([mockIssue])

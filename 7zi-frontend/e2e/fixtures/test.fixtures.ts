@@ -20,7 +20,9 @@ export const test = base.extend<TestFixtures>({
           'cookie-consent-preference',
           JSON.stringify({ necessary: true, analytics: false, marketing: false })
         )
-      } catch {}
+      } catch {
+        // 写入失败不阻断用例（如浏览器禁用本地存储），继续后续流程
+      }
     })
     await use(page)
   },
@@ -37,7 +39,7 @@ export const test = base.extend<TestFixtures>({
   },
 
   // Mock user data
-  user: async ({}, use) => {
+  user: async (_fixtures, use) => {
     const user: User = {
       id: 'test-user-1',
       username: 'testuser',
