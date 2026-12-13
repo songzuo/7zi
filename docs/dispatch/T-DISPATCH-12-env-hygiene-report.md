@@ -25,7 +25,20 @@
 | `git -C botmem status --short` | 无 `.env` 相关条目 |
 | 权限 | 7 份 `.env` 中 6 份 `0600`，`botmem/bot6/projects/auth/.env` 为 `0644` |
 
-## 3. 建议（待主人批准，本报告不执行）
+## 3. 后续核查补记（2026-12-13 晚，主代理执行，只读 + 权限收紧）
+
+- `botmem/bot6/projects/auth/.env` 已由 `0644` 收紧为 `0600`（本地文件权限，git 不跟踪，与父仓状态无关）。
+- `botmem` 历史的远端可达性已确证：`git fetch` 后，添加真实 `.env` 的提交在 **`origin/main` 与 `origin/backup/bot2-unpushed-20261101` 上均可达**：
+
+  | 提交 | 日期 | 添加的文件 |
+  |---|---|---|
+  | `28b46500af` | 2026-03-08 | `bot6/moltbook-gateway/.env`、`bot6/projects/auth/.env` |
+  | `56ae332150` | 2026-03-17 | `mem9/openclaw-plugin/node_modules/bottleneck/.env`、`moltbook-gateway/.env`、`monitoring/.env`、`projects/auth/.env` |
+
+- 当前 `botmem` 的 HEAD 与 `origin/main` 树中均无被跟踪的 `.env`（后续已从树中移除），但**历史对象仍在远端可达**，即 GitHub 上 `songzuo/botmem` 的历史中包含这些文件的当年内容。本轮未读取其内容。
+- 结论升级：上述 `.env` 应按「已泄露」处理。建议顺序：① 轮换其中涉及的密钥（各服务的 token / 数据库口令等，以各 `.env` 实际字段为准，由主人/运维执行）；② 轮换后对 `botmem` 仓做历史重写（`git filter-repo` 删除相关路径）并强推（属破坏性操作，须主人批准并通知各副本重新同步）。在完成轮换前，重写历史本身不能消除已泄露风险。
+
+## 4. 建议（待主人批准，本报告不执行）
 
 1. 将 `botmem/bot6/projects/auth/.env` 权限收紧为 `0600`（`chmod 600`）。
 2. 在 `botmem` 仓内核查上述历史 `.env` 是否曾推送远端；若曾推送，按已泄露处理：轮换相关密钥，并在确认后用 `git filter-repo`/重写历史（需全员重新同步，属重操作，不在本轮执行）。
