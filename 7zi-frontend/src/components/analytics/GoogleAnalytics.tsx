@@ -13,7 +13,6 @@
  */
 
 import { GoogleAnalytics as NextGoogleAnalytics } from '@next/third-parties/google'
-import { isGA4Configured } from '@/lib/analytics/ga4'
 
 interface GoogleAnalyticsProps {
   /** GA4 Measurement ID (e.g., G-XXXXXXXXXX) */
@@ -22,13 +21,15 @@ interface GoogleAnalyticsProps {
 
 /**
  * GA4 Component - wraps @next/third-parties GoogleAnalytics
- * Only renders if NEXT_PUBLIC_GA_ID is set
+ * 渲染条件：显式传入 gaId，或未传但环境变量 NEXT_PUBLIC_GA_ID 非空
  */
 export function GoogleAnalytics({ gaId }: GoogleAnalyticsProps) {
   const measurementId = gaId || process.env.NEXT_PUBLIC_GA_ID
 
-  // Don't render if no GA ID configured
-  if (!measurementId || !isGA4Configured()) {
+  // Don't render if no GA ID configured.
+  // 门控只看最终生效的 measurementId：显式传入的 gaId 本身就是调用方的显式开启，
+  // 不应再要求环境变量同时存在（否则 gaId prop 永远不生效，属自相矛盾契约）。
+  if (!measurementId) {
     return null
   }
 
