@@ -5,7 +5,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
+// T1008：路由已统一以 requireBearerAuth 门控，测试内 mock 鉴权中间件避免 401 截断。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { GET } from '../../../../../src/app/api/workflow/[id]/history/route'
 
 // Mock history service module
@@ -151,46 +152,8 @@ vi.mock('../../../../../src/lib/workflow/history', () => ({
   },
 }))
 
-// Also mock the error handler used by the route
-vi.mock('../../../../../src/lib/api/error-handler', () => ({
-  createSuccessResponse: vi.fn((data) =>
-    NextResponse.json({
-      success: true,
-      data,
-      timestamp: new Date().toISOString(),
-    })
-  ),
-  createErrorResponse: vi.fn((error) =>
-    NextResponse.json({
-      success: false,
-      error: {
-        type: 'INTERNAL',
-        message: error instanceof Error ? error.message : String(error),
-        timestamp: new Date().toISOString(),
-      },
-    }, { status: 500 })
-  ),
-  createValidationError: vi.fn((message) =>
-    NextResponse.json({
-      success: false,
-      error: {
-        type: 'VALIDATION_ERROR',
-        message,
-        timestamp: new Date().toISOString(),
-      },
-    }, { status: 400 })
-  ),
-  createNotFoundError: vi.fn((message) =>
-    NextResponse.json({
-      success: false,
-      error: {
-        type: 'NOT_FOUND',
-        message,
-        timestamp: new Date().toISOString(),
-      },
-    }, { status: 404 })
-  ),
-}))
+// T1008：不再 mock error-handler，直接跑生产实现的统一信封
+//   成功 {success, data}；错误 {error:{type,message}}。
 
 describe('Workflow History API - GET', () => {
   const workflowId = 'workflow_001'

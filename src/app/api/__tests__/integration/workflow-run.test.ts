@@ -5,7 +5,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
+// T1008：路由已统一以 requireBearerAuth 门控，测试内 mock 鉴权中间件避免 401 截断。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { POST, GET } from '../../../../../src/app/api/workflow/[id]/run/route'
 
 // Mock dependencies
@@ -31,26 +32,8 @@ vi.mock('../../../../../src/lib/workflow/engine', () => {
   }
 })
 
-vi.mock('../../../../../src/lib/api/error-handler', () => ({
-  createSuccessResponse: vi.fn((data) => {
-    const response = NextResponse.json({
-      success: true,
-      data,
-      timestamp: new Date().toISOString(),
-    })
-    return response
-  }),
-  createErrorResponse: vi.fn((error) => {
-    return NextResponse.json({
-      success: false,
-      error: {
-        type: 'INTERNAL',
-        message: error instanceof Error ? error.message : String(error),
-        timestamp: new Date().toISOString(),
-      },
-    }, { status: 500 })
-  }),
-}))
+// T1008：不再 mock error-handler，直接跑生产实现的统一信封
+//   成功 {success, data}；错误 {error:{type,message}}。
 
 describe('Workflow Run API - POST', () => {
   const workflowId = 'workflow_001'
