@@ -63,20 +63,20 @@ This directory contains the CI/CD pipelines for the 7zi-frontend project.
 ### Running Tests Locally
 
 ```bash
-# Install dependencies
-npm ci
+# Install dependencies（与 CI 一致：pnpm + frozen lockfile）
+pnpm install --frozen-lockfile
 
 # Run unit tests
-npm run test:run
+pnpm run test:run
 
 # Run unit tests with coverage
-npm run test:coverage
+pnpm run test:coverage
 
 # Run E2E tests
-npm run test:e2e
+pnpm run test:e2e
 
 # Run all tests
-npm run test:all
+pnpm run test:all
 ```
 
 ### Triggering Workflows
