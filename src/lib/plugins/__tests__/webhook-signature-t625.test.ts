@@ -39,7 +39,11 @@ describe('WebhookPlugin signature (T625)', () => {
     const cfg = (p.config as any).config
     if (opts.secret !== undefined) cfg.secretKey = opts.secret
     if (opts.enableSignature !== undefined) cfg.enableSignature = opts.enableSignature
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => 'ok' } as any))
+    // 声明真实 fetch 签名：零参实现会让 mock 元组被推断为 []，
+    // 访问 mock.calls[0][1] 报 TS2493。
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      ({ ok: true, status: 200, text: async () => 'ok' } as any)
+    )
     ;(globalThis as any).fetch = fetchMock
     await p.execute('createEndpoint', { url: 'https://example.com/hook', events: ['evt'] })
     await p.execute('trigger', { event: 'evt', payload: opts.payload })

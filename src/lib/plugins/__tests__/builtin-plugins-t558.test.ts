@@ -214,7 +214,11 @@ describe('WebhookPlugin (T558)', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   function okFetch() {
-    return vi.fn(async () => ({ ok: true, status: 200, text: async () => 'ok' } as any));
+    // 声明真实 fetch 签名：零参实现会让 mock 元组被推断为 []，
+    // 访问 mock.calls[0][1] 报 TS2493。
+    return vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      ({ ok: true, status: 200, text: async () => 'ok' } as any)
+    );
   }
 
   it('createEndpoint→trigger→处理队列投递成功（正常，fetch 外部边界 stub）', async () => {

@@ -20,7 +20,9 @@ import {
 } from '../template-registry'
 import type { ExportField } from '../../core/exporter'
 
-interface Row {
+// type 别名（而非 interface）带隐式索引签名，满足生产泛型约束
+// T extends Record<string, unknown>（interface 无索引签名会报 TS2344）。
+type Row = {
   id: number
   name: string
   email: string

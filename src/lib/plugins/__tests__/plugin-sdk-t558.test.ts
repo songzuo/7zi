@@ -89,7 +89,11 @@ describe('PluginHTTPClientImpl (T558)', () => {
   afterEach(() => vi.restoreAllMocks());
 
   function stubFetch() {
-    const fn = vi.fn(async () => ({ ok: true, status: 200 }) as any);
+    // 声明真实 fetch 签名：零参实现会让 mock 元组被推断为 []，
+    // 访问 mock.calls[0][1] 报 TS2493。
+    const fn = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      ({ ok: true, status: 200 }) as any
+    );
     (globalThis as any).fetch = fn;
     return fn;
   }

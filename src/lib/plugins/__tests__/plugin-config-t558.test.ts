@@ -1,7 +1,7 @@
 /**
  * T558 — plugins/config.ts validatePluginConfig / getConfig 零覆盖补齐
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { validatePluginConfig, getConfig, pluginConfig, examplePlugins } from '../config';
 
 describe('validatePluginConfig (T558)', () => {
@@ -30,11 +30,12 @@ describe('validatePluginConfig (T558)', () => {
 });
 
 describe('getConfig (T558)', () => {
-  const orig = process.env.NODE_ENV;
-  afterEach(() => { process.env.NODE_ENV = orig; });
+  // Next 16 的 next/types/global.d.ts 把 NODE_ENV 声明为 readonly，
+  // 直接赋值报 TS2540；改用 vitest 的 vi.stubEnv（自动还原）。
+  afterEach(() => { vi.unstubAllEnvs(); });
 
   it('development 环境合并 devConfig、不含 prod optimization', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const c: any = getConfig();
     expect(c.env).toBe('development');
     expect(c.debugLogging).toBe(true);
@@ -43,12 +44,12 @@ describe('getConfig (T558)', () => {
   });
 
   it('production 及未知环境走 prodConfig 分支', () => {
-    process.env.NODE_ENV = 'production';
+    vi.stubEnv('NODE_ENV', 'production');
     const c: any = getConfig();
     expect(c.env).toBe('production');
     expect(c.debugLogging).toBe(false);
     expect(c.optimization.minify).toBe(true);
-    process.env.NODE_ENV = 'staging';
+    vi.stubEnv('NODE_ENV', 'staging');
     expect((getConfig() as any).debugLogging).toBe(false);
   });
 

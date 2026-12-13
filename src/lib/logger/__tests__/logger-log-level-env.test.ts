@@ -41,8 +41,10 @@ const ORIGINAL_NODE_ENV = process.env.NODE_ENV
 function setEnv(level?: string, nodeEnv?: string): void {
   if (level === undefined) delete process.env.LOG_LEVEL
   else process.env.LOG_LEVEL = level
-  if (nodeEnv === undefined) delete process.env.NODE_ENV
-  else process.env.NODE_ENV = nodeEnv
+  // Next 16 的 next/types/global.d.ts 把 NODE_ENV 声明为 readonly，
+  // 直接赋值报 TS2540；用 vi.stubEnv 走 vitest 的受控环境改写。
+  // stubEnv 传 undefined 等价于 delete process.env.NODE_ENV（保持原语义）
+  vi.stubEnv('NODE_ENV', nodeEnv)
 }
 
 /**

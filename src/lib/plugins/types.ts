@@ -39,8 +39,14 @@ export interface PluginMetadata {
   /** Plugin description */
   description: string;
   
-  /** Plugin author(s) */
-  author?: PluginAuthor | PluginAuthor[];
+  /**
+   * Plugin author(s)
+   *
+   * 运行时（PluginRegistry.register / PluginMarket 检索）显式支持字符串作者名
+   * （`typeof author === 'string'` 分支），此前类型只声明对象形式，
+   * 属于类型窄化，会让合法的字符串作者用法编译不过。
+   */
+  author?: string | PluginAuthor | PluginAuthor[];
   
   /** Plugin contributors */
   contributors?: PluginAuthor[];
