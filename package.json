@@ -22,7 +22,7 @@
     "lint:fix": "eslint src --fix",
     "type-check": "tsc --noEmit",
     "typecheck": "pnpm run type-check",
-    "type-check:test": "tsc --noEmit -p tsconfig.test.json",
+    "type-check:test": "NODE_OPTIONS='--max-old-space-size=6144' tsc --noEmit -p tsconfig.test.json",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css}\"",
     "test": "NODE_OPTIONS='--max-old-space-size=4096' vitest",
