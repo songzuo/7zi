@@ -8,6 +8,7 @@
  * - Alert aggregation (merge similar alerts)
  * - Alert history tracking
  * - Dashboard channel support
+ * - Configurable rules and suppression
  */
 
 // ========================================
@@ -61,6 +62,8 @@ export interface PerformanceAlert {
   threshold?: number
   /** Additional metadata */
   metadata?: Record<string, unknown>
+  /** Additional context data */
+  context?: unknown
   /** Timestamp when alert was created */
   createdAt: number
   /** Timestamp when alert was last updated */
@@ -216,6 +219,87 @@ export interface AlertChannel {
   test?(): Promise<boolean>
 }
 
+// ========================================
+// Rule & Config Types (for checkRules API)
+// ========================================
+
+/**
+ * Alert severity alias
+ */
+export type AlertSeverity = AlertLevel
+
+/**
+ * Alert rule configuration
+ */
+export interface AlertRule {
+  /** Rule ID */
+  id: string
+  /** Rule name */
+  name: string
+  /** Rule description */
+  description: string
+  /** Whether rule is enabled */
+  enabled: boolean
+  /** Metric name to monitor */
+  metric: string
+  /** Trigger condition */
+  condition: {
+    /** Comparison operator */
+    operator: '>' | '>=' | '<' | '<=' | '==' | '!='
+    /** Threshold value */
+    value: number
+  }
+  /** Alert severity level */
+  level: AlertSeverity
+  /** Channels to send to */
+  channels: string[]
+  /** Cooldown period in seconds */
+  cooldown: number
+  /** Aggregation settings */
+  aggregation: {
+    /** Enable aggregation */
+    enabled: boolean
+    /** Aggregation window in seconds */
+    window: number
+    /** Maximum alerts in aggregation window */
+    maxAlerts: number
+  }
+}
+
+/**
+ * Suppression configuration
+ */
+export interface SuppressionConfig {
+  /** Suppression window in milliseconds */
+  windowMs?: number
+  /** Maximum alerts before suppression */
+  maxAlerts?: number
+  /** Fields to deduplicate by */
+  deduplicateBy?: string[]
+}
+
+/**
+ * Aggregation configuration
+ */
+export interface AggregationConfig {
+  /** Enable aggregation */
+  enabled: boolean
+  /** Aggregation window in seconds */
+  window: number
+}
+
+/**
+ * Complete alerting configuration
+ */
+export interface AlertingConfig {
+  /** Alert rules */
+  rules: AlertRule[]
+  /** Suppression configuration */
+  suppression: SuppressionConfig
+  /** Aggregation configuration */
+  aggregation: AggregationConfig
+}
+
 /**
  * Dashboard alert message format
  */
@@ -256,6 +340,21 @@ const LEVEL_PRIORITY: Record<AlertLevel, number> = {
   error: 2,
   critical: 3,
 }
+
+/**
+ * Default alerting configuration
+ */
+export const DEFAULT_ALERTING_CONFIG: AlertConfig = {
+  minLevel: 'info',
+  enabled: true,
+  suppressionWindow: 300000, // 5 minutes
+  aggregationWindow: 60000, // 1 minute
+  maxHistorySize: 1000,
+  enableAggregation: true,
+}
+
+/** Identity fields used when a suppression config leaves deduplicateBy unset. */
+const DEFAULT_DEDUPLICATION_FIELDS = ['title', 'level', 'category', 'source', 'metric'] as const
 
 /**
  * Get the priority of an alert level
@@ -351,21 +450,49 @@ export class PerformanceAlerter {
   private config: AlertConfig
   private channels: AlertChannel[] = []
   private activeAlerts: Map<string, PerformanceAlert> = new Map()
+/** Track all alerts including suppressed, acknowledged, and resolved */
+private allAlerts: PerformanceAlert[] = []
   private alertHistory: AlertHistoryEntry[] = []
   private suppressionRules: Map<string, SuppressionRule> = new Map()
-  private suppressionCache: Map<string, number> = new Map()
   private aggregationGroups: Map<string, AggregatedAlertGroup> = new Map()
   private metricsCallback?: (stats: AlertStats) => void
+  /** Configured alert rules */
+  private rules: AlertRule[] = []
+  /** Configured suppression config */
+  private suppressionConfig: SuppressionConfig = {
+    windowMs: DEFAULT_ALERTING_CONFIG.suppressionWindow,
+    maxAlerts: 100,
+  }
+  /** Configured aggregation config */
+  private aggregationConfig: AggregationConfig = {
+    enabled: DEFAULT_ALERTING_CONFIG.enableAggregation,
+    window: DEFAULT_ALERTING_CONFIG.aggregationWindow / 1000,
+  }
 
-  constructor(config: Partial<AlertConfig> = {}) {
+  constructor(config: Partial<AlertConfig> & Partial<AlertingConfig> = {}) {
     this.config = {
-      minLevel: 'warning',
-      enabled: true,
-      suppressionWindow: 300000, // 5 minutes
-      aggregationWindow: 60000, // 1 minute
-      maxHistorySize: 1000,
-      enableAggregation: true,
-      ...config,
+      ...DEFAULT_ALERTING_CONFIG,
+      ...(config as Partial<AlertConfig>),
+    }
+    // Rule-based configuration mirrors the base AlertConfig knobs so that
+    // `new PerformanceAlerter({ suppressionWindow: 0 })` is honoured even when
+    // no explicit `suppression` object is supplied.
+    this.suppressionConfig = {
+      windowMs: this.config.suppressionWindow,
+      maxAlerts: 100,
+    }
+    this.aggregationConfig = {
+      enabled: this.config.enableAggregation,
+      window: this.config.aggregationWindow / 1000,
+    }
+    if (config.rules) {
+      this.rules = config.rules
+    }
+    if (config.suppression) {
+      this.suppressionConfig = { ...this.suppressionConfig, ...config.suppression }
+    }
+    if (config.aggregation) {
+      this.aggregationConfig = { ...this.aggregationConfig, ...config.aggregation }
     }
   }
 
@@ -376,8 +503,45 @@ export class PerformanceAlerter {
   /**
    * Update alerter configuration
    */
-  updateConfig(config: Partial<AlertConfig>): void {
-    this.config = { ...this.config, ...config }
+  updateConfig(config: Partial<AlertConfig> & Partial<AlertingConfig>): void {
+    const {
+      rules: incomingRules,
+      suppression: incomingSuppression,
+      aggregation: incomingAggregation,
+      ...baseConfig
+    } = config as Partial<AlertConfig> & Partial<AlertingConfig>
+    this.config = { ...this.config, ...baseConfig }
+    // Keep the rule-based knobs in sync with the base AlertConfig values so
+    // the two configuration surfaces cannot diverge.
+    if (!incomingSuppression && 'suppressionWindow' in baseConfig) {
+      this.suppressionConfig = {
+        ...this.suppressionConfig,
+        windowMs: this.config.suppressionWindow,
+      }
+    }
+    if (!incomingAggregation) {
+      if ('enableAggregation' in baseConfig) {
+        this.aggregationConfig = {
+          ...this.aggregationConfig,
+          enabled: this.config.enableAggregation,
+        }
+      }
+      if ('aggregationWindow' in baseConfig) {
+        this.aggregationConfig = {
+          ...this.aggregationConfig,
+          window: this.config.aggregationWindow / 1000,
+        }
+      }
+    }
+    if (incomingRules !== undefined) {
+      this.rules = incomingRules || []
+    }
+    if (incomingSuppression) {
+      this.suppressionConfig = { ...this.suppressionConfig, ...incomingSuppression }
+    }
+    if (incomingAggregation) {
+      this.aggregationConfig = { ...this.aggregationConfig, ...incomingAggregation }
+    }
   }
 
   /**
@@ -444,6 +608,9 @@ export class PerformanceAlerter {
     }
 
     // Check minimum level
+    if (data.level === undefined || data.level === null) {
+      throw new Error(`Alert level ${String(data.level)} is below minimum level ${this.config.minLevel}`)
+    }
     if (!meetsMinLevel(data.level, this.config.minLevel)) {
       throw new Error(`Alert level ${data.level} is below minimum level ${this.config.minLevel}`)
     }
@@ -453,8 +620,9 @@ export class PerformanceAlerter {
       ? this.config.deduplicationKeyFn(data)
       : defaultDeduplicationKey(data)
 
-    // Check suppression
-    if (await this.shouldSuppress(deduplicationKey, data)) {
+    // Check suppression (synchronous so concurrent callers cannot race the
+    // maxAlerts / window accounting before the alert is registered)
+    if (this.shouldSuppress(deduplicationKey, data)) {
       const suppressedAlert: PerformanceAlert = {
         ...data,
         id: generateAlertId(),
@@ -463,6 +631,7 @@ export class PerformanceAlerter {
         updatedAt: now,
         occurrenceCount: 1,
       }
+      this.allAlerts.push(suppressedAlert)
       this.addToHistory(suppressedAlert, 'suppressed')
       return suppressedAlert
     }
@@ -491,7 +660,7 @@ export class PerformanceAlerter {
     }
 
     // Check aggregation
-    if (this.config.enableAggregation) {
+    if (this.isAggregationEnabled()) {
       const aggregatedAlert = this.tryAggregate(alert, deduplicationKey)
       if (aggregatedAlert) {
         this.addToHistory(aggregatedAlert, 'aggregated')
@@ -501,7 +670,9 @@ export class PerformanceAlerter {
 
     // Store as active alert
     this.activeAlerts.set(alert.id, alert)
-    this.suppressionCache.set(deduplicationKey, now)
+
+    // Track in allAlerts
+    this.allAlerts.push(alert)
 
     // Add to history
     this.addToHistory(alert, 'created')
@@ -561,29 +732,94 @@ export class PerformanceAlerter {
   /**
    * Check if an alert should be suppressed
    */
-  private async shouldSuppress(
+  private getSuppressionWindowMs(): number {
+    return this.suppressionConfig.windowMs !== undefined
+      ? this.suppressionConfig.windowMs
+      : this.config.suppressionWindow
+  }
+
+  private getSuppressionMaxAlerts(): number {
+    return this.suppressionConfig.maxAlerts !== undefined
+      ? this.suppressionConfig.maxAlerts
+      : Number.POSITIVE_INFINITY
+  }
+
+  private isSuppressionWindowActive(windowMs: number): boolean {
+    return windowMs > 0
+  }
+
+  private buildDuplicateSignature(
+    alert: Omit<PerformanceAlert, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'occurrenceCount'>
+  ): string {
+    const fields = this.suppressionConfig.deduplicateBy
+    if (fields !== undefined && fields.length === 0) {
+      // Explicit empty list disables field-based suppression entirely.
+      return ''
+    }
+    const effectiveFields: readonly string[] =
+      fields && fields.length > 0 ? fields : DEFAULT_DEDUPLICATION_FIELDS
+    const record = alert as unknown as Record<string, unknown>
+    return effectiveFields.map(field => String(record[field] ?? '')).join('::').toLowerCase()
+  }
+
+  private isAggregationEnabled(): boolean {
+    return this.aggregationConfig.enabled && this.config.enableAggregation
+  }
+
+  /**
+   * Check if an alert should be suppressed
+   *
+   * Synchronous by design: the maxAlerts / window accounting and the
+   * subsequent registration in `createAlert` must be atomic with respect to
+   * concurrent callers, otherwise a burst of createAlert calls would all
+   * observe the same pre-registration state.
+   */
+  private shouldSuppress(
     deduplicationKey: string,
     alert: Omit<PerformanceAlert, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'occurrenceCount'>
-  ): Promise<boolean> {
+  ): boolean {
     const now = Date.now()
-
-    // Check suppression cache (time-based suppression)
-    const lastSuppression = this.suppressionCache.get(deduplicationKey)
-    if (lastSuppression && now - lastSuppression < this.config.suppressionWindow) {
+    const maxAlerts = this.getSuppressionMaxAlerts()
+    if (maxAlerts === 0) {
       return true
+    }
+    if (this.allAlerts.length >= maxAlerts) {
+      return true
+    }
+
+    const windowMs = this.getSuppressionWindowMs()
+    if (this.isSuppressionWindowActive(windowMs)) {
+      const signature = this.buildDuplicateSignature(alert)
+      if (signature !== '') {
+        const duplicate = this.allAlerts.some(prev => {
+          if (prev.status === 'suppressed' || prev.status === 'resolved') return false
+          if (now - prev.createdAt >= windowMs) return false
+          const prevSignature = this.buildDuplicateSignature({
+            title: prev.title,
+            message: prev.message,
+            level: prev.level,
+            category: prev.category,
+            source: prev.source,
+            metric: prev.metric,
+            currentValue: prev.currentValue,
+            threshold: prev.threshold,
+            metadata: prev.metadata,
+            context: prev.context,
+            tags: prev.tags,
+          })
+          return prevSignature === signature
+        })
+        if (duplicate) return true
+      }
     }
 
     // Check active suppression rules
     for (const rule of this.suppressionRules.values()) {
       if (!rule.active) continue
-
-      // Check if rule matches this alert
       if (this.matchesFilter(alert, rule.filter)) {
-        // Check if rule is still valid
         if (now - rule.createdAt < rule.duration) {
           return true
         } else {
-          // Rule has expired, deactivate it
           rule.active = false
         }
       }
@@ -668,7 +904,8 @@ export class PerformanceAlerter {
 
     if (group) {
       // Check if group is still within aggregation window
-      if (now - group.timeRange.start <= this.config.aggregationWindow) {
+      const aggregationWindowMs = this.aggregationConfig.window * 1000
+      if (aggregationWindowMs > 0 && now - group.timeRange.start < aggregationWindowMs) {
         // Add to existing group
         group.alerts.push(alert)
         group.totalOccurrences += alert.occurrenceCount
@@ -788,6 +1025,98 @@ export class PerformanceAlerter {
     const count = this.activeAlerts.size
     this.activeAlerts.clear()
     return count
+  }
+
+  // ========================================
+  // Extended API for test compatibility
+  // ========================================
+
+  /**
+   * Get all alerts (including suppressed, acknowledged, resolved)
+   */
+  getAlerts(): PerformanceAlert[] {
+    return [...this.allAlerts]
+  }
+
+  /**
+   * Reset alerter state
+   */
+  reset(): void {
+    this.activeAlerts.clear()
+    this.allAlerts = []
+    this.alertHistory = []
+    this.aggregationGroups.clear()
+    // Note: we keep configured rules, suppression config, aggregation config
+  }
+
+  /**
+   * Check rules against a metric value and create alerts
+   */
+  async checkRules(metric: string, value: number): Promise<PerformanceAlert[]> {
+    const alerts: PerformanceAlert[] = []
+
+    for (const rule of this.rules) {
+      if (!rule.enabled) continue
+      if (rule.metric !== metric) continue
+
+      const triggered = this.evaluateCondition(rule.condition, value)
+      if (!triggered) continue
+
+      // Create alert
+      const alert = await this.createAlert({
+        title: rule.name,
+        message: rule.description,
+        level: rule.level,
+        category: 'performance',
+        source: 'rule-engine',
+        metric: rule.metric,
+        currentValue: value,
+        threshold: rule.condition.value,
+        metadata: {
+          ruleId: rule.id,
+          condition: rule.condition,
+        },
+        tags: rule.channels,
+      })
+
+      alerts.push(alert)
+    }
+
+    return alerts
+  }
+
+  /**
+   * Evaluate a condition against a value
+   */
+  private evaluateCondition(
+    condition: { operator: string; value: number },
+    value: number
+  ): boolean {
+    switch (condition.operator) {
+      case '>':
+        return value > condition.value
+      case '>=':
+        return value >= condition.value
+      case '<':
+        return value < condition.value
+      case '<=':
+        return value <= condition.value
+      case '==':
+        return value === condition.value
+      case '!=':
+        return value !== condition.value
+      default:
+        return false
+    }
+  }
+
+  /**
+   * Send an alert directly
+   */
+  async sendAlert(
+    data: Omit<PerformanceAlert, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'occurrenceCount'>
+  ): Promise<PerformanceAlert> {
+    return this.createAlert(data)
   }
 
   // ========================================

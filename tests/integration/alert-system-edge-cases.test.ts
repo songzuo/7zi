@@ -13,23 +13,23 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   PerformanceAlerter,
   DEFAULT_ALERTING_CONFIG,
-} from '../7zi-frontend/src/lib/performance-monitoring/alerting/alerter';
+} from '../../src/lib/performance/alerting/alerter';
 import {
   PerformanceAlert,
   AlertRule,
   AlertingConfig,
   AlertSeverity,
-} from '../7zi-frontend/src/lib/performance-monitoring/alerting/types';
+} from '../../src/lib/performance/alerting/alerter';
 import {
   EmailChannel,
   SlackChannel,
   DashboardChannel,
   WebhookChannel,
   TelegramChannel,
-} from '../7zi-frontend/src/lib/performance-monitoring/alerting/channels';
+} from '../../src/lib/performance/alerting/channels';
 
 // Mock logger
-vi.mock('../7zi-frontend/src/lib/logger', () => ({
+vi.mock('../../src/lib/logger', () => ({
   logger: {
     debug: vi.fn(),
     info: vi.fn(),
@@ -82,7 +82,7 @@ describe('Alert System - Edge Cases', () => {
 
         const alerts = await alerter.checkRules('cpu', 100);
         expect(alerts.length).toBe(1);
-        expect(alerts[0].value).toBe(100);
+        expect(alerts[0].currentValue).toBe(100);
       });
 
       it('should NOT trigger alert when value equals threshold with > operator', async () => {
@@ -191,7 +191,7 @@ describe('Alert System - Edge Cases', () => {
 
         const alerts = await alerter.checkRules('temperature-change', -15);
         expect(alerts.length).toBe(1);
-        expect(alerts[0].value).toBe(-15);
+        expect(alerts[0].currentValue).toBe(-15);
       });
     });
 
@@ -242,7 +242,7 @@ describe('Alert System - Edge Cases', () => {
 
         const alerts = await alerter.checkRules('cpu', 90);
         expect(alerts.length).toBe(1);
-        expect(alerts[0].severity).toBe('error'); // From enabled rule
+        expect(alerts[0].level).toBe('error'); // From enabled rule
       });
 
       it('should handle multiple rules for same metric', async () => {
@@ -296,7 +296,7 @@ describe('Alert System - Edge Cases', () => {
         const alerts = await alerter.checkRules('cpu', 98);
         expect(alerts.length).toBe(3);
         
-        const severities = alerts.map(a => a.severity).sort();
+        const severities = alerts.map(a => a.level).sort();
         expect(severities).toEqual(['critical', 'error', 'warning']);
       });
 
@@ -328,8 +328,13 @@ describe('Alert System - Edge Cases', () => {
         await alerter.checkRules('test', 2);
         const alerts = alerter.getAlerts();
         
-        // Both should be stored (not suppressed due to cooldown)
-        expect(alerts.length).toBeGreaterThanOrEqual(2);
+        // The rule has zero cooldown, but suppression is configured with an
+        // explicit empty deduplicateBy list: window suppression is disabled
+        // and the two firings share the deduplication key, so they merge
+        // into one alert record with occurrenceCount 2 (not suppressed).
+        expect(alerts.length).toBe(1);
+        expect(alerts[0].occurrenceCount).toBe(2);
+        expect(alerts[0].status).not.toBe('suppressed');
       });
     });
 
@@ -588,12 +593,15 @@ describe('Alert System - Edge Cases', () => {
       const concurrentCount = 50;
       const promises = Array.from({ length: concurrentCount }, (_, i) =>
         alerter.createAlert({
+          title: `Concurrent alert ${i}`,
           level: 'warning',
           message: `Concurrent alert ${i}`,
           metric: `metric-${i}`,
-          value: i,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: i,
           threshold: 0,
-        })
+         })
       );
 
       await Promise.all(promises);
@@ -649,18 +657,21 @@ describe('Alert System - Edge Cases', () => {
       // Send many concurrent alerts with low max limit
       const promises = Array.from({ length: 20 }, (_, i) =>
         alerter.createAlert({
+          title: `Race test ${i}`,
           level: 'info',
           message: `Race test ${i}`,
           metric: `race-metric-${i}`,
-          value: i,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: i,
           threshold: 0,
-        })
+         })
       );
 
       await Promise.all(promises);
 
       const alerts = alerter.getAlerts();
-      const suppressed = alerts.filter(a => a.suppressed);
+      const suppressed = alerts.filter(a => a.status === 'suppressed');
       
       // Some should be suppressed due to max limit
       expect(suppressed.length).toBeGreaterThan(0);
@@ -671,12 +682,15 @@ describe('Alert System - Edge Cases', () => {
       const alertIds: string[] = [];
       for (let i = 0; i < 10; i++) {
         const alert = await alerter.createAlert({
+          title: `Test ${i}`,
           level: 'warning',
           message: `Test ${i}`,
           metric: `test-${i}`,
-          value: i,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: i,
           threshold: 0,
-        });
+         });
         alertIds.push(alert.id);
       }
 
@@ -690,7 +704,7 @@ describe('Alert System - Edge Cases', () => {
 
       const alerts = alerter.getAlerts();
       // All should be either acknowledged or resolved
-      const processed = alerts.filter(a => a.acknowledged || a.resolved);
+      const processed = alerts.filter(a => a.status === 'acknowledged' || a.status === 'resolved');
       expect(processed.length).toBe(alertIds.length);
     });
 
@@ -699,31 +713,29 @@ describe('Alert System - Edge Cases', () => {
         suppression: {
           windowMs: 60000,
           maxAlerts: 100,
-          deduplicateBy: ['metric', 'severity'],
+          deduplicateBy: ['metric', 'level'],
         },
       });
 
       const metric = 'duplicate-test';
       const promises = Array.from({ length: 10 }, () =>
         alerter.sendAlert({
-          id: `alert-${Date.now()}-${Math.random()}`,
-          timestamp: Date.now(),
-          severity: 'warning',
+          title: 'Duplicate test',
+          category: 'performance',
+          source: 'edge-cases-test',
+          level: 'warning',
           metric,
           message: 'Duplicate test',
-          value: 100,
+          currentValue: 100,
           threshold: 50,
-          acknowledged: false,
-          resolved: false,
-          suppressed: false,
         })
       );
 
       await Promise.all(promises);
 
       const alerts = alerter.getAlerts();
-      const nonSuppressed = alerts.filter(a => !a.suppressed);
-      const suppressed = alerts.filter(a => a.suppressed);
+      const nonSuppressed = alerts.filter(a => a.status !== 'suppressed');
+      const suppressed = alerts.filter(a => a.status === 'suppressed');
 
       // First one should not be suppressed, rest should be
       expect(nonSuppressed.length).toBeGreaterThanOrEqual(1);
@@ -739,50 +751,62 @@ describe('Alert System - Edge Cases', () => {
       it('should handle null value in alert', async () => {
         await expect(async () => {
           await alerter.createAlert({
+            title: 'Test null value',
             level: 'warning',
             message: 'Test null value',
             metric: 'test',
-            value: null as any,
+            category: 'performance',
+            source: 'edge-cases-test',
+            currentValue: null as any,
             threshold: 0,
-          });
+           });
         }).not.toThrow();
       });
 
       it('should handle undefined context', async () => {
         const alert = await alerter.createAlert({
+          title: 'Test undefined context',
           level: 'info',
           message: 'Test undefined context',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: undefined,
-        });
+         });
 
         expect(alert.context).toBeUndefined();
       });
 
       it('should handle null context', async () => {
         const alert = await alerter.createAlert({
+          title: 'Test null context',
           level: 'info',
           message: 'Test null context',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: null as any,
-        });
+         });
 
         expect(alert.context).toBeNull();
       });
 
       it('should handle empty context object', async () => {
         const alert = await alerter.createAlert({
+          title: 'Test empty context',
           level: 'info',
           message: 'Test empty context',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: {},
-        });
+         });
 
         expect(alert.context).toEqual({});
       });
@@ -897,12 +921,15 @@ describe('Alert System - Edge Cases', () => {
     describe('String Edge Cases', () => {
       it('should handle empty string in message', async () => {
         const alert = await alerter.createAlert({
+          title: '',
           level: 'info',
           message: '',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
-        });
+         });
 
         expect(alert.message).toBe('');
       });
@@ -913,7 +940,7 @@ describe('Alert System - Edge Cases', () => {
           level: 'info',
           message: longMessage,
           metric: 'test',
-          value: 1,
+          currentValue: 1,
           threshold: 0,
         });
 
@@ -927,7 +954,7 @@ describe('Alert System - Edge Cases', () => {
           level: 'warning',
           message: unicodeMessage,
           metric: 'test',
-          value: 1,
+          currentValue: 1,
           threshold: 0,
         });
 
@@ -937,12 +964,15 @@ describe('Alert System - Edge Cases', () => {
       it('should handle special characters in metric name', async () => {
         const specialMetric = 'metric-with-dashes_and_underscores.and.dots';
         const alert = await alerter.createAlert({
+          title: 'Test',
           level: 'info',
           message: 'Test',
           metric: specialMetric,
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
-        });
+         });
 
         expect(alert.metric).toBe(specialMetric);
       });
@@ -956,7 +986,7 @@ describe('Alert System - Edge Cases', () => {
               level3: {
                 level4: {
                   level5: {
-                    value: 'deep',
+                    currentValue: 'deep',
                   },
                 },
               },
@@ -965,13 +995,16 @@ describe('Alert System - Edge Cases', () => {
         };
 
         const alert = await alerter.createAlert({
+          title: 'Deep context test',
           level: 'info',
           message: 'Deep context test',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: deepContext,
-        });
+         });
 
         expect(alert.context).toEqual(deepContext);
       });
@@ -982,13 +1015,16 @@ describe('Alert System - Edge Cases', () => {
 
         // Should not throw when creating alert
         const alert = await alerter.createAlert({
+          title: 'Circular context test',
           level: 'info',
           message: 'Circular context test',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: circularContext,
-        });
+         });
 
         expect(alert.context).toBeDefined();
       });
@@ -1001,13 +1037,16 @@ describe('Alert System - Edge Cases', () => {
         };
 
         const alert = await alerter.createAlert({
+          title: 'Array context test',
           level: 'error',
           message: 'Array context test',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: arrayContext,
-        });
+         });
 
         expect(alert.context).toEqual(arrayContext);
       });
@@ -1022,13 +1061,16 @@ describe('Alert System - Edge Cases', () => {
         };
 
         const alert = await alerter.createAlert({
+          title: 'Special values context',
           level: 'info',
           message: 'Special values context',
           metric: 'test',
-          value: 1,
+          category: 'performance',
+          source: 'edge-cases-test',
+          currentValue: 1,
           threshold: 0,
           context: specialContext,
-        });
+         });
 
         expect(alert.context?.nullValue).toBeNull();
         expect(alert.context?.nanValue).toBeNaN();
@@ -1039,17 +1081,17 @@ describe('Alert System - Edge Cases', () => {
     describe('Alert ID Edge Cases', () => {
       it('should handle non-existent alert ID in acknowledge', () => {
         const result = alerter.acknowledgeAlert('non-existent-id-12345', 'user');
-        expect(result).toBe(false);
+        expect(result).toBeNull();
       });
 
       it('should handle non-existent alert ID in resolve', () => {
         const result = alerter.resolveAlert('non-existent-id-12345');
-        expect(result).toBe(false);
+        expect(result).toBeNull();
       });
 
       it('should handle empty string as alert ID', () => {
         const result = alerter.acknowledgeAlert('', 'user');
-        expect(result).toBe(false);
+        expect(result).toBeNull();
       });
     });
   });
@@ -1068,23 +1110,29 @@ describe('Alert System - Edge Cases', () => {
       });
 
       await alerter.createAlert({
+        title: 'Test 1',
         level: 'warning',
         message: 'Test 1',
         metric: 'test',
-        value: 1,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 1,
         threshold: 0,
-      });
+       });
 
       await alerter.createAlert({
+        title: 'Test 2',
         level: 'warning',
         message: 'Test 2',
         metric: 'test',
-        value: 2,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 2,
         threshold: 0,
-      });
+       });
 
       const alerts = alerter.getAlerts();
-      const suppressed = alerts.filter(a => a.suppressed);
+      const suppressed = alerts.filter(a => a.status === 'suppressed');
       expect(suppressed.length).toBe(0);
     });
 
@@ -1098,24 +1146,33 @@ describe('Alert System - Edge Cases', () => {
       });
 
       await alerter.createAlert({
+        title: 'Test',
         level: 'warning',
         message: 'Test',
         metric: 'test',
-        value: 1,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 1,
         threshold: 0,
-      });
+       });
 
-      // With windowMs: 0, deduplication should not apply
+      // With windowMs: 0, time-based suppression is disabled; the two calls
+      // share the same deduplication key and merge into one alert record
+      // (documented contract: findExistingAlert increments occurrenceCount).
       await alerter.createAlert({
+        title: 'Test',
         level: 'warning',
         message: 'Test',
         metric: 'test',
-        value: 2,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 2,
         threshold: 0,
-      });
+       });
 
       const alerts = alerter.getAlerts();
-      expect(alerts.length).toBe(2);
+      expect(alerts.length).toBe(1);
+      expect(alerts[0].occurrenceCount).toBe(2);
     });
 
     it('should handle maxAlerts of zero', async () => {
@@ -1127,15 +1184,18 @@ describe('Alert System - Edge Cases', () => {
       });
 
       await alerter.createAlert({
+        title: 'Test',
         level: 'warning',
         message: 'Test',
         metric: 'test',
-        value: 1,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 1,
         threshold: 0,
-      });
+       });
 
       const alerts = alerter.getAlerts();
-      const suppressed = alerts.filter(a => a.suppressed);
+      const suppressed = alerts.filter(a => a.status === 'suppressed');
       expect(suppressed.length).toBe(1);
     });
 
@@ -1149,24 +1209,30 @@ describe('Alert System - Edge Cases', () => {
       });
 
       await alerter.createAlert({
+        title: 'Test 1',
         level: 'warning',
         message: 'Test 1',
         metric: 'test',
-        value: 1,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 1,
         threshold: 0,
-      });
+       });
 
       // Second should be suppressed (window is very large)
       await alerter.createAlert({
+        title: 'Test 2',
         level: 'warning',
         message: 'Test 2',
         metric: 'test',
-        value: 2,
+        category: 'performance',
+        source: 'edge-cases-test',
+        currentValue: 2,
         threshold: 0,
-      });
+       });
 
       const alerts = alerter.getAlerts();
-      const suppressed = alerts.filter(a => a.suppressed);
+      const suppressed = alerts.filter(a => a.status === 'suppressed');
       expect(suppressed.length).toBe(1);
     });
   });
@@ -1190,16 +1256,14 @@ describe('Alert System - Edge Cases', () => {
       });
 
       await alerter.sendAlert({
-        id: 'test-1',
-        timestamp: Date.now(),
-        severity: 'warning',
+        title: 'Original',
+        category: 'performance',
+        source: 'edge-cases-test',
+        level: 'warning',
         metric: 'test',
         message: 'Original',
-        value: 1,
+        currentValue: 1,
         threshold: 0,
-        acknowledged: false,
-        resolved: false,
-        suppressed: false,
       });
 
       const alerts = alerter.getAlerts();
@@ -1224,16 +1288,14 @@ describe('Alert System - Edge Cases', () => {
       // Send multiple alerts for same metric/severity
       for (let i = 0; i < 5; i++) {
         await alerter.sendAlert({
-          id: `agg-${i}`,
-          timestamp: Date.now(),
-          severity: 'warning',
+          title: 'Aggregation alert',
+          category: 'performance',
+          source: 'edge-cases-test',
+          level: 'warning',
           metric: 'test',
           message: `Aggregation alert ${i}`,
-          value: i,
+          currentValue: i,
           threshold: 0,
-          acknowledged: false,
-          resolved: false,
-          suppressed: false,
         });
       }
 

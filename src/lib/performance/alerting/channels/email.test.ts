@@ -15,14 +15,29 @@ const nodemailerAvailable = (() => {
   }
 })()
 
-// Mock nodemailer before importing
+// Mock nodemailer before importing. Each createTransport() call returns a
+// fresh transporter, and the factory records every created instance so a
+// test can reach the exact transporter the channel is holding.
+const mockTransports = vi.hoisted(
+  () =>
+    [] as Array<{
+      verify: ReturnType<typeof vi.fn>
+      sendMail: ReturnType<typeof vi.fn>
+      close: ReturnType<typeof vi.fn>
+    }>
+)
+
 vi.mock('nodemailer', () => ({
   default: {
-    createTransport: vi.fn(() => ({
-      verify: vi.fn(() => Promise.resolve(true)),
-      sendMail: vi.fn(() => Promise.resolve({ messageId: 'test-id' })),
-      close: vi.fn(() => Promise.resolve()),
-    })),
+    createTransport: vi.fn(() => {
+      const transport = {
+        verify: vi.fn(() => Promise.resolve(true)),
+        sendMail: vi.fn(() => Promise.resolve({ messageId: 'test-id' })),
+        close: vi.fn(() => Promise.resolve()),
+      }
+      mockTransports.push(transport)
+      return transport
+    }),
   },
 }))
 
@@ -50,6 +65,7 @@ describeIf('EmailChannel', () => {
   let mockAlert: PerformanceAlert
 
   beforeEach(() => {
+    mockTransports.length = 0
     channel = new EmailChannel(
       {
         host: 'smtp.example.com',
@@ -141,9 +157,8 @@ describeIf('EmailChannel', () => {
         }
       )
 
-      // Re-mock sendMail to fail
-      const nodemailer = require('nodemailer')
-      const mockTransporter = nodemailer.default.createTransport()
+      // Drive the exact transporter instance the channel created above.
+      const mockTransporter = mockTransports[mockTransports.length - 1]
       mockTransporter.sendMail.mockRejectedValueOnce(new Error('SMTP error'))
 
       await expect(failingChannel.send(mockAlert)).rejects.toThrow('SMTP error')
@@ -166,8 +181,7 @@ describeIf('EmailChannel', () => {
         from: 'alerts@example.com',
       })
 
-      const nodemailer = require('nodemailer')
-      const mockTransporter = nodemailer.default.createTransport()
+      const mockTransporter = mockTransports[mockTransports.length - 1]
       mockTransporter.verify.mockRejectedValueOnce(new Error('Connection failed'))
 
       const result = await failingChannel.test()

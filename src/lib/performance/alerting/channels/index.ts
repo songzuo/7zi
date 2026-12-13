@@ -20,12 +20,21 @@ export {
 } from './slack-enhanced'
 
 // ========================================
+// Webhook & Telegram Channels
+// ========================================
+
+export { WebhookChannel } from './webhook'
+export { TelegramChannel } from './telegram'
+
+// ========================================
 // Types
 // ========================================
 
 export type { EmailConfig, EmailAlertOptions } from './email'
 export type { SlackConfig, SlackAlertOptions } from './slack'
 export type { PagerDutyConfig, PagerDutyAlertOptions } from './pagerduty'
+export type { WebhookConfig, WebhookAlertOptions } from './webhook'
+export type { TelegramConfig } from './telegram'
 
 // Enhanced Slack Types
 export type {

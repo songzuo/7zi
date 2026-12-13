@@ -11,6 +11,7 @@
 // ========================================
 
 export { PerformanceAlerter, DashboardChannel } from './alerter'
+export { DEFAULT_ALERTING_CONFIG } from './alerter'
 export { performanceAlerter } from './alerter'
 
 // ========================================
@@ -19,10 +20,15 @@ export { performanceAlerter } from './alerter'
 
 export type {
   AlertLevel,
+  AlertSeverity,
   AlertStatus,
   AlertCategory,
   PerformanceAlert,
   AlertConfig,
+  AlertRule,
+  AlertingConfig,
+  SuppressionConfig,
+  AggregationConfig,
   SuppressionRule,
   AlertFilter,
   AggregatedAlertGroup,
