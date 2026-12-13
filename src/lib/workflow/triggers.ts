@@ -215,6 +215,10 @@ export class TriggerManager extends EventEmitter {
       throw new Error(`触发器验证失败: ${validation.errors.join(', ')}`)
     }
 
+    if (trigger.status === TriggerStatus.DISABLED) {
+      throw new Error('禁用的触发器不能注册: ' + trigger.id)
+    }
+
     this.triggers.set(trigger.id, trigger)
     this.emit('trigger:registered', trigger)
 
@@ -255,8 +259,33 @@ export class TriggerManager extends EventEmitter {
     // 创建触发器实例
     const triggerInstance = this.createTriggerInstance(trigger)
 
-    // 启动触发器
-    const callback = this.callbacks.get(triggerId) || this.defaultCallback.bind(this)
+    // 启动触发器：统一包装回调，成功累计 triggerCount，失败累计 errorCount 后原样抛出
+    const innerCallback = this.callbacks.get(triggerId) || this.defaultCallback.bind(this)
+    const callback: TriggerCallback = async (trig, payload) => {
+      try {
+        await innerCallback(trig, payload)
+        // 默认回调内部已自增 triggerCount；自定义回调则在此统一补一次
+        if (this.callbacks.has(triggerId)) {
+          trig.metadata.triggerCount++
+          trig.metadata.lastTriggeredAt = new Date().toISOString()
+        } else {
+          trig.metadata.lastTriggeredAt = new Date().toISOString()
+        }
+        const registered = this.triggers.get(triggerId)
+        if (registered && registered !== trig) {
+          registered.metadata = { ...trig.metadata }
+          this.triggers.set(triggerId, registered)
+        }
+      } catch (err) {
+        trig.metadata.errorCount = (trig.metadata.errorCount ?? 0) + 1
+        const registered = this.triggers.get(triggerId)
+        if (registered && registered !== trig) {
+          registered.metadata = { ...registered.metadata, errorCount: trig.metadata.errorCount }
+          this.triggers.set(triggerId, registered)
+        }
+        throw err
+      }
+    }
     await triggerInstance.start(callback)
 
     // 更新状态
@@ -337,6 +366,42 @@ export class TriggerManager extends EventEmitter {
    */
   setTriggerCallback(triggerId: string, callback: TriggerCallback): void {
     this.callbacks.set(triggerId, callback)
+  }
+
+  /**
+   * 禁用触发器：停止运行实例并保留定义，状态置为 DISABLED。
+   * 与 stopTrigger 的区别：stop 置 PAUSED（可 resume），disable 后需 enableTrigger 恢复。
+   */
+  async disableTrigger(triggerId: string): Promise<void> {
+    const trigger = this.triggers.get(triggerId)
+    if (!trigger) {
+      throw new Error('触发器不存在: ' + triggerId)
+    }
+
+    const triggerInstance = this.activeTriggers.get(triggerId)
+    if (triggerInstance) {
+      await triggerInstance.stop()
+      this.activeTriggers.delete(triggerId)
+    }
+
+    trigger.status = TriggerStatus.DISABLED
+    this.triggers.set(triggerId, trigger)
+    this.emit('trigger:disabled', triggerId)
+  }
+
+  /**
+   * 重新启用已禁用的触发器：恢复为 PAUSED 状态，不自动启动；
+   * 调用方随后可 resumeTrigger/startTrigger 恢复运行。
+   */
+  async enableTrigger(triggerId: string): Promise<void> {
+    const trigger = this.triggers.get(triggerId)
+    if (!trigger) {
+      throw new Error('触发器不存在: ' + triggerId)
+    }
+
+    trigger.status = TriggerStatus.PAUSED
+    this.triggers.set(triggerId, trigger)
+    this.emit('trigger:enabled', triggerId)
   }
 
   /**
@@ -484,21 +549,29 @@ export class TriggerManager extends EventEmitter {
    * 创建触发器实例
    */
   private createTriggerInstance(trigger: TriggerDefinition): ITrigger {
-    switch (trigger.type) {
+    // 每个运行实例持有独立克隆的定义，避免 triggerCount/lastTriggeredAt 在实例与注册表之间相互污染
+    const isolated: TriggerDefinition = {
+      ...trigger,
+      metadata: { ...trigger.metadata },
+      executionConfig: trigger.executionConfig
+        ? { ...trigger.executionConfig, inputs: { ...(trigger.executionConfig.inputs ?? {}) } }
+        : undefined,
+    }
+    switch (isolated.type) {
       case TriggerType.SCHEDULE:
-        return new ScheduleTrigger(trigger as TriggerDefinition)
+        return new ScheduleTrigger(isolated as TriggerDefinition)
 
       case TriggerType.EVENT:
-        return new EventTrigger(trigger as TriggerDefinition)
+        return new EventTrigger(isolated as TriggerDefinition)
 
       case TriggerType.WEBHOOK:
-        return new WebhookTrigger(trigger as TriggerDefinition)
+        return new WebhookTrigger(isolated as TriggerDefinition)
 
       case TriggerType.CRON:
-        return new CronTrigger(trigger as TriggerDefinition)
+        return new CronTrigger(isolated as TriggerDefinition)
 
       default:
-        throw new Error(`不支持的触发器类型: ${trigger.type}`)
+        throw new Error(`不支持的触发器类型: ${isolated.type}`)
     }
   }
 
@@ -538,7 +611,7 @@ export const triggerManager = new TriggerManager()
 /**
  * 定时触发器实现
  */
-class ScheduleTrigger implements ITrigger {
+export class ScheduleTrigger implements ITrigger {
   private trigger: TriggerDefinition
   private callback?: TriggerCallback
   private timer?: NodeJS.Timeout
@@ -604,7 +677,7 @@ class ScheduleTrigger implements ITrigger {
 /**
  * 事件触发器实现
  */
-class EventTrigger implements ITrigger {
+export class EventTrigger implements ITrigger {
   private trigger: TriggerDefinition
   private callback?: TriggerCallback
   private isRunningFlag = false

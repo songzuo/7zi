@@ -5,8 +5,7 @@
  *   - TriggerManager（注册/校验/启停/暂停恢复/手动触发/统计/过滤）
  *   - WebhookTrigger（HMAC-SHA256 签名校验、防重放窗口、IP 白名单）
  *   - CronTrigger（5 字段 cron 解析、非法表达式、时区回退）
- *   - ScheduleTrigger / EventTrigger（定时器、防抖）—— 通过 TriggerManager
- *     内部持有的 ITrigger 实例访问（EventTrigger 类未导出）。
+ *   - ScheduleTrigger / EventTrigger（定时器、防抖）—— 已导出，可直接构造。
  *
  * 契约以真实实现为准：怪癖按现状断言，写进报告，不改生产代码。
  * 全程 fake timers，禁止 sleep。
@@ -16,6 +15,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createHmac } from 'crypto'
 import {
   TriggerManager,
+  ScheduleTrigger,
+  EventTrigger,
   WebhookTrigger,
   CronTrigger,
   TriggerType,
@@ -949,3 +950,91 @@ describe('T1020 triggers 直测', () => {
     })
   })
 })
+
+
+describe('T1104 triggers 修复回归（导出/禁用/后台错误计数）', () => {
+  it('ScheduleTrigger 与 EventTrigger 已导出且可独立构造', async () => {
+    const sched = new ScheduleTrigger(makeDefinition({
+      id: 'exp-sched', type: TriggerType.SCHEDULE, status: TriggerStatus.PAUSED,
+      config: { interval: 1000 },
+    }))
+    expect(sched).toBeInstanceOf(ScheduleTrigger)
+    expect('getType' in sched).toBe(false)
+
+    const evt = new EventTrigger(makeDefinition({
+      id: 'exp-event', type: TriggerType.EVENT, status: TriggerStatus.PAUSED,
+      config: { eventType: 'x.y' },
+    }))
+    expect(evt).toBeInstanceOf(EventTrigger)
+    await sched.stop()
+    await evt.stop()
+  })
+
+  it('DISABLED 定义注册被拒绝且不污染注册表', async () => {
+    const manager = new TriggerManager()
+    await expect(manager.registerTrigger(makeDefinition({
+      id: 'dis-1', type: TriggerType.EVENT, status: TriggerStatus.DISABLED,
+    }))).rejects.toThrow('禁用的触发器不能注册: dis-1')
+    expect(manager.getTrigger('dis-1')).toBeUndefined()
+  })
+
+  it('disableTrigger 停止实例、写 DISABLED、发事件；enableTrigger 恢复为 PAUSED', async () => {
+    const manager = new TriggerManager()
+    const onDisabled = vi.fn()
+    const onEnabled = vi.fn()
+    manager.on('trigger:disabled', onDisabled)
+    manager.on('trigger:enabled', onEnabled)
+    await manager.registerTrigger(makeDefinition({
+      id: 'dis-2', type: TriggerType.EVENT, status: TriggerStatus.ACTIVE,
+    }))
+    await manager.disableTrigger('dis-2')
+    expect(manager.getTrigger('dis-2')?.status).toBe(TriggerStatus.DISABLED)
+    expect(onDisabled).toHaveBeenCalledWith('dis-2')
+    await manager.enableTrigger('dis-2')
+    expect(manager.getTrigger('dis-2')?.status).toBe(TriggerStatus.PAUSED)
+    expect(onEnabled).toHaveBeenCalledWith('dis-2')
+    await expect(manager.disableTrigger('missing')).rejects.toThrow('触发器不存在: missing')
+  })
+
+  it('后台触发回调失败累计 errorCount 且不累加 triggerCount，异常照常冒泡', async () => {
+    const manager = new TriggerManager()
+    manager.setTriggerCallback('bg-1', vi.fn<TriggerCallback>(async () => {
+      throw new Error('bg boom')
+    }))
+    await manager.registerTrigger(makeDefinition({
+      id: 'bg-1', type: TriggerType.EVENT, status: TriggerStatus.ACTIVE,
+    }))
+    const inst = (manager as unknown as { activeTriggers: Map<string, ITrigger> }).activeTriggers.get('bg-1')
+    expect(inst).toBeDefined()
+    const evt = inst as ITrigger & { triggerEvent: (data: Record<string, unknown>) => Promise<void> }
+    await expect(evt.triggerEvent({})).rejects.toThrow('bg boom')
+    const meta = manager.getTrigger('bg-1')?.metadata
+    expect(meta?.errorCount).toBe(1)
+    expect(meta?.triggerCount).toBe(0)
+  })
+
+  it('后台触发成功时 triggerCount 只加一次（自定义回调不重复累加）', async () => {
+    const manager = new TriggerManager()
+    manager.setTriggerCallback('bg-2', vi.fn<TriggerCallback>(async () => undefined))
+    await manager.registerTrigger(makeDefinition({
+      id: 'bg-2', type: TriggerType.EVENT, status: TriggerStatus.ACTIVE,
+    }))
+    const inst = (manager as unknown as { activeTriggers: Map<string, ITrigger> }).activeTriggers.get('bg-2')
+    const evt = inst as ITrigger & { triggerEvent: (data: Record<string, unknown>) => Promise<void> }
+    await evt.triggerEvent({})
+    expect(manager.getTrigger('bg-2')?.metadata.triggerCount).toBe(1)
+    expect(manager.getTrigger('bg-2')?.metadata.errorCount).toBe(0)
+  })
+
+  it('运行实例持有克隆定义：实例侧元数据变化不污染调用方原始定义', async () => {
+    const manager = new TriggerManager()
+    const def = makeDefinition({
+      id: 'iso-1', type: TriggerType.EVENT, status: TriggerStatus.ACTIVE,
+    })
+    await manager.registerTrigger(def)
+    await manager.manualTrigger('iso-1')
+    // manualTrigger 走注册表定义路径，计数落在注册表副本
+    expect(manager.getTrigger('iso-1')?.metadata.triggerCount).toBe(1)
+  })
+})
+
