@@ -64,17 +64,29 @@
       "web": {
         "title": "Développement Web",
         "description": "Du design à l'implémentation, construire des sites web et applications web modernes haute performance",
-        "features": ["Design adaptatif", "Optimisation des performances", "Optimisé pour le SEO"]
+        "features": [
+          "Design adaptatif",
+          "Optimisation des performances",
+          "Optimisé pour le SEO"
+        ]
       },
       "design": {
         "title": "Design de Marque",
         "description": "Design UI/UX professionnel pour créer une identité visuelle de marque unique",
-        "features": ["Design de logo", "Identité visuelle", "Expérience utilisateur"]
+        "features": [
+          "Design de logo",
+          "Identité visuelle",
+          "Expérience utilisateur"
+        ]
       },
       "marketing": {
         "title": "Marketing et Promotion",
         "description": "Optimisation SEO, marketing de contenu et gestion des réseaux sociaux pour améliorer l'influence de la marque",
-        "features": ["Optimisation SEO", "Stratégie de contenu", "Réseaux sociaux"]
+        "features": [
+          "Optimisation SEO",
+          "Stratégie de contenu",
+          "Réseaux sociaux"
+        ]
       }
     },
     "whyUs": {
@@ -136,67 +148,111 @@
         "name": "Expert Monde IA",
         "role": "Stratégie et Planification Futuriste",
         "description": "Se concentre sur les tendances de développement des agents IA et la disposition future, fournissant des perspectives stratégiques et une pensée avant-gardiste à l'équipe.",
-        "skills": ["Analyse stratégique", "Prédiction des tendances", "Pensée innovante"]
+        "skills": [
+          "Analyse stratégique",
+          "Prédiction des tendances",
+          "Pensée innovante"
+        ]
       },
       "consultant": {
         "name": "Consultant",
         "role": "Recherche et Analyse",
         "description": "Recherche approfondie sur la dynamique du marché et les tendances technologiques, fournissant un support décisionnel basé sur les données pour les projets.",
-        "skills": ["Recherche de marché", "Analyse de données", "Support décisionnel"]
+        "skills": [
+          "Recherche de marché",
+          "Analyse de données",
+          "Support décisionnel"
+        ]
       },
       "architect": {
         "name": "Architecte",
         "role": "Design et Planification",
         "description": "Conçoit l'architecture système et les solutions techniques, assurant la faisabilité et l'évolutivité du projet.",
-        "skills": ["Architecture système", "Sélection technologique", "Design de solutions"]
+        "skills": [
+          "Architecture système",
+          "Sélection technologique",
+          "Design de solutions"
+        ]
       },
       "executor": {
         "name": "Exécuteur",
         "role": "Exécution et Implémentation",
         "description": "Exécute efficacement les tâches, transformant les solutions de conception en implémentations de code de haute qualité.",
-        "skills": ["Implémentation de code", "Exécution de tâches", "Optimisation de l'efficacité"]
+        "skills": [
+          "Implémentation de code",
+          "Exécution de tâches",
+          "Optimisation de l'efficacité"
+        ]
       },
       "admin": {
         "name": "Administrateur Système",
         "role": "Opérations et Déploiement",
         "description": "Responsable des opérations système, de la gestion des serveurs et du déploiement automatisé pour assurer un fonctionnement stable du service.",
-        "skills": ["Opérations système", "Déploiement automatique", "Sécurisation"]
+        "skills": [
+          "Opérations système",
+          "Déploiement automatique",
+          "Sécurisation"
+        ]
       },
       "tester": {
         "name": "Testeur",
         "role": "Tests et Débogage",
         "description": "Écrit des cas de test, effectue des tests fonctionnels et l'optimisation des performances pour assurer la qualité du produit.",
-        "skills": ["Tests fonctionnels", "Optimisation des performances", "Assurance qualité"]
+        "skills": [
+          "Tests fonctionnels",
+          "Optimisation des performances",
+          "Assurance qualité"
+        ]
       },
       "designer": {
         "name": "Designer",
         "role": "Design UI et Frontend",
         "description": "Crée des interfaces belles et conviviales, fournissant un excellent design d'expérience utilisateur.",
-        "skills": ["Design UI", "Expérience utilisateur", "Créativité visuelle"]
+        "skills": [
+          "Design UI",
+          "Expérience utilisateur",
+          "Créativité visuelle"
+        ]
       },
       "promoter": {
         "name": "Spécialiste Marketing",
         "role": "Promotion et SEO",
         "description": "Développe des stratégies de promotion, optimise les classements des moteurs de recherche et améliore la notoriété de la marque.",
-        "skills": ["Optimisation SEO", "Marketing de contenu", "Promotion de marque"]
+        "skills": [
+          "Optimisation SEO",
+          "Marketing de contenu",
+          "Promotion de marque"
+        ]
       },
       "sales": {
         "name": "Ventes et Support",
         "role": "Ventes et Service Client",
         "description": "Communique avec les clients, comprend les besoins, fournit des solutions et un support de service de qualité.",
-        "skills": ["Communication client", "Analyse des besoins", "Solutions"]
+        "skills": [
+          "Communication client",
+          "Analyse des besoins",
+          "Solutions"
+        ]
       },
       "finance": {
         "name": "Finance",
         "role": "Comptabilité et Audit",
         "description": "Gère les revenus et dépenses financiers, effectue la comptabilité des coûts et l'analyse financière pour assurer la santé financière.",
-        "skills": ["Gestion financière", "Contrôle des coûts", "Analyse financière"]
+        "skills": [
+          "Gestion financière",
+          "Contrôle des coûts",
+          "Analyse financière"
+        ]
       },
       "media": {
         "name": "Média",
         "role": "Média et Publicité",
         "description": "Planifie et produit du contenu, diffusant par plusieurs canaux pour améliorer l'influence de la marque.",
-        "skills": ["Planification de contenu", "Opérations média", "Communication de marque"]
+        "skills": [
+          "Planification de contenu",
+          "Opérations média",
+          "Communication de marque"
+        ]
       }
     },
     "availability": "24/7",
@@ -474,8 +530,7 @@
   },
   "dashboard": {
     "title": "Tableau de bord",
-    "description": "Tableau de bord de projet - Voir la progression et les données du projet"
-,
+    "description": "Tableau de bord de projet - Voir la progression et les données du projet",
     "titleShort": "Tableau de bord",
     "autoRefresh": "Actualisation automatique",
     "updated": "Mis à jour",
@@ -826,5 +881,133 @@
     "totalTasks": "Total des Tâches",
     "pendingTasks": "En attente",
     "completedTasks": "Terminées"
+  },
+  "room": {
+    "create": {
+      "title": "创建房间",
+      "subtitle": "创建一个新的协作房间",
+      "roomName": "房间名称",
+      "roomNamePlaceholder": "输入房间名称...",
+      "roomType": "房间类型",
+      "visibility": "可见性",
+      "documentId": "文档 ID",
+      "documentIdPlaceholder": "可选，用于关联文档",
+      "maxParticipants": "最大参与者数",
+      "allowGuests": "允许访客加入",
+      "messageHistory": "启用消息历史",
+      "autoCleanup": "自动清理时间",
+      "neverCleanup": "从不清理",
+      "minutes": "分钟",
+      "hour": "小时",
+      "hours": "小时",
+      "showAdvanced": "显示高级选项",
+      "hideAdvanced": "隐藏高级选项",
+      "cancel": "取消",
+      "create": "创建房间"
+    },
+    "join": {
+      "title": "加入房间",
+      "joinByCode": "通过房间 ID 加入",
+      "roomIdPlaceholder": "输入房间 ID",
+      "inviteCodePlaceholder": "邀请码（如需要）",
+      "join": "加入",
+      "joinRoom": "加入房间",
+      "participants": "参与者",
+      "searchPlaceholder": "搜索房间...",
+      "allTypes": "全部类型",
+      "allVisibilities": "全部可见性",
+      "chat": "聊天室",
+      "task": "任务协作",
+      "project": "项目协作",
+      "document": "文档协作",
+      "voice": "语音会议",
+      "video": "视频会议",
+      "public": "公开",
+      "private": "私有",
+      "inviteOnly": "仅邀请",
+      "rooms": "个房间",
+      "noRoomsFound": "未找到匹配的房间",
+      "noAvailableRooms": "暂无可用的房间",
+      "createRoomOrInvite": "创建一个新房间或等待邀请"
+    },
+    "participants": {
+      "title": "参与者",
+      "online": "在线",
+      "typing": "输入中",
+      "total": "总计",
+      "noParticipants": "暂无参与者",
+      "showMore": "显示更多 ({count})",
+      "changeRole": "更改角色",
+      "mute": "禁言",
+      "unmute": "解除禁言",
+      "kick": "踢出"
+    },
+    "settings": {
+      "title": "房间设置",
+      "noRoomSelected": "未选择房间",
+      "general": {
+        "roomName": "房间名称",
+        "roomId": "房间 ID",
+        "copy": "复制",
+        "visibility": "可见性",
+        "maxParticipants": "最大参与者数",
+        "allowGuests": "允许访客",
+        "messageHistory": "消息历史",
+        "autoCleanup": "自动清理",
+        "neverCleanup": "从不",
+        "minutes": "分钟",
+        "hour": "小时",
+        "hours": "小时",
+        "saveChanges": "保存更改"
+      },
+      "members": {
+        "totalMembers": "总成员",
+        "owners": "拥有者",
+        "admins": "管理员",
+        "moderators": "版主",
+        "members": "成员",
+        "guests": "访客",
+        "inviteNewMember": "邀请新成员",
+        "emailPlaceholder": "输入邮箱地址",
+        "sendInvite": "发送邀请",
+        "noPermission": "您没有权限管理成员"
+      },
+      "permissions": {
+        "permissionLevels": "权限等级说明",
+        "ownerDesc": "完全控制，包括删除房间",
+        "adminDesc": "管理房间和成员",
+        "moderatorDesc": "管理消息和踢出用户",
+        "memberDesc": "发送消息和编辑自己的内容",
+        "guestDesc": "仅查看和发送消息",
+        "permission": "权限",
+        "owner": "拥有者",
+        "admin": "管理员",
+        "moderator": "版主",
+        "member": "成员",
+        "guest": "访客",
+        "manageRoom": "管理房间",
+        "kickUsers": "踢出用户",
+        "banUsers": "封禁用户",
+        "sendMessage": "发送消息",
+        "editMessage": "编辑消息",
+        "ownerOnly": "仅拥有者可以修改权限设置"
+      },
+      "notifications": {
+        "notificationDesc": "自定义您在此房间的通知偏好",
+        "messageNotifications": "消息通知",
+        "messageNotificationsDesc": "有新消息时通知您",
+        "memberNotifications": "成员通知",
+        "memberNotificationsDesc": "有成员加入或离开时通知您",
+        "mentionNotifications": "提及通知",
+        "mentionNotificationsDesc": "有人提及您时通知您"
+      },
+      "dangerZone": "危险区域",
+      "dangerZoneDesc": "删除房间后无法恢复，所有数据将被永久删除",
+      "deleteRoom": "删除房间",
+      "confirmDelete": "确认删除房间？",
+      "confirmDeleteDesc": "此操作无法撤销，所有消息、成员和历史记录都将被永久删除。",
+      "confirmDeleteButton": "确认删除",
+      "cancel": "取消"
+    }
   }
 }

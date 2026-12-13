@@ -64,17 +64,29 @@
       "web": {
         "title": "웹 개발",
         "description": "설계에서 구현까지, 고성능의 현대적인 웹사이트와 웹 애플리케이션 구축",
-        "features": ["반응형 디자인", "성능 최적화", "SEO 친화적"]
+        "features": [
+          "반응형 디자인",
+          "성능 최적화",
+          "SEO 친화적"
+        ]
       },
       "design": {
         "title": "브랜드 디자인",
         "description": "전문적인 UI/UX 디자인으로 고유한 브랜드 시각적 정체성 창출",
-        "features": ["로고 디자인", "시각적 정체성", "사용자 경험"]
+        "features": [
+          "로고 디자인",
+          "시각적 정체성",
+          "사용자 경험"
+        ]
       },
       "marketing": {
         "title": "마케팅 홍보",
         "description": "SEO 최적화, 콘텐츠 마케팅, 소셜 미디어 운영으로 브랜드 영향력 강화",
-        "features": ["SEO 최적화", "콘텐츠 전략", "소셜 미디어"]
+        "features": [
+          "SEO 최적화",
+          "콘텐츠 전략",
+          "소셜 미디어"
+        ]
       }
     },
     "whyUs": {
@@ -136,67 +148,111 @@
         "name": "AI 월드 전문가",
         "role": "전략·미래 계획",
         "description": "AI 에이전트 개발 트렌드와 미래 레이아웃에 초점을 맞추고, 팀에 전략적 관점과 선구적 사고를 제공합니다.",
-        "skills": ["전략 분석", "트렌드 예측", "혁신적 사고"]
+        "skills": [
+          "전략 분석",
+          "트렌드 예측",
+          "혁신적 사고"
+        ]
       },
       "consultant": {
         "name": "컨설턴트",
         "role": "리서치·분석",
         "description": "시장 역학 관계와 기술 트렌드를 심층 연구하여 프로젝트에 데이터 기반 의사결정 지원을 제공합니다.",
-        "skills": ["시장 조사", "데이터 분석", "의사결정 지원"]
+        "skills": [
+          "시장 조사",
+          "데이터 분석",
+          "의사결정 지원"
+        ]
       },
       "architect": {
         "name": "아키텍트",
         "role": "설계·계획",
         "description": "시스템 아키텍처와 기술 솔루션을 설계하여 프로젝트의 실행 가능성과 확장성을 확보합니다.",
-        "skills": ["시스템 아키텍처", "기술 선정", "솔루션 설계"]
+        "skills": [
+          "시스템 아키텍처",
+          "기술 선정",
+          "솔루션 설계"
+        ]
       },
       "executor": {
         "name": "익스큐터",
         "role": "실행·구현",
         "description": "태스크를 효율적으로 실행하여 디자인 솔루션을 고품질 코드 구현으로 변환합니다.",
-        "skills": ["코드 구현", "태스크 실행", "효율 최적화"]
+        "skills": [
+          "코드 구현",
+          "태스크 실행",
+          "효율 최적화"
+        ]
       },
       "admin": {
         "name": "시스템 관리자",
         "role": "운영·배포",
         "description": "시스템 운영, 서버 관리, 자동화 배포를 담당하여 안정적인 서비스 운영을 확보합니다.",
-        "skills": ["시스템 운영", "자동화 배포", "보안 강화"]
+        "skills": [
+          "시스템 운영",
+          "자동화 배포",
+          "보안 강화"
+        ]
       },
       "tester": {
         "name": "테스터",
         "role": "테스트·디버깅",
         "description": "테스트 케이스를 작성하고 기능 테스트와 성능 최적화를 수행하여 제품 품질을 확보합니다.",
-        "skills": ["기능 테스트", "성능 최적화", "품질 보장"]
+        "skills": [
+          "기능 테스트",
+          "성능 최적화",
+          "품질 보장"
+        ]
       },
       "designer": {
         "name": "디자이너",
         "role": "UI·프론트엔드 디자인",
         "description": "아름답고 사용자 친화적인 인터페이스를 만들어 우수한 사용자 경험 디자인을 제공합니다.",
-        "skills": ["UI 디자인", "사용자 경험", "비주얼 크리에이티비티"]
+        "skills": [
+          "UI 디자인",
+          "사용자 경험",
+          "비주얼 크리에이티비티"
+        ]
       },
       "promoter": {
         "name": "마케팅 전문가",
         "role": "프로모션·SEO",
         "description": "프로모션 전략을 개발하고 검색 엔진 순위를 최적화하여 브랜드 인지도를 높입니다.",
-        "skills": ["SEO 최적화", "콘텐츠 마케팅", "브랜드 프로모션"]
+        "skills": [
+          "SEO 최적화",
+          "콘텐츠 마케팅",
+          "브랜드 프로모션"
+        ]
       },
       "sales": {
         "name": "영업·서포트",
         "role": "영업·고객 서비스",
         "description": "고객과 커뮤니케이션하고 니즈를 이해하며 솔루션과 고품질 서비스 서포트를 제공합니다.",
-        "skills": ["고객 커뮤니케이션", "필요 분석", "솔루션"]
+        "skills": [
+          "고객 커뮤니케이션",
+          "필요 분석",
+          "솔루션"
+        ]
       },
       "finance": {
         "name": "파이낸스",
         "role": "회계·감사",
         "description": "재정 수입과 지출을 관리하고 원가 회계와 재무 분석을 수행하여 재무 건전성을 확보합니다.",
-        "skills": ["재무 관리", "비용 관리", "재무 분석"]
+        "skills": [
+          "재무 관리",
+          "비용 관리",
+          "재무 분석"
+        ]
       },
       "media": {
         "name": "미디어",
         "role": "미디어·홍보",
         "description": "콘텐츠를 기획·제작하고 여러 채널을 통해 발신하여 브랜드 영향력을 높입니다.",
-        "skills": ["콘텐츠 기획", "미디어 운영", "브랜드 커뮤니케이션"]
+        "skills": [
+          "콘텐츠 기획",
+          "미디어 운영",
+          "브랜드 커뮤니케이션"
+        ]
       }
     },
     "availability": "24시간 대응",
@@ -474,8 +530,7 @@
   },
   "dashboard": {
     "title": "대시보드",
-    "description": "프로젝트 대시보드 - 프로젝트 진행 상황과 데이터 보기"
-,
+    "description": "프로젝트 대시보드 - 프로젝트 진행 상황과 데이터 보기",
     "titleShort": "대시보드",
     "autoRefresh": "자동 새로고침",
     "updated": "업데이트됨",
@@ -826,5 +881,133 @@
     "totalTasks": "총 작업",
     "pendingTasks": "대기 중",
     "completedTasks": "완료"
+  },
+  "room": {
+    "create": {
+      "title": "创建房间",
+      "subtitle": "创建一个新的协作房间",
+      "roomName": "房间名称",
+      "roomNamePlaceholder": "输入房间名称...",
+      "roomType": "房间类型",
+      "visibility": "可见性",
+      "documentId": "文档 ID",
+      "documentIdPlaceholder": "可选，用于关联文档",
+      "maxParticipants": "最大参与者数",
+      "allowGuests": "允许访客加入",
+      "messageHistory": "启用消息历史",
+      "autoCleanup": "自动清理时间",
+      "neverCleanup": "从不清理",
+      "minutes": "分钟",
+      "hour": "小时",
+      "hours": "小时",
+      "showAdvanced": "显示高级选项",
+      "hideAdvanced": "隐藏高级选项",
+      "cancel": "取消",
+      "create": "创建房间"
+    },
+    "join": {
+      "title": "加入房间",
+      "joinByCode": "通过房间 ID 加入",
+      "roomIdPlaceholder": "输入房间 ID",
+      "inviteCodePlaceholder": "邀请码（如需要）",
+      "join": "加入",
+      "joinRoom": "加入房间",
+      "participants": "参与者",
+      "searchPlaceholder": "搜索房间...",
+      "allTypes": "全部类型",
+      "allVisibilities": "全部可见性",
+      "chat": "聊天室",
+      "task": "任务协作",
+      "project": "项目协作",
+      "document": "文档协作",
+      "voice": "语音会议",
+      "video": "视频会议",
+      "public": "公开",
+      "private": "私有",
+      "inviteOnly": "仅邀请",
+      "rooms": "个房间",
+      "noRoomsFound": "未找到匹配的房间",
+      "noAvailableRooms": "暂无可用的房间",
+      "createRoomOrInvite": "创建一个新房间或等待邀请"
+    },
+    "participants": {
+      "title": "参与者",
+      "online": "在线",
+      "typing": "输入中",
+      "total": "总计",
+      "noParticipants": "暂无参与者",
+      "showMore": "显示更多 ({count})",
+      "changeRole": "更改角色",
+      "mute": "禁言",
+      "unmute": "解除禁言",
+      "kick": "踢出"
+    },
+    "settings": {
+      "title": "房间设置",
+      "noRoomSelected": "未选择房间",
+      "general": {
+        "roomName": "房间名称",
+        "roomId": "房间 ID",
+        "copy": "复制",
+        "visibility": "可见性",
+        "maxParticipants": "最大参与者数",
+        "allowGuests": "允许访客",
+        "messageHistory": "消息历史",
+        "autoCleanup": "自动清理",
+        "neverCleanup": "从不",
+        "minutes": "分钟",
+        "hour": "小时",
+        "hours": "小时",
+        "saveChanges": "保存更改"
+      },
+      "members": {
+        "totalMembers": "总成员",
+        "owners": "拥有者",
+        "admins": "管理员",
+        "moderators": "版主",
+        "members": "成员",
+        "guests": "访客",
+        "inviteNewMember": "邀请新成员",
+        "emailPlaceholder": "输入邮箱地址",
+        "sendInvite": "发送邀请",
+        "noPermission": "您没有权限管理成员"
+      },
+      "permissions": {
+        "permissionLevels": "权限等级说明",
+        "ownerDesc": "完全控制，包括删除房间",
+        "adminDesc": "管理房间和成员",
+        "moderatorDesc": "管理消息和踢出用户",
+        "memberDesc": "发送消息和编辑自己的内容",
+        "guestDesc": "仅查看和发送消息",
+        "permission": "权限",
+        "owner": "拥有者",
+        "admin": "管理员",
+        "moderator": "版主",
+        "member": "成员",
+        "guest": "访客",
+        "manageRoom": "管理房间",
+        "kickUsers": "踢出用户",
+        "banUsers": "封禁用户",
+        "sendMessage": "发送消息",
+        "editMessage": "编辑消息",
+        "ownerOnly": "仅拥有者可以修改权限设置"
+      },
+      "notifications": {
+        "notificationDesc": "自定义您在此房间的通知偏好",
+        "messageNotifications": "消息通知",
+        "messageNotificationsDesc": "有新消息时通知您",
+        "memberNotifications": "成员通知",
+        "memberNotificationsDesc": "有成员加入或离开时通知您",
+        "mentionNotifications": "提及通知",
+        "mentionNotificationsDesc": "有人提及您时通知您"
+      },
+      "dangerZone": "危险区域",
+      "dangerZoneDesc": "删除房间后无法恢复，所有数据将被永久删除",
+      "deleteRoom": "删除房间",
+      "confirmDelete": "确认删除房间？",
+      "confirmDeleteDesc": "此操作无法撤销，所有消息、成员和历史记录都将被永久删除。",
+      "confirmDeleteButton": "确认删除",
+      "cancel": "取消"
+    }
   }
 }

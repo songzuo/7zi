@@ -64,17 +64,29 @@
       "web": {
         "title": "Web Development",
         "description": "From design to implementation, building high-performance modern websites and web applications",
-        "features": ["Responsive Design", "Performance Optimization", "SEO Friendly"]
+        "features": [
+          "Responsive Design",
+          "Performance Optimization",
+          "SEO Friendly"
+        ]
       },
       "design": {
         "title": "Brand Design",
         "description": "Professional UI/UX design to create unique brand visual identity",
-        "features": ["Logo Design", "Visual Identity", "User Experience"]
+        "features": [
+          "Logo Design",
+          "Visual Identity",
+          "User Experience"
+        ]
       },
       "marketing": {
         "title": "Marketing & Promotion",
         "description": "SEO optimization, content marketing, and social media management to enhance brand influence",
-        "features": ["SEO Optimization", "Content Strategy", "Social Media"]
+        "features": [
+          "SEO Optimization",
+          "Content Strategy",
+          "Social Media"
+        ]
       }
     },
     "whyUs": {
@@ -136,67 +148,111 @@
         "name": "AI World Expert",
         "role": "Strategy & Future Planning",
         "description": "Focuses on AI Agent development trends and future layout, providing strategic perspectives and forward-thinking for the team.",
-        "skills": ["Strategic Analysis", "Trend Prediction", "Innovative Thinking"]
+        "skills": [
+          "Strategic Analysis",
+          "Trend Prediction",
+          "Innovative Thinking"
+        ]
       },
       "consultant": {
         "name": "Consultant",
         "role": "Research & Analysis",
         "description": "Deep research on market dynamics and technology trends, providing data-driven decision support for projects.",
-        "skills": ["Market Research", "Data Analysis", "Decision Support"]
+        "skills": [
+          "Market Research",
+          "Data Analysis",
+          "Decision Support"
+        ]
       },
       "architect": {
         "name": "Architect",
         "role": "Design & Planning",
         "description": "Designs system architecture and technical solutions, ensuring project feasibility and scalability.",
-        "skills": ["System Architecture", "Tech Selection", "Solution Design"]
+        "skills": [
+          "System Architecture",
+          "Tech Selection",
+          "Solution Design"
+        ]
       },
       "executor": {
         "name": "Executor",
         "role": "Execution & Implementation",
         "description": "Efficiently executes tasks, transforming design solutions into high-quality code implementations.",
-        "skills": ["Code Implementation", "Task Execution", "Efficiency Optimization"]
+        "skills": [
+          "Code Implementation",
+          "Task Execution",
+          "Efficiency Optimization"
+        ]
       },
       "admin": {
         "name": "System Admin",
         "role": "Operations & Deployment",
         "description": "Responsible for system operations, server management, and automated deployment to ensure stable service operation.",
-        "skills": ["System Operations", "Auto Deployment", "Security Hardening"]
+        "skills": [
+          "System Operations",
+          "Auto Deployment",
+          "Security Hardening"
+        ]
       },
       "tester": {
         "name": "Tester",
         "role": "Testing & Debugging",
         "description": "Writes test cases, performs functional testing and performance optimization to ensure product quality.",
-        "skills": ["Functional Testing", "Performance Optimization", "Quality Assurance"]
+        "skills": [
+          "Functional Testing",
+          "Performance Optimization",
+          "Quality Assurance"
+        ]
       },
       "designer": {
         "name": "Designer",
         "role": "UI & Frontend Design",
         "description": "Creates beautiful and user-friendly interfaces, providing excellent user experience design.",
-        "skills": ["UI Design", "User Experience", "Visual Creativity"]
+        "skills": [
+          "UI Design",
+          "User Experience",
+          "Visual Creativity"
+        ]
       },
       "promoter": {
         "name": "Marketing Specialist",
         "role": "Promotion & SEO",
         "description": "Develops promotion strategies, optimizes search engine rankings, and enhances brand awareness.",
-        "skills": ["SEO Optimization", "Content Marketing", "Brand Promotion"]
+        "skills": [
+          "SEO Optimization",
+          "Content Marketing",
+          "Brand Promotion"
+        ]
       },
       "sales": {
         "name": "Sales & Support",
         "role": "Sales & Customer Service",
         "description": "Communicates with customers, understands needs, provides solutions and quality service support.",
-        "skills": ["Customer Communication", "Needs Analysis", "Solutions"]
+        "skills": [
+          "Customer Communication",
+          "Needs Analysis",
+          "Solutions"
+        ]
       },
       "finance": {
         "name": "Finance",
         "role": "Accounting & Auditing",
         "description": "Manages financial income and expenses, conducts cost accounting and financial analysis to ensure financial health.",
-        "skills": ["Financial Management", "Cost Control", "Financial Analysis"]
+        "skills": [
+          "Financial Management",
+          "Cost Control",
+          "Financial Analysis"
+        ]
       },
       "media": {
         "name": "Media",
         "role": "Media & Publicity",
         "description": "Plans and produces content, spreading through multiple channels to enhance brand influence.",
-        "skills": ["Content Planning", "Media Operations", "Brand Communication"]
+        "skills": [
+          "Content Planning",
+          "Media Operations",
+          "Brand Communication"
+        ]
       }
     },
     "availability": "24/7",
@@ -474,8 +530,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "description": "Project Dashboard - View project progress and data"
-,
+    "description": "Project Dashboard - View project progress and data",
     "titleShort": "Dashboard",
     "autoRefresh": "Auto Refresh",
     "updated": "Updated",
@@ -826,5 +881,133 @@
     "totalTasks": "Total Tasks",
     "pendingTasks": "Pending",
     "completedTasks": "Completed"
+  },
+  "room": {
+    "create": {
+      "title": "创建房间",
+      "subtitle": "创建一个新的协作房间",
+      "roomName": "房间名称",
+      "roomNamePlaceholder": "输入房间名称...",
+      "roomType": "房间类型",
+      "visibility": "可见性",
+      "documentId": "文档 ID",
+      "documentIdPlaceholder": "可选，用于关联文档",
+      "maxParticipants": "最大参与者数",
+      "allowGuests": "允许访客加入",
+      "messageHistory": "启用消息历史",
+      "autoCleanup": "自动清理时间",
+      "neverCleanup": "从不清理",
+      "minutes": "分钟",
+      "hour": "小时",
+      "hours": "小时",
+      "showAdvanced": "显示高级选项",
+      "hideAdvanced": "隐藏高级选项",
+      "cancel": "取消",
+      "create": "创建房间"
+    },
+    "join": {
+      "title": "加入房间",
+      "joinByCode": "通过房间 ID 加入",
+      "roomIdPlaceholder": "输入房间 ID",
+      "inviteCodePlaceholder": "邀请码（如需要）",
+      "join": "加入",
+      "joinRoom": "加入房间",
+      "participants": "参与者",
+      "searchPlaceholder": "搜索房间...",
+      "allTypes": "全部类型",
+      "allVisibilities": "全部可见性",
+      "chat": "聊天室",
+      "task": "任务协作",
+      "project": "项目协作",
+      "document": "文档协作",
+      "voice": "语音会议",
+      "video": "视频会议",
+      "public": "公开",
+      "private": "私有",
+      "inviteOnly": "仅邀请",
+      "rooms": "个房间",
+      "noRoomsFound": "未找到匹配的房间",
+      "noAvailableRooms": "暂无可用的房间",
+      "createRoomOrInvite": "创建一个新房间或等待邀请"
+    },
+    "participants": {
+      "title": "参与者",
+      "online": "在线",
+      "typing": "输入中",
+      "total": "总计",
+      "noParticipants": "暂无参与者",
+      "showMore": "显示更多 ({count})",
+      "changeRole": "更改角色",
+      "mute": "禁言",
+      "unmute": "解除禁言",
+      "kick": "踢出"
+    },
+    "settings": {
+      "title": "房间设置",
+      "noRoomSelected": "未选择房间",
+      "general": {
+        "roomName": "房间名称",
+        "roomId": "房间 ID",
+        "copy": "复制",
+        "visibility": "可见性",
+        "maxParticipants": "最大参与者数",
+        "allowGuests": "允许访客",
+        "messageHistory": "消息历史",
+        "autoCleanup": "自动清理",
+        "neverCleanup": "从不",
+        "minutes": "分钟",
+        "hour": "小时",
+        "hours": "小时",
+        "saveChanges": "保存更改"
+      },
+      "members": {
+        "totalMembers": "总成员",
+        "owners": "拥有者",
+        "admins": "管理员",
+        "moderators": "版主",
+        "members": "成员",
+        "guests": "访客",
+        "inviteNewMember": "邀请新成员",
+        "emailPlaceholder": "输入邮箱地址",
+        "sendInvite": "发送邀请",
+        "noPermission": "您没有权限管理成员"
+      },
+      "permissions": {
+        "permissionLevels": "权限等级说明",
+        "ownerDesc": "完全控制，包括删除房间",
+        "adminDesc": "管理房间和成员",
+        "moderatorDesc": "管理消息和踢出用户",
+        "memberDesc": "发送消息和编辑自己的内容",
+        "guestDesc": "仅查看和发送消息",
+        "permission": "权限",
+        "owner": "拥有者",
+        "admin": "管理员",
+        "moderator": "版主",
+        "member": "成员",
+        "guest": "访客",
+        "manageRoom": "管理房间",
+        "kickUsers": "踢出用户",
+        "banUsers": "封禁用户",
+        "sendMessage": "发送消息",
+        "editMessage": "编辑消息",
+        "ownerOnly": "仅拥有者可以修改权限设置"
+      },
+      "notifications": {
+        "notificationDesc": "自定义您在此房间的通知偏好",
+        "messageNotifications": "消息通知",
+        "messageNotificationsDesc": "有新消息时通知您",
+        "memberNotifications": "成员通知",
+        "memberNotificationsDesc": "有成员加入或离开时通知您",
+        "mentionNotifications": "提及通知",
+        "mentionNotificationsDesc": "有人提及您时通知您"
+      },
+      "dangerZone": "危险区域",
+      "dangerZoneDesc": "删除房间后无法恢复，所有数据将被永久删除",
+      "deleteRoom": "删除房间",
+      "confirmDelete": "确认删除房间？",
+      "confirmDeleteDesc": "此操作无法撤销，所有消息、成员和历史记录都将被永久删除。",
+      "confirmDeleteButton": "确认删除",
+      "cancel": "取消"
+    }
   }
 }

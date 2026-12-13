@@ -64,17 +64,29 @@
       "web": {
         "title": "Webentwicklung",
         "description": "Vom Design bis zur Umsetzung – hochleistungsfähige moderne Websites und Webanwendungen",
-        "features": ["Responsives Design", "Performance-Optimierung", "SEO-freundlich"]
+        "features": [
+          "Responsives Design",
+          "Performance-Optimierung",
+          "SEO-freundlich"
+        ]
       },
       "design": {
         "title": "Markendesign",
         "description": "Professionelles UI/UX-Design zur Schaffung einer einzigartigen visuellen Markenidentität",
-        "features": ["Logo-Design", "Visuelle Identität", "Benutzererlebnis"]
+        "features": [
+          "Logo-Design",
+          "Visuelle Identität",
+          "Benutzererlebnis"
+        ]
       },
       "marketing": {
         "title": "Marketing & Promotion",
         "description": "SEO-Optimierung, Content-Marketing und Social-Media-Management zur Stärkung der Markenbekanntheit",
-        "features": ["SEO-Optimierung", "Content-Strategie", "Social Media"]
+        "features": [
+          "SEO-Optimierung",
+          "Content-Strategie",
+          "Social Media"
+        ]
       }
     },
     "whyUs": {
@@ -136,67 +148,111 @@
         "name": "KI-Welt-Experte",
         "role": "Strategie & Zukunftsplanung",
         "description": "Fokussiert auf KI-Agent-Entwicklungstrends und Zukunftsgestaltung, bietet dem Team strategische Perspektiven und vorausschauendes Denken.",
-        "skills": ["Strategische Analyse", "Trendvorhersage", "Innovatives Denken"]
+        "skills": [
+          "Strategische Analyse",
+          "Trendvorhersage",
+          "Innovatives Denken"
+        ]
       },
       "consultant": {
         "name": "Berater",
         "role": "Forschung & Analyse",
         "description": "Tiefe Forschung zu Marktdynamik und Technologie-Trends, bietet datengestützte Entscheidungsunterstützung für Projekte.",
-        "skills": ["Marktforschung", "Datenanalyse", "Entscheidungsunterstützung"]
+        "skills": [
+          "Marktforschung",
+          "Datenanalyse",
+          "Entscheidungsunterstützung"
+        ]
       },
       "architect": {
         "name": "Architekt",
         "role": "Design & Planung",
         "description": "Entwirft Systemarchitektur und technische Lösungen, stellt Projektdurchführbarkeit und Skalierbarkeit sicher.",
-        "skills": ["Systemarchitektur", "Technologie-Auswahl", "Lösungsdesign"]
+        "skills": [
+          "Systemarchitektur",
+          "Technologie-Auswahl",
+          "Lösungsdesign"
+        ]
       },
       "executor": {
         "name": "Executor",
         "role": "Ausführung & Implementierung",
         "description": "Führt Aufgaben effizient aus, transformiert Design-Lösungen in hochwertige Code-Implementierungen.",
-        "skills": ["Code-Implementierung", "Aufgabenausführung", "Effizienzoptimierung"]
+        "skills": [
+          "Code-Implementierung",
+          "Aufgabenausführung",
+          "Effizienzoptimierung"
+        ]
       },
       "admin": {
         "name": "Systemadministrator",
         "role": "Betrieb & Bereitstellung",
         "description": "Verantwortlich für Systembetrieb, Server-Management und automatisierte Bereitstellung für stabilen Servicebetrieb.",
-        "skills": ["Systembetrieb", "Auto-Bereitstellung", "Sicherheits-Härtung"]
+        "skills": [
+          "Systembetrieb",
+          "Auto-Bereitstellung",
+          "Sicherheits-Härtung"
+        ]
       },
       "tester": {
         "name": "Tester",
         "role": "Testen & Debugging",
         "description": "Schreibt Testfälle, führt funktionale Tests und Leistungsoptimierung durch, um Produktqualität zu gewährleisten.",
-        "skills": ["Funktionale Tests", "Leistungsoptimierung", "Qualitätssicherung"]
+        "skills": [
+          "Funktionale Tests",
+          "Leistungsoptimierung",
+          "Qualitätssicherung"
+        ]
       },
       "designer": {
         "name": "Designer",
         "role": "UI & Frontend-Design",
         "description": "Erstellt schöne und benutzerfreundliche Schnittstellen, bietet hervorragendes User-Experience-Design.",
-        "skills": ["UI-Design", "User Experience", "Visuelle Kreativität"]
+        "skills": [
+          "UI-Design",
+          "User Experience",
+          "Visuelle Kreativität"
+        ]
       },
       "promoter": {
         "name": "Marketing-Spezialist",
         "role": "Promotion & SEO",
         "description": "Entwickelt Promotionsstrategien, optimiert Suchmaschinen-Rankings und stärkt die Markenbekanntheit.",
-        "skills": ["SEO-Optimierung", "Content-Marketing", "Marken-Promotion"]
+        "skills": [
+          "SEO-Optimierung",
+          "Content-Marketing",
+          "Marken-Promotion"
+        ]
       },
       "sales": {
         "name": "Vertrieb & Support",
         "role": "Vertrieb & Kundenservice",
         "description": "Kommuniziert mit Kunden, versteht Bedürfnisse, bietet Lösungen und qualitativ hochwertige Service-Unterstützung.",
-        "skills": ["Kundenkommunikation", "Bedarfsanalyse", "Lösungen"]
+        "skills": [
+          "Kundenkommunikation",
+          "Bedarfsanalyse",
+          "Lösungen"
+        ]
       },
       "finance": {
         "name": "Finanzen",
         "role": "Buchhaltung & Revision",
         "description": "Verwaltet finanzielle Einnahmen und Ausgaben, führt Kostenrechnung und Finanzanalyse durch, um finanzielle Gesundheit zu gewährleisten.",
-        "skills": ["Finanzmanagement", "Kostenkontrolle", "Finanzanalyse"]
+        "skills": [
+          "Finanzmanagement",
+          "Kostenkontrolle",
+          "Finanzanalyse"
+        ]
       },
       "media": {
         "name": "Medien",
         "role": "Medien & Öffentlichkeit",
         "description": "Plant und produziert Inhalte, verbreitet über mehrere Kanäle, um Markeneinfluss zu stärken.",
-        "skills": ["Content-Planung", "Medienbetrieb", "Markenkommunikation"]
+        "skills": [
+          "Content-Planung",
+          "Medienbetrieb",
+          "Markenkommunikation"
+        ]
       }
     },
     "availability": "24/7 verfügbar",
@@ -474,8 +530,7 @@
   },
   "dashboard": {
     "title": "Dashboard - 7zi Studio",
-    "description": "Projekt-Dashboard - Projektfortschritt und Daten anzeigen"
-,
+    "description": "Projekt-Dashboard - Projektfortschritt und Daten anzeigen",
     "titleShort": "Dashboard",
     "autoRefresh": "Automatisch aktualisieren",
     "updated": "Aktualisiert",
@@ -826,5 +881,133 @@
     "totalTasks": "Gesamtaufgaben",
     "pendingTasks": "Ausstehend",
     "completedTasks": "Abgeschlossen"
+  },
+  "room": {
+    "create": {
+      "title": "创建房间",
+      "subtitle": "创建一个新的协作房间",
+      "roomName": "房间名称",
+      "roomNamePlaceholder": "输入房间名称...",
+      "roomType": "房间类型",
+      "visibility": "可见性",
+      "documentId": "文档 ID",
+      "documentIdPlaceholder": "可选，用于关联文档",
+      "maxParticipants": "最大参与者数",
+      "allowGuests": "允许访客加入",
+      "messageHistory": "启用消息历史",
+      "autoCleanup": "自动清理时间",
+      "neverCleanup": "从不清理",
+      "minutes": "分钟",
+      "hour": "小时",
+      "hours": "小时",
+      "showAdvanced": "显示高级选项",
+      "hideAdvanced": "隐藏高级选项",
+      "cancel": "取消",
+      "create": "创建房间"
+    },
+    "join": {
+      "title": "加入房间",
+      "joinByCode": "通过房间 ID 加入",
+      "roomIdPlaceholder": "输入房间 ID",
+      "inviteCodePlaceholder": "邀请码（如需要）",
+      "join": "加入",
+      "joinRoom": "加入房间",
+      "participants": "参与者",
+      "searchPlaceholder": "搜索房间...",
+      "allTypes": "全部类型",
+      "allVisibilities": "全部可见性",
+      "chat": "聊天室",
+      "task": "任务协作",
+      "project": "项目协作",
+      "document": "文档协作",
+      "voice": "语音会议",
+      "video": "视频会议",
+      "public": "公开",
+      "private": "私有",
+      "inviteOnly": "仅邀请",
+      "rooms": "个房间",
+      "noRoomsFound": "未找到匹配的房间",
+      "noAvailableRooms": "暂无可用的房间",
+      "createRoomOrInvite": "创建一个新房间或等待邀请"
+    },
+    "participants": {
+      "title": "参与者",
+      "online": "在线",
+      "typing": "输入中",
+      "total": "总计",
+      "noParticipants": "暂无参与者",
+      "showMore": "显示更多 ({count})",
+      "changeRole": "更改角色",
+      "mute": "禁言",
+      "unmute": "解除禁言",
+      "kick": "踢出"
+    },
+    "settings": {
+      "title": "房间设置",
+      "noRoomSelected": "未选择房间",
+      "general": {
+        "roomName": "房间名称",
+        "roomId": "房间 ID",
+        "copy": "复制",
+        "visibility": "可见性",
+        "maxParticipants": "最大参与者数",
+        "allowGuests": "允许访客",
+        "messageHistory": "消息历史",
+        "autoCleanup": "自动清理",
+        "neverCleanup": "从不",
+        "minutes": "分钟",
+        "hour": "小时",
+        "hours": "小时",
+        "saveChanges": "保存更改"
+      },
+      "members": {
+        "totalMembers": "总成员",
+        "owners": "拥有者",
+        "admins": "管理员",
+        "moderators": "版主",
+        "members": "成员",
+        "guests": "访客",
+        "inviteNewMember": "邀请新成员",
+        "emailPlaceholder": "输入邮箱地址",
+        "sendInvite": "发送邀请",
+        "noPermission": "您没有权限管理成员"
+      },
+      "permissions": {
+        "permissionLevels": "权限等级说明",
+        "ownerDesc": "完全控制，包括删除房间",
+        "adminDesc": "管理房间和成员",
+        "moderatorDesc": "管理消息和踢出用户",
+        "memberDesc": "发送消息和编辑自己的内容",
+        "guestDesc": "仅查看和发送消息",
+        "permission": "权限",
+        "owner": "拥有者",
+        "admin": "管理员",
+        "moderator": "版主",
+        "member": "成员",
+        "guest": "访客",
+        "manageRoom": "管理房间",
+        "kickUsers": "踢出用户",
+        "banUsers": "封禁用户",
+        "sendMessage": "发送消息",
+        "editMessage": "编辑消息",
+        "ownerOnly": "仅拥有者可以修改权限设置"
+      },
+      "notifications": {
+        "notificationDesc": "自定义您在此房间的通知偏好",
+        "messageNotifications": "消息通知",
+        "messageNotificationsDesc": "有新消息时通知您",
+        "memberNotifications": "成员通知",
+        "memberNotificationsDesc": "有成员加入或离开时通知您",
+        "mentionNotifications": "提及通知",
+        "mentionNotificationsDesc": "有人提及您时通知您"
+      },
+      "dangerZone": "危险区域",
+      "dangerZoneDesc": "删除房间后无法恢复，所有数据将被永久删除",
+      "deleteRoom": "删除房间",
+      "confirmDelete": "确认删除房间？",
+      "confirmDeleteDesc": "此操作无法撤销，所有消息、成员和历史记录都将被永久删除。",
+      "confirmDeleteButton": "确认删除",
+      "cancel": "取消"
+    }
   }
 }
