@@ -14,6 +14,8 @@ import 'vitest'
 import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers'
 
 declare module 'vitest' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 仅声明合并扩展 matcher，无新增成员
   interface Assertion<T = any> extends TestingLibraryMatchers<any, T> {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 仅声明合并扩展 matcher，无新增成员
   interface AsymmetricMatchersContaining extends TestingLibraryMatchers<any, any> {}
 }
