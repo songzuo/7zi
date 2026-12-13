@@ -474,8 +474,7 @@
   },
   "dashboard": {
     "title": "控制台",
-    "description": "项目控制台 - 查看项目进度和数据"
-,
+    "description": "项目控制台 - 查看项目进度和数据",
     "titleShort": "控制台",
     "autoRefresh": "自动刷新",
     "updated": "已更新",
