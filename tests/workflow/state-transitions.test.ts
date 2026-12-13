@@ -871,7 +871,7 @@ describe('WorkflowStateManagement - 状态查询', () => {
       const instance = await orchestrator.execute(workflow)
 
       const startResult = instance.nodeResults.get('start')
-      expect(startResult?.output?.message).toBe('Workflow started')
+      expect(startResult?.output?.message).toBe('工作流开始执行') // start-executor.ts:37
     })
 
     it('应该能够查询节点日志', async () => {
@@ -1046,24 +1046,27 @@ describe('WorkflowStateManagement - 状态转换事件', () => {
 
     it('事件应该包含正确的实例ID', async () => {
       const workflow = createSimpleWorkflow()
-      const instance = await orchestrator.execute(workflow)
 
+      // 事件监听必须在 execute 之前注册（execute 期间 emit，事后注册收不到）
       let capturedInstanceId = ''
       orchestrator.addEventListener((event) => {
         capturedInstanceId = event.instanceId
       })
+
+      const instance = await orchestrator.execute(workflow)
 
       expect(capturedInstanceId).toBe(instance.id)
     })
 
     it('事件应该包含正确的时间戳', async () => {
       const workflow = createSimpleWorkflow()
-      await orchestrator.execute(workflow)
 
       let capturedTimestamp = ''
       orchestrator.addEventListener((event) => {
         capturedTimestamp = event.timestamp
       })
+
+      await orchestrator.execute(workflow)
 
       expect(capturedTimestamp).toBeDefined()
       expect(new Date(capturedTimestamp).getTime()).not.toBeNaN()

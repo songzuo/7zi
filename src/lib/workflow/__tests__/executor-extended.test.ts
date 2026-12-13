@@ -1003,13 +1003,14 @@ describe('EnhancedWorkflowExecutor - Extended Tests', () => {
       executor.registerWorkflow(workflow)
       const instance = executor.createInstance(workflow.id)
 
-      // 条件表达式执行失败会导致工作流失败
+      // condition-executor 设计：运行时求值失败回退 false（output.condition=false 并附 error），
+      // 工作流继续并 COMPLETED（condition-executor.ts catch 分支注释"返回 false 而不是失败"）
       await executor.executeInstance(instance.id)
 
       const result = executor.getInstance(instance.id)
-      // 条件表达式错误导致节点失败，进而工作流失败
-      expect(result?.status).toBe(InstanceStatus.FAILED)
-      expect(result?.error).toBeDefined()
+      expect(result?.status).toBe(InstanceStatus.COMPLETED)
+      const condResult = result?.nodeResults.get('condition-1')
+      expect(condResult?.output?.condition).toBe(false)
     })
 
     it('应该正确处理条件分支有默认分支但没有匹配', async () => {

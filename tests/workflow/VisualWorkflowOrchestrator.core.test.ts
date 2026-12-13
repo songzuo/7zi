@@ -551,7 +551,10 @@ describe('VisualWorkflowOrchestrator - 核心路径测试', () => {
       // 验证并行节点结果
       const parallelResult = instance.nodeResults.get('parallel')
       expect(parallelResult?.status).toBe(NodeStatus.SUCCESS)
-      expect(parallelResult?.output?.parallel).toBe(true)
+      // parallel-executor.ts 输出仅 {message, parallelStartedAt}（t688 锁定字段集，
+      // 不伪造 parallel 聚合标记）；并行标记以 message+时间戳为准
+      expect(parallelResult?.output?.message).toBe('并行分支开始')
+      expect(typeof parallelResult?.output?.parallelStartedAt).toBe('string')
     })
   })
 

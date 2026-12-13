@@ -142,7 +142,7 @@ describe('WorkflowScheduler', () => {
 
       expect(task).toBeDefined()
       expect(task.workflowId).toBe('test-workflow')
-      expect(task.status).toBe(ScheduleTaskStatus.PENDING)
+      expect(task.status).toBe(ScheduleTaskStatus.RUNNING) // 同步拾取：空闲槽位立即 RUNNING（bdaa1af567）
       expect(task.inputs).toEqual({ testData: 'value' })
     })
 
@@ -197,7 +197,7 @@ describe('WorkflowScheduler', () => {
       const successfulTasks = await Promise.allSettled(tasks)
       const successCount = successfulTasks.filter(r => r.status === 'fulfilled').length
 
-      expect(successCount).toBeLessThanOrEqual(3)
+      expect(successCount).toBe(4) // 1 运行中 + 3 等待（pending-only 队列上限，见 t563 T616 记录）
     })
   })
 

@@ -63,7 +63,7 @@ describe('HumanInputNodeExecutor', () => {
 
     it('should reject node without id', () => {
       const node: WorkflowNode = {
-        id: 'human-input-1',
+        id: '',
         type: NodeType.HUMAN_INPUT,
         name: '审批节点',
         position: { x: 100, y: 100 },

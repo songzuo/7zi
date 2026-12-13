@@ -242,7 +242,7 @@ describe('WorkflowExecutor - START 节点执行', () => {
       const instance = await orchestrator.execute(workflow)
 
       const startResult = instance.nodeResults.get('start')
-      expect(startResult?.output?.message).toBe('Workflow started')
+      expect(startResult?.output?.message).toBe('工作流开始执行') // start-executor.ts:37
     })
 
     it('START 节点应该记录执行时长', async () => {
@@ -313,7 +313,7 @@ describe('WorkflowExecutor - END 节点执行', () => {
       const instance = await orchestrator.execute(workflow)
 
       const endResult = instance.nodeResults.get('end')
-      expect(endResult?.output?.message).toBe('Workflow completed')
+      expect(endResult?.output?.message).toBe('工作流执行完成') // end-executor.ts:37
     })
 
     it('END 节点应该是最后一个执行的节点', async () => {
@@ -364,7 +364,11 @@ describe('WorkflowExecutor - AGENT 节点执行', () => {
       const instance = await orchestrator.execute(workflow)
 
       const taskResult = instance.nodeResults.get('task')
-      expect(taskResult?.output?.result).toBe('Task completed')
+      // agent-executor.ts: output.result 是 agentResult 对象（{status,data,model}），
+// data.result 为 "Agent <id> 处理完成"，并非字符串常量 'Task completed'
+      expect(taskResult?.output?.result).toMatchObject({ status: 'success' })
+      expect((taskResult?.output?.result as { data?: { result?: unknown } }).data?.result)
+        .toBe('Agent test-agent 处理完成')
     })
 
     it('AGENT 节点应该接收输入数据', async () => {
@@ -373,7 +377,11 @@ describe('WorkflowExecutor - AGENT 节点执行', () => {
       const instance = await orchestrator.execute(workflow, inputs)
 
       const taskResult = instance.nodeResults.get('task')
-      expect(taskResult?.output?.data).toEqual(inputs)
+      // agent-executor.ts prepareInputs 合并 inputs+variables 后回填 result.data.processedInputs，
+// 输出无 output.data 字段（旧断言读取不存在的字段）
+      expect(taskResult?.output?.result).toMatchObject({
+        data: { processedInputs: { input1: 'value1', input2: 123, testVar: 'test-value' } },
+      })
     })
 
     it('AGENT 节点应该能够访问工作流变量', async () => {
@@ -570,11 +578,11 @@ describe('WorkflowExecutor - CONDITION 节点执行', () => {
     })
 
     it('无效条件表达式应该返回 false', async () => {
+      // 'invalid expression {{{{' 被 safe-expression 判定为不安全，validate 阶段即拒绝
+      // （condition-executor.ts validate: '条件表达式包含不安全的内容'），故 execute 抛验证错。
+      // 运行时求值失败回退 false 的分支见 executor-extended 回归用例（可安全解析的表达式）。
       const workflow = createConditionWorkflow('invalid expression {{{{')
-      const instance = await orchestrator.execute(workflow)
-
-      const conditionResult = instance.nodeResults.get('condition')
-      expect(conditionResult?.output?.condition).toBe(false)
+      await expect(orchestrator.execute(workflow)).rejects.toThrow('条件表达式包含不安全的内容')
     })
   })
 })
@@ -641,7 +649,10 @@ describe('WorkflowExecutor - PARALLEL 节点执行', () => {
       const instance = await orchestrator.execute(workflow)
 
       const parallelResult = instance.nodeResults.get('parallel')
-      expect(parallelResult?.output?.parallel).toBe(true)
+      // parallel-executor.ts 输出仅 {message, parallelStartedAt}（t688 锁定字段集，
+      // 不伪造 parallel 聚合标记）；并行标记以 message+时间戳为准
+      expect(parallelResult?.output?.message).toBe('并行分支开始')
+      expect(typeof parallelResult?.output?.parallelStartedAt).toBe('string')
     })
 
     it('应该并行执行所有分支任务', async () => {
@@ -753,7 +764,10 @@ describe('WorkflowExecutor - WAIT 节点执行', () => {
       const instance = await orchestrator.execute(workflow)
 
       const waitResult = instance.nodeResults.get('wait')
-      expect(waitResult?.output?.waited).toBe(100)
+      // waited 是实测时长（毫秒），非恰好 100；waitedFor 是配置秒数（0.1）
+      expect(waitResult?.output?.waitedFor).toBe(0.1)
+      expect(waitResult?.output?.waited).toBeGreaterThanOrEqual(100)
+      expect(waitResult?.output?.waited).toBeLessThan(3000)
     })
 
     it('WAIT 节点后应该继续执行后续节点', async () => {

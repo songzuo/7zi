@@ -67,6 +67,8 @@ export class WaitNodeExecutor implements NodeExecutor {
           message: '等待完成',
           waitedFor: config.duration || config.waitForEvent,
           actualDuration: duration,
+          // waited 是 actualDuration 的兼容别名（毫秒），与 waitedFor（配置秒数）双向兼容
+          waited: duration,
         },
         logs: context.logs,
         metrics: {

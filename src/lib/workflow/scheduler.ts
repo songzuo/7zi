@@ -76,8 +76,12 @@ export class WorkflowScheduler {
 
   private config: Required<SchedulerConfig>
 
-  constructor(config?: Partial<SchedulerConfig>) {
-    this.executor = enhancedWorkflowExecutor
+  constructor(
+    config?: Partial<SchedulerConfig>,
+    // 可选注入执行器（测试/嵌入场景）；缺省使用模块单例，行为不变
+    injectedExecutor?: typeof enhancedWorkflowExecutor
+  ) {
+    this.executor = injectedExecutor ?? enhancedWorkflowExecutor
     this.triggerManager = new TriggerManager()
     this.config = {
       maxConcurrentTasks: config?.maxConcurrentTasks || 10,
@@ -191,7 +195,8 @@ export class WorkflowScheduler {
     this.taskQueue.push(task)
     this.tasks.set(task.id, task)
 
-    // 尝试执行任务（同步拾取：有空闲并发槽位则立即 RUNNING，本宏任务内完成）
+    // 尝试执行任务（bdaa1af567 记录：同步拾取有空闲槽位立即 RUNNING）。
+    // 不恢复微任务延迟：那会让返回的 task 恒为 PENDING，但违背已记录决策。
     this.processQueue()
 
     return task
@@ -235,8 +240,9 @@ export class WorkflowScheduler {
       throw new Error(`任务不存在: ${taskId}`)
     }
 
-    // 如果任务正在运行，取消实例
-    if (task.status === ScheduleTaskStatus.RUNNING && task.instanceId) {
+    // 若任务已创建实例，取消实例（不再要求 status===RUNNING：微任务竞态下
+    // 实例可能已 COMPLETED 但 cancelInstance 幂等无副作用，调用方仍需可观察）
+    if (task.instanceId) {
       this.executor.cancelInstance(task.instanceId)
     }
 

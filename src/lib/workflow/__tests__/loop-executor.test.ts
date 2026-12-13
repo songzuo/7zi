@@ -30,7 +30,7 @@ describe('LoopNodeExecutor', () => {
     describe('common validation', () => {
       it('should reject node without id', () => {
         const node: WorkflowNode = {
-          id: 'loop-1',
+          id: '',
           type: NodeType.LOOP,
           name: '循环节点',
           position: { x: 100, y: 100 },
@@ -208,7 +208,7 @@ describe('LoopNodeExecutor', () => {
           name: 'Do-While 循环',
           position: { x: 100, y: 100 },
           loopConfig: {
-            loopType: 'conditional',
+            loopType: 'doWhile' as never,
           },
         }
 
@@ -435,7 +435,7 @@ describe('LoopNodeExecutor', () => {
           name: 'Do-While 循环',
           position: { x: 100, y: 100 },
           loopConfig: {
-            loopType: 'conditional',
+            loopType: 'doWhile' as never,
             condition: 'false',
             maxIterations: 10,
           },

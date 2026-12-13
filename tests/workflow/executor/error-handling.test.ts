@@ -621,7 +621,8 @@ describe('WorkflowExecutorErrorHandling - 执行器错误', () => {
       // 验证应该失败
       const result = orchestrator.validateWorkflow(workflow)
       expect(result.valid).toBe(false)
-      expect(result.errors.some(e => e.includes('Condition expression is required'))).toBe(true)
+      // condition-executor.ts validate 文案为中文
+      expect(result.errors.some(e => e.includes('条件节点必须包含表达式'))).toBe(true)
     })
 
     it('等待节点配置验证失败', async () => {
@@ -652,7 +653,8 @@ describe('WorkflowExecutorErrorHandling - 执行器错误', () => {
 
       const result = orchestrator.validateWorkflow(workflow)
       expect(result.valid).toBe(false)
-      expect(result.errors.some(e => e.includes('Wait duration is required'))).toBe(true)
+      // wait-executor.ts validate 文案为中文
+      expect(result.errors.some(e => e.includes('等待节点必须指定 duration 或 waitForEvent'))).toBe(true)
     })
   })
 })

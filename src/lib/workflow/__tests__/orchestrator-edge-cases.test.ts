@@ -101,9 +101,9 @@ function createCyclicWorkflow(): WorkflowDefinition {
     status: 'active' as any,
     nodes: [
       createMockNode('start', NodeType.START),
-      createMockNode('task1', NodeType.AGENT),
-      createMockNode('task2', NodeType.AGENT),
-      createMockNode('task3', NodeType.AGENT),
+      createMockNode('task1', NodeType.AGENT, { agentConfig: { agentId: 'a1', agentType: 'test' } }),
+      createMockNode('task2', NodeType.AGENT, { agentConfig: { agentId: 'a2', agentType: 'test' } }),
+      createMockNode('task3', NodeType.AGENT, { agentConfig: { agentId: 'a3', agentType: 'test' } }),
       createMockNode('end', NodeType.END),
     ],
     edges: [
@@ -194,7 +194,7 @@ describe('VisualWorkflowOrchestrator Edge Cases', () => {
         status: 'active' as any,
         nodes: [
           createMockNode('start', NodeType.START),
-          createMockNode('task', NodeType.AGENT),
+          createMockNode('task', NodeType.AGENT, { agentConfig: { agentId: 'a', agentType: 'test' } }),
           createMockNode('end', NodeType.END),
         ],
         edges: [
@@ -212,8 +212,9 @@ describe('VisualWorkflowOrchestrator Edge Cases', () => {
       }
 
       const validation = orchestrator.validateWorkflow(workflow)
-      // 工作流验证应该通过（验证器不检测循环，由执行器处理）
-      expect(validation.valid).toBe(true)
+      // 验证器拒绝自循环边（VisualWorkflowOrchestrator.validateWorkflow 自循环检查）
+      expect(validation.valid).toBe(false)
+      expect(validation.errors.some(e => e.includes('Self-loop'))).toBe(true)
     })
 
     it('should handle workflow with cycle but exit path', async () => {
@@ -232,7 +233,7 @@ describe('VisualWorkflowOrchestrator Edge Cases', () => {
       const deepEdges: WorkflowEdge[] = []
 
       for (let i = 0; i < 50; i++) {
-        deepNodes.push(createMockNode(`task_${i}`, NodeType.AGENT))
+        deepNodes.push(createMockNode(`task_${i}`, NodeType.AGENT, { agentConfig: { agentId: `a-${i}`, agentType: 'test' } }))
         if (i === 0) {
           deepEdges.push(createMockEdge('e_start', 'start', 'task_0'))
         } else {
@@ -438,7 +439,7 @@ describe('VisualWorkflowOrchestrator Edge Cases', () => {
       // 创建 50 个并行分支
       for (let i = 0; i < 50; i++) {
         nodes.push(createMockNode(`parallel_${i}`, NodeType.PARALLEL))
-        nodes.push(createMockNode(`task_${i}`, NodeType.AGENT))
+        nodes.push(createMockNode(`task_${i}`, NodeType.AGENT, { agentConfig: { agentId: `pa-${i}`, agentType: 'test' } }))
         nodes.push(createMockNode(`merge_${i}`, NodeType.END))
 
         edges.push(createMockEdge(`e_start_${i}`, 'start', `parallel_${i}`))
@@ -480,7 +481,7 @@ describe('VisualWorkflowOrchestrator Edge Cases', () => {
         status: 'active' as any,
         nodes: [
           createMockNode('start', NodeType.START),
-          createMockNode('task', NodeType.AGENT),
+          createMockNode('task', NodeType.AGENT, { agentConfig: { agentId: 'big', agentType: 'test' } }),
           createMockNode('end', NodeType.END),
         ],
         edges: [

@@ -370,6 +370,10 @@ export class VisualWorkflowOrchestrator {
       if (!nodeIds.has(edge.target)) {
         errors.push(`Edge references non-existent target node: ${edge.target}`)
       }
+      // 自循环边直接拒绝：执行引擎以已完成短路防无限递归，但这会掩盖建模错误
+      if (edge.source === edge.target) {
+        errors.push(`Self-loop edge detected: ${edge.source} -> ${edge.target}`)
+      }
     })
 
     // 检查孤立节点
@@ -406,6 +410,16 @@ export class VisualWorkflowOrchestrator {
   }
 
   /**
+   * 读取实例当前状态。
+   *
+   * 显式 widen 到完整的 InstanceStatus，避免 TypeScript 在 await 前的赋值后
+   * 把并发 cancel() 的状态变化收窄掉；运行时始终读取最新状态。
+   */
+  private getInstanceStatus(instance: WorkflowInstance): InstanceStatus {
+    return instance.status
+  }
+
+  /**
    * 执行工作流
    */
   async execute(
@@ -432,6 +446,11 @@ export class VisualWorkflowOrchestrator {
       // 执行工作流
       await this.executeNode(workflow, startNode, instance)
 
+      // cancel() 已把状态置 CANCELLED 时不得覆写为 COMPLETED（取消语义优先）
+      if (this.getInstanceStatus(instance) === InstanceStatus.CANCELLED) {
+        return instance
+      }
+
       // 完成
       instance.status = InstanceStatus.COMPLETED
       instance.metadata.endedAt = new Date().toISOString()
@@ -446,10 +465,19 @@ export class VisualWorkflowOrchestrator {
         data: { duration: instance.metadata.duration },
       })
     } catch (error) {
+      // cancel() 已生效时保持 CANCELLED，不得覆写为 FAILED
+      if (this.getInstanceStatus(instance) === InstanceStatus.CANCELLED) {
+        return instance
+      }
       instance.status = InstanceStatus.FAILED
+      // 透传失败节点的原始错误码（附加在 Error 对象上）；无码时回退 EXECUTION_FAILED
+      const errCode = (error as { code?: string }).code
+      const failedNode = Array.from(instance.nodeResults.entries()).find(
+        ([, r]) => r.status === NodeStatus.FAILED
+      )
       instance.error = {
-        nodeId: 'unknown',
-        code: 'EXECUTION_FAILED',
+        nodeId: failedNode?.[0] ?? 'unknown',
+        code: errCode ?? 'EXECUTION_FAILED',
         message: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
       }
@@ -485,7 +513,11 @@ export class VisualWorkflowOrchestrator {
 
     // 更新状态为运行中
     states[node.id] = 'running'
-    instance.nodeResults.get(node.id)!.status = NodeStatus.RUNNING
+    const runningResult = instance.nodeResults.get(node.id)!
+    runningResult.status = NodeStatus.RUNNING
+    // startTime 必须在节点实际开始执行时刷新（createInstance 时的统一时间会让下游节点
+    // 的 startTime 早于上游 endTime，破坏"后启动 start>=前完成 end"的时序契约）
+    runningResult.startTime = new Date().toISOString()
 
     this.emitEvent({
       type: 'node_started',
@@ -524,6 +556,16 @@ export class VisualWorkflowOrchestrator {
       // enableLogs=false 时不落盘日志（与 addLog 守卫一致）
       nodeResult.logs = this.config.enableLogs ? result.logs : []
 
+      // cancel() 已生效时：在途节点不标 SUCCESS、不计数、不再下传（保持 CANCELLED 控制流）
+      if (instance.status === InstanceStatus.CANCELLED) {
+        nodeResult.status = NodeStatus.FAILED
+        nodeResult.error = {
+          code: 'CANCELLED',
+          message: `工作流已取消，节点 ${node.id} 结果作废`,
+        }
+        return
+      }
+
       // 更新状态
       if (result.success) {
         states[node.id] = 'completed'
@@ -546,9 +588,11 @@ export class VisualWorkflowOrchestrator {
         data: result,
       })
 
-      // 如果节点失败，抛出错误
+      // 如果节点失败，抛出错误（透传原始错误码，供上层写 instance.error）
       if (!result.success) {
-        throw new Error(result.error?.message || 'Node execution failed')
+        const failure = new Error(result.error?.message || 'Node execution failed') as Error & { code?: string }
+        if (result.error?.code) failure.code = result.error.code
+        throw failure
       }
 
       // 获取下一个节点
@@ -597,15 +641,18 @@ export class VisualWorkflowOrchestrator {
         }
       }
     } catch (error) {
-      states[node.id] = 'failed'
-      instance.progress.failed++
-
+      // 祖先节点不得因下游失败被重标 FAILED：仅当本节点自身执行失败（尚未 completed）时标失败。
+      // 已 completed 的祖先只透传错误，不改状态、不重复计数。
       const nodeResult = instance.nodeResults.get(node.id)!
-      nodeResult.status = NodeStatus.FAILED
-      nodeResult.endTime = new Date().toISOString()
-      nodeResult.error = {
-        code: 'NODE_FAILED',
-        message: error instanceof Error ? error.message : 'Unknown error',
+      if (states[node.id] !== 'completed') {
+        states[node.id] = 'failed'
+        instance.progress.failed++
+        nodeResult.status = NodeStatus.FAILED
+        nodeResult.endTime = new Date().toISOString()
+        nodeResult.error = {
+          code: (error as { code?: string }).code ?? 'NODE_FAILED',
+          message: error instanceof Error ? error.message : 'Unknown error',
+        }
       }
 
       throw error

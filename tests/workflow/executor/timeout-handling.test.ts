@@ -560,12 +560,14 @@ describe('WorkflowExecutorTimeout - 超时事件', () => {
 
     it('事件应该包含实例ID', async () => {
       const workflow = createSimpleWorkflow()
-      const instance = await orchestrator.execute(workflow)
 
+      // 事件监听必须在 execute 之前注册
       let capturedInstanceId = ''
       orchestrator.addEventListener((event) => {
         capturedInstanceId = event.instanceId
       })
+
+      const instance = await orchestrator.execute(workflow)
 
       // 执行完成后应该有事件
       expect(capturedInstanceId).toBe(instance.id)
@@ -573,12 +575,13 @@ describe('WorkflowExecutorTimeout - 超时事件', () => {
 
     it('事件应该包含时间戳', async () => {
       const workflow = createSimpleWorkflow()
-      await orchestrator.execute(workflow)
 
       let capturedTimestamp = ''
       orchestrator.addEventListener((event) => {
         capturedTimestamp = event.timestamp
       })
+
+      await orchestrator.execute(workflow)
 
       expect(capturedTimestamp).toBeDefined()
       expect(new Date(capturedTimestamp).getTime()).not.toBeNaN()
