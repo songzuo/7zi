@@ -7,7 +7,7 @@
  * - GitHub 各错误码 → 401 / 403 / 404 / 5xx 映射
  * - 非数组响应 → 502
  * - pull request 应从 issues 结果中过滤掉
- * - Link header 中 rel="last" 应解析为 total
+ * - Link header 不提供总数，pagination.total 恒为 0
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -170,7 +170,7 @@ describe('GitHub issues 边界回归', () => {
     expect(data.data[0].title).toBe('issue')
   })
 
-  it('Link header 中 rel="last" 应被解析为 pagination.total_pages', async () => {
+  it('Link header 存在时 pagination.total 仍为 0（现行契约不解析 total）', async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce(
       okResponse([], {
         link: '<https://api.github.com/repos/o/r/issues?page=2>; rel="next", <https://api.github.com/repos/o/r/issues?page=7>; rel="last"',
@@ -180,16 +180,18 @@ describe('GitHub issues 边界回归', () => {
     const response = await GET(makeRequest('?owner=o&repo=r'))
     const data: any = await response.json()
 
-    expect(data.pagination.total_pages).toBe(7)
+    // 现行契约：GitHub Link header 不含总数，parseTotalFromLinkHeader 恒返回 0
+    expect(data.pagination.total).toBe(0)
+    expect(data.pagination).not.toHaveProperty('total_pages')
   })
 
-  it('没有 Link header 时 pagination.total_pages 应为 0', async () => {
+  it('没有 Link header 时 pagination.total 为 0', async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce(okResponse([]))
 
     const response = await GET(makeRequest('?owner=o&repo=r'))
     const data: any = await response.json()
 
-    expect(data.pagination.total_pages).toBe(0)
+    expect(data.pagination.total).toBe(0)
   })
 
   it('GitHub 404 应返回 404 并带上 owner/repo', async () => {

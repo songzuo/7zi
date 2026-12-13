@@ -7,6 +7,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '../route'
+// mock 后的模块用静态 import 取用：Vitest/ESM 下 require('@/lib/logger') 无法解析别名
+import { logger } from '@/lib/logger'
 
 // Mock dependencies
 vi.mock('@/lib/api/validation', () => ({
@@ -58,38 +60,43 @@ vi.mock('@/lib/api/validation', () => ({
   }),
 }))
 
-vi.mock('@/lib/api/error-handler', () => ({
-  createValidationError: vi.fn((message: string, context?: any) => {
-    return {
-      json: { success: false, error: message, ...context },
-      status: 400,
-    } as unknown as Response
-  }),
-  createUnauthorizedError: vi.fn((message: string) => {
-    return {
-      json: { success: false, error: message },
-      status: 401,
-    } as unknown as Response
-  }),
-  createNotFoundError: vi.fn((message: string, context?: any) => {
-    return {
-      json: { success: false, error: message, ...context },
-      status: 404,
-    } as unknown as Response
-  }),
-  createRateLimitError: vi.fn((message: string) => {
-    return {
-      json: { success: false, error: message },
-      status: 429,
-    } as unknown as Response
-  }),
-  createErrorResponse: vi.fn((error: Error, status?: number) => {
-    return {
-      json: { success: false, error: error.message },
-      status: status || 500,
-    } as unknown as Response
-  }),
-}))
+// 错误响应必须是真的 Response：路由直接把它当作 HTTP 响应返回，
+// 此前 mock 返回普通对象 {json: {...}, status}，测试里 response.json() 不是函数。
+vi.mock('@/lib/api/error-handler', () => {
+  const jsonResponse = (body: Record<string, unknown>, status: number) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    })
+
+  return {
+    createValidationError: vi.fn((message: string, context?: any) => {
+      const fields = context?.fields
+      const detail = Array.isArray(fields) ? fields.join('; ') : ''
+      return jsonResponse(
+        { success: false, error: detail ? `${message}: ${detail}` : message },
+        400
+      )
+    }),
+    createUnauthorizedError: vi.fn((message: string) => {
+      return jsonResponse({ success: false, error: message }, 401)
+    }),
+    createNotFoundError: vi.fn((message: string, context?: any) => {
+      const fields = context?.fields
+      const detail = Array.isArray(fields) ? fields.join('; ') : ''
+      return jsonResponse(
+        { success: false, error: detail ? `${message}: ${detail}` : message, ...context },
+        404
+      )
+    }),
+    createRateLimitError: vi.fn((message: string) => {
+      return jsonResponse({ success: false, error: message }, 429)
+    }),
+    createErrorResponse: vi.fn((error: Error, status?: number) => {
+      return jsonResponse({ success: false, error: error.message }, status || 500)
+    }),
+  }
+})
 
 vi.mock('@/lib/logger', () => ({
   logger: { auth: vi.fn(),
@@ -713,8 +720,9 @@ describe('GET /api/github/commits', () => {
       const response = await GET(request)
 
       // 应该发出警告但不影响请求
-      const { logger } = require('@/lib/logger')
-      expect(logger.warn).toHaveBeenCalledWith('GITHUB_TOKEN not configured')
+      expect(logger.warn).toHaveBeenCalledWith(
+        'GITHUB_TOKEN not configured - using unauthenticated requests (rate limited)'
+      )
 
       expect(response.status).toBe(200)
     })
@@ -783,7 +791,6 @@ describe('GET /api/github/commits', () => {
       expect(response.status).toBe(502)
       expect(data.success).toBe(false)
 
-      const { logger } = require('@/lib/logger')
       expect(logger.error).toHaveBeenCalled()
     })
 
@@ -800,7 +807,6 @@ describe('GET /api/github/commits', () => {
       expect(response.status).toBe(500)
       expect(data.success).toBe(false)
 
-      const { logger } = require('@/lib/logger')
       expect(logger.error).toHaveBeenCalled()
     })
 
@@ -835,7 +841,6 @@ describe('GET /api/github/commits', () => {
       expect(response.status).toBe(500)
       expect(data.success).toBe(false)
 
-      const { logger } = require('@/lib/logger')
       expect(logger.error).toHaveBeenCalled()
     })
 

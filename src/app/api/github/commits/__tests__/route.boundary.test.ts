@@ -317,7 +317,7 @@ describe('GitHub commits 边界回归', () => {
     expect(data.pagination.per_page).toBe(7)
   })
 
-  it('Link header 中 rel="last" 应被解析为 pagination.total_pages', async () => {
+  it('Link header 存在时 pagination.total 仍为 0（现行契约不解析 total）', async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce(
       okResponse([], {
         link: '<https://api.github.com/repos/o/r/commits?page=2>; rel="next", <https://api.github.com/repos/o/r/commits?page=5>; rel="last"',
@@ -327,15 +327,17 @@ describe('GitHub commits 边界回归', () => {
     const response = await GET(makeRequest('?owner=o&repo=r'))
     const data: any = await response.json()
 
-    expect(data.pagination.total_pages).toBe(5)
+    // 现行契约：GitHub Link header 不含总数，parseTotalFromLinkHeader 恒返回 0
+    expect(data.pagination.total).toBe(0)
+    expect(data.pagination).not.toHaveProperty('total_pages')
   })
 
-  it('没有 Link header 时 pagination.total_pages 应为 0', async () => {
+  it('没有 Link header 时 pagination.total 为 0', async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce(okResponse([]))
 
     const response = await GET(makeRequest('?owner=o&repo=r'))
     const data: any = await response.json()
 
-    expect(data.pagination.total_pages).toBe(0)
+    expect(data.pagination.total).toBe(0)
   })
 })

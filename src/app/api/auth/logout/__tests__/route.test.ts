@@ -9,12 +9,16 @@ import { NextRequest } from 'next/server'
 import { POST } from '../route'
 
 // Mock dependencies
-const mockLogoutUser = vi.fn()
-const mockClearAuthCookies = vi.fn()
-const mockCreateSimpleSuccessResponse = vi.fn()
+// vi.hoisted：模块 mock 工厂在 import 阶段即执行，
+// 被 mock 的函数必须在工厂闭包外提前创建（否则 TDZ）。
+const { mockLogoutUser, mockClearAuthCookies, mockCreateSimpleSuccessResponse } = vi.hoisted(() => ({
+  mockLogoutUser: vi.fn(),
+  mockClearAuthCookies: vi.fn(),
+  mockCreateSimpleSuccessResponse: vi.fn(),
+}))
 
 vi.mock('@/lib/auth/service', () => ({
-  logoutUser: vi.fn(() => mockLogoutUser()),
+  logoutUser: mockLogoutUser,
 }))
 
 vi.mock('@/lib/auth/middleware', () => ({

@@ -236,6 +236,18 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 
 ---
 
+#### T1024 auth/logout 与 github 存量收口（2026-12-14，详见 `reports/t1024-auth-logout-github-legacy-cleanup-20261214.md`）
+
+以下精确签名本批已消除，后续采集不应再出现：
+
+- `auth/logout` 2 例：`logoutUser` mock 多包一层，断言打在被调用方之外的 mock 上 → 改 `vi.hoisted` 直连。
+- `github/commits` 12 例 `response.json is not a function`：错误 handler mock 返回普通对象而非 Response → 改真 Response。
+- `github/commits` 1 例 `Cannot find module '@/lib/logger'`：ESM 下 `require()` 别名不成立 → 改静态 import。
+- `github/{commits,issues}` boundary 2 例断言 `pagination.total_pages`：该字段从未存在（`total` 恒 0）→ 按现行契约改断言。
+- 本批未修改任何生产代码。
+
+---
+
 #### T1010 data/import JSON 对象形态缺陷（2026-12-14，详见 `reports/t1010-data-import-json-object-fix-20261214.md`）
 
 - `src/app/api/data/import` 的 JSON 导入恒 400：`data` 传对象（GET examples 描述的用法）时，
