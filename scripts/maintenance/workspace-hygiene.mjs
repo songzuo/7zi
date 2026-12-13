@@ -153,10 +153,11 @@ function analyzeWorkspace() {
     .slice(0, 20)
     .map(f => ({ path: f.path, size: f.size, sizeHuman: formatBytes(f.size) }));
 
-  // Also explicitly list known root tar.gz (untracked, large)
+  // Also explicitly list known archived tar.gz (untracked, large;
+  // moved to archive/deploy-bundles-2026-03/ in T979)
   const explicitTar = [];
   for (const name of ['deploy-20260323-151833.tar.gz', 'deploy-minimal.tar.gz']) {
-    const fp = path.join(WORKSPACE_ROOT, name);
+    const fp = path.join(WORKSPACE_ROOT, 'archive/deploy-bundles-2026-03', name);
     const sz = getFileSize(fp);
     if (sz > 0) explicitTar.push({ path: name, size: sz, sizeHuman: formatBytes(sz), tracked: false });
   }
@@ -279,8 +280,8 @@ function generateDisposalPlan(report) {
   return {
     safeToExecute: [
       { item: '字面误名 backup-$(date ...).tar.gz (86B)', action: 'rm (literal filename)', reason: '内容仅 86B 文本 "Backup created on $(date)..."，不是真备份' },
-      { item: 'deploy-20260323-151833.tar.gz (11MB)', action: 'rm', reason: '未追踪，Mar 24 旧部署包' },
-      { item: 'deploy-minimal.tar.gz (10.7MB)', action: 'rm', reason: '未追踪，可再生' },
+      { item: 'archive/deploy-bundles-2026-03/deploy-20260323-151833.tar.gz (11MB)', action: 'archived', reason: 'T979 已归档至 archive/deploy-bundles-2026-03/，勿再建议删除' },
+      { item: 'archive/deploy-bundles-2026-03/deploy-minimal.tar.gz (10.7MB)', action: 'archived', reason: 'T979 已归档至 archive/deploy-bundles-2026-03/，勿再建议删除' },
       { item: '未追踪构建产物 (.next, dist, test-results 等)', action: 'rm -rf', reason: '可再生，.gitignore 已忽略' },
     ],
     needsOwnerApproval: [

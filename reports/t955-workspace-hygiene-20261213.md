@@ -1,6 +1,6 @@
 # 工作区体检报告 - 2026-12-13 (T955)
 
-生成时间: 2026/12/13 10:31:15
+生成时间: 2026/12/13 14:56:46
 工作区: `/root/.openclaw/workspace`
 总追踪文件数 reference (git ls-files): 约 9783–9858
 
@@ -31,19 +31,18 @@
 |------|------|------|
 | deploy-20260323-151833.tar.gz | 11 MB | 已忽略（磁盘存在） |
 | deploy-minimal.tar.gz | 10.27 MB | 已忽略（磁盘存在） |
-| backup-$(date '+%Y%m%d%H%M%S').tar.gz | 86 B | 已忽略（磁盘存在，86B 误名文本） |
 
 ## 3. 根目录平铺 .md 计数
 
-根目录顶层共 **644** 个 .md 文件，其中报告型命名（DEV_TASKS_/T*/审计报告等）约 **211** 个。
+根目录顶层共 **504** 个 .md 文件，其中报告型命名（DEV_TASKS_/T*/审计报告等）约 **98** 个。
 
 （G3 报告口径：根 *.md 共 642 份，其中 614 份在 README/INDEX 无引用）
 
 ## 4. docs/ 孤儿报告计数
 
-docs/ 下 .md 总计（递归）: 1041
-INDEX.md 提取的引用数（链接+反引号）: 213
-判定孤儿数量（未被 INDEX 提及，粗略估算）: 872
+docs/ 下 .md 总计（递归）: 1045
+INDEX.md 提取的引用数（链接+反引号）: 220
+判定孤儿数量（未被 INDEX 提及，粗略估算）: 873
 
 （G3 报告口径：docs/**/*.md 1041 份中 642 份为孤儿，未被 INDEX 正文引用。）
 
@@ -62,7 +61,7 @@ INDEX.md 提取的引用数（链接+反引号）: 213
 
 ## 5. 重复脚本名统计（scripts/）
 
-scripts/ 下文件总数: 105
+scripts/ 下文件总数: 106
 
 | 脚本名 | 出现次数 | 路径 |
 |--------|----------|------|
@@ -72,7 +71,7 @@ scripts/ 下文件总数: 105
 
 ### 根目录
 
-- `backup-$(date '+%Y%m%d%H%M%S').tar.gz` (86 B)
+无。
 
 ### scripts/ 递归（深度 ≤3)
 
@@ -83,8 +82,8 @@ scripts/ 下文件总数: 105
 ### 7.1 可安全执行
 
 - **字面误名 backup-$(date ...).tar.gz (86B)** — 建议: `rm (literal filename)` — 内容仅 86B 文本 "Backup created on $(date)..."，不是真备份
-- **deploy-20260323-151833.tar.gz (11MB)** — 建议: `rm` — 未追踪，Mar 24 旧部署包
-- **deploy-minimal.tar.gz (10.7MB)** — 建议: `rm` — 未追踪，可再生
+- **archive/deploy-bundles-2026-03/deploy-20260323-151833.tar.gz (11MB)** — 建议: `archived` — T979 已归档至 archive/deploy-bundles-2026-03/，勿再建议删除
+- **archive/deploy-bundles-2026-03/deploy-minimal.tar.gz (10.7MB)** — 建议: `archived` — T979 已归档至 archive/deploy-bundles-2026-03/，勿再建议删除
 - **未追踪构建产物 (.next, dist, test-results 等)** — 建议: `rm -rf` — 可再生，.gitignore 已忽略
 
 ### 7.2 需主人批准
