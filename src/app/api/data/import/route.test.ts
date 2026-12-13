@@ -205,7 +205,7 @@ describe('/api/data/import', () => {
       vi.mocked(parseJSON).mockReturnValue({
         format: 'json' as const,
         tables: [],
-        data: {},
+        data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         stats: { totalRows: 0, tables: {} },
         exportedAt: '2024-01-01T00:00:00.000Z',
       })
@@ -218,7 +218,7 @@ describe('/api/data/import', () => {
           format: 'json',
           mode: 'upsert',
           createBackup: true,
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -260,7 +260,7 @@ describe('/api/data/import', () => {
           format: 'json',
           mode: 'upsert',
           dryRun: true,
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -287,7 +287,7 @@ describe('/api/data/import', () => {
         body: JSON.stringify({
           format: 'json',
           mode: 'upsert',
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -352,7 +352,7 @@ describe('/api/data/import', () => {
         body: JSON.stringify({
           format: 'json',
           mode: 'upsert',
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -371,7 +371,7 @@ describe('/api/data/import', () => {
         method: 'POST',
         body: JSON.stringify({
           format: 'invalid',
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -397,7 +397,7 @@ describe('/api/data/import', () => {
       vi.mocked(parseJSON).mockReturnValue({
         format: 'json' as const,
         tables: [],
-        data: {},
+        data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         stats: { totalRows: 0, tables: {} },
         exportedAt: '2024-01-01T00:00:00.000Z',
       })
@@ -411,7 +411,7 @@ describe('/api/data/import', () => {
           mode: 'upsert',
           createBackup: true,
           backupName: 'my-custom-backup',
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 
@@ -436,7 +436,7 @@ describe('/api/data/import', () => {
       vi.mocked(parseJSON).mockReturnValue({
         format: 'json' as const,
         tables: [],
-        data: {},
+        data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         stats: { totalRows: 0, tables: {} },
         exportedAt: '2024-01-01T00:00:00.000Z',
       })
@@ -448,7 +448,7 @@ describe('/api/data/import', () => {
           format: 'json',
           mode: 'insert',
           skipDuplicates: false,
-          data: {},
+          data: JSON.stringify({ format: 'json', tables: [], data: {} }),
         }),
       })
 

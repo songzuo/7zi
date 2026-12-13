@@ -236,6 +236,24 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 
 ---
 
+#### T1010 data/import JSON 对象形态缺陷（2026-12-14，详见 `reports/t1010-data-import-json-object-fix-20261214.md`）
+
+- `src/app/api/data/import` 的 JSON 导入恒 400：`data` 传对象（GET examples 描述的用法）时，
+  路由无条件 `parseJSON(data as string)` → `JSON.parse(object)` → `"[object Object]" is not valid JSON`。
+  已修：新增 `normalizeJsonPayload` 分流字符串 / ExportResult 对象 / 表映射三种形态，并补 CSV 形态守卫。
+
+---
+
+#### T1009 前端 analytics 测试补齐（2026-12-14，详见 `reports/t1009-frontend-analytics-tests-20261214.md`）
+
+以下精确签名本批已消除，后续采集不应再出现：
+
+- `7zi-frontend/src/components/analytics/` 原无组件测试；本批补齐 12 个测试文件并全绿（95/95）。
+- 其中 `GoogleAnalytics` 显式 `gaId` 在环境变量为空时不渲染（组件二次环境变量门控导致 prop 恒失效）→ 已修组件门控；
+  `MobileChart` 单点趋势断言 `0.0%` 与实现 `+0.0%` 不一致 → 已对齐断言。
+
+---
+
 #### T1007 精确收口（2026-12-13，详见 `reports/t1007-workflow-execution-legacy-cleanup-20261213.md`）
 
 以下精确签名本批已消除，后续采集不应再出现：

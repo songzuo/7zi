@@ -53,6 +53,72 @@ const importRequestSchema = z.object({
   data: z.union([z.string(), z.record(z.string(), z.unknown())]), // CSV: string, JSON: Record
 })
 
+
+/**
+ * 归一化 JSON 导入负载
+ *
+ * `data` 允许两种形态：
+ * - 字符串：JSON 文本，需解析（解析失败由 parseJSON 抛 SyntaxError → 400）
+ * - 对象：已解析的 ExportResult，直接采用（此前被无条件 JSON.parse，恒 400）
+ *
+ * 对象形态必须满足 ExportResult 的最小结构，否则按校验错误返回 400，
+ * 避免把任意对象当成导入计划传进导入层。
+ */
+function normalizeJsonPayload(data: string | Record<string, unknown>): ExportResult {
+  if (typeof data === 'string') {
+    // JSON 文本：解析失败由 parseJSON 抛 SyntaxError → 400
+    return parseJSON(data)
+  }
+
+  const candidate = data as Partial<ExportResult>
+  const rows = candidate.data
+
+  // 形态一：完整 ExportResult（GET examples 描述的用法）
+  if (typeof rows === 'object' && rows !== null && !Array.isArray(rows)) {
+    const tableRows = rows as Record<string, unknown[]>
+    const tables = Array.isArray(candidate.tables) ? candidate.tables : Object.keys(tableRows)
+    return {
+      format: 'json',
+      tables,
+      data: tableRows,
+      ...(candidate.schema ? { schema: candidate.schema } : {}),
+      stats: candidate.stats ?? buildStats(tableRows),
+      exportedAt: candidate.exportedAt ?? new Date().toISOString(),
+    }
+  }
+
+  // 形态二：纯表映射 { tableName: rows[] }（schema 允许的 record 形态）
+  const entries = Object.entries(data)
+  const isTableMap =
+    entries.length > 0 && entries.every(([, value]) => Array.isArray(value))
+  if (isTableMap) {
+    const tableRows = Object.fromEntries(entries) as Record<string, unknown[]>
+    return {
+      format: 'json',
+      tables: Object.keys(tableRows),
+      data: tableRows,
+      stats: buildStats(tableRows),
+      exportedAt: new Date().toISOString(),
+    }
+  }
+
+  throw new SyntaxError(
+    'JSON 导入数据必须是 ExportResult（含 data 对象）或表映射（值为数组）'
+  )
+}
+
+/** 依据表行数据推导导入统计 */
+function buildStats(tableRows: Record<string, unknown[]>): ExportResult['stats'] {
+  const tables: Record<string, number> = {}
+  let totalRows = 0
+  for (const [name, rows] of Object.entries(tableRows)) {
+    const count = Array.isArray(rows) ? rows.length : 0
+    tables[name] = count
+    totalRows += count
+  }
+  return { totalRows, tables }
+}
+
 /**
  * GET /api/data/import - Show import options and usage
  */
@@ -148,12 +214,25 @@ export async function POST(request: NextRequest) {
     let parsedData: ExportResult
 
     if (validated.format === 'json') {
-      parsedData = parseJSON(validated.data as string)
+      // schema 允许 JSON 传字符串（JSON 文本）或对象（已解析的 ExportResult）。
+      // 此前无条件 parseJSON(data as string) 会把对象当文本解析，
+      // 导致 GET 自带 examples 描述的 JSON 用法恒 400。
+      parsedData = normalizeJsonPayload(validated.data)
     } else {
+      if (typeof validated.data !== 'string') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Validation error',
+            details: [{ path: ['data'], message: 'CSV 导入的 data 必须为字符串' }],
+          },
+          { status: 400 }
+        )
+      }
       parsedData = {
         format: 'csv',
         tables: [],
-        data: parseCSV(validated.data as string),
+        data: parseCSV(validated.data),
         stats: { totalRows: 0, tables: {} },
         exportedAt: new Date().toISOString(),
       }

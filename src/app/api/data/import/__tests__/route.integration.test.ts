@@ -188,7 +188,8 @@ describe('/api/data/import', () => {
       expect(data.stats.totalRows).toBe(1)
       expect(data.message).toBe('Data imported successfully')
 
-      expect(parseJSON).toHaveBeenCalledWith(requestBody.data)
+      // T1010：data 传对象形态时不再走 parseJSON（此前无条件 JSON.parse 导致恒 400）
+      expect(parseJSON).not.toHaveBeenCalled()
       expect(validateImportOptions).toHaveBeenCalledWith(
         expect.objectContaining({
           format: 'json',
@@ -197,6 +198,100 @@ describe('/api/data/import', () => {
         })
       )
       expect(importData).toHaveBeenCalledWith(parsedData, expect.any(Object))
+    })
+
+    it('T1010：data 传 JSON 文本时走 parseJSON 解析', async () => {
+      const parsedData = {
+        format: 'json' as const,
+        tables: ['agents'],
+        data: { agents: [{ id: 'agent-1', name: 'Agent 1' }] },
+        stats: { totalRows: 1, tables: { agents: 1 } },
+        exportedAt: '2026-12-14T00:00:00.000Z',
+      }
+      vi.mocked(parseJSON).mockReturnValue(parsedData)
+      vi.mocked(importData).mockResolvedValue({
+        success: true,
+        mode: 'upsert' as const,
+        dryRun: false,
+        stats: {
+          totalRows: 1,
+          tables: { agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 } },
+        },
+        errors: [],
+        importedAt: '2026-12-14T00:00:00.000Z',
+      })
+
+      const request = new NextRequest('http://localhost:3000/api/data/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          format: 'json',
+          mode: 'upsert',
+          data: JSON.stringify(parsedData),
+        }),
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(parseJSON).toHaveBeenCalledWith(JSON.stringify(parsedData))
+      expect(importData).toHaveBeenCalledWith(parsedData, expect.any(Object))
+    })
+
+    it('T1010：data 传表映射 { table: rows[] } 时可导入并推导统计', async () => {
+      vi.mocked(importData).mockResolvedValue({
+        success: true,
+        mode: 'upsert' as const,
+        dryRun: false,
+        stats: {
+          totalRows: 1,
+          tables: { agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 } },
+        },
+        errors: [],
+        importedAt: '2026-12-14T00:00:00.000Z',
+      })
+
+      const request = new NextRequest('http://localhost:3000/api/data/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          format: 'json',
+          mode: 'upsert',
+          data: { agents: [{ id: 'agent-1', name: 'Agent 1' }] },
+        }),
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(data.success).toBe(true)
+      expect(importData).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format: 'json',
+          tables: ['agents'],
+          data: { agents: [{ id: 'agent-1', name: 'Agent 1' }] },
+          stats: { totalRows: 1, tables: { agents: 1 } },
+        }),
+        expect.any(Object)
+      )
+    })
+
+    it('T1010：data 为不合法对象形态时返回 400 解析错误', async () => {
+      const request = new NextRequest('http://localhost:3000/api/data/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          format: 'json',
+          mode: 'upsert',
+          data: { notATable: 'not-an-array' },
+        }),
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(400)
+      expect(data.success).toBe(false)
+      expect(data.error).toBe('Failed to parse data')
     })
 
     it('should import multiple tables in JSON format', async () => {
