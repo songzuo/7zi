@@ -23,6 +23,7 @@ const crypto = require('crypto');
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
+const { createLogger } = require('./lib/logger');
 const WorkflowEngine = require('./engine/WorkflowEngine');
 const {
   StartExecutor, EndExecutor, TaskExecutor, ConditionExecutor,
@@ -45,24 +46,7 @@ const SERVICE_API_KEY = process.env.SERVICE_API_KEY || '';
 // Logger
 // ============================================================================
 
-const logger = {
-  info: (message, data = {}) => {
-    if (['info', 'debug'].includes(LOG_LEVEL)) {
-      console.log(`[INFO] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '');
-    }
-  },
-  debug: (message, data = {}) => {
-    if (LOG_LEVEL === 'debug') {
-      console.log(`[DEBUG] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '');
-    }
-  },
-  warn: (message, data = {}) => {
-    console.warn(`[WARN] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '');
-  },
-  error: (message, data = {}) => {
-    console.error(`[ERROR] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '');
-  },
-};
+const logger = createLogger(LOG_LEVEL);
 
 // ============================================================================
 // App Setup

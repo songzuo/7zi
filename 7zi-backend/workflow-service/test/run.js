@@ -29,6 +29,7 @@ const path = require('path')
 const TEST_DIR = __dirname
 const ENGINE_TEST = path.join(TEST_DIR, 'engine.test.js')
 const HTTP_TEST = path.join(TEST_DIR, 'http.test.js')
+const LOGGER_TEST = path.join(TEST_DIR, 'logger.test.js')
 
 // 单个子测试的硬超时：即使某个测试内部挂死也不会让整个 runner 无限等待。
 const SUBTEST_TIMEOUT_MS = 120 * 1000
@@ -158,6 +159,9 @@ async function main() {
   const engine = await runNodeTest(ENGINE_TEST, 'Engine Unit Tests (WorkflowEngine)')
   const engineFailed = engine.code !== 0
 
+  const logger = await runNodeTest(LOGGER_TEST, 'Unit Tests (logger)')
+  const loggerFailed = logger.code !== 0
+
   // HTTP integration tests（使用空闲端口，避免与在跑实例冲突）
   const port = process.env.WORKFLOW_TEST_PORT
     ? parseInt(process.env.WORKFLOW_TEST_PORT, 10)
@@ -172,6 +176,7 @@ async function main() {
   console.log(' Final Results')
   console.log('-'.repeat(60))
   console.log(' Engine unit tests : ' + (engineFailed ? 'FAILED (exit ' + engine.code + ')' : 'PASSED'))
+  console.log(' Logger unit tests : ' + (loggerFailed ? 'FAILED (exit ' + logger.code + ')' : 'PASSED'))
   console.log(' HTTP integration  : ' + (httpFailed ? 'FAILED (exit ' + http.code + ')' : 'PASSED'))
 
   if (engineFailed) {
@@ -182,14 +187,18 @@ async function main() {
     console.log('X HTTP integration tests failed (exit ' + http.code + ')')
     printFailures('HTTP Integration Tests', http)
   }
+  if (loggerFailed) {
+    console.log('X Logger unit tests failed (exit ' + logger.code + ')')
+    printFailures('Unit Tests (logger)', logger)
+  }
 
-  if (!engineFailed && !httpFailed) {
+  if (!engineFailed && !loggerFailed && !httpFailed) {
     console.log('ALL TESTS PASSED')
     process.exit(0)
   }
 
   // 区分失败来源：引擎失败与 HTTP 失败使用不同退出码，便于 CI 定位
-  process.exit(engineFailed && httpFailed ? 3 : engineFailed ? 1 : 2)
+  process.exit(engineFailed || loggerFailed || httpFailed ? 1 : 0)
 }
 
 main().catch((err) => {

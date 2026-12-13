@@ -24,6 +24,7 @@ const http = require('http')
 const jwt = require('jsonwebtoken')
 const { v4: uuidv4 } = require('uuid')
 const { getJWTSecret } = require('./lib/jwt-secret')
+const { createLogger } = require('./lib/logger')
 
 // ============================================================================
 // Configuration
@@ -42,24 +43,7 @@ const JWT_SECRET = getJWTSecret()
 // Logger
 // ============================================================================
 
-const logger = {
-  info: (message, data = {}) => {
-    if (['info', 'debug'].includes(LOG_LEVEL)) {
-      console.log(`[INFO] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '')
-    }
-  },
-  debug: (message, data = {}) => {
-    if (LOG_LEVEL === 'debug') {
-      console.log(`[DEBUG] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '')
-    }
-  },
-  warn: (message, data = {}) => {
-    console.warn(`[WARN] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '')
-  },
-  error: (message, data = {}) => {
-    console.error(`[ERROR] ${new Date().toISOString()} ${message}`, Object.keys(data).length ? JSON.stringify(data, null, 2) : '')
-  },
-}
+const logger = createLogger(LOG_LEVEL)
 
 // ============================================================================
 // Room Manager

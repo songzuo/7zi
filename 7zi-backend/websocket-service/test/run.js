@@ -26,6 +26,7 @@ const path = require('path')
 const TEST_DIR = __dirname
 const UNIT_TEST = path.join(TEST_DIR, 'unit.test.js')
 const JWT_TEST = path.join(TEST_DIR, 'jwt-secret.test.js')
+const LOGGER_TEST = path.join(TEST_DIR, 'logger.test.js')
 const INTEGRATION_TEST = path.join(TEST_DIR, 'integration.test.js')
 
 // 单个测试进程的最长运行时间，超时后强制结束，避免 runner 永久挂起。
@@ -143,6 +144,9 @@ async function main() {
   const jwt = await runNodeTest(JWT_TEST, 'Unit Tests (jwt-secret)')
   const jwtFailed = jwt.code !== 0
 
+  const logger = await runNodeTest(LOGGER_TEST, 'Unit Tests (logger)')
+  const loggerFailed = logger.code !== 0
+
   // Integration tests (server will start on port 3003)
   const integration = await runNodeTest(INTEGRATION_TEST, 'Integration Tests')
   const integrationFailed = integration.code !== 0
@@ -152,6 +156,7 @@ async function main() {
   console.log('─'.repeat(60))
   console.log(` Unit tests (RoomManager) : ${unitFailed ? 'FAILED (exit ' + unit.code + ')' : 'PASSED'}`)
   console.log(` Unit tests (jwt-secret)  : ${jwtFailed ? 'FAILED (exit ' + jwt.code + ')' : 'PASSED'}`)
+  console.log(` Unit tests (logger)      : ${loggerFailed ? 'FAILED (exit ' + logger.code + ')' : 'PASSED'}`)
   console.log(` Integration tests        : ${integrationFailed ? 'FAILED (exit ' + integration.code + ')' : 'PASSED'}`)
 
   if (unitFailed) {
@@ -162,13 +167,17 @@ async function main() {
     console.log(`❌ jwt-secret unit tests failed (exit ${jwt.code})`)
     printFailures('Unit Tests (jwt-secret)', jwt)
   }
+  if (loggerFailed) {
+    console.log(`❌ logger unit tests failed (exit ${logger.code})`)
+    printFailures('Unit Tests (logger)', logger)
+  }
   if (integrationFailed) {
     console.log(`❌ Integration tests failed (exit ${integration.code})`)
     printFailures('Integration Tests', integration)
   }
 
-  const allFailed = unitFailed && jwtFailed && integrationFailed
-  const anyFailed = unitFailed || jwtFailed || integrationFailed
+  const allFailed = unitFailed && jwtFailed && loggerFailed && integrationFailed
+  const anyFailed = unitFailed || jwtFailed || loggerFailed || integrationFailed
 
   if (!anyFailed) {
     console.log('✅ All tests passed')
