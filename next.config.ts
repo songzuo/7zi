@@ -181,9 +181,21 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'cdn.jsdelivr.net',
       },
+      // T1106 审计补漏：portfolio 项目图（src/data/projects.ts）与
+      // Dashboard/TeamActivityTracker/RecentActivity 头像实际使用这两个图源，
+      // 此前未声明导致 next/image 优化失效/报错风险。
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+      },
     ],
     formats: ['image/avif', 'image/webp'],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    // T1106：本站无 4K 展示场景，收窄 deviceSizes 避免生成无用变体
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     dangerouslyAllowSVG: false,
     // R186-A（R185-A P0-2）：生产环境恢复图片优化（avif/webp + minimumCacheTTL 生效）；

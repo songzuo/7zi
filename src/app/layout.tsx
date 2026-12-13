@@ -30,7 +30,10 @@ const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
   display: 'swap', // 性能优化：字体加载策略
-  preload: true, // 性能优化：预加载字体
+  // T1106：Mono 仅代码/数字场景使用，非首屏关键字体。
+  // 关闭 preload 避免与主字体抢占弱网 LCP 带宽；swap + 系统字体兜底保证可读性。
+  preload: false,
+  fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
 })
 
 const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com').replace(/\/+$/, '')
