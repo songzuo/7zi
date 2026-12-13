@@ -92,14 +92,14 @@ describe('T934 config/email', () => {
     process.env.SMTP_PORT = '465'
     const cfg = parseEmailConfig()
     expect(cfg.smtp.port).toBe(465)
-    expect(cfg.smtp.tls.secure).toBe(true)
+    expect(cfg.smtp.tls!.secure).toBe(true)
   })
 
   it('SMTP_PORT=587 时 tls.secure 为 false（除非 SMTP_SECURE=true）', () => {
     process.env.SMTP_PORT = '587'
-    expect(parseEmailConfig().smtp.tls.secure).toBe(false)
+    expect(parseEmailConfig().smtp.tls!.secure).toBe(false)
     process.env.SMTP_SECURE = 'true'
-    expect(parseEmailConfig().smtp.tls.secure).toBe(true)
+    expect(parseEmailConfig().smtp.tls!.secure).toBe(true)
   })
 
   it('SMTP_PORT 非数字时抛出 Invalid SMTP port', () => {
@@ -110,18 +110,18 @@ describe('T934 config/email', () => {
   it('SMTP_SECURE=yes（非 "true"）不开启 secure（怪癖：严格全等比较）', () => {
     process.env.SMTP_SECURE = 'yes'
     process.env.SMTP_PORT = '25'
-    expect(parseEmailConfig().smtp.tls.secure).toBe(false)
+    expect(parseEmailConfig().smtp.tls!.secure).toBe(false)
   })
 
   it('SMTP_REJECT_UNAUTHORIZED=false 时 rejectUnauthorized 为 false', () => {
     process.env.SMTP_REJECT_UNAUTHORIZED = 'false'
-    expect(parseEmailConfig().smtp.tls.rejectUnauthorized).toBe(false)
+    expect(parseEmailConfig().smtp.tls!.rejectUnauthorized).toBe(false)
   })
 
   it('SMTP_REJECT_UNAUTHORIZED 缺省为 true，任意非 "false" 值亦为 true', () => {
-    expect(parseEmailConfig().smtp.tls.rejectUnauthorized).toBe(true)
+    expect(parseEmailConfig().smtp.tls!.rejectUnauthorized).toBe(true)
     process.env.SMTP_REJECT_UNAUTHORIZED = '0'
-    expect(parseEmailConfig().smtp.tls.rejectUnauthorized).toBe(true)
+    expect(parseEmailConfig().smtp.tls!.rejectUnauthorized).toBe(true)
   })
 
   // ---------------------------------------------------------------------------

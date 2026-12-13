@@ -330,7 +330,7 @@ interface WrapperProps {
  * replaced by a recording stub. The real CategoryFilter module (used by PART 1) is untouched
  * because vi.doMock only affects the dynamic import performed here.
  */
-async function loadWrapper(): Promise<(props: WrapperProps) => JSX.Element> {
+async function loadWrapper(): Promise<(props: WrapperProps) => React.JSX.Element> {
   vi.doMock('../CategoryFilter', () => ({
     default: (p: any) => {
       filterStubCalls.push({ ...p })

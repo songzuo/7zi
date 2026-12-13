@@ -131,6 +131,6 @@ describe('mock 工厂 (T731)', () => {
   })
   it('getMockIssues 两条含 open/closed', () => {
     const i = getMockIssues(); expect(i).toHaveLength(2)
-    expect(i.map(x => x.state)).toEqual(['open', 'closed']); expect(i[0]!.labels[0]!.name).toBe('feature')
+    expect(i.map(x => x.state)).toEqual(['open', 'closed']); expect(i[0]!.labels![0]!.name).toBe('feature')
   })
 })

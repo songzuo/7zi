@@ -109,7 +109,6 @@ function installServiceWorker(overrides: Record<string, unknown> = {}) {
 }
 
 function removeServiceWorker() {
-  // @ts-expect-error 运行时移除
   delete (navigator as unknown as { serviceWorker?: unknown }).serviceWorker
 }
 

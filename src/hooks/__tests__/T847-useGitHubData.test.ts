@@ -28,7 +28,7 @@ function mockFetch(router: (url: string, init?: any) => any) {
   const fn = vi.fn(async (url: any, init?: any) => router(String(url), init))
   vi.stubGlobal('fetch', fn); return fn
 }
-const urls = (fn: any) => fn.mock.calls.map((c: any[]) => String(c[0]))
+const urls = (fn: any) => (fn.mock.calls as Array<[string, ...unknown[]]>).map((c) => String(c[0]))
 
 beforeEach(() => { vi.useRealTimers() })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers() })
@@ -55,7 +55,7 @@ describe('T847 默认参数与请求形状', () => {
   })
   it('token=null 与 token=undefined 均不加 Authorization 头', async () => {
     const fn = mockFetch(defaultRouter)
-    const { rerender } = renderHook((p: any) => useGitHubData({ owner: 'o', repo: 'r', refreshInterval: 0, token: p.token }), { initialProps: { token: null as string | null } })
+    const { rerender } = renderHook((p: any) => useGitHubData({ owner: 'o', repo: 'r', refreshInterval: 0, token: p.token }), { initialProps: { token: null as string | null | undefined } })
     await waitFor(() => expect(fn.mock.calls.length).toBeGreaterThanOrEqual(3))
     expect((fn.mock.calls[0][1] as any).headers.Authorization).toBeUndefined()
     rerender({ token: undefined })

@@ -70,7 +70,7 @@ describe('T739 import', () => {
     const fd2 = new FormData(); fd2.set('file', new File(['{}'], 'd.json')); fd2.set('options', JSON.stringify({ format: 'json' }))
     await POST(fdReq('/api/import', fd2) as never)
     expect(h.detectFormat).not.toHaveBeenCalled()
-    expect(h.createTask.mock.calls.at(-1)[2]).toMatchObject({ format: 'json' })
+    expect(h.createTask.mock.calls.at(-1)![2]).toMatchObject({ format: 'json' })
   })
   it('POST createTask throws ->500 with message', async () => {
     h.createTask.mockRejectedValue(new Error('bad file'))
@@ -103,12 +103,12 @@ describe('T739 import', () => {
     h.previewFile.mockResolvedValue({ headers: ['a'], rows: [[1]] })
     const fd = new FormData(); fd.set('file', new File(['x'], 'd.csv')); fd.set('format', 'csv'); fd.set('maxRows', '5')
     res = await POST(fdReq('/api/import/preview', fd) as never)
-    expect(res.status).toBe(200); expect(h.previewFile.mock.calls.at(-1)[2]).toBe('csv'); expect(h.previewFile.mock.calls.at(-1)[3]).toBe(5)
+    expect(res.status).toBe(200); expect(h.previewFile.mock.calls.at(-1)![2]).toBe('csv'); expect(h.previewFile.mock.calls.at(-1)![3]).toBe(5)
     const fd2 = new FormData(); fd2.set('file', new File(['x'], 'd.xlsx'))
     res = await POST(fdReq('/api/import/preview', fd2) as never)
     expect(res.status).toBe(200); expect(h.detectFormat).toHaveBeenCalled()
     // default maxRows 10 when absent/invalid
-    expect(h.previewFile.mock.calls.at(-1)[3]).toBe(10)
+    expect(h.previewFile.mock.calls.at(-1)![3]).toBe(10)
   })
   it('preview failure ->500', async () => {
     h.previewFile.mockRejectedValue(new Error('parse fail'))
@@ -257,7 +257,7 @@ describe('T739 search autocomplete/history/v2', () => {
   it('v2 GET empty query still calls engine (no 400 in source)', async () => {
     const { GET } = await import('../search/v2/route')
     const res = await GET(getReq('/api/search/v2'))
-    expect(res.status).toBe(200); expect(h.unifiedSearch.mock.calls.at(-1)[0].query).toBe('')
+    expect(res.status).toBe(200); expect(h.unifiedSearch.mock.calls.at(-1)![0].query).toBe('')
   })
   it('v2 POST success + failure', async () => {
     const { POST } = await import('../search/v2/route')
@@ -295,7 +295,7 @@ describe('T739 contact (only where route exists)', () => {
     h.emailSend.mockResolvedValue({ success: true })
     res = await POST(jsonReq('/api/contact', { ...valid, subject: 'Hi', company: 'ACME' }) as never)
     j = await res.json(); expect(res.status).toBe(200); expect(j.success).toBe(true)
-    expect(h.emailInit).toHaveBeenCalled(); expect(h.emailSend.mock.calls.at(-1)[0].subject).toContain('Hi')
+    expect(h.emailInit).toHaveBeenCalled(); expect(h.emailSend.mock.calls.at(-1)![0].subject).toContain('Hi')
     // send failure ->502
     h.emailSend.mockResolvedValue({ success: false, error: 'smtp down' })
     res = await POST(jsonReq('/api/contact', valid) as never)

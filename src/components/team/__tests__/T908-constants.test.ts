@@ -31,8 +31,8 @@ describe('TEAM_MEMBERS shape', () => {
       expect(m.name.length).toBeGreaterThan(0)
       expect(m.role.length).toBeGreaterThan(0)
       expect(m.emoji.length).toBeGreaterThan(0)
-      expect(m.color.length).toBeGreaterThan(0)
-      expect(m.key.length).toBeGreaterThan(0)
+      expect(m.color!.length).toBeGreaterThan(0)
+      expect(m.key!.length).toBeGreaterThan(0)
       expect(m.category.length).toBeGreaterThan(0)
       expect(m.status.length).toBeGreaterThan(0)
     }
@@ -85,7 +85,7 @@ describe('TEAM_MEMBERS shape', () => {
 
   it('every color is a two-stop tailwind gradient from-* to-*', () => {
     for (const m of TEAM_MEMBERS) {
-      expect(m.color.startsWith('from-')).toBe(true)
+      expect(m.color!.startsWith('from-')).toBe(true)
       expect(m.color).toContain(' to-')
     }
   })
