@@ -249,6 +249,27 @@ token*.json
 .docker/config.json
 *.kdbx
 *.age
+# 凭据物料扩展覆盖（安全巡检轮次2 2026-12-14：电池测试实证下列均为 GAP；
+# 已验证当前无任何已追踪文件命中，添加不会影响已入库文件）
+*.ppk
+.pypirc
+.pypirc.*
+terraform.tfvars
+terraform.tfvars.json
+*.tfvars
+*.tfvars.json
+*.keytab
+.sops.yaml
+*sops*.yaml
+*sops*.yml
+!*.sops.example.yaml
+!*.sops.example.yml
+*creds*.json
+id_rsa.pub
+id_ed25519.pub
+id_ecdsa.pub
+id_dsa.pub
+*.pub.key
 
 # 本地密钥物料防误入库（R186-C 补强，源 R185-B §3 实测 NOT-IGNORED；均属本地私密物料，禁止入库）
 # R186-D 残余变体补强：R186-C 落地后实测同类变体仍 NOT-IGNORED（kubeconfig.yaml/*.tfstate 变体/*.jceks/id_*_sk/*.pkcs12/.aws/sso/）；

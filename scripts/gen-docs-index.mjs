@@ -18,6 +18,13 @@
  *   2. 「报告类/过程类」目录（reports/、process/）只列目录条目与数量，不逐文件展开；
  *   3. docs/ 根目录的散落 .md 全部列出（这是最需要索引的部分）。
  *
+ * 事实源口径（T1010 修正）：清单**只收 Git 已跟踪文件**（`git ls-files --cached`）。
+ *   此前口径含「已跟踪 + 未被忽略的未跟踪」，导致自动区块**不可复现**：
+ *   本地有他方在制品（如未跟踪的 docs/dev-task-*.md）时本地 --check 判漂移，
+ *   而 CI（全新 checkout，只有已跟踪文件）算出的清单又与已提交的 INDEX 不同 ——
+ *   同一份代码在两个副本上得到不同结论，CI 门禁形同虚设。
+ *   改为「仅已跟踪」后：提交前后的 INDEX 与 CI 环境完全一致，--check 可作为硬门。
+ *
  * 铁律提醒：同步只快进、未提交改动不丢、不 commit / push / reset / clean。
  */
 
@@ -90,23 +97,43 @@ function gitTrackedSet() {
 }
 
 /**
- * 返回 Git 认为应纳入索引的 docs 文件：已跟踪 + 未被忽略的未跟踪文件。
- * 不能直接遍历磁盘，否则 .gitignore 排除的本地日志（如 DEV_TASK_*.md）
- * 会被写进共享 INDEX，导致其它副本生成时持续漂移。
+ * 返回 Git **已跟踪**（`--cached`，即索引内）的 docs 文档文件。
+ *
+ * 为什么只收已跟踪、不收未跟踪（T1010 修正）：
+ *   自动区块必须**可复现** —— 同一份提交在任何副本上生成出同一结果，
+ *   否则「本地 --check 通过 / CI --check 失败」或反之，门禁就没有意义。
+ *   此前口径为 `--cached --others --exclude-standard`，把未跟踪文件也写进区块：
+ *     - 本地：其他 worker 的在制品（如 docs/dev-task-*.md）一出现，本地就判漂移；
+ *     - CI：全新 checkout 里根本没有这些未跟踪文件，算出的清单与已提交的 INDEX 不同，
+ *       于是 CI 要么恒红、要么必须把在制品清单一起提交（污染共享索引）。
+ *   改为只收已跟踪后：区块 == 该次提交的目录内容，CI 环境与本地完全一致。
+ *   未跟踪文件的信息仍可通过 `--json` 的 totalUntracked 查看，但**不进区块**。
  */
 function gitListedSet() {
   try {
     const out = execFileSync(
       'git',
-      [
-        '-c',
-        'core.quotepath=false',
-        'ls-files',
-        '--cached',
-        '--others',
-        '--exclude-standard',
-        'docs',
-      ],
+      ['-c', 'core.quotepath=false', 'ls-files', '--cached', '--', 'docs'],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).toString()
+    return new Set(
+      out
+        .split('\n')
+        .filter(Boolean)
+        .map((p) => (p.startsWith('docs/') ? p.slice('docs/'.length) : p))
+        .filter((p) => /\.(md|yaml|yml)$/i.test(p)),
+    )
+  } catch {
+    return new Set()
+  }
+}
+
+/** 未被忽略、但尚未纳入 git 跟踪的 docs 文档文件（仅用于 --json 报告，不进自动区块） */
+function gitUntrackedSet() {
+  try {
+    const out = execFileSync(
+      'git',
+      ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '--', 'docs'],
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] },
     ).toString()
     return new Set(
