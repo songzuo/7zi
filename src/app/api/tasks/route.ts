@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server'
 
 import { withAuth } from '@/middleware/auth'
 import { getDatabase } from '@/lib/db'
+import { parseBoundedIntParam } from '@/lib/api/pagination'
 import logger from '@/lib/logger'
 import {
   createAppError,
@@ -427,11 +428,21 @@ export async function GET(request: NextRequest) {
       const db = getDatabase()
       const searchParams = request.nextUrl.searchParams
 
-      // 解析查询参数（T638：非数字字符串 parseInt 得 NaN，Math.max(1, NaN)=NaN 会打进 LIMIT/OFFSET）
-      const rawPage = parseInt(searchParams.get('page') || '1', 10)
-      const page = Math.max(1, Number.isFinite(rawPage) ? rawPage : 1)
-      const rawLimit = parseInt(searchParams.get('limit') || '20', 10)
-      const limit = Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 20))
+      // 解析查询参数（T988：迁移到 src/lib/api/pagination.ts）。
+      // T638：非数字字符串 parseInt 得 NaN，Math.max(1, NaN)=NaN 会打进 LIMIT/OFFSET。
+      // T988：改用 parseBoundedIntParam 统一钳制语义——
+      // 非法/缺失 -> 默认值；page 下限 1；limit 落在 [1, 100]。
+      // 差异（本次修复目标）："10abc" 不再被 parseInt 截前缀当成 10。
+      const page = parseBoundedIntParam(searchParams.get('page'), {
+        defaultValue: 1,
+        min: 1,
+        max: Number.MAX_SAFE_INTEGER,
+      })
+      const limit = parseBoundedIntParam(searchParams.get('limit'), {
+        defaultValue: 20,
+        min: 1,
+        max: 100,
+      })
       const offset = (page - 1) * limit
 
       const params: TaskQueryParams = {

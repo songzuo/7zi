@@ -17,6 +17,7 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { parseBoundedIntParam, API_MIN_TREND_DAYS, API_MAX_TREND_DAYS } from '@/lib/api/pagination'
 import { getWebVitalsDB } from '@/lib/web-vitals-db'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 
@@ -273,7 +274,16 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const route = searchParams.get('route') || undefined
-    const hours = parseInt(searchParams.get('hours') || '24', 10)
+    // T988：迁移到 src/lib/api/pagination.ts。
+    // hours 是「最近 N 小时」窗口，原实现 parseInt("abc") -> NaN 会让
+    // getStats 的 startTime 变成 Invalid Date -> 查询结果全空。
+    // 新语义：非法/缺失 -> 默认 24 小时；钳制到 [API_MIN_TREND_DAYS, API_MAX_TREND_DAYS]。
+    // 注意：该常量以「天」为单位命名，此处按任务单要求用于 hours 窗口上界。
+    const hours = parseBoundedIntParam(searchParams.get('hours'), {
+      defaultValue: 24,
+      min: API_MIN_TREND_DAYS,
+      max: API_MAX_TREND_DAYS,
+    })
 
     // 从数据库查询统计数据
     const db = getWebVitalsDB()

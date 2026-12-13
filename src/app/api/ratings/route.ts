@@ -25,6 +25,7 @@ import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/
 import { getOptimizedRatingStats } from '@/lib/db/query-optimizations'
 import { LRUCache } from '@/lib/cache/lru-cache'
 import { resolveOptionalAuth, canAccessOwnedRecord } from '@/lib/api/optional-auth'
+import { parseBoundedIntParam } from '@/lib/api/pagination'
 
 // Cache for ratings list - 2 minute TTL
 const ratingsCache = new LRUCache<unknown>(200)
@@ -58,6 +59,21 @@ function getRatingsCacheKey(filters: RatingFilters): string {
  * GET /api/ratings
  * Get ratings list with filters (with 2-min cache)
  */
+/**
+ * T988：解析可选的 rating 边界过滤值。
+ * - 缺失 / 空串 / 纯空白 -> undefined（不施加该过滤条件）
+ * - 非法数字（含 "10abc" 这类尾随垃圾串）-> undefined
+ * - 合法数值 -> 截断为整数（不额外钳制，保持既有过滤语义）
+ */
+function parseOptionalRatingBound(raw: string | null): number | undefined {
+  if (raw === null) return undefined
+  const trimmed = raw.trim()
+  if (trimmed === '') return undefined
+  const value = Number(trimmed)
+  if (!Number.isFinite(value)) return undefined
+  return Math.trunc(value)
+}
+
 export async function GET(request: NextRequest) {
   const startTime = Date.now()
   const metadata = logRequestStart(request)
@@ -72,27 +88,38 @@ export async function GET(request: NextRequest) {
       : 'created_at'
     const sortOrderParam = searchParams.get('sort_order')?.toLowerCase()
     const sortOrder = sortOrderParam === 'asc' ? 'asc' : 'desc'
-    const pageParam = Number.parseInt(searchParams.get('page') || '', 10)
-    const perPageParam = Number.parseInt(searchParams.get('per_page') || '', 10)
+    // T988：统一分页解析（src/lib/api/pagination.ts）。
+    // 保持原语义：非法/缺失 -> 默认值；page >= 1；per_page 上限 100。
+    // 与原 parseInt 的差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀
+    // 当成合法数字，而是回落到默认值，不再带病值进 SQL LIMIT/OFFSET。
+    const rawPage = parseBoundedIntParam(searchParams.get('page'), {
+      defaultValue: 1,
+      min: 0,
+      // 原实现对 page 无上限；此处保持不设业务上限（仅挡 NaN / Infinity）。
+      max: Number.MAX_SAFE_INTEGER,
+    })
+    const rawPerPage = parseBoundedIntParam(searchParams.get('per_page'), {
+      defaultValue: 20,
+      min: 0,
+      max: 100,
+    })
 
     // Build filters
     const filters: RatingFilters = {
       user_id: searchParams.get('user_id') || undefined,
       target_type: searchParams.get('target_type') || undefined,
       target_id: searchParams.get('target_id') || undefined,
-      rating_min: searchParams.get('rating_min')
-        ? parseInt(searchParams.get('rating_min')!)
-        : undefined,
-      rating_max: searchParams.get('rating_max')
-        ? parseInt(searchParams.get('rating_max')!)
-        : undefined,
+      // T988：rating 过滤条件改为严格解析，非法值视为未提供（NaN / "10abc"
+      // 不再以带病值的形式进 SQL）。
+      rating_min: parseOptionalRatingBound(searchParams.get('rating_min')),
+      rating_max: parseOptionalRatingBound(searchParams.get('rating_max')),
       status: searchParams.get('status') as FeedbackStatus | undefined,
       start_date: searchParams.get('start_date') || undefined,
       end_date: searchParams.get('end_date') || undefined,
       sort_by: sortBy,
       sort_order: sortOrder,
-      page: Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1,
-      per_page: Number.isFinite(perPageParam) && perPageParam > 0 ? Math.min(perPageParam, 100) : 20,
+      page: rawPage > 0 ? rawPage : 1,
+      per_page: rawPerPage > 0 ? Math.min(rawPerPage, 100) : 20,
     }
 
     const cacheKey = getRatingsCacheKey(filters)

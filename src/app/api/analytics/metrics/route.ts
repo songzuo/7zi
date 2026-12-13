@@ -25,6 +25,7 @@ import {
   createSuccessResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+import { parseIntParamStrict, API_MAX_LIMIT } from '@/lib/api/pagination'
 
 // ============================================================================
 // Cache Manager Instance
@@ -466,11 +467,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const timeRange = (searchParams.get('timeRange') as TimeRange) || 'week'
     const customRange = searchParams.get('customRange')
-    const page = parseInt(searchParams.get('page') || '1', 10)
-    const limit = parseInt(searchParams.get('limit') || '100', 10)
+    // T988：统一分页解析（src/lib/api/pagination.ts）。
+    // 该端点原本对非法分页返回 400，故使用 parseIntParamStrict：
+    // 非数字 / 尾随垃圾串（"10abc"）/ ±Infinity -> NaN -> 400；
+    // 缺失 / 空串 -> 默认值。越界（page<1、limit<1、limit>1000）行为不变。
+    const page = parseIntParamStrict(searchParams.get('page'), { defaultValue: 1 })
+    const limit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: 100 })
 
     // Validate pagination parameters
-    if (page < 1 || limit < 1 || limit > 1000) {
+    if (
+      !Number.isFinite(page) ||
+      !Number.isFinite(limit) ||
+      page < 1 ||
+      limit < 1 ||
+      limit > API_MAX_LIMIT
+    ) {
       return await createValidationError(
         'Invalid pagination parameters. Page must be >= 1, limit must be between 1 and 1000'
       )

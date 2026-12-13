@@ -11,6 +11,15 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import {
+  parseBoundedIntParam,
+  API_MAX_LIMIT,
+  API_MAX_OFFSET,
+  API_MIN_LIMIT,
+  API_MIN_OFFSET,
+  API_MIN_TIMESTAMP,
+  API_MAX_TIMESTAMP,
+} from '@/lib/api/pagination'
 
 interface Metric {
   id: string
@@ -109,8 +118,22 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
 
   // 查询参数
-  const limit = Math.min(parseInt(searchParams.get('limit') || '100'), 1000)
-  const offset = parseInt(searchParams.get('offset') || '0')
+  // T988：迁移到 src/lib/api/pagination.ts。
+  // 原实现的两个隐患：
+  //   1) parseInt("abc") -> NaN，Math.min(NaN,1000) -> NaN，再进 slice(offset, offset+NaN)
+  //      会返回空数组（行为诡异但不报错）；
+  //   2) offset 无上下界，负数会让 slice 负索引从尾部取数据。
+  // 新语义：非法/缺失 -> 默认值；limit 落在 [0, 1000]；offset 落在 [0, 100000]。
+  const limit = parseBoundedIntParam(searchParams.get('limit'), {
+    defaultValue: 100,
+    min: API_MIN_LIMIT,
+    max: API_MAX_LIMIT,
+  })
+  const offset = parseBoundedIntParam(searchParams.get('offset'), {
+    defaultValue: 0,
+    min: API_MIN_OFFSET,
+    max: API_MAX_OFFSET,
+  })
   const route = searchParams.get('route')
   const name = searchParams.get('name')
 
@@ -200,7 +223,14 @@ export async function DELETE(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
-  const beforeTimestamp = parseInt(searchParams.get('before') || '0')
+  // T988：迁移到 src/lib/api/pagination.ts，before 为毫秒时间戳，
+  // 用 API_MIN_TIMESTAMP / API_MAX_TIMESTAMP 钳制（非法 -> 0，即沿用原
+  // 「不指定 before 就清空全部」的语义）。
+  const beforeTimestamp = parseBoundedIntParam(searchParams.get('before'), {
+    defaultValue: 0,
+    min: API_MIN_TIMESTAMP,
+    max: API_MAX_TIMESTAMP,
+  })
 
   if (beforeTimestamp > 0) {
     // 删除指定时间戳之前的所有数据

@@ -8,6 +8,7 @@
 
 import { NextRequest } from 'next/server'
 import { createRateLimitingGateway } from '@/lib/rate-limiting-gateway'
+import { parseBoundedIntParam } from '@/lib/api/pagination'
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -119,7 +120,13 @@ export async function GET(request: NextRequest) {
     if (path.endsWith('/keys')) {
       const searchParams = request.nextUrl.searchParams
       const _pattern = searchParams.get('pattern') || '*'
-      const _count = parseInt(searchParams.get('count') || '100', 10)
+      // T988：迁移到 src/lib/api/pagination.ts，count 为 key 列表条数。
+      // 非法/缺失 -> 默认 100；钳制到 [1, 1000]。
+      const _count = parseBoundedIntParam(searchParams.get('count'), {
+        defaultValue: 100,
+        min: 1,
+        max: 1000,
+      })
 
       // In a real implementation, we'd scan Redis for keys
       // For demo, return mock keys
