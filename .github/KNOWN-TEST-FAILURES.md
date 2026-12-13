@@ -236,6 +236,16 @@ v15（`69e349f`）给 7 个语种的 `nav` 补齐了 8 个 key，Performance Aud
 
 ---
 
+#### T1006 精确收口（2026-12-13，详见 `reports/t1006-legacy-red-test-cleanup-20261213.md`）
+
+第二节上方泛化签名不唯一，未逐行删除；以下精确签名本批已消除，后续采集不应再出现：
+
+- feedback `src/app/api/feedback/__tests__/route.test.ts`：13 例基线红（POST `500`、单条 `404/500`、PATCH `401/403` 及回读行未设值）→ 27/27 全绿（仅测试 mock 与行序对齐真实契约）。
+- `src/app/api/performance/report/route.t746-coverage.test.ts`：12 例基线红（全部未带 Bearer → 401 信封）→ 13/13 全绿（补 `requireBearerAuth` 成功桩与未认证 401 锁定）。
+- ratings `src/app/api/ratings/__tests__/route.test.ts`：12 例基线红（分页旧 meta、POST/GET `500/200` 错位、DELETE `404/403` 错位、helpful `500`，均为 once 队列与模块级缓存跨用例污染）→ 26/26 全绿（`mockReset` 隔离 + `resolveOptionalAuth` token 映射）。本批未修改任何生产代码。
+
+---
+
 ## 九、T969 收口（2026-12-13）：根 ESLint 与 audit high 已硬化
 
 - `ci.yml` 根 ESLint：`pnpm run lint`（=`eslint src`）实测退出 0（0 errors / 1 warning），已去掉该步 `continue-on-error`，成为硬门禁；`format:check` 未通过完整实测（存量未格式化文件与一处语法错误），仍保留报告项。
