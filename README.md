@@ -45,8 +45,8 @@
 | 组件           | 版本要求                    | 说明                                                         |
 | -------------- | --------------------------- | ------------------------------------------------------------ |
 | **Node.js**    | **22.x**（`.nvmrc` = `22`） | 主仓运行时；CI 也固定 Node 22                                |
-| **npm**        | 10+                         | **主仓与 CI 的标准包管理器**（`npm ci`）                       |
-| **pnpm**       | 10+                         | 仅用于 `7zi-frontend/` 子项目                                 |
+| **pnpm**       | **10.32.1**                 | **主仓与 CI 的标准包管理器**（根 `package.json` 的 `packageManager` 已钉死此版本，并以 `pnpm-lock.yaml` 为唯一根锁文件） |
+| **npm**        | 10+                         | 仅用于仍保留 npm 锁文件的独立后端子服务（如 `7zi-backend/`）；根主仓不要用 npm 安装依赖 |
 | **Python 3**   | 3.x                         | 仅 `scripts/translate-i18n.py`、`scripts/fix-ja-i18n.py` 需要    |
 | **Redis**      | 7+（**可选**）              | 缓存 / 分布式限流；未配置时降级为进程内内存缓存               |
 | **SQLite**     | 内置                        | 运行时用 `better-sqlite3`，**无需额外安装数据库**              |
@@ -58,15 +58,16 @@ nvm install 22 && nvm use 22
 node -v   # 期望 v22.x
 ```
 
-### 关于双锁并存（重要）
+### 关于锁文件（重要）
 
-仓库根目录**同时存在 `package-lock.json` 与 `pnpm-lock.yaml`**。约定如下：
+仓库根目录当前只有 **`pnpm-lock.yaml`**，没有根级 `package-lock.json`。约定如下：
 
-- **主仓根目录 + CI → 以 npm 为准**（`.github/workflows/ci.yml` 使用 `npm ci --prefer-offline`）。
-  根目录本地开发请用 `npm ci` / `npm install`，**不要**用 pnpm 装主仓依赖。
-- `pnpm-lock.yaml` 视为历史遗留，新增主仓依赖后请同步维护 `package-lock.json`。
-- **`7zi-frontend/` 子项目 → 用 pnpm**（有独立 `7zi-frontend/pnpm-lock.yaml`）。
-- **`7zi-backend/` 子项目 → 用 npm + Jest**（有独立 `7zi-backend/package-lock.json`）。
+- **主仓根目录 + CI → 以 pnpm 为准**：根 `package.json` 的 `packageManager` 钉死 `pnpm@10.32.1`，
+  `.github/workflows/ci.yml` 用 `pnpm/action-setup@v4` + `pnpm install --frozen-lockfile`。
+  根目录本地开发请用 `corepack enable`（或已装 pnpm 10.32.1）后运行 `pnpm install --frozen-lockfile`，**不要**用 npm 安装主仓依赖（会另生 `package-lock.json` 并与现行锁文件分叉）。
+- 新增/变更主仓依赖后，请同步更新并提交根 `pnpm-lock.yaml`。
+- **`7zi-frontend/` 子项目 → 用 pnpm**（有独立 `7zi-frontend/pnpm-lock.yaml`，须在本目录内执行 pnpm 命令）。
+- **`7zi-backend/` 子项目 → 用 npm + Jest**（该目录另有独立 `package-lock.json`/`pnpm-lock.yaml`，属子服务自己的依赖树，勿与根主仓混用）。
 
 ### 安装步骤
 
@@ -75,8 +76,9 @@ node -v   # 期望 v22.x
 git clone https://github.com/songzuo/7zi.git
 cd 7zi
 
-# 2) 安装主仓依赖（npm，勿用 pnpm）
-npm ci
+# 2) 安装主仓依赖（pnpm；根目录禁止 npm ci，避免生成第二份锁文件）
+corepack enable && corepack prepare pnpm@10.32.1 --activate
+pnpm install --frozen-lockfile
 
 # 3) 准备环境变量
 cp .env.example .env.local
@@ -100,11 +102,11 @@ cp .env.example .env.local
 #    若需查看/手动触发迁移状态，见下方「常用命令」。
 
 # 5) 启动开发服务器
-npm run dev            # Next.js dev
+pnpm run dev            # Next.js dev
 # 或：
-npm run dev:turbo      # Turbopack（更快热重载）
+pnpm run dev:turbo      # Turbopack（更快热重载）
 # 或：
-npm run dev:webpack    # Webpack 兼容模式
+pnpm run dev:webpack    # Webpack 兼容模式
 
 # 6) 打开浏览器
 # http://localhost:3000
@@ -113,14 +115,14 @@ npm run dev:webpack    # Webpack 兼容模式
 **验证命令**（三条全绿说明本地环境就绪）：
 
 ```bash
-npm run type-check && npm run lint && npm run test:run
+pnpm run type-check && pnpm run lint && pnpm run test:run
 ```
 
 #### 生产构建与子项目速启（可选）
 
 ```bash
 # 主仓生产模式（先 build 再 start，默认 http://localhost:3000）
-npm run build && npm run start
+pnpm run build && pnpm run start
 # Turbopack / Webpack 变体见「常用命令」表：build:turbo / build:webpack
 
 # Docker（根 compose；另有 dev/staging/zero-downtime 变体）
@@ -138,7 +140,7 @@ cd 7zi-backend && npm ci && npm test                    # Jest；npm start 拉�
 
 ### 常见问题
 
-- **`npm ci` 报锁文件与 `package.json` 不一致**：说明 `package-lock.json` 未同步，用 `npm install` 重新生成后再提交。
+- **`pnpm install --frozen-lockfile` 报锁文件与 `package.json` 不一致**：说明根 `pnpm-lock.yaml` 未同步；先在根目录运行 `pnpm install --lockfile-only` 重新生成锁文件，确认差异后再提交，不要改用 npm 生成第二份锁文件。
 - **类型检查失败**：确认依赖已装全（`npx tsc --version` 应可用）。
 - **环境变量未生效**：确认 `.env.local` 位于**仓库根目录**，变量名拼写正确（Next.js 只自动加载 `.env*`）。
 - **`better-sqlite3` 装不上**：需本机具备编译工具链或预编译产物；容器内请用仓库提供的 `Dockerfile`。
@@ -1719,32 +1721,32 @@ node prisma/verify-t605.cjs
 
 ## 🧰 常用命令
 
-### 主仓（npm）
+### 主仓（pnpm）
 
 | 目的               | 命令                                         | 备注                                   |
 | ------------------ | -------------------------------------------- | -------------------------------------- |
-| Lint               | `npm run lint` / `npm run lint:fix`          | ESLint（Flat Config：`eslint.config.mjs`）|
-| 类型检查           | `npm run type-check`                         | `tsc --noEmit`                         |
-| 单元测试（单次）   | `npm run test:run`                           | Vitest；也可 `npx vitest run <路径>`    |
-| 单元测试（监听）   | `npm test`                                   | Vitest watch                           |
-| 覆盖率             | `npm run test:coverage`                      | Vitest + coverage                      |
-| E2E                | `npm run test:e2e`                           | Playwright（`npx playwright install`） |
-| 构建               | `npm run build`                              | `next build`                           |
-| 构建 + 包体检查    | `npm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
-| 开发服务器         | `npm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
-| 格式化             | `npm run format` / `npm run format:check`    | Prettier                               |
-| 循环依赖检查       | `npm run check:deps`                         | madge                                  |
-| 循环依赖（严格）   | `npm run dep:check` / `dep:warn`             | 同上；`dep:warn` 带 `--warning` 仅警告 |
-| 依赖关系图         | `npm run dep:check:graph`                    | madge 生成 `dependency-graph.svg`      |
-| 测试类型检查       | `npm run type-check:test`                    | `tsc --noEmit -p tsconfig.test.json`   |
-| API 集成测试       | `npm run test:api`                           | `cd tests/api-integration && npx vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
+| Lint               | `pnpm run lint` / `pnpm run lint:fix`          | ESLint（Flat Config：`eslint.config.mjs`）|
+| 类型检查           | `pnpm run type-check`                         | `tsc --noEmit`                         |
+| 单元测试（单次）   | `pnpm run test:run`                           | Vitest；也可 `npx vitest run <路径>`    |
+| 单元测试（监听）   | `pnpm test`                                   | Vitest watch                           |
+| 覆盖率             | `pnpm run test:coverage`                      | Vitest + coverage                      |
+| E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`） |
+| 构建               | `pnpm run build`                              | `next build`                           |
+| 构建 + 包体检查    | `pnpm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
+| 开发服务器         | `pnpm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
+| 格式化             | `pnpm run format` / `pnpm run format:check`    | Prettier                               |
+| 循环依赖检查       | `pnpm run check:deps`                         | madge                                  |
+| 循环依赖（严格）   | `pnpm run dep:check` / `dep:warn`             | 同上；`dep:warn` 带 `--warning` 仅警告 |
+| 依赖关系图         | `pnpm run dep:check:graph`                    | madge 生成 `dependency-graph.svg`      |
+| 测试类型检查       | `pnpm run type-check:test`                    | `tsc --noEmit -p tsconfig.test.json`   |
+| API 集成测试       | `pnpm run test:api`                           | `cd tests/api-integration && npx vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
 | API 集成（监听/覆盖率） | `test:api:watch` / `test:api:coverage`   | 同目录 vitest watch / run --coverage  |
-| E2E 调试/报告      | `test:e2e:ui` / `test:e2e:debug` / `test:e2e:report` | Playwright UI / 调试 / `playwright show-report` |
-| E2E 新套件         | `npm run test:e2e:new`                       | `--config=playwright.tests.config.ts`（另有 `:ui/:debug/:report` 变体）|
-| E2E v191 套件      | `npm run test:v191`                          | `--config=playwright.v191.config.ts`；另有 `:workflow`（`e2e/v191-workflow.spec.ts`）、`:task`（`e2e/v191-task-creation.spec.ts`）、`:stress`（stress-test project）、`:ui/:debug/:report` 变体 |
-| 构建分析           | `npm run build:analyze`                      | `ANALYZE=true next build`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
-| 全量测试           | `npm run test:all`                           | 依次 `test:run` + `test:e2e`           |
-| 性能基准           | `npm run benchmark`                          | `npx tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
+| E2E 调试/报告      | `pnpm run test:e2e:ui` / `test:e2e:debug` / `test:e2e:report` | Playwright UI / 调试 / `playwright show-report` |
+| E2E 新套件         | `pnpm run test:e2e:new`                       | `--config=playwright.tests.config.ts`（另有 `:ui/:debug/:report` 变体）|
+| E2E v191 套件      | `pnpm run test:v191`                          | `--config=playwright.v191.config.ts`；另有 `:workflow`（`e2e/v191-workflow.spec.ts`）、`:task`（`e2e/v191-task-creation.spec.ts`）、`:stress`（stress-test project）、`:ui/:debug/:report` 变体 |
+| 构建分析           | `pnpm run build:analyze`                      | `ANALYZE=true next build`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
+| 全量测试           | `pnpm run test:all`                           | 依次 `test:run` + `test:e2e`           |
+| 性能基准           | `pnpm run benchmark`                          | `npx tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
 
 ### 子项目与验证脚本
 
@@ -1920,8 +1922,8 @@ vercel --prod
    CI 的 staging/production 步骤尚未完成真实 GitHub Actions 首跑验证。
 4. **部分既有测试断言存在语义冲突，待裁决**
    同一行为在不同测试中期望不一致时，尚未统一口径；相关域的逐项结论见 workspace 内的 T5xx 报告。
-5. **双锁并存**
-   根目录 `package-lock.json` 与 `pnpm-lock.yaml` 同时存在，pnpm 锁文件为遗留，主仓统一走 npm。
+5. **根目录单锁**
+   根目录当前只有 `pnpm-lock.yaml`（`packageManager=pnpm@10.32.1`），CI 与本地主仓均应走 `pnpm install --frozen-lockfile`；子服务目录内的独立锁文件与根主仓分开维护。
 6. **主仓与 `7zi-frontend/` 存在职责重叠**
    两处均有 Next.js 应用与监控相关实现，收敛方案尚未定稿。
 
