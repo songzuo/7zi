@@ -122,6 +122,36 @@ export function buildIssuePath(
 }
 
 /**
+ * 解析 `x-ratelimit-reset` 头，返回 unix 秒级时间戳；非法则返回 null。
+ *
+ * GitHub 正常返回纯数字（unix 秒），但经 CDN / 反向代理 / 网关改写后可能变成
+ * HTTP-date 字符串（`Wed, 09 Jun 2021 10:18:14 GMT`）或其他脏值。
+ * 旧实现用 `parseInt(raw, 10)`：对 `Wed, ...` 得到 NaN，对 `123abc` 得到 123
+ * （静默接受垃圾后缀）；随后 `new Date(NaN).toISOString()` 抛
+ * **RangeError: Invalid time value**，该异常被 callGitHubIssuesApi 的 catch 吞掉，
+ * 于是 403/429 速率限制响应退化成通用 500，客户端拿不到 429 语义。
+ *
+ * 现在只接受**纯数字串**（`/^\d+$/`）：
+ * - 非数字 / 空串 / 含非数字后缀 / 负数 / 浮点 / 超长（溢出 safe integer）
+ *   → 一律返回 null（安全退化，不抛错）；
+ * - 合法数字但换算成日期超出 Date 可表示范围（如 > 8.64e15 ms）→ 同样返回 null。
+ */
+export function parseRateLimitReset(raw: string | null | undefined): number | null {
+  if (typeof raw !== 'string') return null
+
+  const trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return null
+
+  const seconds = Number(trimmed)
+  if (!Number.isSafeInteger(seconds) || seconds < 0) return null
+
+  const date = new Date(seconds * 1000)
+  if (Number.isNaN(date.getTime())) return null
+
+  return seconds
+}
+
+/**
  * 把 GitHub 上游错误映射为既有的错误响应结构。
  */
 async function mapGitHubError(response: Response): Promise<NextResponse> {
@@ -136,14 +166,16 @@ async function mapGitHubError(response: Response): Promise<NextResponse> {
       return createUnauthorizedError('GitHub 认证凭据无效或已过期')
 
     case 403:
-    case 429:
+    case 429: {
+      const resetSeconds = parseRateLimitReset(resetHeader)
       return createRateLimitError(
-        resetHeader
+        resetSeconds !== null
           ? `GitHub API 速率限制已触发，重置时间 ${new Date(
-              parseInt(resetHeader, 10) * 1000
+              resetSeconds * 1000
             ).toISOString()}`
           : 'GitHub API 速率限制，请稍后重试'
       )
+    }
 
     case 422: {
       const text = await response.text().catch(() => '')
