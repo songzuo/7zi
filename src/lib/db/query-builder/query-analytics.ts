@@ -175,18 +175,27 @@ QueryBuilder.prototype.suggestIndexes = function (): Array<{
   }
 
   // 3. 分析 GROUP BY 中的列 (中优先级)
+  // 带表前缀的列（如 agents.status）按前缀归表生成建议，不再被整条丢弃：
+  // 同一逻辑表收合成一条复合建议，不同表分别产出。
   if (groupBy && groupBy.length > 0) {
-    const columns = groupBy.filter(col => !col.includes('.')).map(col => col.trim())
-    if (columns.length > 0) {
+    const groupColumns = new Map<string, string[]>()
+    for (const raw of groupBy) {
+      const parsed = parseColumnName(raw.trim())
+      if (!parsed) continue
+      const entry = groupColumns.get(parsed.table) ?? []
+      if (!entry.includes(parsed.column)) entry.push(parsed.column)
+      groupColumns.set(parsed.table, entry)
+    }
+    groupColumns.forEach((columns, table) => {
       suggestions.push({
-        table: from,
+        table,
         columns,
         type: 'composite',
         reason: `GROUP BY on ${columns.join(', ')}`,
-        createSql: `CREATE INDEX idx_${from}_group_${columns.join('_')} ON ${from} (${columns.join(', ')});`,
+        createSql: `CREATE INDEX idx_${table}_group_${columns.join('_')} ON ${table} (${columns.join(', ')});`,
         priority: 70,
       })
-    }
+    })
   }
 
   // 4. 分析 ORDER BY 中的列 (中优先级)

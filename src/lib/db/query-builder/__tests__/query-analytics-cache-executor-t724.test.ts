@@ -90,15 +90,17 @@ describe('T724 suggestIndexes-GROUP BY / JOIN', () => {
     expect(g).toMatchObject({ table: 'agents', columns: ['status'], type: 'composite', priority: 70 })
     expect(g.createSql).toBe('CREATE INDEX idx_agents_group_status ON agents (status);')
   })
-  it('14 GROUP BY 限定列（带点）被过滤 —— 记录为真实 bug 的当前行为', () => {
-    // BUG-T724-1: query-analytics.ts:206 filter(!includes('.')) 把 agents.status 整列丢弃
+  it('14 GROUP BY 限定列（带点）按前缀归表生成建议（T1030 已修复，不再丢弃）', () => {
     const s = new QueryBuilder({ from: 'agents' }).groupBy(['agents.status', 'type']).suggestIndexes()
     const g = s.find(x => x.reason.includes('GROUP BY'))!
-    expect(g.columns).toEqual(['type']) // 期望应为 ['status','type']（见报告）
+    expect(g.table).toBe('agents')
+    expect(g.columns).toEqual(['status', 'type'])
   })
-  it('15 GROUP BY 全为限定列时不生成 GROUP BY 建议', () => {
+  it('15 GROUP BY 全为限定列时仍生成 GROUP BY 建议（T1030）', () => {
     const s = new QueryBuilder({ from: 'agents' }).groupBy(['agents.status']).suggestIndexes()
-    expect(s.find(x => x.reason.includes('GROUP BY'))).toBeUndefined()
+    const g = s.find(x => x.reason.includes('GROUP BY'))!
+    expect(g).toBeDefined()
+    expect(g.columns).toEqual(['status'])
   })
   it('16 JOIN 无别名：用原表名收集 ON 列生成 95 建议', () => {
     const s = new QueryBuilder({ from: 'agents' }).innerJoin('tasks', 'agents.id = tasks.agent_id').suggestIndexes()
@@ -210,15 +212,15 @@ describe('T724 query-cache', () => {
     expect(c.get(db, 'SELECT 1')).toBe(stmt)
     expect(c.getSize()).toBe(1); c.clear(); expect(c.getSize()).toBe(0)
   })
-  it('32 PreparedStatementCache 超 MAX_SIZE 不超限 —— BUG-T724-3 同毫秒淘汰选错受害者', () => {
-    // BUG-T724-3: query-cache.ts:88 `entry.lastUsed <= oldestTime` 在同毫秒下末位条目胜出，
-    // 淘汰的是最新插入而非最旧；S0 长期残留、新写入被反复淘汰（size 仍受上限约束）。
+  it('32 PreparedStatementCache 超 MAX_SIZE 不超限 —— 同毫秒淘汰最旧插入者（T1030 已修 BUG-T724-3）', () => {
     const c = PreparedStatementCache.getInstance(); const { db } = makeDb()
     const first = { all: vi.fn(() => []) }
     c.set(db, 'S0', first as never)
     for (let i = 1; i <= 105; i++) c.set(db, `S${i}`, { all: vi.fn(() => []) } as never)
     expect(c.getSize()).toBeLessThanOrEqual(100)
-    expect(c.get(db, 'S0')).not.toBeNull() // 期望 null（最旧淘汰）——当前实际残留，见报告
+    // 最旧的 S0 应被淘汰，而不是像旧实现那样长期残留
+    expect(c.get(db, 'S0')).toBeNull()
+    expect(c.get(db, 'S105')).not.toBeNull()
   })
   it('33 execute useCache=false 显式参数覆盖启用配置且不写缓存', () => {
     const { db, all } = makeDb([])

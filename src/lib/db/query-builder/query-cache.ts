@@ -21,7 +21,12 @@ interface PreparedStatementCacheEntry {
  */
 export class PreparedStatementCache {
   private static instance: PreparedStatementCache
-  private cache = new Map<string, PreparedStatementCacheEntry>()
+  // 按 db 对象身份隔离：Map<db, Map<sql, entry>>。
+  // 旧实现只按 SQL 文本做键，同一 SQL 在不同 db 上会复用别的 db 的预编译语句
+  //（跨连接/跨租户串语句）。null/undefined db 沿用旧无守卫语义：共用一个哨兵桶，
+  // 不抛错、prepare 不会被调用。
+  private static readonly NULL_DB: object = {}
+  private cache = new Map<object, Map<string, PreparedStatementCacheEntry>>()
   private readonly DEFAULT_TTL = 5 * 60 * 1000 // 5分钟
   private readonly MAX_SIZE = 100
 
@@ -34,8 +39,24 @@ export class PreparedStatementCache {
     return PreparedStatementCache.instance
   }
 
+  private dbKey(db: unknown): object {
+    return db !== null && (typeof db === 'object' || typeof db === 'function')
+      ? (db as object)
+      : PreparedStatementCache.NULL_DB
+  }
+
+  private getDbCache(db: unknown, create = false): Map<string, PreparedStatementCacheEntry> | undefined {
+    const key = this.dbKey(db)
+    let dbCache = this.cache.get(key)
+    if (!dbCache && create) {
+      dbCache = new Map<string, PreparedStatementCacheEntry>()
+      this.cache.set(key, dbCache)
+    }
+    return dbCache
+  }
+
   get(db: { prepare: (sql: string) => unknown }, sql: string) {
-    const entry = this.cache.get(sql)
+    const entry = this.getDbCache(db)?.get(sql)
     if (entry) {
       entry.lastUsed = Date.now()
       entry.useCount++
@@ -50,12 +71,15 @@ export class PreparedStatementCache {
     sql: string,
     stmt: { all: (...params: unknown[]) => unknown[] }
   ) {
-    // 检查缓存大小限制
-    if (this.cache.size >= this.MAX_SIZE) {
+    const dbCache = this.getDbCache(db, true)!
+    const isNew = !dbCache.has(sql)
+    // 检查缓存大小限制：按全部 db 的条目总数计，满时先淘汰最久未使用条目。
+    // 注意保持旧语义：同 key 覆盖也走同一分支——仅新 key 才触发淘汰，
+    // 避免覆盖已有 key 时凭空丢失一条无关条目导致 size 下降。
+    if (isNew && this.getSize() >= this.MAX_SIZE) {
       this.evictOldest()
     }
-
-    this.cache.set(sql, {
+    dbCache.set(sql, {
       sql,
       stmt,
       lastUsed: Date.now(),
@@ -67,29 +91,35 @@ export class PreparedStatementCache {
     this.cache.clear()
   }
 
-  private evictOldest() {
-    let oldestKey: string | null = null
-    // 与 query-executor 同理：初值必须是 Infinity，否则同毫秒写入的条目
-    // timestamp === Date.now() 不会被选中 → 淘汰失效、缓存无限增长。
-    let oldestTime = Infinity
-
-    Array.from(this.cache.entries()).forEach(([key, entry]) => {
-      if (entry.lastUsed <= oldestTime) {
-        oldestTime = entry.lastUsed
-        oldestKey = key
-      }
+  getSize(): number {
+    let size = 0
+    this.cache.forEach(dbCache => {
+      size += dbCache.size
     })
-
-    if (oldestKey) {
-      this.cache.delete(oldestKey)
-    }
+    return size
   }
 
-  /**
-   * 获取缓存大小
-   */
-  getSize(): number {
-    return this.cache.size
+  private evictOldest() {
+    let oldestDbCache: Map<string, PreparedStatementCacheEntry> | undefined
+    let oldestKey: string | null = null
+    let oldestTime = Infinity
+
+    this.cache.forEach(dbCache => {
+      dbCache.forEach((entry, key) => {
+        // 平局策略：时间戳相等时不替换候选，保留最先遇到的条目。
+        // Map 按插入序遍历，故同毫秒写入时淘汰的是最旧插入者，
+        // 而非旧实现 `<=` 选中的最后插入者（BUG-T724-3）。
+        if (entry.lastUsed < oldestTime) {
+          oldestTime = entry.lastUsed
+          oldestDbCache = dbCache
+          oldestKey = key
+        }
+      })
+    })
+
+    if (oldestDbCache && oldestKey !== null) {
+      oldestDbCache.delete(oldestKey)
+    }
   }
 }
 

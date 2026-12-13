@@ -158,11 +158,14 @@ describe('T537 PreparedStatementCache', () => {
     PreparedStatementCache.getInstance().clear()
   })
 
-  it('get/set 复用预编译语句', () => {
+  it('get/set 复用预编译语句（同一 db 对象；不同 db 不命中，T1030）', () => {
     const cache = PreparedStatementCache.getInstance()
+    const db = { prepare: vi.fn() }
     const stmt = { all: vi.fn() }
-    cache.set({ prepare: vi.fn() }, 'SELECT 1', stmt)
-    expect(cache.get({ prepare: vi.fn() }, 'SELECT 1')).toBe(stmt)
+    cache.set(db, 'SELECT 1', stmt)
+    expect(cache.get(db, 'SELECT 1')).toBe(stmt)
+    // 预编译语句按 db 实例隔离：另一个 db 对象不得复用此语句
+    expect(cache.get({ prepare: vi.fn() }, 'SELECT 1')).toBeNull()
   })
 
   it('未命中返回 null', () => {

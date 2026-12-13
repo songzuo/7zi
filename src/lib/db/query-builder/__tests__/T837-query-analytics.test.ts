@@ -195,15 +195,28 @@ describe('T837 suggestIndexes GROUP BY / ORDER BY', () => {
     }])
   })
 
-  it('23 GROUP BY 带点列名被过滤（锁定现状：只保留不含 "." 的列）', () => {
+  it('23 GROUP BY 带点列名按前缀归表（T1030：不再整条丢弃）', () => {
     const s = new QueryBuilder({ from: 'agents' }).groupBy(['agents.status', 'type']).suggestIndexes()
-    expect(s).toHaveLength(1); expect(s[0].columns).toEqual(['type'])
-    expect(s[0].reason).toBe('GROUP BY on type')
+    // agents.status 归 agents 表、type 无前缀也归 agents(from) → 合成一条复合建议
+    expect(s).toHaveLength(1); expect(s[0].table).toBe('agents'); expect(s[0].columns).toEqual(['status', 'type'])
+    expect(s[0].reason).toBe('GROUP BY on status, type')
+    expect(s[0].createSql).toBe('CREATE INDEX idx_agents_group_status_type ON agents (status, type);')
   })
 
-  it('24 GROUP BY 全为带点列 → 无 GROUP BY 建议', () => {
+  it('24 GROUP BY 全为带点列 → 按前缀表产出建议（T1030）', () => {
     const s = new QueryBuilder({ from: 'agents' }).groupBy(['agents.status']).suggestIndexes()
-    expect(s).toEqual([])
+    expect(s).toEqual([{
+      table: 'agents', columns: ['status'], type: 'composite',
+      reason: 'GROUP BY on status',
+      createSql: 'CREATE INDEX idx_agents_group_status ON agents (status);', priority: 70,
+    }])
+  })
+
+  it('24b GROUP BY 多表前缀 → 每表一条建议', () => {
+    const s = new QueryBuilder({ from: 'agents' }).groupBy(['agents.status', 'wallets.balance']).suggestIndexes()
+    expect(s).toHaveLength(2)
+    expect(s.map(x => x.table).sort()).toEqual(['agents', 'wallets'])
+    expect(s.find(x => x.table === 'wallets')!.columns).toEqual(['balance'])
   })
 
   it('25 ORDER BY 纯列名 DESC → 75/index，createSql 带方向与 _order 后缀', () => {

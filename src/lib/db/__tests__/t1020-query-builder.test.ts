@@ -275,7 +275,7 @@ describe('T1020 query-builder 直测', () => {
       expect(params).toEqual([10])
     })
 
-    it('子查询（QueryBuilder）替换 FROM，其参数排在 WHERE 参数之后', () => {
+    it('子查询（QueryBuilder）替换 FROM，其参数按占位符顺序排在 WHERE 参数之前（T1030）', () => {
       const sub = new QueryBuilder({ from: 'raw' }).where('kind = ?', 'a')
       const { sql, params } = new QueryBuilder({ from: 'agents' })
         .subquery('s', sub)
@@ -284,18 +284,18 @@ describe('T1020 query-builder 直测', () => {
 
       expect(sql).toContain('FROM (SELECT * FROM raw')
       expect(sql).toContain(') AS s')
-      // 现状怪癖：子查询参数被追加在 WHERE 参数之后，与 SQL 文本中的占位符顺序不一致
-      expect(params).toEqual(['active', 'a'])
+      // FROM 子查询占位符在 WHERE 之前，故子查询参数在前、外层 WHERE 参数在后
+      expect(params).toEqual(['a', 'active'])
     })
 
-    it('子查询（字符串 SQL）替换 FROM，params 追加在末尾', () => {
+    it('子查询（字符串 SQL）替换 FROM，params 按占位符顺序排在 WHERE 之前（T1030）', () => {
       const { sql, params } = new QueryBuilder({ from: 'agents' })
         .subquery('s', 'SELECT * FROM raw WHERE id = ?', [7])
         .where('status = ?', 'active')
         .build()
 
       expect(sql).toContain('FROM (SELECT * FROM raw WHERE id = ?) AS s')
-      expect(params).toEqual(['active', 7])
+      expect(params).toEqual([7, 'active'])
     })
 
     it('多个子查询以逗号拼接（组合成 CTE 形态）', () => {
@@ -367,28 +367,36 @@ describe('T1020 query-builder 直测', () => {
       expect(suggestions[0].type).toBe('composite')
     })
 
-    it('ORDER BY 单独出现时不产生索引建议（现状怪癖：列名解析要求后接比较运算符）', () => {
+    it('ORDER BY 单独出现时产生索引建议（T1030：纯列名可解析，优先级 75）', () => {
       const builder = new QueryBuilder({ from: 'agents' }).orderBy('created_at', 'DESC')
-      expect(builder.suggestIndexes()).toEqual([])
-      expect(builder.getRecommendedIndexHint()).toBeNull()
+      const suggestions = builder.suggestIndexes()
+      expect(suggestions).toHaveLength(1)
+      expect(suggestions[0]).toMatchObject({
+        table: 'agents', columns: ['created_at'], type: 'index', priority: 75,
+      })
+      expect(suggestions[0].createSql).toBe('CREATE INDEX idx_agents_created_at_order ON agents (created_at DESC);')
+      expect(builder.getRecommendedIndexHint()).toBe('USE INDEX (idx_agents_created_at)')
     })
 
-    it('ORDER BY 与 WHERE 同时存在时，只有 WHERE 列产生建议', () => {
+    it('ORDER BY 与 WHERE 同时存在时，两者都产生建议且 WHERE 优先级更高', () => {
       const suggestions = new QueryBuilder({ from: 'agents' })
         .where('status = ?', 'active')
         .orderBy('created_at', 'DESC')
         .suggestIndexes()
 
-      expect(suggestions).toHaveLength(1)
+      expect(suggestions).toHaveLength(2)
       expect(suggestions[0].columns).toEqual(['status'])
       expect(suggestions[0].priority).toBe(90)
+      expect(suggestions[1].columns).toEqual(['created_at'])
+      expect(suggestions[1].priority).toBe(75)
     })
 
-    it('带表前缀的 GROUP BY 列被过滤掉（现状怪癖）', () => {
+    it('带表前缀的 GROUP BY 列按前缀表产出建议（T1030）', () => {
       const suggestions = new QueryBuilder({ from: 'agents' })
         .groupBy(['a.b'])
         .suggestIndexes()
-      expect(suggestions).toEqual([])
+      expect(suggestions).toHaveLength(1)
+      expect(suggestions[0]).toMatchObject({ table: 'a', columns: ['b'], priority: 70 })
     })
 
     it('getRecommendedIndexHint 在无建议时返回 null', () => {
@@ -483,7 +491,7 @@ describe('T1020 query-builder 直测', () => {
       expect(stats.misses).toBe(1)
     })
 
-    it('缓存键只按值类型而非值本身区分（现状怪癖）', () => {
+    it('缓存键包含参数值：不同值不串缓存（T1030 修复）', () => {
       const db = createFakeDb([{ id: 1 }])
       const first = buildQuery('agents').where('status = ?', 'active')
       first.setCacheConfig({ enabled: true, ttl: 60_000 })
@@ -493,8 +501,23 @@ describe('T1020 query-builder 直测', () => {
       second.setCacheConfig({ enabled: true, ttl: 60_000 })
       second.execute(db)
 
-      // 值不同但 typeof 相同 → 缓存键相同 → 直接命中旧结果
+      // 值不同 → 缓存键不同 → 第二次必须重新查库（同 SQL 文本、同一 db，
+      // 预编译语句可复用，故 prepare 仍只调一次，但 stmt.all 应调两次）
       expect(db.prepareMock).toHaveBeenCalledTimes(1)
+      expect(db.calls).toHaveLength(2)
+      expect(db.calls[0]).toEqual(['active'])
+      expect(db.calls[1]).toEqual(['inactive'])
+    })
+
+    it('预编译语句按 db 实例隔离：换 db 不复用别的 db 的语句（T1030）', () => {
+      const db1 = createFakeDb([{ id: 1 }])
+      const db2 = createFakeDb([{ id: 2 }])
+      buildQuery('agents').where('status = ?', 'active').execute(db1)
+      buildQuery('agents').where('status = ?', 'active').execute(db2)
+
+      // 同一条 SQL 在两个 db 上各 prepare 一次，互不复用
+      expect(db1.prepareMock).toHaveBeenCalledTimes(1)
+      expect(db2.prepareMock).toHaveBeenCalledTimes(1)
     })
 
     it('缓存过期后重新查库（但预编译语句被复用，prepare 不再调用）', () => {

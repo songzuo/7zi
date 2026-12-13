@@ -16,12 +16,12 @@
  * 已知现状/quirks（以工作区源码为准锁定）：
  * 1. DEFAULT_TTL=5min 字段存在但从未被读取——条目永不因 TTL 过期，get()
  *    不检查 lastUsed 与当前时间的差。锁定：TTL 过期后仍命中。
- * 2. MAX_SIZE=100 硬编码；set 满时先 evictOldest 再写入。evict 用 `<=` +
- *    Infinity 初值：同毫秒写入的条目也会被选中淘汰（部署树旧版为
- *    Date.now() + `<`，同毫秒条目永不被选中 → 缓存可无限增长，见报告）。
- * 3. get(db, sql) 的 db 参数完全未使用：不校验 db 一致性、从不调用 db.prepare；
- *    set 同理——调用方先 prepare 再把 stmt 交给本类。锁定：db 为 null/undefined
- *    也不抛错、prepare 不被调用。
+ * 2. MAX_SIZE=100 硬编码；set 满时先 evictOldest 再写入。evict 用 Infinity 初值
+ *    + 严格 `<` 比较：同毫秒平局时保留最先遇到的条目（插入序最旧者被淘汰，
+ *    T1030 修复 BUG-T724-3 的 `<=` 末位胜出误淘汰）。
+ * 3. get(db, sql) / set(db, sql) 按 db 对象身份隔离（T1030）：同一 SQL 在不同
+ *    db 上互不命中，避免跨连接复用别的 db 的预编译语句。缓存类本身从不调用
+ *    db.prepare；null/undefined db 沿用旧无守卫语义，共用哨兵桶、不抛错。
  * 4. _getCacheKey 用 JSON.stringify(整个配置子集)：条件值进键（active≠inactive）、
  *    undefined 字段被 JSON 丢弃（键中不存在该字段，vs null 保留）。
  *    部署树旧版只放 typeof value → active 与 inactive 同键（数据串味缺陷）。
@@ -41,10 +41,12 @@ const mkDb = () => {
 }
 
 let cache: PreparedStatementCache
+let sharedDb: ReturnType<typeof mkDb>
 let nowSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   clearAllCaches()
+  sharedDb = mkDb()
   cache = PreparedStatementCache.getInstance()
   nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
 })
@@ -64,50 +66,50 @@ describe('PreparedStatementCache 单例与基础存取', () => {
 
   it('空缓存 getSize=0，未命中 get 返回 null', () => {
     expect(cache.getSize()).toBe(0)
-    expect(cache.get(mkDb(), 'SELECT 1')).toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 1')).toBeNull()
   })
 
   it('set 后 get 命中并返回同一 stmt 对象引用', () => {
     const stmt = mkStmt('s1')
-    cache.set(mkDb(), 'SELECT * FROM agents', stmt)
-    expect(cache.get(mkDb(), 'SELECT * FROM agents')).toBe(stmt)
+    cache.set(sharedDb, 'SELECT * FROM agents', stmt)
+    expect(cache.get(sharedDb, 'SELECT * FROM agents')).toBe(stmt)
     expect(cache.getSize()).toBe(1)
   })
 
   it('不同 sql 互不干扰，各自命中各自 stmt', () => {
     const a = mkStmt('a'), b = mkStmt('b')
-    cache.set(mkDb(), 'SELECT a', a)
-    cache.set(mkDb(), 'SELECT b', b)
-    expect(cache.get(mkDb(), 'SELECT a')).toBe(a)
-    expect(cache.get(mkDb(), 'SELECT b')).toBe(b)
+    cache.set(sharedDb, 'SELECT a', a)
+    cache.set(sharedDb, 'SELECT b', b)
+    expect(cache.get(sharedDb, 'SELECT a')).toBe(a)
+    expect(cache.get(sharedDb, 'SELECT b')).toBe(b)
     expect(cache.getSize()).toBe(2)
   })
 
   it('stmt.all 可真实调用并透传参数', () => {
     const stmt = { all: vi.fn((...p: unknown[]) => p) }
-    cache.set(mkDb(), 'SELECT ?', stmt)
-    const hit = cache.get(mkDb(), 'SELECT ?')!
+    cache.set(sharedDb, 'SELECT ?', stmt)
+    const hit = cache.get(sharedDb, 'SELECT ?')!
     expect(hit.all(1, 'x')).toEqual([1, 'x'])
     expect(stmt.all).toHaveBeenCalledTimes(1)
     expect(stmt.all).toHaveBeenCalledWith(1, 'x')
   })
 
   it('以 sql 字符串为键：大小写/空白敏感，不做规范化', () => {
-    cache.set(mkDb(), 'SELECT 1', mkStmt('upper'))
-    expect(cache.get(mkDb(), 'select 1')).toBeNull()
-    expect(cache.get(mkDb(), 'SELECT 1 ')).toBeNull()
-    expect(cache.get(mkDb(), 'SELECT  1')).toBeNull()
-    expect(cache.get(mkDb(), 'SELECT 1')).not.toBeNull()
+    cache.set(sharedDb, 'SELECT 1', mkStmt('upper'))
+    expect(cache.get(sharedDb, 'select 1')).toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 1 ')).toBeNull()
+    expect(cache.get(sharedDb, 'SELECT  1')).toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 1')).not.toBeNull()
   })
 
   it('空字符串 sql 是合法键（无守卫）', () => {
     const stmt = mkStmt('empty')
-    cache.set(mkDb(), '', stmt)
-    expect(cache.get(mkDb(), '')).toBe(stmt)
+    cache.set(sharedDb, '', stmt)
+    expect(cache.get(sharedDb, '')).toBe(stmt)
   })
 
   it('畸形入参无守卫：db 为 null/undefined 不抛错且 prepare 从不被调用', () => {
-    const db = mkDb()
+    const db = sharedDb
     const stmt = mkStmt('s')
     expect(() => cache.set(null as never, 'SELECT 1', stmt)).not.toThrow()
     expect(cache.get(null as never, 'SELECT 1')).toBe(stmt)
@@ -115,26 +117,35 @@ describe('PreparedStatementCache 单例与基础存取', () => {
     expect(db.prepare).not.toHaveBeenCalled()
   })
 
-  it('get 不校验 db 一致性：换一个 db 对象仍命中缓存条目', () => {
+  it('按 db 对象身份隔离：同 SQL 在不同 db 上不命中（T1030 跨 db 串语句修复）', () => {
     const stmt = mkStmt('s')
-    cache.set(mkDb(), 'SELECT 1', stmt)
-    expect(cache.get(mkDb(), 'SELECT 1')).toBe(stmt)
-    expect(cache.get({ prepare: () => { throw new Error('must not be called') } }, 'SELECT 1')).toBe(stmt)
+    const otherDb = mkDb()
+    cache.set(sharedDb, 'SELECT 1', stmt)
+    expect(cache.get(sharedDb, 'SELECT 1')).toBe(stmt)
+    // 换一个 db 对象：不得复用别的 db 的预编译语句
+    expect(cache.get(otherDb, 'SELECT 1')).toBeNull()
+    expect(cache.get({ prepare: () => { throw new Error('must not be called') } }, 'SELECT 1')).toBeNull()
+    // 两个 db 各存同一 SQL 时互不干扰，各自命中各自 stmt
+    const stmt2 = mkStmt('s2')
+    cache.set(otherDb, 'SELECT 1', stmt2)
+    expect(cache.get(sharedDb, 'SELECT 1')).toBe(stmt)
+    expect(cache.get(otherDb, 'SELECT 1')).toBe(stmt2)
+    expect(cache.getSize()).toBe(2)
   })
 
   it('同 key 重复 set 覆盖条目：size 不增，最新 stmt 胜出', () => {
-    cache.set(mkDb(), 'SELECT 1', mkStmt('v1'))
-    cache.set(mkDb(), 'SELECT 1', mkStmt('v2'))
+    cache.set(sharedDb, 'SELECT 1', mkStmt('v1'))
+    cache.set(sharedDb, 'SELECT 1', mkStmt('v2'))
     expect(cache.getSize()).toBe(1)
-    expect(cache.get(mkDb(), 'SELECT 1')!.all()).toEqual(['v2'])
+    expect(cache.get(sharedDb, 'SELECT 1')!.all()).toEqual(['v2'])
   })
 
   it('clear() 清空全部条目且幂等', () => {
-    cache.set(mkDb(), 'a', mkStmt('a'))
-    cache.set(mkDb(), 'b', mkStmt('b'))
+    cache.set(sharedDb, 'a', mkStmt('a'))
+    cache.set(sharedDb, 'b', mkStmt('b'))
     cache.clear()
     expect(cache.getSize()).toBe(0)
-    expect(cache.get(mkDb(), 'a')).toBeNull()
+    expect(cache.get(sharedDb, 'a')).toBeNull()
     expect(() => cache.clear()).not.toThrow()
     expect(cache.getSize()).toBe(0)
   })
@@ -144,7 +155,7 @@ describe('PreparedStatementCache 容量上限与淘汰', () => {
   const fill = (n: number, startT = 1_000_000) => {
     for (let i = 0; i < n; i++) {
       setNow(startT + i)
-      cache.set(mkDb(), `SELECT ${i}`, mkStmt(`s${i}`))
+      cache.set(sharedDb, `SELECT ${i}`, mkStmt(`s${i}`))
     }
   }
 
@@ -152,60 +163,60 @@ describe('PreparedStatementCache 容量上限与淘汰', () => {
     fill(100)
     expect(cache.getSize()).toBe(100)
     setNow(1_000_200)
-    cache.set(mkDb(), 'SELECT new', mkStmt('new'))
+    cache.set(sharedDb, 'SELECT new', mkStmt('new'))
     expect(cache.getSize()).toBe(100)
-    expect(cache.get(mkDb(), 'SELECT 0')).toBeNull() // 最老被淘汰
-    expect(cache.get(mkDb(), 'SELECT 99')).not.toBeNull()
-    expect(cache.get(mkDb(), 'SELECT new')).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 0')).toBeNull() // 最老被淘汰
+    expect(cache.get(sharedDb, 'SELECT 99')).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT new')).not.toBeNull()
   })
 
   it('get 命中刷新 lastUsed：被访问的条目不被淘汰，未访问的最老者被淘汰', () => {
     fill(100)
     setNow(2_000_000)
-    expect(cache.get(mkDb(), 'SELECT 0')).not.toBeNull() // 刷新 SELECT 0
+    expect(cache.get(sharedDb, 'SELECT 0')).not.toBeNull() // 刷新 SELECT 0
     setNow(2_000_001)
-    cache.set(mkDb(), 'SELECT new', mkStmt('new'))
-    expect(cache.get(mkDb(), 'SELECT 0')).not.toBeNull()
-    expect(cache.get(mkDb(), 'SELECT 1')).toBeNull() // 现在最老的是 1
+    cache.set(sharedDb, 'SELECT new', mkStmt('new'))
+    expect(cache.get(sharedDb, 'SELECT 0')).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 1')).toBeNull() // 现在最老的是 1
   })
 
-  it('满容时覆盖已有 key 也先淘汰最老者：size 100→99 再写回（先淘汰后 set，quirk 锁定）', () => {
+  it('满容时覆盖已有 key 不淘汰无关条目：size 保持 100，仅替换该条目（T1030）', () => {
     fill(100)
     setNow(3_000_000)
-    cache.set(mkDb(), 'SELECT 50', mkStmt('v2'))
-    // set() 无条件先查 size>=MAX 就 evictOldest()，再 Map.set 同 key（已存在）不增 size
-    expect(cache.getSize()).toBe(99)
-    expect(cache.get(mkDb(), 'SELECT 0')).toBeNull() // 最老者被淘汰
-    expect(cache.get(mkDb(), 'SELECT 1')).not.toBeNull()
-    expect(cache.get(mkDb(), 'SELECT 50')!.all()).toEqual(['v2'])
+    cache.set(sharedDb, 'SELECT 50', mkStmt('v2'))
+    // 覆盖已有 key 不是新增条目，不应触发淘汰、无关条目不丢失
+    expect(cache.getSize()).toBe(100)
+    expect(cache.get(sharedDb, 'SELECT 0')).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 1')).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT 50')!.all()).toEqual(['v2'])
   })
 
-  it('同毫秒写入满 100 条再写入：仍淘汰一条（Infinity 初值 + <= 语义锁定）', () => {
+  it('同毫秒写入满 100 条再写入：淘汰最旧插入者（Infinity 初值 + 严格 < 平局保留首个）', () => {
     setNow(5_000_000)
-    for (let i = 0; i < 100; i++) cache.set(mkDb(), `S${i}`, mkStmt(`s${i}`))
+    for (let i = 0; i < 100; i++) cache.set(sharedDb, `S${i}`, mkStmt(`s${i}`))
     expect(cache.getSize()).toBe(100)
-    cache.set(mkDb(), 'S-new', mkStmt('new'))
+    cache.set(sharedDb, 'S-new', mkStmt('new'))
     expect(cache.getSize()).toBe(100)
-    // 同毫秒全部 lastUsed 相等，<= 使最后一个被扫到的条目（插入序末尾 S99）被淘汰
-    expect(cache.get(mkDb(), 'S0')).not.toBeNull()
-    expect(cache.get(mkDb(), 'S99')).toBeNull()
-    expect(cache.get(mkDb(), 'S-new')).not.toBeNull()
+    // 同毫秒全部 lastUsed 相等，严格 < 使最先遇到的 S0 胜出被淘汰
+    expect(cache.get(sharedDb, 'S0')).toBeNull()
+    expect(cache.get(sharedDb, 'S99')).not.toBeNull()
+    expect(cache.get(sharedDb, 'S-new')).not.toBeNull()
   })
 
   it('连续写入 150 条：size 始终不超过 100，最后 100 条保留', () => {
     fill(150)
     expect(cache.getSize()).toBe(100)
-    for (let i = 0; i < 50; i++) expect(cache.get(mkDb(), `SELECT ${i}`)).toBeNull()
-    for (let i = 50; i < 150; i++) expect(cache.get(mkDb(), `SELECT ${i}`)).not.toBeNull()
+    for (let i = 0; i < 50; i++) expect(cache.get(sharedDb, `SELECT ${i}`)).toBeNull()
+    for (let i = 50; i < 150; i++) expect(cache.get(sharedDb, `SELECT ${i}`)).not.toBeNull()
   })
 
   it('未满上限时 set 不淘汰任何条目', () => {
     fill(99)
     setNow(9_000_000)
-    cache.set(mkDb(), 'SELECT last', mkStmt('last'))
+    cache.set(sharedDb, 'SELECT last', mkStmt('last'))
     expect(cache.getSize()).toBe(100)
-    for (let i = 0; i < 99; i++) expect(cache.get(mkDb(), `SELECT ${i}`)).not.toBeNull()
-    expect(cache.get(mkDb(), 'SELECT last')).not.toBeNull()
+    for (let i = 0; i < 99; i++) expect(cache.get(sharedDb, `SELECT ${i}`)).not.toBeNull()
+    expect(cache.get(sharedDb, 'SELECT last')).not.toBeNull()
   })
 })
 
@@ -213,19 +224,19 @@ describe('PreparedStatementCache TTL 现状（字段存在但未生效）', () =
   it('声明 TTL=5min 远过期后条目仍命中（get 不检查过期，quirk 锁定）', () => {
     setNow(1_000_000)
     const stmt = mkStmt('ttl')
-    cache.set(mkDb(), 'SELECT ttl', stmt)
+    cache.set(sharedDb, 'SELECT ttl', stmt)
     setNow(1_000_000 + 5 * 60 * 1000 + 1) // 超过 DEFAULT_TTL
-    expect(cache.get(mkDb(), 'SELECT ttl')).toBe(stmt)
+    expect(cache.get(sharedDb, 'SELECT ttl')).toBe(stmt)
     setNow(1_000_000 + 24 * 60 * 60 * 1000) // 一天后
-    expect(cache.get(mkDb(), 'SELECT ttl')).toBe(stmt)
+    expect(cache.get(sharedDb, 'SELECT ttl')).toBe(stmt)
     expect(cache.getSize()).toBe(1)
   })
 
   it('useCount/lastUsed 内部字段不对外暴露：条目仅经 get/set 行为可观测', () => {
-    cache.set(mkDb(), 'SELECT x', mkStmt('x'))
-    cache.get(mkDb(), 'SELECT x')
-    cache.get(mkDb(), 'SELECT x')
-    const hit = cache.get(mkDb(), 'SELECT x')!
+    cache.set(sharedDb, 'SELECT x', mkStmt('x'))
+    cache.get(sharedDb, 'SELECT x')
+    cache.get(sharedDb, 'SELECT x')
+    const hit = cache.get(sharedDb, 'SELECT x')!
     expect(Object.keys(hit)).toEqual(['all'])
   })
 })
@@ -390,8 +401,8 @@ describe('getCacheStats / clearAllCaches 组合导出', () => {
   })
 
   it('preparedStatementCache.size 随 set/clear 实时变化', () => {
-    cache.set(mkDb(), 'a', mkStmt('a'))
-    cache.set(mkDb(), 'b', mkStmt('b'))
+    cache.set(sharedDb, 'a', mkStmt('a'))
+    cache.set(sharedDb, 'b', mkStmt('b'))
     expect(getCacheStats().preparedStatementCache.size).toBe(2)
     cache.clear()
     expect(getCacheStats().preparedStatementCache.size).toBe(0)
@@ -411,13 +422,13 @@ describe('getCacheStats / clearAllCaches 组合导出', () => {
   })
 
   it('clearAllCaches 同时清空预编译缓存与查询全局缓存并重置计数', () => {
-    cache.set(mkDb(), 'a', mkStmt('a'))
+    cache.set(sharedDb, 'a', mkStmt('a'))
     QueryBuilder._getGlobalCache().set('k1', { data: 1, timestamp: 1, hits: 0 })
     QueryBuilder._incrementCacheHits()
     QueryBuilder._incrementCacheMisses()
     clearAllCaches()
     expect(cache.getSize()).toBe(0)
-    expect(cache.get(mkDb(), 'a')).toBeNull()
+    expect(cache.get(sharedDb, 'a')).toBeNull()
     const s = getCacheStats()
     expect(s.queryCache.size).toBe(0)
     expect(s.queryCache.hits).toBe(0)
@@ -426,7 +437,7 @@ describe('getCacheStats / clearAllCaches 组合导出', () => {
   })
 
   it('单例隔离的边界：clear() 只清预编译缓存，不动 QueryBuilder 全局缓存', () => {
-    cache.set(mkDb(), 'a', mkStmt('a'))
+    cache.set(sharedDb, 'a', mkStmt('a'))
     QueryBuilder._getGlobalCache().set('k1', { data: 1, timestamp: 1, hits: 0 })
     cache.clear()
     expect(cache.getSize()).toBe(0)

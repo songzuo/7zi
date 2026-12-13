@@ -142,7 +142,12 @@ interface PreparedStatementCacheEntry {
  */
 class PreparedStatementCache {
   private static instance: PreparedStatementCache
-  private cache = new Map<string, PreparedStatementCacheEntry>()
+  // 按 db 对象身份隔离：Map<db, Map<sql, entry>>。
+  // 旧实现只按 SQL 文本做键，同一 SQL 在不同 db 上会复用别的 db 的预编译语句
+  //（跨连接/跨租户串语句）。null/undefined db 沿用旧无守卫语义：共用一个哨兵桶，
+  // 不抛错、prepare 不会被调用。
+  private static readonly NULL_DB: object = {}
+  private cache = new Map<object, Map<string, PreparedStatementCacheEntry>>()
   private readonly DEFAULT_TTL = 5 * 60 * 1000 // 5分钟
   private readonly MAX_SIZE = 100
 
@@ -155,8 +160,24 @@ class PreparedStatementCache {
     return PreparedStatementCache.instance
   }
 
+  private dbKey(db: unknown): object {
+    return db !== null && (typeof db === 'object' || typeof db === 'function')
+      ? (db as object)
+      : PreparedStatementCache.NULL_DB
+  }
+
+  private getDbCache(db: unknown, create = false): Map<string, PreparedStatementCacheEntry> | undefined {
+    const key = this.dbKey(db)
+    let dbCache = this.cache.get(key)
+    if (!dbCache && create) {
+      dbCache = new Map<string, PreparedStatementCacheEntry>()
+      this.cache.set(key, dbCache)
+    }
+    return dbCache
+  }
+
   get(db: { prepare: (sql: string) => unknown }, sql: string) {
-    const entry = this.cache.get(sql)
+    const entry = this.getDbCache(db)?.get(sql)
     if (entry) {
       entry.lastUsed = Date.now()
       entry.useCount++
@@ -171,12 +192,15 @@ class PreparedStatementCache {
     sql: string,
     stmt: { all: (...params: unknown[]) => unknown[] }
   ) {
-    // 检查缓存大小限制
-    if (this.cache.size >= this.MAX_SIZE) {
+    const dbCache = this.getDbCache(db, true)!
+    const isNew = !dbCache.has(sql)
+    // 检查缓存大小限制：按全部 db 的条目总数计，满时先淘汰最久未使用条目。
+    // 注意保持旧语义：同 key 覆盖也走同一分支——仅新 key 才触发淘汰，
+    // 避免覆盖已有 key 时凭空丢失一条无关条目导致 size 下降。
+    if (isNew && this.getSize() >= this.MAX_SIZE) {
       this.evictOldest()
     }
-
-    this.cache.set(sql, {
+    dbCache.set(sql, {
       sql,
       stmt,
       lastUsed: Date.now(),
@@ -188,19 +212,34 @@ class PreparedStatementCache {
     this.cache.clear()
   }
 
-  private evictOldest() {
-    let oldestKey: string | null = null
-    let oldestTime = Date.now()
+  getSize(): number {
+    let size = 0
+    this.cache.forEach(dbCache => {
+      size += dbCache.size
+    })
+    return size
+  }
 
-    Array.from(this.cache.entries()).forEach(([key, entry]) => {
-      if (entry.lastUsed < oldestTime) {
-        oldestTime = entry.lastUsed
-        oldestKey = key
-      }
+  private evictOldest() {
+    let oldestDbCache: Map<string, PreparedStatementCacheEntry> | undefined
+    let oldestKey: string | null = null
+    let oldestTime = Infinity
+
+    this.cache.forEach(dbCache => {
+      dbCache.forEach((entry, key) => {
+        // 平局策略：时间戳相等时不替换候选，保留最先遇到的条目。
+        // Map 按插入序遍历，故同毫秒写入时淘汰的是最旧插入者，
+        // 而非旧实现 `<=` 选中的最后插入者（BUG-T724-3）。
+        if (entry.lastUsed < oldestTime) {
+          oldestTime = entry.lastUsed
+          oldestDbCache = dbCache
+          oldestKey = key
+        }
+      })
     })
 
-    if (oldestKey) {
-      this.cache.delete(oldestKey)
+    if (oldestDbCache && oldestKey !== null) {
+      oldestDbCache.delete(oldestKey)
     }
   }
 }
@@ -313,13 +352,13 @@ export class QueryBuilder {
     const config = this.config
     const key = JSON.stringify({
       from: config.from,
-      conditions: config.conditions?.map(c => ({ condition: c.condition, type: typeof c.value })),
+      conditions: config.conditions?.map(c => ({ condition: c.condition, value: c.value })),
       sort: config.sort,
       pagination: config.pagination,
       select: config.select,
       joins: config.joins?.map(j => ({ type: j.type, table: j.table, on: j.on, alias: j.alias })),
       groupBy: config.groupBy,
-      having: config.having?.map(h => h.condition),
+      having: config.having?.map(h => ({ condition: h.condition, value: h.value })),
       distinct: config.distinct,
       indexHint: this._indexHint,
     })
@@ -689,13 +728,12 @@ export class QueryBuilder {
     // 构建 WHERE 子句
     let whereClause = ''
     const params: unknown[] = []
-    if (conditions && conditions.length > 0) {
-      const conditionStr = conditions.map(c => c.condition).join(' AND ')
-      whereClause = `WHERE ${conditionStr}`
-      params.push(...conditions.map(c => c.value))
-    }
 
     // 添加子查询参数
+    // 子查询出现在 FROM 子句，占位符先于 WHERE；必须按占位符出现顺序绑定：
+    // FROM(子查询) -> WHERE -> HAVING -> LIMIT。原实现把子查询参数放在 WHERE
+    // 参数之后，SQL 形如 "... WHERE k = ? ... WHERE outer = ?" 而 params 为
+    // [outer, sub]，位置错位，子查询会拿到外层值。
     if (subqueries) {
       for (const subquery of subqueries) {
         if (typeof subquery.query === 'string' && subquery.params) {
@@ -705,6 +743,12 @@ export class QueryBuilder {
           params.push(...subParams)
         }
       }
+    }
+
+    if (conditions && conditions.length > 0) {
+      const conditionStr = conditions.map(c => c.condition).join(' AND ')
+      whereClause = `WHERE ${conditionStr}`
+      params.push(...conditions.map(c => c.value))
     }
 
     // 构建 GROUP BY 子句
@@ -811,6 +855,9 @@ export class QueryBuilder {
     const { from, conditions, joins, sort, groupBy } = this.config
 
     // 辅助函数: 解析列名
+    // 支持带比较运算符的表达式（"status = ?"）与纯列名（ORDER BY 场景，
+    // "created_at" / "agents.created_at"，可带 ASC/DESC 后缀）。
+    // 原实现只匹配第一种，于是纯 ORDER BY 列永远解析失败、75 优先级建议不可达。
     const parseColumnName = (condition: string): { table: string; column: string } | null => {
       const match = condition.match(/(\w+(?:\.\w+)?)\s*[=<>!]/)
       if (match) {
@@ -821,6 +868,11 @@ export class QueryBuilder {
         } else {
           return { table: from, column: fullColumn }
         }
+      }
+      const plain = condition.trim().match(/^(\w+)(?:\.(\w+))?(?:\s+(?:ASC|DESC))?$/i)
+      if (plain) {
+        if (plain[2]) return { table: plain[1], column: plain[2] }
+        return { table: from, column: plain[1] }
       }
       return null
     }
@@ -874,11 +926,15 @@ export class QueryBuilder {
         const table = join.alias || join.table.split('(')[0].trim()
 
         // 解析 JOIN ON 条件中的列
+        // 别名存在时，ON 里可能写原表名（如 wallets.agent_id）也可能写别名（w.agent_id），
+        // 两者都要收集；原实现只认别名，写原表名时建议恒为空。
+        const joinedTableNames = new Set<string>([join.table])
+        if (join.alias) joinedTableNames.add(join.alias)
         const matchRegex = /(\w+)\.(\w+)/g
         let match: RegExpExecArray | null
         while ((match = matchRegex.exec(join.on)) !== null) {
           const [, tableName, columnName] = match
-          if (tableName === table) {
+          if (joinedTableNames.has(tableName)) {
             if (!joinColumns.includes(columnName)) {
               joinColumns.push(columnName)
             }
@@ -899,18 +955,27 @@ export class QueryBuilder {
     }
 
     // 3. 分析 GROUP BY 中的列 (中优先级)
+    // 带表前缀的列（如 agents.status）按前缀归表生成建议，不再被整条丢弃：
+    // 同一逻辑表收合成一条复合建议，不同表分别产出。
     if (groupBy && groupBy.length > 0) {
-      const columns = groupBy.filter(col => !col.includes('.')).map(col => col.trim())
-      if (columns.length > 0) {
+      const groupColumns = new Map<string, string[]>()
+      for (const raw of groupBy) {
+        const parsed = parseColumnName(raw.trim())
+        if (!parsed) continue
+        const entry = groupColumns.get(parsed.table) ?? []
+        if (!entry.includes(parsed.column)) entry.push(parsed.column)
+        groupColumns.set(parsed.table, entry)
+      }
+      groupColumns.forEach((columns, table) => {
         suggestions.push({
-          table: from,
+          table,
           columns,
           type: 'composite',
           reason: `GROUP BY on ${columns.join(', ')}`,
-          createSql: `CREATE INDEX idx_${from}_group_${columns.join('_')} ON ${from} (${columns.join(', ')});`,
+          createSql: `CREATE INDEX idx_${table}_group_${columns.join('_')} ON ${table} (${columns.join(', ')});`,
           priority: 70,
         })
-      }
+      })
     }
 
     // 4. 分析 ORDER BY 中的列 (中优先级)
@@ -1288,8 +1353,7 @@ export function clearAllCaches() {
  */
 export function getCacheStats() {
   const cacheInstance = PreparedStatementCache.getInstance()
-  // Cast through unknown to access private property safely
-  const cacheSize = (cacheInstance as unknown as { cache?: Map<string, unknown> }).cache?.size ?? 0
+  const cacheSize = cacheInstance.getSize()
 
   return {
     queryCache: QueryBuilder.getCacheStats(),
