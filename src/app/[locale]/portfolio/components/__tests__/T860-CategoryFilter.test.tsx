@@ -344,7 +344,7 @@ async function loadWrapper(): Promise<(props: WrapperProps) => JSX.Element> {
     },
   }))
   const mod = await import('../CategoryFilterWrapper')
-  return mod.CategoryFilterWrapper as unknown as (props: WrapperProps) => JSX.Element
+  return mod.CategoryFilterWrapper as unknown as (props: WrapperProps) => React.JSX.Element
 }
 
 beforeEach(() => {

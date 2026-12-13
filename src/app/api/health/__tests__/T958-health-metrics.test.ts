@@ -157,29 +157,29 @@ describe('T958 · HEALTH_MEMORY_LIMIT_MB 解析（纯函数）', () => {
 describe('T958 · 版本号优先级', () => {
   it('APP_VERSION 优先于 npm_package_version', () => {
     expect(
-      resolveVersion({ APP_VERSION: '9.9.9', npm_package_version: '1.0.0' } as NodeJS.ProcessEnv)
+      resolveVersion({ APP_VERSION: '9.9.9', npm_package_version: '1.0.0' } as unknown as NodeJS.ProcessEnv)
     ).toBe('9.9.9')
   })
 
   it('缺 APP_VERSION 时用 npm_package_version', () => {
-    expect(resolveVersion({ npm_package_version: '1.2.3' } as NodeJS.ProcessEnv)).toBe('1.2.3')
+    expect(resolveVersion({ npm_package_version: '1.2.3' } as unknown as NodeJS.ProcessEnv)).toBe('1.2.3')
   })
 
   it("APP_VERSION 为空串时跳过，继续向下取 npm_package_version", () => {
     expect(
-      resolveVersion({ APP_VERSION: '  ', npm_package_version: '2.0.0' } as NodeJS.ProcessEnv)
+      resolveVersion({ APP_VERSION: '  ', npm_package_version: '2.0.0' } as unknown as NodeJS.ProcessEnv)
     ).toBe('2.0.0')
   })
 
   it('两者都缺时读 package.json 的 version（仓库实际 1.14.4）', () => {
-    const resolved = resolveVersion({} as NodeJS.ProcessEnv)
+    const resolved = resolveVersion({} as unknown as NodeJS.ProcessEnv)
     expect(resolved).toBe('1.14.4')
   })
 
   it('package.json 不可读且无 env → 回退 "unknown"（不再出现假版本 1.0.6）', () => {
     const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue('/nonexistent-t958-cwd')
     try {
-      expect(resolveVersion({} as NodeJS.ProcessEnv)).toBe('unknown')
+      expect(resolveVersion({} as unknown as NodeJS.ProcessEnv)).toBe('unknown')
     } finally {
       cwdSpy.mockRestore()
     }
@@ -188,8 +188,8 @@ describe('T958 · 版本号优先级', () => {
   it('任何路径下都不得返回假版本号 1.0.6', () => {
     const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue('/nonexistent-t958-cwd')
     try {
-      expect(resolveVersion({} as NodeJS.ProcessEnv)).not.toBe('1.0.6')
-      expect(resolveVersion({ APP_VERSION: 'x' } as NodeJS.ProcessEnv)).not.toBe('1.0.6')
+      expect(resolveVersion({} as unknown as NodeJS.ProcessEnv)).not.toBe('1.0.6')
+      expect(resolveVersion({ APP_VERSION: 'x' } as unknown as NodeJS.ProcessEnv)).not.toBe('1.0.6')
     } finally {
       cwdSpy.mockRestore()
     }
