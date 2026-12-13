@@ -93,6 +93,7 @@ workspace/
 ### 4.1 独立启动（推荐调试用）
 
 ```bash
+cd 7zi-backend
 # WebSocket 服务（端口 3010）
 ./bin/start-websocket.sh
 # 或
@@ -107,6 +108,7 @@ WF_PORT=3011 node workflow-engine/server.js
 ### 4.2 并行启动（生产用）
 
 ```bash
+cd 7zi-backend
 ./bin/start-all.sh
 # 使用 concurrently 同时启动两个服务
 ```
