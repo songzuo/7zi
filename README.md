@@ -1731,7 +1731,7 @@ node prisma/verify-t605.cjs
 | ------------------ | -------------------------------------------- | -------------------------------------- |
 | Lint               | `pnpm run lint` / `pnpm run lint:fix`          | ESLint（Flat Config：`eslint.config.mjs`）|
 | 类型检查           | `pnpm run type-check`                         | `tsc --noEmit`                         |
-| 单元测试（单次）   | `pnpm run test:run`                           | Vitest；也可 `npx vitest run <路径>`    |
+| 单元测试（单次）   | `pnpm run test:run`                           | Vitest；也可 `pnpm exec vitest run <路径>`    |
 | 单元测试（监听）   | `pnpm test`                                   | Vitest watch                           |
 | 覆盖率             | `pnpm run test:coverage`                      | Vitest + coverage                      |
 | E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`） |
@@ -1743,14 +1743,14 @@ node prisma/verify-t605.cjs
 | 循环依赖（严格）   | `pnpm run dep:check`                            | madge（无 `--warning`；检出循环即失败；`dep:warn` = `check:deps` 的告警模式） |
 | 依赖关系图         | `pnpm run dep:check:graph`                    | madge 生成 `dependency-graph.svg`      |
 | 测试类型检查       | `pnpm run type-check:test`                    | `tsc --noEmit -p tsconfig.test.json`   |
-| API 集成测试       | `pnpm run test:api`                           | `cd tests/api-integration && npx vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
+| API 集成测试       | `pnpm run test:api`                           | `cd tests/api-integration && ../../node_modules/.bin/vitest run`（含 `.integration.test.ts` 与常规 `.test.ts`）|
 | API 集成（监听/覆盖率） | `test:api:watch` / `test:api:coverage`   | 同目录 vitest watch / run --coverage  |
 | E2E 调试/报告      | `pnpm run test:e2e:ui` / `test:e2e:debug` / `test:e2e:report` | Playwright UI / 调试 / `playwright show-report` |
 | E2E 新套件         | `pnpm run test:e2e:new`                       | `--config=playwright.tests.config.ts`（另有 `:ui/:debug/:report` 变体）|
 | E2E v191 套件      | `pnpm run test:v191`                          | `--config=playwright.v191.config.ts`；另有 `:workflow`（`e2e/v191-workflow.spec.ts`）、`:task`（`e2e/v191-task-creation.spec.ts`）、`:stress`（stress-test project）、`:ui/:debug/:report` 变体 |
 | 构建分析           | `pnpm run build:analyze`                      | `NODE_ENV=production ANALYZE=true next build && node scripts/strip-standalone-env.mjs`（含 `:turbo/:webpack` 变体；`:check` 变体追加包体检查）|
 | 全量测试           | `pnpm run test:all`                           | 依次 `test:run` + `test:e2e`           |
-| 性能基准           | `pnpm run benchmark`                          | `npx tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
+| 性能基准           | `pnpm run benchmark`                          | `pnpm exec tsx performance-benchmark.ts`（`benchmark:verbose` 带 `--verbose`）|
 
 ### 子项目与验证脚本
 
@@ -1762,7 +1762,7 @@ node prisma/verify-t605.cjs
 | T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
 | i18n 键位检查（CI 用）   | `node scripts/check-i18n-keys.mjs`                |
 
-> 运行单个测试文件：`npx vitest run src/lib/<某模块>/__tests__/<某文件>.test.ts`
+> 运行单个测试文件：`pnpm exec vitest run src/lib/<某模块>/__tests__/<某文件>.test.ts`
 
 ---
 
