@@ -126,14 +126,27 @@ $ pnpm run type-check
 TSC_EXIT:0
 ```
 
+`tsconfig.json` 默认 exclude 掉所有 `*.test.ts`，故上一步不覆盖测试文件；
+为单独验证本批两个测试文件的类型正确性，用一次性配置（验证后已删除，未入库）：
+
+```bash
+$ NODE_OPTIONS='--max-old-space-size=8192' npx tsc --noEmit -p tsconfig.t1008.tmp.json
+EXIT:0        # 0 行输出，两文件零类型错误
+```
+
 ## 4. 遗留
 
-- `.github/KNOWN-TEST-FAILURES.md` 第二节的泛化签名（2026-10 采集）不逐行删除；
-  本批精确签名已按 T1007 的体例追加登记，后续采集不应再出现 workflow-history/run
-  的 401 截断族。
+- `.github/KNOWN-TEST-FAILURES.md` 第二节的泛化签名（2026-10 采集）不逐行删除。
+  T1007 曾按体例在该文件追加 `#### T1007 精确收口` 小节；**本单未改该文件**
+  ——任务单纪律限定「只碰你负责的测试文件与你的报告文件」，且 `git add` 白名单
+  也只含两个测试文件 + 本报告。若需按 T1007 体例登记 T1008 精确签名，
+  建议由主管在合并阶段统一补（签名文本见本报告第 1 节「根因」段）。
 - `pnpm run type-check:test`（`tsconfig.test.json`，把全部 `src/**/*.ts` 纳入）
-  在本单环境下 600s 未跑完（TSC_EXIT=124）。这是仓级既存的慢/大编译面，
-  与本单改动的两个测试文件无关（`tsconfig.json` 默认 exclude 掉所有 `*.test.ts`，
-  故 `pnpm run type-check` 不覆盖测试文件，但已按任务要求取得 `TSC_EXIT:0`）。
+  在本单环境下 600s 未跑完（TSC_EXIT=124）；放开堆上限重跑 1800s 后
+  `FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory`
+  （EXIT=134）。这是**仓级既存**的全量测试编译面 OOM，与本单改动的两个文件无关
+  （已用一次性配置单编这两个文件验证：EXIT=0，零错误）。属下一单可单独处置的
+  存量问题，不在本单范围。
 - `src/app/api/workflow/[id]/history/export/**` 与 `src/lib/workflow/__tests__/history.test.ts`
   虽属 "history" 关键词命中，但已是全绿且契约无冲突，不在本单范围，未改动。
+
