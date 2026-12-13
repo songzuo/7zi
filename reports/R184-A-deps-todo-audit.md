@@ -171,3 +171,65 @@ rg -n '\bTODO\b|\bFIXME\b|\bHACK\b' -g '*.{ts,tsx,js,jsx,mjs,cjs}' \
 - 双 lockfile 并存仍保留（CI 以 npm 为主、pnpm 为辅的双通道现状未在本次裁决）；如后续裁决单锁，需同步 CI、部署脚本与本报告。
 - 已把根包误置于 prod deps 的测试/类型专用依赖挪入 devDeps：`@jest/globals`、`@testing-library/jest-dom`、`@types/lodash`（`lodash`/`lodash-es` 运行时依赖保持不变）；npm 与 pnpm lockfile 已同步，生产源码无这三者引用（仅测试与 `vitest.d.ts`）。
 - §4.3 第 1 类已收敛：`shortcut-config.ts` 的 38 处逐条 TODO 注释改为模块级「未实现」说明，`enabled:false` 条目与行为不变，代码层 TODO 计数清零；既有 shortcut 测试 103 例通过。
+
+## 9. TODO/FIXME/HACK 增补审计（2026-12-14，HEAD `9a78c9635b`）
+
+> 复扫口径：代码层 = `*.{ts,tsx,js,jsx,mjs,cjs}`，排除 `node_modules/.git/.next/vendor/dist/coverage/playwright-report/test-results/reports`，词边界匹配 `TODO|FIXME|HACK`；全仓含文档层同排除集。工作树干净；只读审计，未改业务代码。
+
+### 9.1 分级统计（与 §4 基线对比）
+
+| 口径 | TODO | FIXME | HACK | XXX | 合计 |
+|---|---:|---:|---:|---:|---:|
+| 代码层 2026-12-12（§4.2） | 90 | 0 | 0 | — | 90 |
+| **代码层 2026-12-14** | **36** | **0** | **0** | 2（均误报，见 §9.2） | **36** |
+| └ 误报行（生成字符串 / fixture / 历史叙述） | 11 | — | — | 2 | 13 |
+| └ **真实债务行** | **25** | 0 | 0 | 0 | **25** |
+| 全仓含文档（同排除集，含 `reports/` 历史审计转述） | 418（521 含 `reports/` 自身 103 行） | 74 | 26 | 38 | 556（659） |
+
+- 收敛来源（已逐一复核）：`shortcut-config.ts` 38 处已清零（§8）；`alerting/channels.ts` 6 处已接线（真实 `fetch` 发送点，残留 1 行为模块 docstring，见 §9.3-10）；`useWorkflowExecution.ts`、`api/search/route.ts`、`api/data/import/route.ts` 的 TODO 已全部消除。
+- FIXME/HACK 在代码层仍为 0；文档层 74/26 行全部位于 `*.md` 历史审计/任务文档（头部：`docs/dispatch/T-DISPATCH-10-todo-scan-report.md` 6、`github-issues.md` 5、`docs/TODO-REFACTORING.md` 5、`docs/TECH-DEBT-ASSESSMENT.md` 5），属转述而非可执行债务，不应计入代码债务数（与 §4.4 结论一致）。
+- XXX 代码层 2 行均为误报：`scripts/maintenance/workspace-hygiene.mjs:107`（正则示例 `docs/XXX.md`）、`src/lib/__tests__/T840-performance-monitor.test.ts:172`（fixture 值 `'XXX'`）；另有 `skills/aesthete-agent/scripts/palette_forge.py:1031` 注释中的 `##XXX` 为误拼字符串示例，均非待办标记。
+
+### 9.2 严重度分级（36 行 → 去伪存真后的 25 行真实债务）
+
+| 级别 | 计数 | 构成 |
+|---|---:|---|
+| **P1 静默假成功** | 5 行 / 3 文件 | 功能被模拟成已完成，用户/CI 无错误信号（见 §9.3 Top 1–3） |
+| **P1 测试失效** | 3 行 / 1 文件 | 整套件 `describe.skip` 掩盖监控链路回归（Top 4） |
+| **P2 功能缺口（显式）** | 7 行 / 6 文件 | 未接线但行为可见或有替代路径（Top 5–7 及 §9.4） |
+| **P3 占位/残留** | 10 行 / 8 文件起 | 已禁用条目、空实现、脆弱断言、低频增强（§9.4） |
+| 误报（不处理，仅口径说明） | 11 行 | `fix-suggester.ts:244,344,584` 为**生成代码字符串**（建议输出模板，非源码债务）；`code-reviewer-extended.test.ts:264,267,273` 为 Go `context.TODO()` 检测 fixture；`unified-search.ts:468`、`t621-search-cleanup.test.ts:7`、`task-decomposer-retry.test.ts:6`、`channels.ts:5`、`T939-QuickActions.test.tsx:3` 为中文历史/说明性叙述 |
+| FIXME / HACK（代码层） | 0 / 0 | 无高危标记残留 |
+
+### 9.3 Top 10 可直接处理的问题与建议改法
+
+| # | 问题位置 | 现状证据 | 建议改法（可直接落地） |
+|---|---|---|---|
+| 1 | `7zi-frontend/src/app/register/page.tsx:188` 注册假成功 | `handleSubmit` 仅 `setTimeout(1000)` 模拟后 `trackSignUp` + 跳 `/dashboard`，无任何建号（全文无 `fetch`）；用户以为已注册 | 接现有 `POST /api/auth`（其 `route.ts` 已存在）：`fetch('/api/auth', {method:'POST', body: JSON.stringify({action:'register', email, password, name})})`，非 2xx 时展示服务端错误并停留本页；以服务端返回为准再跳转。约 10 行 |
+| 2 | `7zi-frontend/src/app/pricing/page.tsx:278` 邮箱假成功 | 留资触发点只有 `setSubmitStatus('success')`（全文无 `fetch`/`/api/` 调用），线索静默丢失 | 新增薄端点 `POST /api/lead`（写库或转发邮件）或复用现有通知/邮件通道；前端非 2xx 不给成功态。约 15 行端点 + 5 行前端 |
+| 3 | `7zi-frontend/src/lib/offline/sync-manager.ts:410` 离线同步必 404 | `sendToServer` 已发 `fetch('/api/sync/${collection}')`，但 `src/app/api/sync/` 路由不存在；`fetchServerUpdates` 的 `/api/sync/updates` 同样悬空 | 二选一：(a) 落地 `api/sync/route.ts` + `updates/route.ts` 批量 upsert；(b) 若离线同步未排期，`sendToServer` 改为显式抛错/记录 `feature-disabled` 并从 UI 下线入口，避免队列无限重试堆积。推荐 (b) 先止血 |
+| 4 | `tests/integration/monitoring/realtime-dashboard.test.ts:74,167,264` 监控套件整套 skip | 三个 `describe.skip`（全文均为 skip）：Socket.io 单例跨测试污染、metrics/alert 事件未发；监控链路实际零覆盖 | 拆单例注入：`beforeEach` 中重建 `realTimeDashboard/enhancedMetricsCollector/alertManager` 或调其 reset；`recordMetric` 后断言前等待事件回环（`await vi.waitFor`）；改回普通 `describe`。属测试基建，需 0.5–1 天 |
+| 5 | `tests/api-integration/generated/test-stubs.ts:37,42,47,194,199` 生成桩虚假绿灯 | 5 处 TODO，桩内仅 `expect(true).toBe(true)`；顶部与底部均为模板字符串（生成器模板自带 TODO）；全仓代码无引用（仅文档提及） | 删除该生成文件（或移出 `tests/` 并在 vitest 配置中排除 `generated/`）；若保留生成器，模板里把 TODO 改为 `it.skip('not implemented')`，禁止生成可通过的空断言 |
+| 6 | `7zi-frontend/src/components/feedback/FeedbackModal.tsx:196` 附件只存本地 | 选图后仅 `FileReader` 转 dataURL 进本地 state，从不上传；服务端 `api/feedback/route.ts:45,161` 已支持 `attachments: string[]`（≤5 个、单个 ≤500 字符，过长的 dataURL 会被 zod 拒） | 改为上传新端点（或对象存储直传）后把返回 URL 填入 `attachmentUrls`；若暂不接，在 UI 标注「附件仅本地预览」并移除误导性成功提示。注意 500 字符上限与 dataURL 冲突 |
+| 7 | `7zi-frontend/src/components/WorkflowVersionHistoryPage.tsx:88` 回滚审计人伪造 | 请求体硬编码 `rollbackBy: 'user@example.com'`，回滚审计失真 | 从 auth session 取当前用户邮箱/id 填入；取不到时禁用回滚按钮并提示登录。1 行 + session hook |
+| 8 | `7zi-frontend/src/app/api/feedback/route.ts:201` 中间件链类型债 | `withRateLimit` 不透传 `withAuth` 的 context 类型，被迫 `as any` 掩盖；后续改鉴权易静默失效 | 统一中间件签名：给 `withRateLimit`/`withCSRF` 增加泛型透传 context（或改管道组合 `compose(withAuth, withRateLimit, withCSRF)`），去掉 `:201` 的 `as any` 并补一条「未登录 + 超限流」集成断言 |
+| 9 | `7zi-frontend/src/components/WorkflowEditor/stores/workflow-editor-store-v110.ts:17,493,495` 手写撤销/重做 | 注释称待接 zundo v2.x temporal store，但 `package.json` 无 `zundo` 依赖；当前手写 undo/redo 行为未经对照测试 | 先决策：装 `zundo` 以 temporal store 替换手写实现并补 undo/redo 测试；或删注释、把手写实现命名为正式方案并补测试。注释与实现二选一对齐，消除「待办」幻觉 |
+| 10 | `7zi-frontend/src/lib/performance/alerting/channels.ts:5` 已接线残留叙述（原 6 处已消除） | 复扫仅剩 docstring 一行历史叙述；Slack/Webhook/Telegram/Email 已有真实 `fetch`/`sendEmailViaApi` 发送点，敏感配置不入日志 | 无代码动作；把该行从 TODO 叙述改写为已完成说明即可（顺手活）。此项证明 §4.3 第 2 类高优先 TODO 已关闭，建议从待办清单中划掉 |
+
+### 9.4 其余真实债务（P2/P3，非 Top 10，按文件）
+
+| 级别 | 位置 | 一句话说明与建议 |
+|---|---|---|
+| P2 | `src/lib/db/__tests__/index.test.ts:302` | 断言与 `DatabaseHealthResult` 类型不符（测试读不存在的 `connected` 属性，靠 `as Record` 绕过）；给类型补 `connected` 字段或改断言真实字段，并去掉强转 |
+| P2 | `src/components/dashboard/QuickActions.tsx:176,199` | 通知/帮助两条 `disabled:true` 占位已显式禁用（有 `T939` 测试守卫），行为可预期；待通知中心/帮助页上线时改 `href`/`onClick`，注释可随 `shortcut-config` 先例收敛 |
+| P3 | `7zi-frontend/src/app/dashboard/page.tsx:29` | onboarding 完成回调空转（不建房/不发邀请）且不报错；接 `/api/rooms`（已存在）为后续项 |
+| P3 | `7zi-frontend/tests/helpers/e2e-helpers.ts:234` | `checkAccessibility` 仅查 img alt/空链接；集成 axe-core（devDep `@axe-core/playwright`）并在 CI 对关键页面启用 |
+| P3 | `7zi-frontend/src/lib/collab/__tests__/conflict-resolver.test.ts:236` | `it.skip` 的 auto-resolve 超时用例（fake timer 冲突）；改 `vi.useFakeTimers` + `advanceTimersByTimeAsync` 后解 skip，或继续 skip 并在文件头汇总 skip 清单 |
+| P3 | `src/lib/performance-optimization.ts:125` | `removeUnusedCSS` 空实现（仅 TODO 注释）；接 PurgeCSS 属构建期事项，建议删除该函数或改为构建脚本说明，避免运行时误以为已生效 |
+| P3 | `7zi-frontend/src/components/WorkflowEditor/examples-v191.tsx:213` | 示例中注释掉的 `customField`（被注释的死代码）；要么在 `NodeConfig` 真正支持自定义字段，要么删除注释代码 |
+
+### 9.5 结论与防复发建议
+
+- **代码层 TODO 90 → 36（真实债务 25）**，FIXME/HACK 仍为 0；本次 25 行里静默假成功类（注册、定价留资、离线同步必 404）是最值得先处理的 5 行，其余多为已显式禁用/skip 的低风险占位。
+- 建议将 §5 的 P2 门禁落地：发布前复跑 §6 命令（代码层口径），**FIXME/HACK ≠ 0 直接拦截**，TODO 只报数；同时新增一条规则——页面级 `setTimeout` 模拟请求一律不许合并，`fetch` 的 URL 必须有对应 `route.ts`，可用一条 CI grep 检查（`setTimeout.*Simulate|simulate upload` 命中即失败）。
+- 文档层噪音（全仓 TODO 418 行、FIXME 74、HACK 26、XXX 38）继续按 §5 P3 归档处理，不要用全仓计数考核代码债务。
