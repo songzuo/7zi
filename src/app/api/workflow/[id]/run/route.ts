@@ -9,6 +9,13 @@ import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowEngine } from '@/lib/workflow/engine'
 import { WorkflowStatus, NodeType, EdgeType, InstanceStatus } from '@/types/workflow'
 import { createSuccessResponse, createErrorResponse, createValidationError } from '@/lib/api/error-handler'
+import {
+  parseBoundedIntParam,
+  API_MAX_LIMIT,
+  API_MAX_OFFSET,
+  API_MIN_LIMIT,
+  API_MIN_OFFSET,
+} from '@/lib/api/pagination'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -135,8 +142,16 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
+    const limit = parseBoundedIntParam(searchParams.get('limit'), {
+      defaultValue: 50,
+      min: API_MIN_LIMIT,
+      max: API_MAX_LIMIT,
+    })
+    const offset = parseBoundedIntParam(searchParams.get('offset'), {
+      defaultValue: 0,
+      min: API_MIN_OFFSET,
+      max: API_MAX_OFFSET,
+    })
 
     // 模拟数据 - 实际实现应该从数据库读取
     const instances = [

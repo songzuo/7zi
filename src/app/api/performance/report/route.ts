@@ -8,6 +8,11 @@ import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
 import type { PerformanceMetric, MetricStats } from '../metrics/route'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  parseBoundedIntParam,
+  API_MAX_TIMESTAMP,
+  API_MIN_TIMESTAMP,
+} from '@/lib/api/pagination'
 
 // Import the performance store from metrics route
 // In production, use a shared database or proper module architecture
@@ -404,8 +409,24 @@ export async function GET(request: NextRequest) {
         break
       default:
         // Custom range
-        startTime = parseInt(searchParams.get('startTime') || String(now - 24 * 60 * 60 * 1000))
-        endTime = parseInt(searchParams.get('endTime') || String(now))
+        // 保留既有 NaN 语义：显式传入但非数字的 startTime/endTime 仍回显 NaN；
+        // 仅对合法数值做上下界钳制。
+        const rawStartTime = searchParams.get('startTime')
+        const rawEndTime = searchParams.get('endTime')
+        startTime = parseBoundedIntParam(rawStartTime, {
+          defaultValue:
+            rawStartTime === null || rawStartTime.trim() === ''
+              ? now - 24 * 60 * 60 * 1000
+              : Number.NaN,
+          min: API_MIN_TIMESTAMP,
+          max: API_MAX_TIMESTAMP,
+        })
+        endTime = parseBoundedIntParam(rawEndTime, {
+          defaultValue:
+            rawEndTime === null || rawEndTime.trim() === '' ? now : Number.NaN,
+          min: API_MIN_TIMESTAMP,
+          max: API_MAX_TIMESTAMP,
+        })
     }
 
     // Parse routes filter

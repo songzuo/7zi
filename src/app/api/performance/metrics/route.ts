@@ -11,6 +11,13 @@ import {
   createErrorResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+import {
+  parseBoundedIntParam,
+  API_MAX_LIMIT,
+  API_MAX_TIMESTAMP,
+  API_MIN_LIMIT,
+  API_MIN_TIMESTAMP,
+} from '@/lib/api/pagination'
 
 // ========================================
 // Types
@@ -287,9 +294,21 @@ export async function GET(request: NextRequest) {
   const route = searchParams.get('route')
   const metric = searchParams.get('metric')
   const rating = searchParams.get('rating')
-  const startTime = parseInt(searchParams.get('startTime') || '0')
-  const endTime = parseInt(searchParams.get('endTime') || Date.now().toString())
-  const limit = parseInt(searchParams.get('limit') || '100')
+  const startTime = parseBoundedIntParam(searchParams.get('startTime'), {
+    defaultValue: 0,
+    min: API_MIN_TIMESTAMP,
+    max: API_MAX_TIMESTAMP,
+  })
+  const endTime = parseBoundedIntParam(searchParams.get('endTime'), {
+    defaultValue: Date.now(),
+    min: API_MIN_TIMESTAMP,
+    max: API_MAX_TIMESTAMP,
+  })
+  const limit = parseBoundedIntParam(searchParams.get('limit'), {
+    defaultValue: 100,
+    min: API_MIN_LIMIT,
+    max: API_MAX_LIMIT,
+  })
 
   let allMetrics: PerformanceMetric[] = []
 
@@ -424,7 +443,11 @@ export async function DELETE(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   const { searchParams } = new URL(request.url)
-  const beforeTimestamp = parseInt(searchParams.get('before') || '0')
+  const beforeTimestamp = parseBoundedIntParam(searchParams.get('before'), {
+    defaultValue: 0,
+    min: API_MIN_TIMESTAMP,
+    max: API_MAX_TIMESTAMP,
+  })
 
   if (beforeTimestamp > 0) {
     let deletedCount = 0

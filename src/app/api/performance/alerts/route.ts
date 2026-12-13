@@ -13,6 +13,11 @@ import {
   createBadRequestError,
   createNotFoundError,
 } from '@/lib/api/error-handler'
+import {
+  parseBoundedIntParam,
+  API_MAX_LIMIT,
+  API_MIN_LIMIT,
+} from '@/lib/api/pagination'
 
 // ========================================
 // In-memory Storage (Production: use Database)
@@ -152,7 +157,11 @@ export async function GET(request: NextRequest) {
   const showAcknowledged = searchParams.get('showAcknowledged') === 'true'
   const severity = searchParams.get('severity')
   const metric = searchParams.get('metric')
-  const limit = parseInt(searchParams.get('limit') || '50')
+  const limit = parseBoundedIntParam(searchParams.get('limit'), {
+    defaultValue: 50,
+    min: API_MIN_LIMIT,
+    max: API_MAX_LIMIT,
+  })
 
   // Filter alerts
   let filteredAlerts = activeAlerts

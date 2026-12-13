@@ -9,6 +9,13 @@ import { workflowMonitoring } from '@/lib/workflow/monitoring'
 import { WorkflowExecutionStatus } from '@/lib/workflow/monitoring/types'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import {
+  parseBoundedIntParam,
+  API_MAX_LIMIT,
+  API_MAX_OFFSET,
+  API_MIN_LIMIT,
+  API_MIN_OFFSET,
+} from '@/lib/api/pagination'
 
 export async function GET(
   request: NextRequest,
@@ -25,8 +32,16 @@ export async function GET(
     const triggerType = searchParams.get('triggerType')
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
+    const limit = parseBoundedIntParam(searchParams.get('limit'), {
+      defaultValue: 50,
+      min: API_MIN_LIMIT,
+      max: API_MAX_LIMIT,
+    })
+    const offset = parseBoundedIntParam(searchParams.get('offset'), {
+      defaultValue: 0,
+      min: API_MIN_OFFSET,
+      max: API_MAX_OFFSET,
+    })
     const orderBy = searchParams.get('orderBy') as 'startTime' | 'duration' | 'status' | undefined
     const order = searchParams.get('order') as 'asc' | 'desc' | undefined
 

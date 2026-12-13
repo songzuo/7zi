@@ -6,6 +6,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowMonitoring } from '@/lib/workflow/monitoring'
+import {
+  parseBoundedIntParam,
+  API_MAX_BOTTLENECK_LIMIT,
+  API_MAX_TREND_DAYS,
+  API_MIN_TREND_DAYS,
+} from '@/lib/api/pagination'
 
 export async function GET(
   request: NextRequest,
@@ -21,10 +27,18 @@ export async function GET(
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
     const executionId = searchParams.get('executionId')
-    const trendDays = parseInt(searchParams.get('trendDays') || '7')
+    const trendDays = parseBoundedIntParam(searchParams.get('trendDays'), {
+      defaultValue: 7,
+      min: API_MIN_TREND_DAYS,
+      max: API_MAX_TREND_DAYS,
+    })
     const includeTrend = searchParams.get('includeTrend') === 'true'
     const includeBottlenecks = searchParams.get('includeBottlenecks') === 'true'
-    const bottleneckLimit = parseInt(searchParams.get('bottleneckLimit') || '5')
+    const bottleneckLimit = parseBoundedIntParam(searchParams.get('bottleneckLimit'), {
+      defaultValue: 5,
+      min: 1,
+      max: API_MAX_BOTTLENECK_LIMIT,
+    })
 
     const response: Record<string, unknown> = {}
 

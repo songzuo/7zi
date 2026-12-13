@@ -12,6 +12,7 @@ import {
   createErrorResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -27,8 +28,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
     const { id: workflowId } = await params
     const { searchParams } = new URL(request.url)
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
+    const limit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: 50 })
+    const offset = parseIntParamStrict(searchParams.get('offset'), { defaultValue: 0 })
 
     if (isNaN(limit) || limit < 1 || limit > 1000) {
       return createValidationError('Limit must be between 1 and 1000')
