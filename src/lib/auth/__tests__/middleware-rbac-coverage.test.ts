@@ -56,6 +56,7 @@ import {
   withAdmin,
   withManagerOrAdmin,
   withOptionalAuth,
+  type RBACUserContext,
 } from '../middleware-rbac'
 import { Permission, Role } from '@/lib/permissions/types'
 
@@ -68,7 +69,12 @@ function makeRequest(authHeader?: string): NextRequest {
 }
 
 function okHandler() {
-  return vi.fn(async () => NextResponse.json({ ok: true }, { status: 200 }))
+  // 声明真实的 handler 签名 (request, context)：
+  // 零参实现会让 mock 元组被推断为 []，访问 mock.calls[0][1] 报 TS2493，
+  // 且 context 会被判为 possibly undefined（TS18048/TS2532）。
+  return vi.fn(async (_request: NextRequest, _context: RBACUserContext) =>
+    NextResponse.json({ ok: true }, { status: 200 })
+  )
 }
 
 async function bodyOf(res: NextResponse) {

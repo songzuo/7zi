@@ -219,6 +219,16 @@ describe('MemoryAdapter - eval 内置脚本等价实现', () => {
   let storage: MemoryAdapter
   const now = 1_700_000_000_000
 
+  // storage.eval 的契约返回 Promise<unknown>（Lua 脚本返回形态随脚本而异），
+  // 但 MemoryAdapter 的内置脚本一律返回数字数组，这里窄化后再断言下标。
+  async function evalNums(
+    script: string,
+    keys: string[],
+    args: (string | number)[]
+  ): Promise<number[]> {
+    return (await storage.eval(script, keys, args)) as number[]
+  }
+
   beforeEach(() => {
     storage = new MemoryAdapter(0)
   })
@@ -237,83 +247,83 @@ describe('MemoryAdapter - eval 内置脚本等价实现', () => {
   it('token-bucket:check 消耗令牌直到桶空，并给出 resetTime', async () => {
     const args = [now, 2, 1, 60] // capacity=2, refillRate=1/s
 
-    const first = await storage.eval(TOKEN_BUCKET_CHECK, ['tb'], args)
+    const first = await evalNums(TOKEN_BUCKET_CHECK, ['tb'], args)
     expect(first).toEqual([1, 1, now])
 
-    const second = await storage.eval(TOKEN_BUCKET_CHECK, ['tb'], args)
+    const second = await evalNums(TOKEN_BUCKET_CHECK, ['tb'], args)
     expect(second[0]).toBe(1)
     expect(second[1]).toBe(0) // 令牌耗尽
     expect(second[2]).toBe(now + 1000) // 1 秒后补 1 个令牌
 
-    const third = await storage.eval(TOKEN_BUCKET_CHECK, ['tb'], args)
+    const third = await evalNums(TOKEN_BUCKET_CHECK, ['tb'], args)
     expect(third[0]).toBe(0) // 桶已空，拒绝
     expect(third[2]).toBe(now + 1000) // 1 秒后补 1 个令牌
   })
 
   it('token-bucket:check 会按经过时间补充令牌', async () => {
     const args = [now, 2, 1, 60]
-    await storage.eval(TOKEN_BUCKET_CHECK, ['tb2'], args)
-    await storage.eval(TOKEN_BUCKET_CHECK, ['tb2'], args) // 桶空
+    await evalNums(TOKEN_BUCKET_CHECK, ['tb2'], args)
+    await evalNums(TOKEN_BUCKET_CHECK, ['tb2'], args) // 桶空
 
-    const later = await storage.eval(TOKEN_BUCKET_CHECK, ['tb2'], [now + 1000, 2, 1, 60])
+    const later = await evalNums(TOKEN_BUCKET_CHECK, ['tb2'], [now + 1000, 2, 1, 60])
     expect(later[0]).toBe(1) // 1 秒后恢复 1 个令牌
   })
 
   it('token-bucket:consume 批量消耗，数量不足时拒绝', async () => {
     const args = [3, now, 5, 1, 60] // 需要 3 个，容量 5
-    const ok = await storage.eval(TOKEN_BUCKET_CONSUME, ['tb3'], args)
+    const ok = await evalNums(TOKEN_BUCKET_CONSUME, ['tb3'], args)
     expect(ok[0]).toBe(1)
 
-    const tooMany = await storage.eval(TOKEN_BUCKET_CONSUME, ['tb3'], [10, now, 5, 1, 60])
+    const tooMany = await evalNums(TOKEN_BUCKET_CONSUME, ['tb3'], [10, now, 5, 1, 60])
     expect(tooMany[0]).toBe(0)
   })
 
   it('token-bucket:add-tokens 增加令牌且不超过上限', async () => {
     // 容量 5 的桶首次 check 后剩 4 个令牌
-    await storage.eval(TOKEN_BUCKET_CHECK, ['tb4'], [now, 5, 1, 60])
-    const added = await storage.eval(TOKEN_BUCKET_ADD, ['tb4'], [3, 5])
+    await evalNums(TOKEN_BUCKET_CHECK, ['tb4'], [now, 5, 1, 60])
+    const added = await evalNums(TOKEN_BUCKET_ADD, ['tb4'], [3, 5])
     expect(added).toBe(5) // 4 + 3 → 但受上限 5 约束
 
-    const capped = await storage.eval(TOKEN_BUCKET_ADD, ['tb4'], [100, 5])
+    const capped = await evalNums(TOKEN_BUCKET_ADD, ['tb4'], [100, 5])
     expect(capped).toBe(5)
   })
 
   it('sliding-window:check 在窗口内计数并超过 limit 后拒绝', async () => {
     const args = [now, 60000, 2, 60] // window=60s, limit=2
 
-    const first = await storage.eval(SLIDING_WINDOW_CHECK, ['sw'], args)
+    const first = await evalNums(SLIDING_WINDOW_CHECK, ['sw'], args)
     expect(first[0]).toBe(1)
     expect(first[1]).toBe(0)
 
-    const second = await storage.eval(SLIDING_WINDOW_CHECK, ['sw'], args)
+    const second = await evalNums(SLIDING_WINDOW_CHECK, ['sw'], args)
     expect(second[0]).toBe(1)
     expect(second[1]).toBe(1)
 
-    const third = await storage.eval(SLIDING_WINDOW_CHECK, ['sw'], args)
+    const third = await evalNums(SLIDING_WINDOW_CHECK, ['sw'], args)
     expect(third[0]).toBe(0)
     expect(third[1]).toBe(2)
   })
 
   it('sliding-window:check 会剔除窗口外的旧记录', async () => {
     const args = [now, 60000, 2, 60]
-    await storage.eval(SLIDING_WINDOW_CHECK, ['sw2'], args)
-    await storage.eval(SLIDING_WINDOW_CHECK, ['sw2'], args)
+    await evalNums(SLIDING_WINDOW_CHECK, ['sw2'], args)
+    await evalNums(SLIDING_WINDOW_CHECK, ['sw2'], args)
 
     // 61 秒后，旧记录已滑出窗口
-    const later = await storage.eval(SLIDING_WINDOW_CHECK, ['sw2'], [now + 61000, 60000, 2, 60])
+    const later = await evalNums(SLIDING_WINDOW_CHECK, ['sw2'], [now + 61000, 60000, 2, 60])
     expect(later[0]).toBe(1)
     expect(later[1]).toBe(0)
   })
 
   it('sliding-window:status 返回窗口内计数与 resetTime', async () => {
-    await storage.eval(SLIDING_WINDOW_CHECK, ['sw3'], [now, 60000, 5, 60])
-    const status = await storage.eval(SLIDING_WINDOW_STATUS, ['sw3'], [now, 60000])
+    await evalNums(SLIDING_WINDOW_CHECK, ['sw3'], [now, 60000, 5, 60])
+    const status = await evalNums(SLIDING_WINDOW_STATUS, ['sw3'], [now, 60000])
     expect(status[0]).toBe(1)
     expect(status[1]).toBe(now + 60000)
   })
 
   it('sliding-window:status 对空窗口返回 0 计数', async () => {
-    const status = await storage.eval(SLIDING_WINDOW_STATUS, ['empty'], [now, 60000])
+    const status = await evalNums(SLIDING_WINDOW_STATUS, ['empty'], [now, 60000])
     expect(status[0]).toBe(0)
   })
 })
