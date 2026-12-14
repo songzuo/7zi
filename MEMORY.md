@@ -434,3 +434,14 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   3. **值被当类型用**：`let adapter: RedisAdapter` 其中 RedisAdapter 是导出的 class 值 → 这在 TS 里其实应可作类型，但测试文件里它被当作「值导入后用作类型」触发 TS2749（原文疑似导入方式为 `import { RedisAdapter }` 值导入却在类型位使用且与同名 interface 冲突）→ 正解 `InstanceType<typeof RedisAdapter>`；同理 `(err as StorageError)` → `(err as InstanceType<typeof StorageError>)`。
   4. **handler context 可空性双签名**：同一 okHandler 同时喂给 `withUserAuth`（context 非空）与 `withOptionalAuth`（context 可为 null），mock 参数声明 `RBACUserContext | null` 可双吃；访问 `mock.calls[0][1]` 需 `!` 收窄，`permissionContext` 为可选字段再加一层 `!`。
 - 编排提醒：本轮别的 session 在并行改动 multi-agent（T1138 已自报全绿）与 worktree-audit 超时——工作区是移动靶；以 HEAD/origin 对齐 + 定向 tsc 文件计数为准，不被他人总数波动干扰。
+
+### R228 收口（2026-12-14 17:20，测试类型债第四批 5 份，已 push 8119c66820）
+- 5 份清零隔离提交：`2959b0ae29` T878-RedisClusterClient / `2fc0189c57` cross-tenant / `f9864382ae` R197A-cross-tenant / `a1974e3182` T901-ai-integration / `8119c66820` T933-settings-error。复验：**103 例全绿**，定向 tsc 0 错误，生产源码 0 改动。（注：中间有 `d0f2958778` 别人收口 T1141-T1143 的提交垫底，HEAD 仍新进 5。）
+- 新增六类根因（可复用）：
+  1. **`ReturnType<typeof vi.fn>` 在 vitest 4 不可调用**（TS2348）：其类型是 `Mock<Procedure | Constructable>` 联合 → 统一用 `Mock<(...args: any[]) => any>` 表达可调用假方法。
+  2. **`vi.fn<T, Args>` 双参签名已失效**（TS2344/TS2635）：vitest 4 的 `vi.fn` 只收函数类型单参 → 用 `Mock<(req: RouteRequest) => RouteDecision>`；同理 `vi.fn<() => void>()` 在本仓版本下给 JSX props 时仍报不匹配，改法见第 6 条。
+  3. **枚举字段用字符串字面量**（TS2322）：`TenantUserContext.role/tenantRole` 是 `TenantMemberRole` 枚举、plan/status 同理——测试里 `'owner'`/`'member'`/`'professional'` 全部不赋值 → 给测试常量显式标注 `: TenantUserContext` 并用真实枚举值；同理 `CrossTenantInviteRequest.role`、`CrossTenantTransferRequest.targetRole`。
+  4. **number → 枚举无重叠**（TS2352）：`0 as ModelConfig['status']`（ModelStatus 枚举）→ 直接用 `ModelStatus.AVAILABLE`，不要 cast 数字。
+  5. **`new Map()` 泛型推断选错重载**（TS2769）：期望值 `new Map([['a', 1], ['b', 'two']])` 被推断成 `Map<string, number>` 而实际值是混合类型 → 显式 `new Map<string, string | number>(...)`。
+  6. **组件 props 缺 children**（TS2322 `Property 'children' does not exist`）：`ErrorBoundaryProps` 根本不声明 children，组件也不渲染子内容——测试却传 children 验证「错误态不渲染」。测试层收口：`const XWithChildren = X as ComponentType<Props & {children?: ReactNode}>`，不动生产类型；是生产类型与调用方预期不符的真实缺口，长期应给 ErrorBoundaryProps 补 `children?: ReactNode`。
+- 旁路审计（别的 session，只读）：docs-audit 断链 0、命令 0 失效（4 处计数过期：INDEX 1062/216/504 与 README v1.14.1 日期冲突）；security-audit 真实 .env 未被跟踪（0600）、`.gitignore` 覆盖完整，1 处低风险（`docs/cicd-pipeline.md:1055` 私钥模板 base64 行待 gitleaks 复扫）；deps-audit 称工作区 665 个未提交改动、根/src 与 7zi-frontend/src 双树分叉——属在制品，未触碰。
