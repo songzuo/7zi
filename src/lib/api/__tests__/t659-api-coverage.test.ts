@@ -109,19 +109,19 @@ describe('T659 errors/middleware',()=>{
   it('withApiError 成功透传 / ApiError转响应含requestId',async()=>{
     const ok=withApiError(async(r:NextRequest)=>NextResponse.json({ok:r.method}))
     expect((await ok(req())).status).toBe(200)
-    const bad=withApiError(async()=>{throw ApiErrorB.notFound('gone')},{route:'/x'})
+    const bad=withApiError(async(_r:NextRequest):Promise<NextResponse>=>{throw ApiErrorB.notFound('gone')},{route:'/x'})
     const r=await bad(req({'x-request-id':'rid-1'})); expect(r.status).toBe(404); const j=await r.json(); expect(j.requestId).toBe('rid-1'); expect(j.error.message).toBe('gone')
   })
   it('withApiError 普通Error→500, retryable带Retry-After, onError自定义',async()=>{
-    const bad=withApiError(async()=>{throw new Error('boom')}); expect((await bad(req())).status).toBe(500)
-    const rl=withApiError(async()=>{throw ApiErrorB.rateLimit('slow',9)}); const r2=await rl(req()); expect(r2.headers.get('Retry-After')).toBe('9')
-    const cust=withApiError(async()=>{throw new Error('x')},{onError:()=>NextResponse.json({custom:true},{status:599})}); expect((await cust(req())).status).toBe(599)
+    const bad=withApiError(async(_r:NextRequest):Promise<NextResponse>=>{throw new Error('boom')}); expect((await bad(req())).status).toBe(500)
+    const rl=withApiError(async(_r:NextRequest):Promise<NextResponse>=>{throw ApiErrorB.rateLimit('slow',9)}); const r2=await rl(req()); expect(r2.headers.get('Retry-After')).toBe('9')
+    const cust=withApiError(async(_r:NextRequest):Promise<NextResponse>=>{throw new Error('x')},{onError:()=>NextResponse.json({custom:true},{status:599})}); expect((await cust(req())).status).toBe(599)
   })
   it('withApiAuth 无Bearer→401 有→注入userId; handleAsync/apiSuccess',async()=>{
     const h=withApiAuth(async(_r:NextRequest,ctx:{userId:string})=>NextResponse.json({uid:ctx.userId}))
     expect((await h(req())).status).toBe(401)
     const ok=await h(req({authorization:'Bearer tok'})); expect((await ok.json()).uid).toBe('user-from-token')
-    const ha=handleAsync(async()=>{throw ApiErrorB.forbidden('no')}); expect((await ha()).status).toBe(403)
+    const ha=handleAsync(async():Promise<NextResponse>=>{throw ApiErrorB.forbidden('no')}); expect((await ha()).status).toBe(403)
     expect((await apiSuccessResponse({a:1}).json()).data).toEqual({a:1})
     expect(apiErrorResponse(ApiErrorB.internal()).status).toBe(500)
   })
@@ -143,7 +143,7 @@ describe('T659 enhanced-error-handler',()=>{
   })
   it('withEnhancedErrorHandling 成功/失败',async()=>{
     const ok=withEnhancedErrorHandling(async()=>NextResponse.json({ok:1})); expect((await ok()).status).toBe(200)
-    const bad=withEnhancedErrorHandling(async()=>{throw new Error('forbidden 403')}); expect((await bad()).status).toBe(403)
+    const bad=withEnhancedErrorHandling(async():Promise<NextResponse>=>{throw new Error('forbidden 403')}); expect((await bad()).status).toBe(403)
   })
 })
 
