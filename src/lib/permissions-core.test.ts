@@ -35,10 +35,10 @@ describe('permissions.ts has* helpers', () => {
     expect(hasAllPermissions(user(), [])).toBe(true)
   })
   it('hasRole matches by name or id, case-sensitive', () => {
-    expect(hasRole(user(), 'editor')).toBe(true)
-    expect(hasRole(user(), 'r1')).toBe(true)
-    expect(hasRole(user(), 'Editor')).toBe(false)
-    expect(hasRole(user([]), 'editor')).toBe(false)
+    expect(hasRole(user(), 'editor' as never)).toBe(true)
+    expect(hasRole(user(), 'r1' as never)).toBe(true)
+    expect(hasRole(user(), 'Editor' as never)).toBe(false)
+    expect(hasRole(user([]), 'editor' as never)).toBe(false)
   })
   it('getUserMaxLevel: max / empty=0; hasRoleLevel inclusive boundary', () => {
     expect(getUserMaxLevel(user([]))).toBe(0)
