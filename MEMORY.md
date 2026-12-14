@@ -739,3 +739,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 文档：README/CHANGELOG 手工段落停在 R202/R203（log 已到 R264+）、README 两处 skip-worktree 表述与 AGENTS 正本矛盾（实测无 S 标记）、INDEX 手工计数漂移（根 md 550/500、reports tracked 320）。
 - 结构风险：rooms 测试三副本（`__tests__/` 不在 vitest include 永不执行、`tests/`、`src/` 并存）——巡检时点另有 worker 在制品（双份 rooms +305/+302、HEARTBEAT、PerformanceDashboard、INDEX R265 头部、url-query-params.test.ts 未跟踪），未触碰。
 - **已派低风险双单**：R265-A 大小写双份收敛（PascalCase 正本+小写 re-export shim，含其专门测试适配）；R265-B README 两处 skip-worktree 表述对齐正本（仅 README 两行，不碰 INDEX——其有在制品）。
+
+### R265-A/B 收口（2026-12-15 04:30，已 push 1128812955）
+- `refactor(errors)` R265-A：`error-boundary-factory.tsx`（小写，md5 与正本相同）收敛为一行 `export * from './ErrorBoundaryFactory'` shim，正本 PascalCase 内容零改动。三测试（正本/小写路径/T933）37/37 全绿、根仓 tsc exit 0（主管复跑一致）。
+- `docs(readme)` R265-B：两处 skip-worktree 旧表述按 AGENTS 正本订正（无标记、仅 .gitignore；实测 `git ls-files -v` 无 S）。**复核发现并清理**：子代理误写在 README 尾部追加了损坏的重复页脚（半行 `zuo/7zi/fork)` + 整段 Star/Made-with 重复），已按 HEAD 基线删除该尾巴；L37 的 2026-12-15 巡检复核注记一行予以保留并在提交说明注明。
+- 巡检在制品（双份 rooms 测试 +305/+302、docs/INDEX R265 头部、HEARTBEAT、PerformanceDashboard、`src/lib/url-query-params.test.ts` 未跟踪、memory 未跟踪若干）仍未触碰，其归属/去重待对应 worker 收口或主人指示。
+- 待主人裁决（更新）：**P0 历史 env 密钥轮换 + 是否重写历史（e47cb7c2a5 旧 blob 经多分支/标签可达，须协调多副本）**；D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略；CORS 通配收窄；csrf 硬编码待审；rooms 三副本去重。
