@@ -59,7 +59,7 @@ function makeHookRegistry() {
 }
 
 function okFetch() {
-  return vi.fn(async () => ({ ok: true, status: 200, text: async () => 'ok' } as any));
+  return vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, text: async () => 'ok' } as any));
 }
 
 /* ================================================================== */
