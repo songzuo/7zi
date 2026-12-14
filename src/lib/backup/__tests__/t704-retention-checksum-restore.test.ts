@@ -341,7 +341,7 @@ describe('CSV import / invalid formats', () => {
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, 'manifest.json'),
       JSON.stringify({ version: '1.0.0', format: 'csv', tables: ['users.csv'] }))
-    await fs.writeFile(path.join(dir, 'users.csv.csv'),
+    await fs.writeFile(path.join(dir, 'users.csv'),
       'id,username\n70402,"say ""hi"", there"\n70403,plain\n')
     const seen: any[] = []
     db.exec = vi.fn(async (sql: string, p?: unknown[]) => {
@@ -362,7 +362,7 @@ describe('CSV import / invalid formats', () => {
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, 'manifest.json'),
       JSON.stringify({ version: '1.0.0', format: 'csv', tables: ['users.csv'] }))
-    await fs.writeFile(path.join(dir, 'users.csv.csv'), 'id,username\n')
+    await fs.writeFile(path.join(dir, 'users.csv'), 'id,username\n')
     const res = await importFromCSV(dirName, { format: ExportFormat.CSV })
     expect(res.success).toBe(true)
     expect(res.importedRecords).toBe(0)
