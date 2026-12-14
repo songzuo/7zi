@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T836 — tests for src/lib/lcp-optimization.ts
  * jsdom runs document ops REAL. Stubs only:

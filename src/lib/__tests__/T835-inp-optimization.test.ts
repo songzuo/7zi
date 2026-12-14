@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T835 — tests for src/lib/inp-optimization.ts
  * jsdom runs DOM parts real. Stub ONLY browser globals:
@@ -416,9 +415,9 @@ describe('runInWorker', () => {
     const createSpy = vi.spyOn(g.URL, 'createObjectURL')
     await runInWorker((d: any) => d, 'x')
     expect(createSpy).toHaveBeenCalledTimes(1)
-    const blob = createSpy.mock.calls[0][0]
+    const blob: unknown = createSpy.mock.calls[0]?.[0]
     expect(blob).toBeInstanceOf(Blob)
-    expect(blob.type).toBe('application/javascript')
+    expect(blob).toMatchObject({ type: 'application/javascript' })
   })
 })
 

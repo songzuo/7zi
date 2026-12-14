@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for jsonrpc-handler.ts
  */
@@ -65,7 +64,7 @@ describe('A2ARequestHandler', () => {
 
       it('should return error for invalid JSON-RPC version', async () => {
         const request: JsonRpcRequest = {
-          jsonrpc: '1.0',
+          jsonrpc: '1.0' as unknown as JsonRpcRequest['jsonrpc'], // 故意发坏版本锁 -32600 分支（types 中 jsonrpc 固定 '2.0'）
           id: '1',
           method: 'agent/getCard',
         }

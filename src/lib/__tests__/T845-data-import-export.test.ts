@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T845 — src/lib/data-import-export.ts 未覆盖面直测
  * 与既有 src/lib/data-import-export.test.ts 分工：既有覆盖 getSupportedTables/isValidTable 基础、
@@ -49,6 +48,18 @@ function setupDb(opts: { pragma?: any[]; rowsByTable?: Record<string, any[]>; se
   h.getDatabaseAsync.mockResolvedValue({ queryRows: h.queryRows, exec: h.exec })
 }
 beforeEach(() => { vi.clearAllMocks(); setupDb() })
+function lastQueryCall(): { sql: string; params: unknown[] } {
+  const call = h.queryRows.mock.calls.at(-1)
+  if (!call) throw new Error('queryRows not called')
+  return { sql: String(call[0]), params: call[1] as unknown[] }
+}
+function lastExecSql(): string { const c = h.exec.mock.calls.at(-1); if (!c) throw new Error('exec not called'); return String(c[0]) }
+function findExecCall(pred: (sql: string) => boolean): { sql: string; params: unknown[] } {
+  const call = h.exec.mock.calls.find((c: unknown[]) => pred(String(c[0])))
+  if (!call) throw new Error('exec call not found')
+  return { sql: String(call[0]), params: call[1] as unknown[] }
+}
+
 
 const mkExport = (data: any, tables = Object.keys(data)) => ({
   format: 'json' as const, tables, data,
@@ -139,7 +150,7 @@ describe('validate 边界（既有测试外）', () => {
 describe('exportData 编排与 LIMIT 口径', () => {
   it('默认 LIMIT ?=100 参数化追加、无 where 时 SQL 干净', async () => {
     const r = await exportData({ format: 'json', tables: ['agents'] })
-    const [sql, params] = h.queryRows.mock.calls.at(-1)
+    const { sql, params } = lastQueryCall()
     expect(sql).toBe('SELECT * FROM agents LIMIT ?'); expect(params).toEqual([100])
     expect(r.stats).toEqual({ totalRows: 1, tables: { agents: 1 } })
     expect(r.data.agents).toEqual([{ id: '1', name: 'A' }])
@@ -148,18 +159,18 @@ describe('exportData 编排与 LIMIT 口径', () => {
   })
   it('filter where+params 拼入，显式 limit=5 生效', async () => {
     await exportData({ format: 'csv', tables: ['agents'], filters: [{ table: 'agents', where: 'type = ?', params: ['worker'], limit: 5 }] })
-    const [sql, params] = h.queryRows.mock.calls.at(-1)
+    const { sql, params } = lastQueryCall()
     expect(sql).toBe('SELECT * FROM agents WHERE type = ? LIMIT ?'); expect(params).toEqual(['worker', 5])
   })
   it('limit 超上限截断 1000、小数 floor', async () => {
     await exportData({ format: 'json', tables: ['agents'], filters: [{ table: 'agents', limit: 5000 }] })
-    expect(h.queryRows.mock.calls.at(-1)[1]).toEqual([1000])
+    expect(lastQueryCall().params).toEqual([1000])
     await exportData({ format: 'json', tables: ['agents'], filters: [{ table: 'agents', limit: 5.9 }] })
-    expect(h.queryRows.mock.calls.at(-1)[1]).toEqual([5])
+    expect(lastQueryCall().params).toEqual([5])
   })
   it.each([0, -3, NaN, Infinity])('limit=%s 非正/非有限 → 回退默认 100', async (limit) => {
     await _exportData({ format: 'json', tables: ['agents'], filters: [{ table: 'agents', limit: limit as number }] })
-    expect(h.queryRows.mock.calls.at(-1)[1]).toEqual([100])
+    expect(lastQueryCall().params).toEqual([100])
   })
   it('多表 stats/totalRows 汇总，includeSchema 时 schema 为 JSON 字符串', async () => {
     setupDb({ rowsByTable: { agents: [{ id: '1' }, { id: '2' }], audit_logs: [{ id: 'x' }] } })
@@ -184,8 +195,8 @@ describe('importData 编排', () => {
     const r = await importData(JSON.stringify(mkExport({ agents: [{ id: '1', name: 'A' }] })), insertOpts)
     expect(r.success).toBe(true); expect(r.dryRun).toBe(false); expect(r.errors).toEqual([])
     expect(r.stats).toEqual({ totalRows: 1, tables: { agents: { inserted: 1, updated: 0, skipped: 0, errors: 0 } } })
-    const call = h.exec.mock.calls.find(c => String(c[0]).includes('INSERT'))
-    expect(call[0]).toBe('INSERT INTO agents (id, name) VALUES (?, ?)'); expect(call[1]).toEqual(['1', 'A'])
+    const call = findExecCall(s => s.includes('INSERT'))
+    expect(call.sql).toBe('INSERT INTO agents (id, name) VALUES (?, ?)'); expect(call.params).toEqual(['1', 'A'])
     expect(new Date(r.importedAt).toISOString()).toBe(r.importedAt)
   })
   it('dryRun: 不执行写、统计仍按模式simulate、dryRun=true', async () => {
@@ -203,8 +214,8 @@ describe('importData 编排', () => {
   })
   it('update: SET 排除主键、参数顺序 [set..., pk]', async () => {
     const r = await _importData(mkExport({ agents: [{ id: '9', name: 'B', note: 'n' }] }), { format: 'json', mode: 'update' })
-    const call = h.exec.mock.calls.find(c => String(c[0]).includes('UPDATE'))
-    expect(call[0]).toBe('UPDATE agents SET name = ?, note = ? WHERE id = ?'); expect(call[1]).toEqual(['B', 'n', '9'])
+    const call = findExecCall(s => s.includes('UPDATE'))
+    expect(call.sql).toBe('UPDATE agents SET name = ?, note = ? WHERE id = ?'); expect(call.params).toEqual(['B', 'n', '9'])
     expect(r.stats.tables.agents!.updated).toBe(1)
   })
   it('update/upsert 无主键 → 每行错误收口、success=false（不抛）', async () => {
@@ -218,10 +229,10 @@ describe('importData 编排', () => {
   it('upsert: 已存在走 UPDATE、不存在走 INSERT', async () => {
     setupDb({ select1: [{ '1': 1 }] })
     await _importData(mkExport({ agents: [{ id: '1', name: 'B' }] }), { format: 'json', mode: 'upsert' })
-    expect(String(h.exec.mock.calls.at(-1)[0])).toContain('UPDATE agents SET')
+    expect(lastExecSql()).toContain('UPDATE agents SET')
     vi.clearAllMocks(); setupDb({ select1: [] })
     await _importData(mkExport({ agents: [{ id: '1', name: 'B' }] }), { format: 'json', mode: 'upsert' })
-    expect(String(h.exec.mock.calls.at(-1)[0])).toContain('INSERT INTO agents')
+    expect(lastExecSql()).toContain('INSERT INTO agents')
   })
   it('insert+skipDuplicates 命中重复 → Duplicate record 收口为行错误', async () => {
     setupDb({ select1: [{ '1': 1 }] })

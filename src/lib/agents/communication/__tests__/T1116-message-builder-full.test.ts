@@ -949,7 +949,7 @@ describe('T1116 validate 错误顺序与分工', () => {
     const broken = {
       version: '', messageId: '', from: { agentId: '' }, to: { agentId: '' },
       type: '' as MessageType, priority: MessagePriority.NORMAL,
-      payload: {}, ttl: -1,
+      payload: {}, ttl: -1, timestamp: new Date(),
     } satisfies AgentMessageEnvelope
     const result = MessageParser.validate(broken)
     expect(result.valid).toBe(false)

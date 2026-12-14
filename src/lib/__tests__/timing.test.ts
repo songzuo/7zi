@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for timing.ts module
  * User Timing API utilities for performance measurement
@@ -88,7 +87,7 @@ describe('timing.ts', () => {
       // Duplicate mark should throw error or handle gracefully
       const mark2 = performanceMark('duplicate')
       // Either returns null or throws, we just want to verify it doesn't crash
-      expect(mark2).toBeDefined() || mark2 === null
+      expect(mark2 === null || (typeof mark2 === 'object' && mark2 !== null && 'name' in mark2)).toBe(true)
     })
 
     it('should clear a specific mark', () => {

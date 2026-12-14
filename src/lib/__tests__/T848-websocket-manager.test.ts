@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T848 — tests for src/lib/websocket-manager.ts (37-line stub-compat module)
  *
@@ -17,7 +16,8 @@ import { createWebSocketManager } from '../websocket-manager';
 describe('T848 websocket-manager stub: factory & shape', () => {
   it('factory returns an object exposing all 7 manager methods as functions', () => {
     const m = createWebSocketManager('ws://example.test/socket');
-    for (const key of ['connect', 'disconnect', 'send', 'getState', 'on', 'off', 'emit']) {
+    const keys: Array<keyof typeof m> = ['connect', 'disconnect', 'send', 'getState', 'on', 'off', 'emit']
+    for (const key of keys) {
       expect(typeof m[key]).toBe('function');
     }
   });
@@ -37,13 +37,15 @@ describe('T848 websocket-manager stub: factory & shape', () => {
   });
 
   it('factory tolerates undefined url at runtime (parameter is ignored)', () => {
-    expect(() => createWebSocketManager(undefined)).not.toThrow();
-    expect(createWebSocketManager(undefined).getState()).toBe('disconnected');
+    const asString = undefined as unknown as string; // 运行时忽略 _url（websocket-manager.ts:18），传 undefined 锁 stub 怪癖
+    expect(() => createWebSocketManager(asString)).not.toThrow();
+    expect(createWebSocketManager(asString).getState()).toBe('disconnected');
   });
 
   it('factory tolerates null url at runtime (parameter is ignored)', () => {
-    expect(() => createWebSocketManager(null)).not.toThrow();
-    expect(createWebSocketManager(null).getState()).toBe('disconnected');
+    const asString = null as unknown as string; // 同上：_url 被忽略（websocket-manager.ts:18）
+    expect(() => createWebSocketManager(asString)).not.toThrow();
+    expect(createWebSocketManager(asString).getState()).toBe('disconnected');
   });
 });
 

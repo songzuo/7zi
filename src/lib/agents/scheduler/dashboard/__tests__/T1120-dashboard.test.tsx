@@ -159,6 +159,7 @@ const { Dashboard, default: DashboardDefault } = await import('../Dashboard')
 const BASE = 1_700_000_000_000
 
 function makeAgent(overrides: Partial<AgentCapability> & { agentId: string }): AgentCapability {
+  const { role, metrics, agentId: _agentId, ...rest } = overrides
   return {
     name: overrides.agentId,
     provider: 'minimax',
@@ -172,7 +173,10 @@ function makeAgent(overrides: Partial<AgentCapability> & { agentId: string }): A
     currentLoad: 0,
     availability: true,
     lastActiveTime: BASE,
-    ...overrides,
+    ...rest,
+    agentId: overrides.agentId,
+    role: role ?? 'worker',
+    ...(metrics !== undefined ? { metrics } : {}),
   }
 }
 

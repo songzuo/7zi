@@ -175,7 +175,7 @@ describe('withA2AAuth', () => {
   it('should call the handler and pass the auth context through', async () => {
     mockAuthenticateToken.mockResolvedValue({ user: { id: 'user-9' } })
 
-    const handler = vi.fn(async () => new Response('ok'))
+    const handler = vi.fn(async (_req: unknown, _auth: unknown) => new Response('ok'))
     const response = await withA2AAuth(
       makeRequest({ authorization: 'Bearer good-token-value' }),
       handler

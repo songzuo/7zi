@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Additional tests for task-store.ts - covering specific uncovered lines
  */
@@ -66,7 +65,7 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const artifact: Artifact = {
         artifactId: 'art-1',
         name: 'response',
-        parts: [{ kind: 'text', text: 'Hello' }],
+        parts: [{ kind: 'text' as const, text: 'Hello' }],
       }
 
       const updated = store.addArtifact(task.id, artifact)
@@ -81,13 +80,13 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const artifact1: Artifact = {
         artifactId: 'art-1',
         name: 'response1',
-        parts: [{ kind: 'text', text: 'Hello 1' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 1' }],
       }
 
       const artifact2: Artifact = {
         artifactId: 'art-2',
         name: 'response2',
-        parts: [{ kind: 'text', text: 'Hello 2' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 2' }],
       }
 
       store.addArtifact(task.id, artifact1)
@@ -125,14 +124,14 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const artifact1: Artifact = {
         artifactId: 'art-1',
         name: 'response1',
-        parts: [{ kind: 'text', text: 'Hello 1' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 1' }],
       }
 
       // Intentionally invalid artifact with null parts for testing
-      const artifact2: Partial<Artifact> & { artifactId: string } = {
+      const artifact2: Artifact = {
         artifactId: 'art-2',
         name: 'response2',
-        parts: null,
+        parts: null as unknown as Artifact['parts'], // 故意传 null 锁 task-store 对坏 artifact 的容忍（types.ts:23 Part[] 不可空）
       }
 
       store.addArtifact(task.id, artifact1)
@@ -150,10 +149,10 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       expect(task.history).toEqual([])
 
       const message: Message = {
-        kind: 'message',
+        kind: 'message' as const,
         messageId: 'msg-1',
         role: 'user',
-        parts: [{ kind: 'text', text: 'Hello' }],
+        parts: [{ kind: 'text' as const, text: 'Hello' }],
         createdAt: new Date().toISOString(),
       }
 
@@ -167,18 +166,18 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const task = store.createTask('ctx-1')
 
       const message1: Message = {
-        kind: 'message',
+        kind: 'message' as const,
         messageId: 'msg-1',
         role: 'user',
-        parts: [{ kind: 'text', text: 'Hello 1' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 1' }],
         createdAt: new Date().toISOString(),
       }
 
       const message2: Message = {
-        kind: 'message',
+        kind: 'message' as const,
         messageId: 'msg-2',
         role: 'agent',
-        parts: [{ kind: 'text', text: 'Hi there' }],
+        parts: [{ kind: 'text' as const, text: 'Hi there' }],
         createdAt: new Date().toISOString(),
       }
 
@@ -196,7 +195,7 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const messages = Array.from({ length: 10 }, (_, i) => ({
         kind: 'message' as const,
         messageId: `msg-${i}`,
-        role: (i % 2 === 0 ? 'user' : 'agent') as const,
+        role: (i % 2 === 0 ? 'user' : 'agent') as 'user' | 'agent',
         parts: [{ kind: 'text' as const, text: `Message ${i}` }],
         createdAt: new Date().toISOString(),
       }))
@@ -220,10 +219,10 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
 
       for (let i = 0; i < roles.length; i++) {
         const message: Message = {
-          kind: 'message',
+          kind: 'message' as const,
           messageId: `msg-${i}`,
           role: roles[i],
-          parts: [{ kind: 'text', text: `Message ${i}` }],
+          parts: [{ kind: 'text' as const, text: `Message ${i}` }],
           createdAt: new Date().toISOString(),
         }
         store.addMessage(task.id, message)
@@ -320,31 +319,31 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const artifact1: Artifact = {
         artifactId: 'art-1',
         name: 'response1',
-        parts: [{ kind: 'text', text: 'Hello 1' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 1' }],
       }
 
       const artifact2: Artifact = {
         artifactId: 'art-2',
         name: 'response2',
-        parts: [{ kind: 'text', text: 'Hello 2' }],
+        parts: [{ kind: 'text' as const, text: 'Hello 2' }],
       }
 
       store.addArtifact(task.id, artifact1) // Line 87
       store.addArtifact(task.id, artifact2) // Line 87
 
       const message1: Message = {
-        kind: 'message',
+        kind: 'message' as const,
         messageId: 'msg-1',
         role: 'user',
-        parts: [{ kind: 'text', text: 'User message' }],
+        parts: [{ kind: 'text' as const, text: 'User message' }],
         createdAt: new Date().toISOString(),
       }
 
       const message2: Message = {
-        kind: 'message',
+        kind: 'message' as const,
         messageId: 'msg-2',
         role: 'agent',
-        parts: [{ kind: 'text', text: 'Agent response' }],
+        parts: [{ kind: 'text' as const, text: 'Agent response' }],
         createdAt: new Date().toISOString(),
       }
 
@@ -377,16 +376,16 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
         const artifact: Artifact = {
           artifactId: `art-${task.id}`,
           name: 'response',
-          parts: [{ kind: 'text', text: `Response for ${ctx}` }],
+          parts: [{ kind: 'text' as const, text: `Response for ${ctx}` }],
         }
         store.addArtifact(task.id, artifact)
 
         // Add message (line 100)
         const message: Message = {
-          kind: 'message',
+          kind: 'message' as const,
           messageId: `msg-${task.id}`,
           role: 'user',
-          parts: [{ kind: 'text', text: `Message for ${ctx}` }],
+          parts: [{ kind: 'text' as const, text: `Message for ${ctx}` }],
           createdAt: new Date().toISOString(),
         }
         store.addMessage(task.id, message)
@@ -443,7 +442,7 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
         const artifact: Artifact = {
           artifactId: `art-${i}`,
           name: `Artifact ${i}`,
-          parts: [{ kind: 'text', text: `Content ${i}` }],
+          parts: [{ kind: 'text' as const, text: `Content ${i}` }],
         }
         store.addArtifact(task.id, artifact)
       }
@@ -458,10 +457,10 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
       const messageCount = 1000
       for (let i = 0; i < messageCount; i++) {
         const message: Message = {
-          kind: 'message',
+          kind: 'message' as const,
           messageId: `msg-${i}`,
           role: i % 2 === 0 ? 'user' : 'agent',
-          parts: [{ kind: 'text', text: `Message ${i}` }],
+          parts: [{ kind: 'text' as const, text: `Message ${i}` }],
           createdAt: new Date().toISOString(),
         }
         store.addMessage(task.id, message)
@@ -491,15 +490,15 @@ describe('InMemoryTaskStore - Uncovered Lines', () => {
         const artifact: Artifact = {
           artifactId: `art-${i}`,
           name: `Artifact ${i}`,
-          parts: [{ kind: 'text', text: `Content ${i}` }],
+          parts: [{ kind: 'text' as const, text: `Content ${i}` }],
         }
         store.addArtifact(task.id, artifact)
 
         const message: Message = {
-          kind: 'message',
+          kind: 'message' as const,
           messageId: `msg-${i}`,
           role: i % 2 === 0 ? 'user' : 'agent',
-          parts: [{ kind: 'text', text: `Message ${i}` }],
+          parts: [{ kind: 'text' as const, text: `Message ${i}` }],
           createdAt: new Date().toISOString(),
         }
         store.addMessage(task.id, message)

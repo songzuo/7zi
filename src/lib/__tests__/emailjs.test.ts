@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * EmailJS 工具函数测试
  */

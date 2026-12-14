@@ -159,12 +159,12 @@ describe('T1125 extract*Options 分支', () => {
 
 describe('T1125 applyFilters 早退分支', () => {
   it('空 items + 有活动过滤器时早退空数组', () => {
-    const filters: FilterConfig<Item>[] = [{ id: 'tag', label: 'Tag' }]
+    const filters: FilterConfig<Item>[] = [{ id: 'tag', label: 'Tag', type: 'custom', options: [] }]
     expect(applyFilters<Item>([], filters, { tag: ['a'] })).toEqual([])
   })
 
   it('有活动过滤器但对应 filter 全被 disabled 时返回原数组', () => {
-    const filters: FilterConfig<Item>[] = [{ id: 'tag', label: 'Tag', enabled: false }]
+    const filters: FilterConfig<Item>[] = [{ id: 'tag', label: 'Tag', type: 'custom', options: [], enabled: false }]
     expect(applyFilters(items, filters, { tag: ['a'] })).toEqual(items)
   })
 })

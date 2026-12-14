@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Test for executor.ts line 202 - joining multiple text parts
  */
@@ -43,7 +42,7 @@ describe('SevenZiExecutor - Line 202 Coverage', () => {
       if (artifactUpdate && 'artifact' in artifactUpdate) {
         const text = artifactUpdate.artifact.parts[0].text
         expect(text).toBeDefined()
-        expect(text.length).toBeGreaterThan(0)
+        expect(text?.length ?? 0).toBeGreaterThan(0)
         // The message text should have been joined with newlines internally
         // The response will contain the full text
       }

@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for performance-optimization.ts module
  * Performance optimization utilities for LCP, INP, and resource optimization
@@ -34,7 +33,7 @@ const mockDocument = {
     appendChild: vi.fn(),
   },
   querySelector: vi.fn(),
-  querySelectorAll: vi.fn() as unknown as typeof document.querySelectorAll,
+  querySelectorAll: vi.fn() as unknown as ReturnType<typeof vi.fn> & typeof document.querySelectorAll,
   createElement: vi.fn(),
   documentElement: {
     classList: {
@@ -64,6 +63,7 @@ const mockWindow = {
   cancelIdleCallback: vi.fn(),
   setTimeout: vi.fn(),
   clearTimeout: vi.fn(),
+  IntersectionObserver: undefined as unknown as typeof IntersectionObserver,
 }
 
 const mockNavigator = {
@@ -692,7 +692,7 @@ describe('performance-optimization.ts', () => {
         rootMargin = ''
         thresholds = []
       }
-      mockWindow.IntersectionObserver = MockIO
+      mockWindow.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver
       Object.defineProperty(globalThis, 'IntersectionObserver', {
         value: MockIO,
         configurable: true,

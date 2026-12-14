@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Additional tests for executor.ts - covering edge cases and error handling
  */
@@ -180,7 +179,7 @@ describe('SevenZiExecutor - Additional Edge Cases', () => {
         const text = artifactUpdate.artifact.parts[0].text
         expect(text).toBeDefined()
         // The default response includes the received text
-        expect(text.length).toBeGreaterThan(0)
+        expect(text?.length ?? 0).toBeGreaterThan(0)
       }
     })
 

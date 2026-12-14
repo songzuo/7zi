@@ -54,10 +54,13 @@ import {
   getAgentStats,
 } from '../repository-optimized-v2'
 import { AgentStatus, AgentType, AgentProvider } from '../types'
+import type { AgentMetadata } from '../types'
 
 let seq = 0
 const uniq = (p: string) => `${p}_${++seq}`
 
+// AgentMetadata（types.ts:164）无索引签名，但仓储层 JSON 透传任意 metadata 键，故用 unknown 收敛
+function asMetadata(v: Record<string, string>): AgentMetadata { return v as unknown as AgentMetadata }
 async function db() {
   const { getDatabaseAsync } = await import('../../../db')
   return getDatabaseAsync()
@@ -181,7 +184,7 @@ describe('getAgentById', () => {
       type: AgentType.WORKER,
       provider: AgentProvider.CUSTOM,
       permissions: ['read', 'write'],
-      metadata: { region: 'cn' },
+      metadata: asMetadata({ region: 'cn' }),
     })
     const fetched = await getAgentById(created.id)
     expect(fetched!.permissions).toEqual(['read', 'write'])
@@ -292,7 +295,7 @@ describe('updateAgent', () => {
       model: 'gpt-x',
       webhookUrl: 'https://example.com/hook',
       permissions: ['read'],
-      metadata: { k: 'v' },
+      metadata: asMetadata({ k: 'v' }),
     })
     expect(updated!.description).toBe('desc')
     expect(updated!.type).toBe(AgentType.ASSISTANT)

@@ -2,7 +2,6 @@
  * Unit tests for Agent Registry
  */
 
-// @ts-nocheck - Complex agent registry testing with generic types
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
@@ -34,7 +33,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat', 'analyze'],
         skills: ['conversation', 'analysis'],
         status: 'online',
-        lastHeartbeat: new Date().toISOString(),
+                lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent)
@@ -46,11 +45,13 @@ describe('InMemoryAgentRegistry', () => {
 
     it('should auto-generate ID if not provided', () => {
       const agent: AgentRegistration = {
+        id: '', // 空 id 触发 registry 自动生成 UUID（agent-registry.ts register 实现）
         name: 'Test Agent',
         url: 'http://localhost:3000',
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent)
@@ -76,6 +77,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent)
@@ -101,6 +103,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent2: AgentRegistration = {
@@ -110,6 +113,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent1)
@@ -127,6 +131,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent)
@@ -147,6 +152,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat', 'streaming'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent2: AgentRegistration = {
@@ -156,6 +162,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent3: AgentRegistration = {
@@ -165,6 +172,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent1)
@@ -189,6 +197,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation', 'question-answering'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent2: AgentRegistration = {
@@ -198,6 +207,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent1)
@@ -218,6 +228,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent2: AgentRegistration = {
@@ -227,6 +238,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'offline',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent3: AgentRegistration = {
@@ -236,6 +248,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'busy',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent1)
@@ -257,6 +270,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent)
@@ -318,7 +332,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'online',
-        lastHeartbeat: recentTime,
+                lastHeartbeat: recentTime,
       }
 
       registry.register(agent1)
@@ -341,6 +355,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat', 'streaming'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
         load: 0.8,
       }
 
@@ -351,6 +366,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat', 'streaming'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
         load: 0.2,
       }
 
@@ -361,6 +377,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
         load: 0.1,
       }
 
@@ -393,6 +410,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat', 'streaming'],
         skills: ['conversation'],
         status: 'online',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent2: AgentRegistration = {
@@ -402,6 +420,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['chat'],
         skills: ['conversation'],
         status: 'offline',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       const agent3: AgentRegistration = {
@@ -411,6 +430,7 @@ describe('InMemoryAgentRegistry', () => {
         capabilities: ['analyze'],
         skills: ['analysis'],
         status: 'busy',
+        lastHeartbeat: new Date().toISOString(),
       }
 
       registry.register(agent1)

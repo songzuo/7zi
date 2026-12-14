@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Additional tests for jsonrpc-handler.ts - covering remaining uncovered lines
  */
@@ -20,19 +19,19 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
     async execute(context: RequestContext, eventBus: SimpleEventBus): Promise<void> {
       // Publish artifact-update event
       eventBus.publish({
-        kind: 'artifact-update',
+        kind: 'artifact-update' as const,
         taskId: context.taskId,
         contextId: context.contextId,
         artifact: {
           artifactId: 'art-1',
           name: 'response',
-          parts: [{ kind: 'text', text: 'Hello' }],
+          parts: [{ kind: 'text' as const, text: 'Hello' }],
         },
       })
 
       // Publish completion
       eventBus.publish({
-        kind: 'status-update',
+        kind: 'status-update' as const,
         taskId: context.taskId,
         contextId: context.contextId,
         status: {
@@ -77,7 +76,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
       const artifact = {
         artifactId: 'art-1',
         name: 'response',
-        parts: [{ kind: 'text', text: 'Hello' }],
+        parts: [{ kind: 'text' as const, text: 'Hello' }],
       }
 
       // Add artifact via event bus subscription
@@ -90,7 +89,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
 
       // Publish artifact-update event
       eventBus.publish({
-        kind: 'artifact-update',
+        kind: 'artifact-update' as const,
         taskId: task.id,
         contextId: 'ctx-1',
         artifact,
@@ -116,12 +115,12 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
       const artifacts = Array.from({ length: 5 }, (_, i) => ({
         artifactId: `art-${i}`,
         name: `Artifact ${i}`,
-        parts: [{ kind: 'text', text: `Content ${i}` }],
+        parts: [{ kind: 'text' as const, text: `Content ${i}` }],
       }))
 
       for (const artifact of artifacts) {
         eventBus.publish({
-          kind: 'artifact-update',
+          kind: 'artifact-update' as const,
           taskId: task.id,
           contextId: 'ctx-1',
           artifact,
@@ -147,9 +146,9 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         name: 'Complex Artifact',
         description: 'A complex artifact with metadata',
         parts: [
-          { kind: 'text', text: 'Text content' },
-          { kind: 'file', file: { name: 'data.json', mimeType: 'application/json' } },
-          { kind: 'data', data: { key: 'value', nested: { deep: 'value' } } },
+          { kind: 'text' as const, text: 'Text content' },
+          { kind: 'file' as const, file: { name: 'data.json', mimeType: 'application/json' } },
+          { kind: 'data' as const, data: { key: 'value', nested: { deep: 'value' } } },
         ],
         metadata: {
           size: 1024,
@@ -159,7 +158,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
       }
 
       eventBus.publish({
-        kind: 'artifact-update',
+        kind: 'artifact-update' as const,
         taskId: task.id,
         contextId: 'ctx-1',
         artifact: complexArtifact,
@@ -180,7 +179,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
           message: {
             messageId: 'msg-1',
             role: 'user',
-            parts: [{ kind: 'text', text: 'Hello' }],
+            parts: [{ kind: 'text' as const, text: 'Hello' }],
           },
         },
       }
@@ -296,7 +295,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const artifact1 = {
           artifactId: 'art-1',
           name: 'Response 1',
-          parts: [{ kind: 'text', text: 'First response' }],
+          parts: [{ kind: 'text' as const, text: 'First response' }],
         }
         taskStore.addArtifact(taskId, artifact1)
       }, 10)
@@ -305,7 +304,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const artifact2 = {
           artifactId: 'art-2',
           name: 'Response 2',
-          parts: [{ kind: 'text', text: 'Second response' }],
+          parts: [{ kind: 'text' as const, text: 'Second response' }],
         }
         taskStore.addArtifact(taskId, artifact2)
       }, 20)
@@ -339,7 +338,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
       const initialArtifact = {
         artifactId: 'art-initial',
         name: 'Initial',
-        parts: [{ kind: 'text', text: 'Initial' }],
+        parts: [{ kind: 'text' as const, text: 'Initial' }],
       }
       taskStore.addArtifact(taskId, initialArtifact)
 
@@ -357,14 +356,14 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const newArtifact1 = {
           artifactId: 'art-new-1',
           name: 'New 1',
-          parts: [{ kind: 'text', text: 'New 1' }],
+          parts: [{ kind: 'text' as const, text: 'New 1' }],
         }
         taskStore.addArtifact(taskId, newArtifact1)
 
         const newArtifact2 = {
           artifactId: 'art-new-2',
           name: 'New 2',
-          parts: [{ kind: 'text', text: 'New 2' }],
+          parts: [{ kind: 'text' as const, text: 'New 2' }],
         }
         taskStore.addArtifact(taskId, newArtifact2)
       }, 10)
@@ -411,7 +410,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const artifact1 = {
           artifactId: 'art-1',
           name: 'Artifact 1',
-          parts: [{ kind: 'text', text: '1' }],
+          parts: [{ kind: 'text' as const, text: '1' }],
         }
         taskStore.addArtifact(taskId, artifact1)
       }, 10)
@@ -420,7 +419,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const artifact2 = {
           artifactId: 'art-2',
           name: 'Artifact 2',
-          parts: [{ kind: 'text', text: '2' }],
+          parts: [{ kind: 'text' as const, text: '2' }],
         }
         taskStore.addArtifact(taskId, artifact2)
       }, 20)
@@ -429,7 +428,7 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
         const artifact3 = {
           artifactId: 'art-3',
           name: 'Artifact 3',
-          parts: [{ kind: 'text', text: '3' }],
+          parts: [{ kind: 'text' as const, text: '3' }],
         }
         taskStore.addArtifact(taskId, artifact3)
       }, 30)
@@ -541,12 +540,12 @@ describe('A2ARequestHandler - Remaining Uncovered Lines', () => {
       const artifact1 = {
         artifactId: 'art-1',
         name: 'Response 1',
-        parts: [{ kind: 'text', text: 'Response 1' }],
+        parts: [{ kind: 'text' as const, text: 'Response 1' }],
       }
       const artifact2 = {
         artifactId: 'art-2',
         name: 'Response 2',
-        parts: [{ kind: 'text', text: 'Response 2' }],
+        parts: [{ kind: 'text' as const, text: 'Response 2' }],
       }
 
       taskStore.addArtifact(taskId, artifact1)
