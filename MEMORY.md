@@ -694,3 +694,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - **R262-C 下一批探针（5 单建议）**：单1 components 20 例收口（须先与在途 P0 路对账；PerformanceChart tooltip 可能触实现须先定性）；单2 api-integration 先补缺失的 helpers.ts 再分三步收口 55 例（a2a 23/notifications 32 状态码口径须产品定）；单3 SEO robots 10 例 it.todo 空转改真实断言；单4 realtime-dashboard 解封（根仓，单例污染隔离，先串行验证）；单5 error-handling 10 例 it.skip 解封（副本侧，9 例测试侧+第10例状态码重试单列；base-alert-channel 4 例、batch-request 3 例同属 fake-timer 类可并入）。另：权限三副本合并（R252 P0）仍仅报告、WorkflowEditor 双版本（P1）未立项；fix-suggester 无限循环保护、feedback 中间件链类型 TODO 为低风险小单。
 - 已派 **R262-D** 执行单3（SEO robots 空转转真实断言，以子项目实现为准、两份漂移只列清单不取舍）。
 - 待主人裁决更新：第1项 D-5 流式空结果文案；第2项权限语义 D-1~D-4 修复立项；第3项 notification 选项 A/B（探针推荐 A）；第4项全局 clearMocks；第5项 websocket 默认上限 D-8。
+
+### R262-D SEO 空转落地（2026-12-15 02:58，已 push ecb02b90a7）
+- `7zi-frontend/src/test/seo/` 两文件改动（纯测试侧）：seo-robots 原 10 例为 it 回调内 it.todo+try/catch 吞错的静默空跑 → 落地为对真实 robots() 返回值的断言（单条 UA=*、allow='/'、disallow 逐项 14 项、sitemap URL、无 Googlebot 专属规则、crawlDelay 明确 undefined），新增清单完整性例共 11 例；seo-integration 原 13 例 {skip:!isCI}+fetch 真实服务 → 直接调用本地生成器字段断言（OG/meta 取根布局真实导出、结构化数据经 WebSiteJsonLd 渲染解析、canonical 用 generatePageMetadata 工厂），skip 归零。seo-sitemap 已核查无空转未动。主管复跑 71/71 全绿、todo/skip=0、断言均为可观察字段无恒真。
+- **两份 robots 实现漂移登记（未取舍，待另单裁决）**：根仓 disallow 4 项（/api/,/admin/,/.git/,/node_modules/）且 baseUrl 去尾斜杠；子项目 14 项、不处理尾斜杠（NEXT_PUBLIC_SITE_URL 带尾斜杠时会拼出 //sitemap.xml）。其余字段一致（单条 UA=*、allow=/、sitemap 拼接、无 host/crawlDelay）。sitemap.ts 两份 84 vs 146 行亦不同。
+- R262-C 的 5 单建议进度：单3（本单）已完成；单1 components 20 例、单2 api-integration helpers+55 例 须先与并行在途路对账再派；单4 realtime-dashboard 解封（根仓，先串行验证）、单5 error-handling 解封（副本侧 9+1 拆分）可后续批次。
+- 待主人裁决不变：D-5 流式空结果文案、权限语义 D-1~D-4 立项、notification 选项 A（推荐）/B、全局 clearMocks、websocket 默认上限 D-8；新增待裁决：robots 双实现漂移统一口径。
