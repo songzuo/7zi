@@ -209,8 +209,8 @@ function generatePrintableHTML(
   const { name, query, sql, chartConfig, result, createdAt } = config
 
   // 全部动态插值统一转义（A3）
+  // name 已通过 safeTitle（options.title || name）进入输出，无需单独转义副本
   const safeTitle = escapeHtml(options.title || name)
-  const safeName = escapeHtml(name)
   const safeAuthor = escapeHtml(options.author)
   const safeQuery = escapeHtml(query)
   const safeSql = escapeHtml(sql.sql)
