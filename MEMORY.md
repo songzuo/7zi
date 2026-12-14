@@ -561,3 +561,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 处置（按多副本铁律）：① 在 botmem 建留档分支 `server-local-archive-20261214`（空提交写明保存了什么、为什么不回灌）并推送该仓远端保存；② 本地 botmem `main` 快进至 `origin/main` 尖端 `f1fb521c02`（由原记录指针 `e8f0f30df5` 快进可达，未强推）；③ 主仓子模块指针更新为 `f1fb521c02` 并提交 `chore(botmem): 子模块指针对齐远端 main 尖端 f1fb521c02（R246）`。
 - 同时并入 r5 补登的 `docs/INDEX.md` 顶层 `src/`、`reports/` 两行（此前正文引用但首列未登记）；`gen-docs-index --check` 通过。
 - 至此主仓工作区干净，HEAD 与 origin 一致。
+
+### R247 ESLint 性能诊断与缓存启用（2026-12-14 20:30，已 push 0a723b224b）
+- 关键纠正：此前「lint 90s/180s 超时」是**误判**——冷跑本身约 206s（exit 0，1304 文件、0 error、1 存量 warning `ReportExporter.tsx:213` unused `safeName`），并非 lint 失败。慢因是 ESLint 默认单线程 + 较重插件栈，非 type-aware、非误扫大目录。
+- 已实施低风险改动：`package.json` 的 `lint`/`lint:fix` 加 `--cache --cache-location .eslintcache`（`.eslintcache` 已被 `.gitignore` 忽略）；`eslint.config.mjs` 补忽略 `.local-archive/**`、`.openclaw/**`、`.vercel/**`、`**/.turbo/**`（防裸跑 `eslint .` 误扫，对 `eslint src` 无行为变化）；新增诊断记录 `docs/eslint-perf-r5.md`。未改业务源码。
+- 本地复验：热 cache `eslint src --cache` 6.2s，exit 0，warning 与记录一致。`--concurrency auto` 可降到 162s 但 RSS 升至 1.64GB，未默认启用。
+- 连带：`docs/INDEX.md` 自动清单因新增 `docs/eslint-perf-r5.md` 由 1091→1092，已 `--write` 重新生成并同步手工计数，`gen-docs-index --check` 通过。
+- 巡检口径修正：长任务冷跑预算至少 240s，不得用 90s/180s 超时判定 lint 失败。
