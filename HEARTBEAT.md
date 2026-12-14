@@ -4729,3 +4729,63 @@ tsc-memory-guard.sh（cron */5）
    再用 `comm` + `cmdline` 双重确认；**宁可漏杀，不可错杀生产**。
 4. **止血 ≠ 根治** —— 守护只是让"下一次爆炸"变成"下一次被 kill 掉构建进程"，
    根治项（§65 P0 三条）仍需主人批准后实施。
+
+## 67. 🔴🔴 **内核 OOM 杀构建进程也救不了网关 —— 构建与网关同 cgroup 时整单元被判 oom-kill**（2026-12-14 15:33 bot6 第 5 次复发，bot2 处置）
+
+> 姊妹节：§65（整机 OOM 绕过 oom-guard 直杀网关）、§62（阈值 > 堆上限 → 守护对 JS 堆 OOM 失效）、§66（tsc-memory-guard 只杀构建进程）。
+> 本节补 §65 缺失的一环：**守护杀了构建进程、内核也杀了构建进程，网关仍会死——因为构建进程在网关的 systemd cgroup 里。**
+
+### 1) 🔴 现象（bot6，12-14 15:33:49，今日第 5 次整机 OOM）
+```
+# 内核杀的是构建进程（node, anon-rss 776MB），不是网关：
+Dec 14 15:33:49 kernel: Out of memory: Killed process 3141441 (node) ...
+# 但 systemd 仍判本单元失败：
+Dec 14 15:33:47 systemd[1055]: openclaw-gateway.service: A process of this unit has been killed by the OOM killer.
+Dec 14 15:34:08 systemd[1055]: openclaw-gateway.service: Failed with result 'oom-kill'.
+Dec 14 15:34:13 systemd[1055]: Scheduled restart job ... Started openclaw-gateway.service
+```
+- 网关进程本身的 RSS 约 780MB，**根本不是被点名的受害者**；它是被自己 cgroup 里的一个被杀子进程"连带判死"。
+- 同轮该单元累计峰值内存官方统计 **5.8G**（构建子进程的内存计入同一 cgroup）。
+
+### 2) 🔴 为什么 §66 的守护拦不住这一环
+| 防线 | 做了什么 | 这一环为什么穿透 |
+|---|---|---|
+| tsc-memory-guard（每 5min） | 杀 RSS ≥ 2200MB / avail<25% / swap>75% 的构建进程（今日已杀 4 次 ✅） | 内核 OOM 可在两轮守护之间（≤5min）发生；且构建吃光整机内存时守护的处置赶不上 |
+| 内核 OOM 选受害者 | 按 oom_score 挑最胖者 | 构建子进程与网关 `oom_score_adj` 相同（都继承单元的 100）→ 内核只能按 RSS 挑，杀掉的是构建——**但构建在网关 cgroup 里，杀它等于让整个单元被判 `oom-kill`** |
+| systemd 单元策略 | 默认 `OOMPolicy=stop` + cgroup 内任一进程被杀 → 单元失败重启 | **这就是"杀构建救不了网关"的机制本体** |
+
+→ 结论：**「守护正常」≠「网关不会被整机 OOM 连带判死」**；要破这一环，必须动 cgroup / 单元策略层（见下）。
+
+### 3) ✅ 已落地的缓解（2026-12-14 bot2 本轮实施，五台验证）
+**drop-in `20-oom-priority.conf`：网关 `OOMScoreAdjust=-500`**（五台均已部署并 `daemon-reload`+重启验证 `/proc/<pid>/oom_score_adj=-500`）：
+```
+[Service]
+OOMScoreAdjust=-500
+```
+- 作用：整机内存耗尽时，内核按分数排队——2.3GB 的构建进程分数远高于 adj=-500 的网关，**内核先杀构建**，且网关自身的 oom_score 被压到最低档、不再是首选受害者。
+- 适用面：`node`/构建子进程默认 adj=0 ⇒ 网关 -500 排最后。
+- **仍未根治（需主人批准，勿擅自）**：
+  - `MemoryMax/MemoryHigh` 仍 `infinity`（§65 P0 原项：给单元设上限+`OOMPolicy`，让内核在网关超限时先杀构建）；
+  - 构建与网关同 cgroup 同单元——`OOMPolicy=continue`（子进程被杀不连带单元）或把构建挪出该 cgroup 仍待实施；
+  - vitest / next build 仍未被 `tsc-heap-cap` 封顶（堆封顶只覆盖 `tsc`），agent 显式 `NODE_OPTIONS=--max-old-space-size=3072/4096` 仍可冲穿。
+- 回滚：一行 `rm 20-oom-priority.conf` + `daemon-reload` + 重启网关即可。
+
+### 4) 🔴🔴 处置的副作用教训：本轮 bot5 陷入 V8 堆 OOM 重启风暴（已修复）
+- 处置重启五台网关触发 bot5 风暴：`NRestarts` 冲到 11+，`/health=000`；前台手测得 `FATAL ERROR: Reached heap limit … JavaScript heap out of memory`，RSS 迅速涨到 ~900MB–1.3GB 后自杀 → systemd 反复拉起。
+- 根因：bot5 的 `10-heap.conf` 堆上限仅 `--max-old-space-size=800`，低于当前冷启动所需（实测需 >1GB）；长跑实例因堆已预热/碎片化能苟活，**一重启冷启动立刻撞上限**。这正是 §62 的镜像失效：**堆太小 < 实际需求 → 守护还没来得及处置，进程自己先死**。
+- 修复：bot5 堆 800 → **2000MB**；bot2 经同样验证改为 **1400MB**（32min 稳定）；bot4 仍 800MB 为潜伏项，建议下个维护窗同法抬高。
+- 📌 元教训：
+  1. **改网关配置前先看两份内存配置是否一致**：`10-heap.conf`（堆上限）与 `/etc/openclaw-oom-guard.conf`（守护 RSS 阈值）——漂移时冷启动先在堆上炸。
+  2. **任何"先重启验证"的处置，都要先想清楚重启后最坏形态**（堆不够/锁残留/会话膨胀）并留好回退；验证要看 `/health` + `NRestarts` 是否停涨，而非只看 `ActiveState=active`。
+
+### 5) 常驻检查（已并入巡检要点）
+```bash
+# 五台网关 oom_score_adj 必须为负（或 ≤0 且内核优先杀构建）：
+systemctl --user show openclaw-gateway.service -p OOMScoreAdjust    # 期望 -500
+cat /proc/$(systemctl --user show openclaw-gateway.service -p MainPID --value)/oom_score_adj  # 期望 -500
+# 堆上限 vs 冷启动需求：
+grep NODE_OPTIONS /root/.config/systemd/user/openclaw-gateway.service.d/10-heap.conf
+# 今日整机 OOM 次数与"连带判死"（unit 被判 oom-kill）：
+journalctl -k --since today | grep -c 'Out of memory: Killed'
+journalctl --user -u openclaw-gateway.service --since today | grep -c 'oom-kill'
+```
