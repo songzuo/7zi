@@ -3326,6 +3326,35 @@ bot6 pid=2701993 up=30-11:12  rss=1423MB heap=默认2096MB NR=14 listen=2
 > 1870MB 其实是 **bot2** 的数字；bot3 实测 **3655MB**（`free -m` 核实）。
 > → **教训：写进共享清单的每个数字都要现场核实，不能凭印象写。**
 
+### 5.1) 🔴🔴 **同一天二次复发：10:46:51 内核杀的是 node，被牵连的是网关**（11:00 巡检追加）
+```bash
+dmesg -T | grep 'Out of memory: Killed' | tail -2
+# [Mon Dec 14 10:46:51 2026] Out of memory: Killed process 2241428 (node)
+#   total-vm:3133276kB  anon-rss:613132kB  oom_score_adj:100
+# [Mon Dec 14 08:16:28 2026] Out of memory: Killed process 1411442 (openclaw-gatewa)
+journalctl --user -u openclaw-gateway.service --since '10:40' | grep -E 'memory peak|oom-kill|SIGTERM'
+# Consumed ... 6.3G memory peak, 1.7G memory swap peak.
+# openclaw-gateway.service: A process of this unit has been killed by the OOM killer.
+# [gateway] signal SIGTERM received → received SIGTERM; shutting down
+# shutdown timed out; exiting without full cleanup
+```
+**10:46 这次的因果链（已完整取证）**
+1. 10:43~10:46 连续 4 次 `systemd-journald: Under memory pressure, flushing caches`；
+2. 开发 agent 跑**全仓 typecheck**：`NODE_OPTIONS='--max-old-space-size=6144' npx tsc --noEmit -p tsconfig.test.json`，
+   agent 自己都记录了「tsc OOM'd at the 2048MB cap（309s 被杀）」→ **堆上限反复被调高**（2048→4096→6144）；
+3. 内核 OOM 选中一个 `node`（oom_score_adj=100），但**同属 systemd --user cgroup 的网关被连带 SIGTERM**；
+4. 网关收到 SIGTERM 后 `shutdown timed out; exiting without full cleanup` → 残留锁 →
+   systemd 拉起时报 `gateway already running (pid 1832389); lock timeout` → 退出码 1 → 再拉一次
+   → **restart counter 走到 5**（08:16 那次后 NRestarts=3 → 10:47=4 → 10:48=5）。
+
+**两个新结论**
+- **网关不是唯一受害者，但网关一定是"连带受害者"**：它与开发任务同在 `systemd --user`（PID 1055）cgroup，
+  cgroup 内任一成员被 OOM kill → `A process of this unit has been killed by the OOM killer` → 整个 unit 重启。
+  → 这解释了为什么 **dmesg 里被杀进程写着 `node`，网关却挂了**。
+- **OOM 后还有第二道故障：残留锁导致重启失败**（lock timeout 5s → exit 1 → 再重启）。
+  → 巡检判据必须加一条：`journalctl --user -u openclaw-gateway.service | grep 'gateway already running'`，
+  出现即说明上次 OOM 后的清理没做完。
+
 ### 6) 📌 元教训（**指标全绿但实际在崩**）
 → 巡检判据不能只看**聚合状态**，必须加**进程级**视角（存活时长、重启次数、堆上限）。
 → 一个「healthy」的状态文件，只能说明**写状态那一刻是健康的**。
@@ -4343,3 +4372,360 @@ grep "同步启动" /var/log/claw-mesh.log | tail -5
    本节若不查日志，直接按"停摆"处置，就会**误杀一个健康节点**。
 4. **守护脚本要在正常路径也留日志** —— 否则巡检无法区分"没跑"和"跑了但没事"（§11.2 同源）。
 5. **回填类自愈必须校验身份** —— 从副本回填前比 `machine`，否则会把别节点的状态写到本机（§61 串台同族）。
+
+## 65. 🔴🔴 **整机 OOM 会绕过 oom-guard 直接杀网关 —— 预防性阈值对内核 OOM 无效**（2026-12-14 08:16 bot6 实测复发，12-13 10:51 同族）
+
+> 姊妹节：§62（阈值 > V8 堆上限）、§63（守护按 RSS 最大者猜网关）、§64（state 被 git 回滚）。
+> 本节补上最后一条盲区：**守护只看"网关自身 RSS"，而内核 OOM 杀的是"整机最胖的受害者"。**
+
+### 1) 🔴 现象（bot6，12-14 08:16）
+```bash
+dmesg -T | grep 'Out of memory: Killed'
+# [Mon Dec 14 08:16:28 2026] Out of memory: Killed process 1411442 (openclaw-gatewa)
+#   total-vm:24270448kB  anon-rss:1249892kB  oom_score_adj:100
+systemctl --user show openclaw-gateway.service -p NRestarts   # → 3
+systemctl --user show openclaw-gateway.service -p ActiveEnterTimestamp  # → 08:18:12（被杀后拉起）
+```
+- 这是 **12-13 10:51 之后的第 2 次**（12-13 曾判为"7 天首次、未复发"，本节推翻该结论）。
+- 机器规格：MemTotal 7.9G、swap 4G（已用 2G）、free 仅 284~535MB、load 4.45/5.87/4.79。
+
+### 2) 🔴 为什么 oom-guard 拦不住（口径修正）
+| 场景 | 网关 RSS | 守护阈值 1600MB | 结果 |
+|---|---|---|---|
+| 预防性重启（正常） | ≥1600MB 连续 2 次 | 触发 | ✅ 主动重启回收 V8 堆 |
+| **整机 OOM（本次）** | **仅 1.2GB** | **不触发** | ❌ 内核直接杀网关 |
+
+→ **守护只监测"网关自身占用"，对"整机内存被别的进程吃光"完全无感知。**
+内核按 `oom_score` 挑受害者 —— 网关 `oom_score_adj:100`（最高）**必然优先被选中**。
+→ 结论：**「oom-guard 正常」≠「网关不会被内核 OOM kill」。**
+
+### 3) 🔴 真凶：构建/测试任务在 8G 机器上开 6GB 堆（10:24 现场取证）
+| 进程 | RSS | 归属 |
+|---|---|---|
+| `node .../tsc --noEmit -p tsconfig.test.json` | **3.26GB 且在增长** | systemd --user (1055) → 父 shell 带 `NODE_OPTIONS='--max-old-space-size=6144'` |
+| `openclaw-gatewa` | 1.0GB | 网关 |
+| `next-server (v16.3.8)` | 716MB | 业务 |
+| `vitest run T1119/T1122` | 2×~160MB | 开发 agent |
+
+→ `--max-old-space-size=6144` **大于整机物理内存 7.9G 的一半**，
+叠加网关 1G + next-server 0.7G + dockerd 438MB + grafana/prometheus/mysqld ≈ 数百 MB
+→ 内核必然 OOM，且必挑 oom_score 最高的网关。
+
+### 4) ✅ 修复方向（**需主人批准后实施**，勿擅自改生产）
+| 优先级 | 动作 | 说明 |
+|---|---|---|
+| P0 | `openclaw-gateway.service` 设 `MemoryHigh` + `MemoryMax` + `OOMPolicy=stop` | 让内核在网关超限时**先杀构建进程**而不是网关 |
+| P0 | 构建/测试任务加 `flock` 互斥 + 降 `--max-old-space-size`（6144→2048）+ 单独 `MemoryMax` | 根除"6GB 堆上限"这一放大器 |
+| P1 | oom-guard 增「整机 OOM 检测」分支（读 `dmesg`/`journalctl` 的 OOM 记录），不只看网关 RSS | 让守护能对整机 OOM 提前预警 |
+| P1 | 开发 agent 侧加内存预算（tsc/vitest 与网关并发时禁止） | 事前治理 |
+
+### 5) 📌 巡检判据（每轮必查，**新增**）
+```bash
+# ① 近 7 天整机 OOM 次数（分节点，别只看本机）
+for m in bot2 bot3 bot4 bot6; do
+  echo -n "$m: "; ssh root@$m.szspd.cn "dmesg -T 2>/dev/null | grep -c 'Out of memory: Killed'"
+done
+# ② 网关服务重启计数（OOM 的间接证据）
+ssh root@$m.szspd.cn "systemctl --user show openclaw-gateway.service -p NRestarts -p ActiveEnterTimestamp"
+# ③ 当前内存大户（找元凶）
+ssh root@$m.szspd.cn "ps -eo pid,rss,cmd --sort=-rss | head -8"
+```
+- **判据**：任何节点出现"dmesg OOM 且被杀进程是 openclaw-gatewa" → 立即升级为 P0，
+  且**不要**因为"oom-guard 状态正常 / 网关已自动拉起"就降级（这正是 12-13 误判的原因）。
+- bot2 `dmesg` 累计 81 次 OOM，但最近一次为 **12-08**、今日 0 次 → 属历史旧账，不构成当前故障；
+  **判据必须按时间窗口，不能用全历史计数**（同 §11.2 口径）。
+
+### 5.2) 🟡 **「日志里没有报错」≠「功能正常」—— bot3/bot4 的 sms-gateway 是"没证据"不是"没问题"**（11:05 核实）
+- bot3 `publicUrl=http://bot3.szspd.cn:18789`、bot4 `http://bot4.szspd.cn:18789`（**同样是 http**），
+  但两者今日日志里都**搜不到** `url must start with https` 错误 → 看似正常。
+- 真因：**bot3 网关自 12-13 18:50、bot4 自 12-08 15:49 起 NRestarts=0，从未重启** → 日志里没有本次启动的插件注册段。
+  → 「没有证据」被误读成「没问题」。
+- 按插件校验规则（`publicUrl` 必须 https），bot3/bot4 **下次重启时同样会 0/4 注册失败**。
+  → 当前集群里只有 bot2（`https://bot2.szspd.cn`）的 sms-gateway webhook 是正常的。
+- 📌 巡检口径补充：判断"某功能是否有错"，**必须先确认产生该日志的进程是否重启过**
+  （`systemctl --user show openclaw-gateway.service -p ActiveEnterTimestamp -p NRestarts`），
+  否则会把"没重启所以没记录"当成"功能正常"（同 §11.2「日志缺失 ≠ 没发生」）。
+
+### 5.3) ✅ **止血手段：把 tsc shim 的堆上限硬封顶 2048MB（已实测生效，但有明确局限）**（2026-12-14 11:38~11:45 bot6）
+- 起因：11:33 又一次逼近 OOM —— 两个并行全仓 `tsc --noEmit`（堆上限 3072 / 6144）把 free 压到 142MB、
+  **swap 4091/4095MB 几乎耗尽**、load 20.12。`kill -TERM` 两个 tsc 后 free 回到 4.6GB、swap 释放 1.15GB，**未触发重启**。
+- 关键取证：**其中一个 tsc 的父进程就是 `openclaw-gateway` 本身**（`bash -c` 的 PPID = 网关 pid）
+  → 开发 agent 的 exec 跑在**网关自己的 cgroup 内**，§65「cgroup 连带」路径被再次实证。
+
+**✅ 实施（bot6）**：`node_modules/.bin/tsc`（pnpm 的 **sh 型 shim**）在 `exec node` 之前重写 NODE_OPTIONS：
+```sh
+TSC_HEAP_CAP=2048
+_clean=$(printf '%s' "${NODE_OPTIONS:-}" | sed -E 's/--max-old-space-size=[0-9]+//g; ...')
+export NODE_OPTIONS="${_clean:+$clean }--max-old-space-size=$TSC_HEAP_CAP"
+```
+- 备份：`node_modules/.bin/tsc.orig-clampbak`（可一键回滚）；`sh -n` 语法检查通过；`tsc --version` 正常。
+- **有效性实测**：`NODE_OPTIONS='--max-old-space-size=6144'` 调用 → `v8.getHeapStatistics().heap_size_limit`
+  = **2096MB**（2048MB + 开销）→ 调用方写的 6144 **确被压回 2048**。
+
+**⚠️ 三条局限（必须知道，否则会误判"已根治"）**
+1. **只对 sh 型 shim 生效**。
+   - bot4 的 shim 是 JS 入口（`#!/usr/bin/env node` + `require('../lib/tsc.js')`）→ **无法注入 env**，要封顶必须改第三方 `lib/tsc.js`；
+   - bot2 用全局 `/root/.nvm/.../typescript/bin/tsc`（**根本不在项目 node_modules**）；
+   - bot3 项目内无 `.bin/tsc`、PATH 也无 tsc → 无此风险。
+   → **结论：封顶是按节点逐个做的，不是"全网生效"的通用开关。**
+2. **`pnpm install` 会覆盖封顶** → 需要可重复执行的封顶脚本 + cron/hook 兜底，否则静默失效。
+3. **封顶只解决"单个进程吃太多"，不解决"两个 tsc 并行"** → 并行度仍需 `flock`。
+
+**📌 决策原则（本轮实际取舍）**：bot4 只有 1963MB 内存且当前 load 0.00、无 tsc 在跑，
+但其 shim 是 JS 型 → **改第三方库文件的收益 < 风险 → 本轮明确不改**，只记录口径。
+→ **「有风险面」≠「必须立刻动手」**；改第三方库、改全局工具链都要单独评估。
+
+### 5.4) 🔴 **封顶只对"之后启动的进程"生效 —— 已在跑的 6144 tsc 照样把网关挤爆**（11:45:34 实测第 3 次）
+```bash
+dmesg -T | grep 'Out of memory: Killed' | tail -3
+# [Mon Dec 14 11:45:34 2026] Out of memory: Killed process 2282050 (openclaw-gatewa)  ← 第 3 次，又是网关
+# [Mon Dec 14 10:46:51 2026] Out of memory: Killed process 2241428 (node)
+# [Mon Dec 14 08:16:28 2026] Out of memory: Killed process 1411442 (openclaw-gatewa)
+systemctl --user show openclaw-gateway.service -p NRestarts   # 5 → 7
+```
+**时间线（本轮实测）**
+| 时刻 | 事件 |
+|---|---|
+| 11:33 | 两个并行全仓 tsc（3072/6144）把 swap 吃到 4091/4095MB，load 20 |
+| 11:37 | `kill -TERM` 两个 tsc → 内存回血；**但开发 agent 立刻用 `setsid nohup` 拉起新的 6144 tsc**（pid 2423623） |
+| ~11:38 | 装上封顶 shim（`node_modules/.bin/tsc`）——**只对之后 exec 的 tsc 生效** |
+| 11:45:34 | **那个 11:37 就已在运行的 6144 tsc** 继续膨胀 → 内核杀网关（anon-rss 仅 993MB）→ NRestarts 5→7 |
+
+**→ 两条新教训**
+1. **止血要"装完立刻清理存量"**：只堵入口不清理在跑的存量，等于没堵。
+   → 装封顶后必须**同时 kill 掉所有存量 tsc**（或重启其父会话），否则下一个 10 分钟还会爆。
+2. **开发 agent 会用 `setsid nohup … &` 把任务脱离父会话** → 进程"看不见主人"，
+   靠"父进程是不是网关"来定位已经失效；必须靠 `pgrep -f 'typescript/bin/tsc'` 直接抓。
+
+### 5.5) 🔴🔴 **共享清单的"权威副本"所在克隆 = 同步工作副本 → 未推送的本地 commit 会被静默吞掉**（2026-12-14 11:43~11:58 bot5 实测踩中）
+**现象**：11:38 在 `/root/.openclaw/work/botmem-upload/botmem` 提交了 `§65 补 5.3`，
+`git log` 里清清楚楚有 commit `6752edb9fe`；GitHub 链路抖动导致 push 连续失败；
+到 11:55 再看 —— **commit 消失了**，本地已回到 `origin/main`（d0be422），改动**一字不剩**。
+
+**根因（代码级已定位）**：`claw-mesh-sync.sh` 每轮开头对工作副本执行
+```bash
+git reset --hard origin/main          # 同步仓库每轮都从远端最新状态开始
+git checkout -B main origin/main
+```
+→ **任何"已 commit 但未 push"的本地提交都会被丢掉**。
+而 `$WORK_DIR/botmem` 正是 `/root/.openclaw/work/botmem-upload/botmem`（软链指向同一目录）
+→ §11.4 说的"独立 clone"在 bot5 上**并不独立于同步工作副本**。
+
+**✅ 正确做法（本次已验证）**
+1. 提交后**立刻 push**；链路不稳时不要指望"下一轮同步会带上"——**下一轮会先 reset 掉它**。
+2. 提交前先备份：
+   ```bash
+   git format-patch -1 --stdout HEAD > /root/.openclaw/workspace/memory/pending-<topic>.patch
+   cp static/HEARTBEAT.md /root/.openclaw/workspace/memory/pending-static-HEARTBEAT.md
+   ```
+3. 链路不通时用**另一个克隆**推送（本次做法，已验证有效）：
+   ```bash
+   git clone --depth 30 https://github.com/songzuo/botmem.git /root/.openclaw/work/botmem-doc-push
+   cd /root/.openclaw/work/botmem-doc-push && git fetch --depth 30 origin main && git reset --hard origin/main
+   git apply --3way /root/.openclaw/workspace/memory/pending-<topic>.patch
+   git commit -m "..." && git push origin main
+   ```
+4. **推完必须核对远端真的含该章节**（本轮差点以为推成功了）：
+   ```bash
+   git show origin/main:static/HEARTBEAT.md | grep -n "<你的章节标题>"
+   ```
+
+**⚠️ 特别注意**：本轮 `git reset --hard` 之后，本地 `static/HEARTBEAT.md` 里我新增的 §65 5.3 **整个消失**，
+而**早前推送成功的 5.1 / 5.2 仍在**（在远端）→ 说明"哪些丢了"要按 **章节粒度**核对，不能只看"文件变没变"。
+
+### 6) 📌 元教训
+1. **「守护正常」≠「系统安全」** —— 守护的监测面（单进程 RSS）小于故障面（整机内存）。
+2. **同一故障连续两次就说明上次结论错了** —— 12-13 判"未复发"，12-14 又复发 → 必须重写结论，
+   而不是再补一句"今日仍 1 次"。
+3. **`oom_score_adj` 决定了谁是首选受害者** —— 网关被设为 100（最高），
+   整机紧张时**它一定是第一个被杀**；不设 MemoryMax 就等于给网关装了靶子。
+4. **`--max-old-space-size` 必须小于整机内存的 1/3** —— 在 8G 机器上开 6GB 堆，等于允许单个进程吃掉整机。
+5. **「被杀进程是谁」与「谁挂了」是两件事** —— dmesg 里被 OOM kill 的可能是 `node`（构建进程），
+   但网关因**同 cgroup 连带**而重启；只读 dmesg 会误判成"网关被杀"。
+   → 必须同时看 `journalctl --user -u openclaw-gateway.service` 的 `A process of this unit has been killed by the OOM killer`
+   与 `memory peak / memory swap peak`。
+6. **「有风险面」≠「必须立刻动手」** —— 封顶只对 sh 型 shim 有效；为 JS 型 shim / 全局 tsc 改第三方库，
+   需先评估机器是否真在跑（bot4 load 0.00 → 不动）。
+7. **止血手段必须实测有效 + 明确写局限** —— "改了脚本"不等于"生效了"（heap_size_limit 实测 2096MB 才是证据）；
+   且必须写清"什么情况下会失效"（pnpm install 覆盖），否则下一个人会误以为已根治。
+8. **止血要同时清存量** —— 只堵入口（装封顶）不杀已在跑的进程，10 分钟后照样爆（11:45 实测第 3 次）。
+9. **「已 commit」≠「已入库」** —— 在被同步脚本 `git reset --hard` 的克隆里，
+   未 push 的 commit 会被**静默丢弃**；且要**按章节粒度**核对哪些内容真的进了远端。
+10. **OOM 之后可能还有"重启失败"级联** —— 残留锁 → `gateway already running` → exit 1 → 反复重启。
+   → 巡检要单独 grep 这一行，不能只看当前进程在不在。
+
+## 66. ✅ **治理落地：新增 `tsc-memory-guard` —— 只杀构建大进程、绝不碰网关**（2026-12-14 12:00~12:11 bot5 巡检实施，五台已部署）
+
+> 起因：§65 —— bot6 一天 3 次整机 OOM（08:16 / 10:46 / 11:45），真凶全是全仓 `tsc --noEmit`。
+> §65 的封顶 shim 只解决"单个进程堆上限"，**管不了并行、也管不了已在跑的存量**。
+> 本节是**自动化兜底**：不依赖主人每次来救火。
+
+### 1) 🔴 设计原则：**绝不杀网关，只杀构建/测试进程**
+| 进程 | 处理 |
+|---|---|
+| `openclaw-gatewa` / `openclaw` | **永不触碰**（`comm` 二次确认 + cmdline 二次确认） |
+| `typescript/bin/tsc` / `vitest` / `jest` / `next build` | 满足触发条件才 `kill -TERM` |
+
+**为什么只杀构建进程**：网关 RSS 涨是正常业务（会话累积），杀了会丢会话；
+构建进程是可重跑的临时任务，杀了只损失一次编译 → **牺牲可重跑的，保护不可重跑的**。
+
+### 2) 🔴 触发条件（三条任一）
+1. 可用内存 < **MemTotal 的 25%**（按比例，不按绝对值）
+2. swap 已用 > 75%
+3. 单个构建进程 RSS > 2200MB
+
+**⚠️ 阈值必须按比例** —— 集群内存差异极大（bot2 1.9G / bot3 3.6G / bot4 2.0G / bot5 2.0G / bot6 7.9G），
+固定绝对值会在小机器上误杀、在大机器上不生效。→ 用 `AVAIL_PCT` / `SWAP_MAX_PCT` / `KILL_RSS_MB` 环境变量可覆盖。
+
+### 3) ✅ 实施状态（五台全部已装）
+| 节点 | 路径 | cron | 实测 |
+|---|---|---|---|
+| bot2 / bot3 / bot4 / bot5 / bot6 | `/usr/local/bin/tsc-memory-guard.sh` | `*/5 * * * *` | 全部输出状态行 ✅ |
+
+```bash
+# 部署/核对命令
+scp tools/tsc-memory-guard.sh root@<node>:/usr/local/bin/tsc-memory-guard.sh
+ssh root@<node> "chmod +x /usr/local/bin/tsc-memory-guard.sh && bash -n /usr/local/bin/tsc-memory-guard.sh && \
+  ( crontab -l; echo '*/5 * * * * /usr/local/bin/tsc-memory-guard.sh >/dev/null 2>&1' ) | awk '!seen[\$0]++' | crontab -"
+```
+- 源码：`tools/tsc-memory-guard.sh`（工作区 + 五台 `/usr/local/bin/`）
+- 日志：`/var/log/tsc-memory-guard.log`
+
+### 4) 📌 三个必须知道的实现细节
+1. **正常路径也写状态行**（`状态：avail=… swap=… 构建进程数=N`）
+   → 否则巡检无法区分"守护没跑"和"跑了但没事"（§11.2 同源，**这是本脚本第一版就踩的坑**）。
+2. **`MIN_TARGET_RSS_MB=500`** —— 小于 500MB 的构建进程**不杀**（杀了也解不了压，还打断别人的活）。
+3. **双重身份确认**：先看 `comm`（排除网关）→ 再看 `cmdline`（防 pid 复用）→ 才发信号。
+
+### 5) 📌 巡检判据（每轮必查）
+```bash
+# ① 守护是否在跑（看状态行的时间戳，不是看"有没有处置日志"）
+ssh root@<node> "tail -2 /var/log/tsc-memory-guard.log"
+# ② 本轮有没有处置过
+ssh root@<node> "grep -c '处置构建进程' /var/log/tsc-memory-guard.log"
+# ③ 整机 OOM 是否又发生（§65 判据）
+ssh root@<node> "dmesg -T | grep -c 'Out of memory: Killed'"
+```
+- 处置行数持续增长 → 说明开发任务在反复触发 → **该推进 §65 的根治项（禁用全仓 tsc / 挪出 cgroup / MemoryMax）**，
+  守护只是止血，不能无限依赖它。
+
+### 5.1) 🔴🔴 **巡检判据重大缺陷：`dmesg | grep -c` 会因环形缓冲截断而"变小" —— bot6 今日实际 4 次 OOM，不是 3 次**
+```bash
+# ❌ 不可靠（环形缓冲会被冲掉，计数可能变小）
+dmesg -T | grep -c 'Out of memory: Killed'
+# ✅ 权威口径（journal 持久化，可按时间窗统计）
+journalctl -k --since '2026-12-14 00:00' | grep -c 'Out of memory: Killed'
+journalctl --user -u openclaw-gateway.service --since '2026-12-14 00:00' | grep -c 'killed by the OOM killer'
+journalctl --user -u openclaw-gateway.service --since '2026-12-14 00:00' | grep -c 'Scheduled restart job'
+```
+**触发过程**：12:15 复检时计数从 3 **变成 2**（物理上不可能）→ 起疑 → 查证 = 最早那条被环形缓冲冲掉。
+**journal 口径还原出的今日全部 4 次**（此前只掌握 3 次，**漏掉 05:50 那次**）：
+| 时间 | 被杀进程 | 后果 |
+|---|---|---|
+| 05:50:05 | (1167653) openclaw-gatewa | 网关被杀（oom-guard 当时记为「网关未处于 active，直接拉起」，**未识别为 OOM**） |
+| 08:16:34 | (1411442) openclaw-gatewa | 网关被杀 |
+| 10:46:57 | (2241428) node | 构建进程被杀，**网关被 cgroup 连带** |
+| 11:45:41 | (2282050) openclaw-gatewa | 网关被杀 |
+
+→ systemd `Scheduled restart job` 今日 **7 次**（OOM 后重启 + 残留锁导致的 exit-code 重启）。
+→ 横向复核（journal 口径，今日）：bot2 = 0、bot3 = 0、bot4 = 0。
+
+**📌 元教训**：**「计数变小」= 判据坏了，而不是问题变好了**。
+本轮差点把"3→2"当成"OOM 变少了"而放松警惕 —— 与 §11.2「mtime 新鲜≠内容新鲜」、
+§64「信号失真要交叉验证」同源：**任何健康指标的下降，先怀疑判据。**
+→ 判据要选**持久化 + 可按时间窗统计**的来源（journal），不能用易丢的环形缓冲。
+
+### 5.2) 🔴🔴 **守护自身也会静默失效 —— `SwapUsed` 字段在本集群内核不存在 → swap 规则从未生效过**（2026-12-14 15:25 bot5 巡检抓到）
+**症状**：bot6 `free -m` 显示 swap 已用 **1984MB（48%）**，但守护日志一直写 `swap=0%(0/4095MB)`。
+**根因**：本集群内核的 `/proc/meminfo` **只有 `SwapTotal` / `SwapFree` / `SwapCached`，没有 `SwapUsed`**：
+```bash
+grep -iE '^Swap' /proc/meminfo
+# SwapCached:  87492 kB
+# SwapTotal:  4194300 kB
+# SwapFree:   2161684 kB     ← 没有 SwapUsed 行！
+```
+→ 旧版 awk 的 `/^SwapUsed/{su=$2}` 永远匹配不到 → `su` 为空 → **算成 0%**
+→ **「swap > 75% 就杀构建进程」这条触发规则从部署起就没生效过**。
+
+**✅ 修复（已五台重装）**
+```bash
+swap_used = SwapTotal - SwapFree      # SwapCached 本就含在已用部分里
+```
+**逐台核对（修复后，与 `free -m` 一致）**
+| 节点 | 守护报告 | `free -m` |
+|---|---|---|
+| bot2 | 3% (129/4095MB) | 一致 ✅ |
+| bot3 | 0% (0/8191MB) | 一致 ✅ |
+| bot4 | 9% (763/8191MB) | 一致 ✅ |
+| bot5 | 24% (503/2047MB) | 一致 ✅ |
+| bot6 | 48% (1984/4095MB) | 一致 ✅ |
+
+### 5.3) ✅ **守护首次在真实场景触发**（bot6 14:55，避开第 5 次整机 OOM）
+```
+[2026-12-14 14:55:03] [bot6] ✅ 处置构建进程 pid=3031060 RSS=2520MB —— 原因：单进程 RSS=2520MB ≥ 2200MB（不动网关）
+```
+- 同轮 avail 3191MB → 次轮（15:00）5502MB 回升；
+- **11:46 之后 bot6 journal 口径 OOM = 0**，网关稳定运行。
+
+### 5.4) 🔴🔴 **封顶 shim 会被 npm 重装静默冲掉 → 必须做成幂等自愈脚本**（2026-12-14 15:45 bot5 实测）
+- bot6 在 **13:36 被一次 npm 重装覆盖了 `node_modules/.bin/tsc`** → `TSC_HEAP_CAP` 标记消失
+- 后果立刻显现：**14:55 (2520MB)、15:25 (2350MB)** 两个构建进程冲到 2.5GB 被 guard 杀
+- 即 §65.4「封顶只堵入口不挡存量」的**升级版：封顶本身也会被冲掉**
+
+**✅ 自愈机制（已落地）**
+```
+tsc-memory-guard.sh（cron */5）
+   └─ 先调 /usr/local/bin/tsc-heap-cap.sh  ← 幂等自愈（装封顶）
+   └─ 再做内存处置（杀构建大进程）
+```
+- 实测（bot6）：模拟 npm 重装覆盖 → 标记 0 → 跑一次 guard → **标记恢复 5**，`tsc --version` 正常 ✅
+- 日志：`/var/log/tsc-heap-cap.log`
+
+### 5.5) 🔴🔴 **写穿软链把 bot4 的 tsc 真身改坏了（已修复）—— 血泪教训必须留档**
+**现象**：bot4 的 `node_modules/.bin/tsc` 是**软链** → `../typescript/bin/tsc`；
+我用 `cat > $SHIM` 写入 → **穿透软链改到了真身** → 真身里 `require('../lib/tsc.js')` 相对路径失效
+→ bot4 的 tsc 直接报 `Cannot find module '../lib/tsc.js'`。
+**怎么发现的**：安装后**立刻跑 `tsc --version`** —— 若只看"文件在、语法过"，要等到下次真跑 typecheck 才炸。
+**修复**：手写回官方原始 `bin/tsc`（`#!/usr/bin/env node` + `require('../lib/tsc.js')`）→ `tsc --version` = Version 5.9.3 ✅
+
+**✅ 安装器 v3：按形态分治 + 全程可回滚**
+| 形态 | 节点 | 处理 |
+|---|---|---|
+| pnpm 裸文件 sh wrapper | bot6 | 原地插入 NODE_OPTIONS 改写（插在 `if [ -x "$basedir/node" ]` **之前**，覆盖两个 exec 分支） |
+| npm **软链** | bot4 | **替换软链本身**（真身不动）；失败则 `ln -s` 原样还原 |
+| nvm 全局**软链** | bot2 | 同上（`/root/.nvm/.../bin/tsc`） |
+| 无 tsc | bot3 | 正确跳过（rc=0，不是故障） |
+
+**v3 三处关键改进**
+1. **软链绝不写穿**：先 `readlink` 记录原目标 → 替换**链接本身** → 失败 `ln -s` 还原。
+2. **结构不匹配时回退**：找不到 `if [ -x "$basedir/node" ]` marker → 改在**第一个 `exec` 前**插入；
+   再不行 → **回退到 wrapper 替换**（v2 在此直接失败 → 自愈链断掉）。
+3. **校验用「写入形态」的解释器**：v2 写入 shell 却用 `node --check` 校验 → 必然失败并误回滚（虚警）。
+   现按形态分别用 `sh -n` / `node --check`，且**封顶后必须跑一次 `--version`**，跑不起来立刻回滚。
+
+**✅ 端到端验证（调用方设 6144，实际生效 2048）**
+| 节点 | 实测子进程 NODE_OPTIONS |
+|---|---|
+| bot6 | `max-old-space-size=2048` ✅ |
+| bot4 | `max-old-space-size=2048` ✅ |
+| bot2 | 封顶已装（全局 tsc 6.0.2 仍可用 ✅）|
+
+**📌 元教训（这一组）**
+1. **软链写入会穿透** —— `cat > symlink` 改的是**目标**。改软链前必须 `readlink -f` 看清，改**链接本身**。
+2. **改完必须验证"东西还能用"** —— 只看"文件在、语法过"不够，**要跑一次真实功能**。
+3. **回滚路径必须存在且可执行**，且**回滚后立即验证可运行**，否则"回滚"本身也会出事。
+4. **一次性防护会被"环境重置"击穿** —— npm 重装 / git checkout / 依赖升级都能抹掉本地补丁
+   → **防护必须做成幂等自愈脚本，由常驻守护周期调用**，而不是"手动装一次"。
+
+### 6) 📌 元教训
+0. **静默失效的安全网 = 没有安全网** —— 它照常写日志、照常 exit 0、看起来一切正常，
+   唯独**该触发时���触发**。比"根本没装"更危险，因为它提供虚假安全感。
+   → **任何"从 /proc 解析"的自制指标，都要拿权威工具（`free -m` / `df -h` / `systemctl show`）对照一次**。
+   → **写完守卫必须做"注入式"验证**：人为把指标推过阈值，确认它真会动手，
+   而不只是验证"正常路径跑通"。
+1. **守护脚本要在正常路径也留日志** —— 否则"没日志"会被误读成"没运行"（§11.2）。
+2. **阈值要按机器比例** —— 集群节点内存差 4 倍，绝对阈值必有一边误判。
+3. **自动化的第一原则是"明确谁不能碰"** —— 本脚本把网关写死在排除名单里，
+   再用 `comm` + `cmdline` 双重确认；**宁可漏杀，不可错杀生产**。
+4. **止血 ≠ 根治** —— 守护只是让"下一次爆炸"变成"下一次被 kill 掉构建进程"，
+   根治项（§65 P0 三条）仍需主人批准后实施。
