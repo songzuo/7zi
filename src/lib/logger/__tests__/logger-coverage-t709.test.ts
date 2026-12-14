@@ -332,22 +332,22 @@ describe('T709 远程路由（外部边界 mock）', () => {
   beforeEach(() => actual.logger.updateConfig({ enableRemote: true, remoteEndpoint: 'https://logs.example/collect' }))
 
   it('有 sendBeacon 时优先用 sendBeacon 且 payload 为含消息的 JSON', () => {
-    const beacon = vi.fn(() => true)
+    const beacon = vi.fn((..._args: unknown[]) => true)
     Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
     actual.logger.info('remote-msg', { a: 1 })
     expect(beacon).toHaveBeenCalledTimes(1)
-    const payload = JSON.parse(String(beacon.mock.calls[0][1]))
+    const payload = JSON.parse(String(beacon.mock.calls[0]![1]))
     expect(payload).toMatchObject({ level: 'info', category: 'app', message: 'remote-msg' })
     expect(typeof payload.timestamp).toBe('string')
   })
 
   it('无 sendBeacon 时回退 fetch POST', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: true }))
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
     actual.logger.info('fetch-msg')
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     expect(fetchMock.mock.calls[0][0]).toBe('https://logs.example/collect')
-    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({ message: 'fetch-msg' })
+    expect(JSON.parse(String((fetchMock.mock.calls[0]![1] as unknown as RequestInit).body))).toMatchObject({ message: 'fetch-msg' })
   })
 
   it('fetch 抛错时日志调用本身不抛错（静默失败）', async () => {
@@ -357,7 +357,7 @@ describe('T709 远程路由（外部边界 mock）', () => {
   })
 
   it('未配 remoteEndpoint 时即使 enableRemote=true 也不发请求', () => {
-    const fetchMock = vi.fn(async () => ({ ok: true }))
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
     actual.logger.updateConfig({ remoteEndpoint: undefined })
     actual.logger.info('no-endpoint')
