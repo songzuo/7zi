@@ -87,6 +87,37 @@ describe('Alert History API', () => {
       }
     })
 
+    // R256-A searchParams 校验回归
+    it('NaN page/pageSize fall back to defaults', async () => {
+      const { GET } = await import('../route')
+      const request = new NextRequest('http://localhost:3000/api/alerts/history?page=abc&pageSize=xyz')
+      const response = await GET(request)
+      const data = await response.json()
+      expect(response.status).toBe(200)
+      expect(data.data.page).toBe(1)
+      expect(data.data.pageSize).toBe(10)
+    })
+
+    it('negative page and oversized pageSize are guarded/clamped', async () => {
+      const { GET } = await import('../route')
+      const request = new NextRequest('http://localhost:3000/api/alerts/history?page=-2&pageSize=9999')
+      const response = await GET(request)
+      const data = await response.json()
+      expect(response.status).toBe(200)
+      expect(data.data.page).toBe(1)
+      expect(data.data.pageSize).toBe(100)
+    })
+
+    it('invalid severity/status fall back to no filtering', async () => {
+      const { GET } = await import('../route')
+      const request = new NextRequest('http://localhost:3000/api/alerts/history?severity=bogus&status=nope')
+      const response = await GET(request)
+      const data = await response.json()
+      const all = await (await GET(new NextRequest('http://localhost:3000/api/alerts/history'))).json()
+      expect(response.status).toBe(200)
+      expect(data.data.total).toBe(all.data.total)
+    })
+
     it('should filter by date range', async () => {
       const { GET } = await import('../route')
 

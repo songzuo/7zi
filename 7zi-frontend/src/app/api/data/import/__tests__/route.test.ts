@@ -174,6 +174,17 @@ describe('Data Import API - GET /api/data/import', () => {
     expect(data.success).toBe(false)
   })
 
+  // R256-A 回归：NaN 分页参数不能穿透原边界检查（NaN 比较恒为 false）
+  it('非数字分页参数应返回 400', async () => {
+    const request = new NextRequest('http://localhost:3000/api/data/import?page=abc&limit=xyz', {
+      headers: { 'x-user-id': 'user-1' },
+    })
+    const response = await GET(request)
+    const data = await response.json()
+    expect(response.status).toBe(400)
+    expect(data.success).toBe(false)
+  })
+
   it('默认分页参数合法但历史未接线仍返回 501', async () => {
     const request = new NextRequest('http://localhost:3000/api/data/import', {
       headers: {

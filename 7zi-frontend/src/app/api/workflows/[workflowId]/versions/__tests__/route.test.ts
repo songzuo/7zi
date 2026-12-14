@@ -74,6 +74,36 @@ describe('Workflow Version History API', () => {
       }
     })
 
+    // R256-A searchParams 校验回归
+    it('NaN page/pageSize fall back to defaults', async () => {
+      const { GET } = await import('../route')
+      const mockUrl = `http://localhost:3000/api/workflows/${mockWorkflowId}/versions?page=abc&pageSize=xyz`
+      const request = { url: mockUrl } as any
+      const response = await GET(request, { params: Promise.resolve({ workflowId: mockWorkflowId }) })
+      const data = await (response as any).json()
+      expect(data.page).toBe(1)
+      expect(data.pageSize).toBe(10)
+    })
+
+    it('negative page and oversized pageSize are guarded/clamped', async () => {
+      const { GET } = await import('../route')
+      const mockUrl = `http://localhost:3000/api/workflows/${mockWorkflowId}/versions?page=-2&pageSize=9999`
+      const request = { url: mockUrl } as any
+      const response = await GET(request, { params: Promise.resolve({ workflowId: mockWorkflowId }) })
+      const data = await (response as any).json()
+      expect(data.page).toBe(1)
+      expect(data.pageSize).toBe(100)
+    })
+
+    it('invalid changeType falls back to no filtering', async () => {
+      const { GET } = await import('../route')
+      const mockUrl = `http://localhost:3000/api/workflows/${mockWorkflowId}/versions?changeType=bogus`
+      const request = { url: mockUrl } as any
+      const response = await GET(request, { params: Promise.resolve({ workflowId: mockWorkflowId }) })
+      const data = await (response as any).json()
+      expect(data.total).toBe(4)
+    })
+
     it('should filter by changeType', async () => {
       const { GET } = await import('../route')
 

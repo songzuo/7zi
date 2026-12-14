@@ -102,4 +102,40 @@ describe('T952 /api/ai/conversations/:id', () => {
     const res = await ARCHIVE(req() as never, ctx('missing'))
     expect(res.status).toBe(404)
   })
+
+  // R256-A searchParams 校验回归：非法状态枚举不筛选、NaN 分页回落、limit 上钳 100
+  it('list: invalid status enum falls back to no filtering', async () => {
+    seed('s1')
+    const res = await LIST(new NextRequest('http://localhost/api/ai/conversations?status=bogus'))
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.data.conversations.map((c: { id: string }) => c.id)).toContain('s1')
+  })
+
+  it('list: valid status enum still filters', async () => {
+    seed('s2')
+    const res = await LIST(new NextRequest('http://localhost/api/ai/conversations?status=archived'))
+    const body = await res.json()
+    expect(body.data.conversations.map((c: { id: string }) => c.id)).not.toContain('s2')
+  })
+
+  it('list: NaN/negative limit & offset fall back to defaults', async () => {
+    seed('s3')
+    const res = await LIST(
+      new NextRequest('http://localhost/api/ai/conversations?limit=abc&offset=-5')
+    )
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.data.limit).toBe(20)
+    expect(body.data.offset).toBe(0)
+    expect(body.data.conversations.map((c: { id: string }) => c.id)).toContain('s3')
+  })
+
+  it('list: oversized limit is clamped to 100', async () => {
+    seed('s4')
+    const res = await LIST(new NextRequest('http://localhost/api/ai/conversations?limit=9999'))
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.data.limit).toBe(100)
+  })
 })

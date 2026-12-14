@@ -84,6 +84,38 @@ describe('Alert Rules API', () => {
         expect(rule.metricType).toBe('CPU')
       })
     })
+
+    // R256-A searchParams 校验回归
+    it('NaN page/pageSize fall back to defaults', async () => {
+      const request = new NextRequest('http://localhost:3000/api/alerts/rules?page=abc&pageSize=xyz')
+      const response = await GET(request)
+      const data = await response.json()
+      expect(response.status).toBe(200)
+      expect(data.data.page).toBe(1)
+      expect(data.data.pageSize).toBe(10)
+    })
+
+    it('negative page and oversized pageSize are guarded/clamped', async () => {
+      const request = new NextRequest('http://localhost:3000/api/alerts/rules?page=-3&pageSize=9999')
+      const response = await GET(request)
+      const data = await response.json()
+      expect(response.status).toBe(200)
+      expect(data.data.page).toBe(1)
+      expect(data.data.pageSize).toBe(100)
+    })
+
+    it('invalid severity/metricType fall back to no filtering', async () => {
+      const request = new NextRequest(
+        'http://localhost:3000/api/alerts/rules?severity=bogus&metricType=Nope'
+      )
+      const response = await GET(request)
+      const data = await response.json()
+      const all = await (
+        await GET(new NextRequest('http://localhost:3000/api/alerts/rules'))
+      ).json()
+      expect(response.status).toBe(200)
+      expect(data.data.total).toBe(all.data.total)
+    })
   })
 
   describe('POST /api/alerts/rules', () => {
