@@ -2,7 +2,6 @@
  * @fileoverview Database Performance Logger Tests
  */
 
-// @ts-nocheck - Complex performance testing with mock types
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import {
@@ -13,23 +12,71 @@ import {
   getQueryInsights,
   getQueryMetrics,
 } from '../db-performance'
-import type { DatabaseConnection } from '@/lib/db'
+import type { PerformanceLoggingConnection } from '../db-performance'
+import type { DatabaseResult, DatabaseStatement } from '@/lib/db/types'
+import type { Mock } from 'vitest'
+
+type MockQuery = Mock<(sql: string, params?: unknown[]) => unknown>
+type MockQueryRows = Mock<PerformanceLoggingConnection['queryRows']>
+type MockGet = Mock<PerformanceLoggingConnection['get']>
+type MockExec = Mock<(sql: string, params?: unknown[]) => DatabaseResult>
+type MockPrepare = Mock<(sql: string) => DatabaseStatement>
+type MockPragma = Mock<(name: string, options?: { simple: boolean }) => unknown>
+type MockBatch = Mock<(statements: Array<{ sql: string; params?: unknown[] }>) => Promise<DatabaseResult[]>>
+type MockTx = Mock<() => void>
+type MockIsInTx = Mock<() => boolean>
+type MockDb = Omit<PerformanceLoggingConnection, 'query' | 'queryRows' | 'get' | 'exec' | 'prepare' | 'pragma' | 'batch' | 'beginTransaction' | 'commit' | 'rollback' | 'isInTransaction'> & {
+  query: MockQuery
+  queryRows: MockQueryRows
+  get: MockGet
+  exec: MockExec
+  prepare: MockPrepare
+  pragma: MockPragma
+  batch: MockBatch
+  beginTransaction: MockTx
+  commit: MockTx
+  rollback: MockTx
+  isInTransaction: MockIsInTx
+}
 
 // Mock database connection
-const mockDb: DatabaseConnection = {
-  query: vi.fn(),
-  queryRows: vi.fn(),
-  exec: vi.fn(),
-  prepare: vi.fn(),
-  pragma: vi.fn(),
-  batch: vi.fn(),
+const mockQuery: MockQuery = vi.fn<(sql: string, params?: unknown[]) => unknown>()
+const mockQueryRows = vi.fn((sql: string, params?: unknown[]): Record<string, unknown>[] => []) as unknown as MockQueryRows
+const mockGet = vi.fn((sql: string, params?: unknown[]): Record<string, unknown> | null => null) as unknown as MockGet
+const mockExec: MockExec = vi.fn<(sql: string, params?: unknown[]) => DatabaseResult>()
+const mockPrepare: MockPrepare = vi.fn<(sql: string) => DatabaseStatement>()
+const mockPragma: MockPragma = vi.fn<(name: string, options?: { simple: boolean }) => unknown>()
+const mockBatch: MockBatch = vi.fn<(statements: Array<{ sql: string; params?: unknown[] }>) => Promise<DatabaseResult[]>>()
+const mockDb: MockDb = {
+  query: mockQuery,
+  queryRows: mockQueryRows,
+  get: mockGet,
+  exec: mockExec,
+  prepare: mockPrepare,
+  pragma: mockPragma,
+  batch: mockBatch,
+  beginTransaction: vi.fn<() => void>(),
+  commit: vi.fn<() => void>(),
+  rollback: vi.fn<() => void>(),
+  isInTransaction: vi.fn<() => boolean>().mockReturnValue(false),
+}
+
+function wrapDb(): PerformanceLoggingConnection {
+  // vitest Mock<genericFn> erases the <T> return type of queryRows/get, so the
+  // mock container cannot be structurally assigned to PerformanceLoggingConnection.
+  // Cast once here (test double) rather than at every call site.
+  return withPerformanceLogging(mockDb as unknown as PerformanceLoggingConnection)
 }
 
 // Mock prepared statement
-const mockStatement = {
-  run: vi.fn(),
-  get: vi.fn(),
-  all: vi.fn(),
+const mockStatement: DatabaseStatement & {
+  run: Mock<DatabaseStatement['run']>
+  get: Mock<DatabaseStatement['get']>
+  all: Mock<DatabaseStatement['all']>
+} = {
+  run: vi.fn<DatabaseStatement['run']>(),
+  get: vi.fn<DatabaseStatement['get']>(),
+  all: vi.fn<DatabaseStatement['all']>(),
 }
 
 // Store original performance.now and Date.now
@@ -74,7 +121,7 @@ describe('withPerformanceLogging', () => {
     it('should track successful queries', async () => {
       mockDb.query.mockReturnValue([{ id: 1, name: 'test' }])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query('SELECT * FROM users')
 
       const summary = getQueryMetricsSummary()
@@ -88,7 +135,7 @@ describe('withPerformanceLogging', () => {
         return [{ id: 1, name: 'test' }]
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query('SELECT * FROM users')
 
       const summary = getQueryMetricsSummary()
@@ -103,7 +150,7 @@ describe('withPerformanceLogging', () => {
         { id: 3, name: 'test3' },
       ])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query('SELECT * FROM users')
 
       const metrics = getQueryMetrics()
@@ -113,7 +160,7 @@ describe('withPerformanceLogging', () => {
     it('should track query parameters', async () => {
       mockDb.query.mockReturnValue([{ id: 1, name: 'test' }])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query('SELECT * FROM users WHERE id = ?', [1])
 
       const metrics = getQueryMetrics()
@@ -126,7 +173,7 @@ describe('withPerformanceLogging', () => {
         return [{ id: 1, name: 'test' }]
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query('SELECT * FROM users')
 
       const summary = getQueryMetricsSummary()
@@ -139,7 +186,7 @@ describe('withPerformanceLogging', () => {
         throw new Error('Table not found')
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       let errorThrown = false
       try {
         await db.query('SELECT * FROM unknown_table')
@@ -158,7 +205,7 @@ describe('withPerformanceLogging', () => {
     it('should sanitize queries in logs', async () => {
       mockDb.query.mockReturnValue([{ id: 1, name: 'test' }])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.query("SELECT * FROM users WHERE name = 'John' AND age = 30")
 
       const metrics = getQueryMetrics()
@@ -170,7 +217,7 @@ describe('withPerformanceLogging', () => {
     it('should track successful exec operations', async () => {
       mockDb.exec.mockReturnValue({ changes: 5, lastInsertRowid: 1 })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.exec('UPDATE users SET status = "active"')
 
       const summary = getQueryMetricsSummary()
@@ -181,7 +228,7 @@ describe('withPerformanceLogging', () => {
     it('should track number of changed rows', async () => {
       mockDb.exec.mockReturnValue({ changes: 10, lastInsertRowid: 1 })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.exec('UPDATE users SET status = "active"')
 
       const metrics = getQueryMetrics()
@@ -194,7 +241,7 @@ describe('withPerformanceLogging', () => {
         return { changes: 1, lastInsertRowid: 1 }
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.exec('UPDATE users SET status = "active"')
 
       const summary = getQueryMetricsSummary()
@@ -206,7 +253,7 @@ describe('withPerformanceLogging', () => {
         throw new Error('Constraint violation')
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       let errorThrown = false
       try {
         await db.exec('INSERT INTO users VALUES (1, "test")')
@@ -230,7 +277,7 @@ describe('withPerformanceLogging', () => {
 
     describe('run method', () => {
       it('should track prepared statement run', async () => {
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('INSERT INTO users (name) VALUES (?)')
         await stmt.run('John')
 
@@ -245,7 +292,7 @@ describe('withPerformanceLogging', () => {
           return { changes: 1, lastInsertRowid: 1 }
         })
 
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('INSERT INTO users (name) VALUES (?)')
         await stmt.run('John')
 
@@ -259,7 +306,7 @@ describe('withPerformanceLogging', () => {
           return { changes: 1, lastInsertRowid: 1 }
         })
 
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('INSERT INTO users (name) VALUES (?)')
         await stmt.run('John')
 
@@ -270,7 +317,7 @@ describe('withPerformanceLogging', () => {
 
     describe('get method', () => {
       it('should track prepared statement get', async () => {
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('SELECT * FROM users WHERE id = ?')
         await stmt.get(1)
 
@@ -279,7 +326,7 @@ describe('withPerformanceLogging', () => {
       })
 
       it('should track result row count', async () => {
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('SELECT * FROM users WHERE id = ?')
         await stmt.get(1)
 
@@ -290,7 +337,7 @@ describe('withPerformanceLogging', () => {
 
     describe('all method', () => {
       it('should track prepared statement all', async () => {
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('SELECT * FROM users')
         await stmt.all()
 
@@ -304,7 +351,7 @@ describe('withPerformanceLogging', () => {
           { id: 2, name: 'test2' },
         ])
 
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('SELECT * FROM users')
         await stmt.all()
 
@@ -318,7 +365,7 @@ describe('withPerformanceLogging', () => {
           return [{ id: 1, name: 'test' }]
         })
 
-        const db = withPerformanceLogging(mockDb)
+        const db = wrapDb()
         const stmt = db.prepare('SELECT * FROM users')
         await stmt.all()
 
@@ -335,9 +382,9 @@ describe('withPerformanceLogging', () => {
         { sql: 'INSERT INTO users (name) VALUES (?)', params: ['Jane'] },
       ]
 
-      mockDb.batch.mockReturnValue([{ changes: 1 }, { changes: 1 }])
+      mockDb.batch.mockResolvedValue([{ changes: 1 }, { changes: 1 }])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.batch(statements)
 
       const summary = getQueryMetricsSummary()
@@ -350,9 +397,9 @@ describe('withPerformanceLogging', () => {
         { sql: 'INSERT INTO users (name) VALUES (?)', params: ['Jane'] },
       ]
 
-      mockDb.batch.mockReturnValue([{ changes: 1 }, { changes: 1 }])
+      mockDb.batch.mockResolvedValue([{ changes: 1 }, { changes: 1 }])
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.batch(statements)
 
       const metrics = getQueryMetrics()
@@ -360,12 +407,12 @@ describe('withPerformanceLogging', () => {
     })
 
     it('should detect slow batch operations', async () => {
-      mockDb.batch.mockImplementation(() => {
+      mockDb.batch.mockImplementation(async () => {
         advanceTime(150)
         return [{ changes: 1 }]
       })
 
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       await db.batch([{ sql: 'INSERT INTO users (name) VALUES (?)', params: ['John'] }])
 
       const summary = getQueryMetricsSummary()
@@ -376,7 +423,7 @@ describe('withPerformanceLogging', () => {
   describe('operation grouping', () => {
     beforeEach(async () => {
       // Add different operation types
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
 
       mockDb.query.mockReturnValue([{ id: 1 }])
       await db.query('SELECT * FROM users')
@@ -417,7 +464,7 @@ describe('withPerformanceLogging', () => {
 
   describe('metrics storage limits', () => {
     it('should limit total metrics to 2000', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockReturnValue([{ id: 1 }])
 
       // Make 2100 queries
@@ -430,7 +477,7 @@ describe('withPerformanceLogging', () => {
     })
 
     it('should remove oldest metrics when limit reached', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockReturnValue([{ id: 1 }])
 
       // Make first query
@@ -449,7 +496,7 @@ describe('withPerformanceLogging', () => {
 
   describe('recent metrics filtering', () => {
     it('should return metrics from last N minutes', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockReturnValue([{ id: 1 }])
 
       await db.query('SELECT * FROM users')
@@ -459,8 +506,8 @@ describe('withPerformanceLogging', () => {
     })
 
     it('should filter out old metrics', async () => {
-      const db = withPerformanceLogging(mockDb)
-      mockDb.query.mockResolvedValue([{ id: 1 }])
+      const db = wrapDb()
+      mockDb.query.mockReturnValue([{ id: 1 }])
 
       await db.query('SELECT * FROM users')
 
@@ -478,7 +525,7 @@ describe('withPerformanceLogging', () => {
   describe('query insights', () => {
     it('should provide insights for slow queries', async () => {
       setupPerformanceMock()
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockImplementation((sql: string) => {
         advanceTime(150)
         return [{ id: 1 }]
@@ -497,7 +544,7 @@ describe('withPerformanceLogging', () => {
 
     it('should provide insights for failed queries', async () => {
       setupPerformanceMock()
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockImplementation(() => {
         throw new Error('Table not found')
       })
@@ -518,7 +565,7 @@ describe('withPerformanceLogging', () => {
 
     it('should provide recommendations for many slow queries', async () => {
       setupPerformanceMock()
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockImplementation((sql: string) => {
         advanceTime(150)
         return [{ id: 1 }]
@@ -536,7 +583,7 @@ describe('withPerformanceLogging', () => {
 
     it('should provide recommendations for multiple failures', async () => {
       setupPerformanceMock()
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       mockDb.query.mockImplementation(() => {
         throw new Error('Table not found')
       })
@@ -561,11 +608,11 @@ describe('withPerformanceLogging', () => {
   describe('summary calculations', () => {
     beforeEach(async () => {
       setupPerformanceMock()
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
 
       // Create test metrics with varying durations
-      mockDb.query.mockImplementation((sql: string, delay?: number) => {
-        advanceTime(delay || 10)
+      mockDb.query.mockImplementation(() => {
+        advanceTime(10)
         return [{ id: 1 }]
       })
 
@@ -606,25 +653,29 @@ describe('withPerformanceLogging', () => {
     })
 
     it('should sort slow queries by duration', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       clearQueryMetrics()
 
-      mockDb.query.mockImplementation((sql: string, delay?: number) => {
-        advanceTime(delay)
+      let queryDelay = 0
+      mockDb.query.mockImplementation(() => {
+        advanceTime(queryDelay)
         return [{ id: 1 }]
       })
 
       // Add queries with different durations
-      await db.query('SELECT 1', 200)
-      await db.query('SELECT 2', 150)
-      await db.query('SELECT 3', 300)
+      queryDelay = 200
+      await db.query('SELECT 1')
+      queryDelay = 150
+      await db.query('SELECT 2')
+      queryDelay = 300
+      await db.query('SELECT 3')
 
       const summary = getQueryMetricsSummary()
       expect(summary.slowQueries[0].duration).toBeGreaterThan(summary.slowQueries[1].duration)
     })
 
     it('should sort error queries by timestamp', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       clearQueryMetrics()
 
       mockDb.query.mockImplementation(() => {
@@ -647,17 +698,17 @@ describe('withPerformanceLogging', () => {
     })
 
     it('should limit slow and error queries to top 20', async () => {
-      const db = withPerformanceLogging(mockDb)
+      const db = wrapDb()
       clearQueryMetrics()
 
-      mockDb.query.mockImplementation((sql: string, delay?: number) => {
-        advanceTime(delay)
+      mockDb.query.mockImplementation(() => {
+        advanceTime(150)
         return [{ id: 1 }]
       })
 
       // Add 25 slow queries
       for (let i = 0; i < 25; i++) {
-        await db.query('SELECT 1', 150)
+        await db.query('SELECT 1')
       }
 
       // Add 25 failed queries

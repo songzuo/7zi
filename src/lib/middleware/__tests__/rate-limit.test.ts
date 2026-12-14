@@ -1,10 +1,11 @@
-// @ts-nocheck - Test file with complex type issues
 /**
-// @ts-expect-error - Mock type compatibility issues
  * Rate Limiting Middleware Tests
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import type { Mock } from 'vitest'
+
+type RateLimitHandler = (req: NextRequest) => Promise<NextResponse>
 import {
   withRateLimit,
   withSmartRateLimit,
@@ -28,7 +29,7 @@ import { logger as mockedLogger } from '@/lib/logger'
 
 describe('Rate Limiting Middleware', () => {
   let mockRequest: NextRequest
-  let mockHandler: ReturnType<typeof vi.fn>
+  let mockHandler: Mock<RateLimitHandler>
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -42,7 +43,7 @@ describe('Rate Limiting Middleware', () => {
       method: 'GET',
     } as unknown as NextRequest
 
-    mockHandler = vi.fn().mockResolvedValue(NextResponse.json({ success: true }))
+    mockHandler = vi.fn<RateLimitHandler>().mockResolvedValue(NextResponse.json({ success: true }))
 
     clearAllRateLimits()
   })
@@ -207,9 +208,7 @@ describe('Rate Limiting Middleware', () => {
     })
 
     it('should skip counting failed requests when configured', async () => {
-      const errorHandler = vi
-        .fn()
-        .mockResolvedValue(NextResponse.json({ error: 'test' }, { status: 500 }))
+      const errorHandler = vi.fn<RateLimitHandler>().mockResolvedValue(NextResponse.json({ error: 'test' }, { status: 500 }))
 
       const limitedHandler = withSmartRateLimit(errorHandler, {
         windowMs: 60000,
@@ -370,7 +369,7 @@ describe('Rate Limiting Middleware', () => {
 
   describe('error handling', () => {
     it('should handle handler errors', async () => {
-      const errorHandler = vi.fn().mockRejectedValue(new Error('Test error'))
+      const errorHandler = vi.fn<RateLimitHandler>().mockRejectedValue(new Error('Test error'))
 
       const limitedHandler = withRateLimit(errorHandler, {
         windowMs: 60000,
@@ -381,9 +380,7 @@ describe('Rate Limiting Middleware', () => {
     })
 
     it('should still count failed requests toward limit', async () => {
-      const errorHandler = vi
-        .fn()
-        .mockResolvedValue(NextResponse.json({ error: 'test' }, { status: 500 }))
+      const errorHandler = vi.fn<RateLimitHandler>().mockResolvedValue(NextResponse.json({ error: 'test' }, { status: 500 }))
 
       const limitedHandler = withRateLimit(errorHandler, {
         windowMs: 60000,

@@ -1,5 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
-// @ts-expect-error - Mock type compatibility issues
 /**
  * Performance Monitoring Tests
  * Tests for API and database performance tracking
@@ -20,6 +18,7 @@ import {
   withPerformanceLogging,
 } from '@/lib/middleware/db-performance'
 import type { DatabaseConnection } from '@/lib/db'
+import type { PerformanceLoggingConnection } from '@/lib/middleware/db-performance'
 
 describe('API Performance Tracking', () => {
   beforeEach(() => {
@@ -114,7 +113,7 @@ describe('Database Performance Tracking', () => {
 
 describe('Database Performance Wrapper', () => {
   it('should wrap database connection', () => {
-    const mockDb: DatabaseConnection = {
+    const mockDb: PerformanceLoggingConnection = {
       query: () => [],
       exec: () => ({ changes: 1 }),
       prepare: () => ({
@@ -122,6 +121,14 @@ describe('Database Performance Wrapper', () => {
         get: () => null,
         all: () => [],
       }),
+      queryRows: () => [],
+      get: () => null,
+      pragma: () => null,
+      batch: async () => [],
+      beginTransaction: () => {},
+      commit: () => {},
+      rollback: () => {},
+      isInTransaction: () => false,
     }
 
     const wrappedDb = withPerformanceLogging(mockDb)
@@ -131,7 +138,7 @@ describe('Database Performance Wrapper', () => {
   })
 
   it('should track query execution', () => {
-    const mockDb: DatabaseConnection = {
+    const mockDb: PerformanceLoggingConnection = {
       query: () => [{ id: 1, name: 'test' }],
       exec: () => ({ changes: 1 }),
       prepare: () => ({
@@ -139,6 +146,14 @@ describe('Database Performance Wrapper', () => {
         get: () => null,
         all: () => [],
       }),
+      queryRows: () => [],
+      get: () => null,
+      pragma: () => null,
+      batch: async () => [],
+      beginTransaction: () => {},
+      commit: () => {},
+      rollback: () => {},
+      isInTransaction: () => false,
     }
 
     clearQueryMetrics()

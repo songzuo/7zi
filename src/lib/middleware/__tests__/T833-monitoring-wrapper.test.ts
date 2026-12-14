@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T833 — src/lib/middleware/monitoring-wrapper.ts
  * Wrapper logic runs real; ONLY external deps stubbed (recording fakes):

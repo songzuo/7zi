@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * API Security Test Suite
  *
@@ -12,6 +11,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { NextRequest, NextResponse } from 'next/server'
+import type { BruteForceConfig } from '@/lib/middleware/brute-force-protection'
 
 // Import security modules
 import { withSecurity, SecurityConfigs } from '@/lib/middleware/security'
@@ -54,6 +55,7 @@ import {
 type MockNextRequest = {
   url: string
   method: string
+  __body?: unknown
   nextUrl: {
     pathname: string
     searchParams: URLSearchParams
@@ -74,6 +76,7 @@ function createMockRequest(url: string, method = 'GET', body?: any): MockNextReq
   return {
     url,
     method,
+    __body: body,
     nextUrl: {
       pathname: urlObj.pathname,
       searchParams: urlObj.searchParams,
@@ -98,6 +101,24 @@ function createMockResponse(status = 200, data: any = { success: true }): MockNe
   }
   return response
 }
+
+function toNextRequest(req: MockNextRequest): NextRequest {
+  // 用真实 NextRequest 承载 body，使 security.ts 的 clone().json() 读取路径与生产一致；
+  // GET 无 body 时不传 body（NextRequest 对 GET body 会抛错）。
+  const headers = new Headers()
+  req.headers.forEach((value, key) => headers.set(key, value))
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+  const bodyText = hasBody ? JSON.stringify(req.__body ?? null) : undefined
+  const request = new NextRequest(req.url, {
+    method: req.method,
+    headers,
+    ...(bodyText !== undefined ? { body: bodyText } : {}),
+  })
+  return request
+}
+
+type TestResponse = NextResponse & { error?: unknown; data?: { message?: string } }
+function asTestResponse(res: NextResponse): TestResponse { return res as TestResponse }
 
 describe('Input Sanitization', () => {
   describe('sanitizeString', () => {
@@ -327,12 +348,12 @@ describe('Rate Limiting', () => {
 
   it('should enforce rate limits', async () => {
     let requestCount = 0
-    const handler = async () => {
+    const handler = async (): Promise<NextResponse> => {
       requestCount++
-      return { status: 200 }
+      return NextResponse.json({ success: true }, { status: 200 })
     }
 
-    const limitedHandler = withRateLimit(handler as any, {
+    const limitedHandler = withRateLimit(handler, {
       windowMs: 1000,
       maxRequests: 3,
     })
@@ -341,12 +362,12 @@ describe('Rate Limiting', () => {
 
     // First 3 requests should succeed
     for (let i = 0; i < 3; i++) {
-      const response = await limitedHandler(request as any)
+      const response = await limitedHandler(toNextRequest(request))
       expect(response.status).toBe(200)
     }
 
     // 4th request should be rate limited
-    const response = await limitedHandler(request as any)
+    const response = await limitedHandler(toNextRequest(request))
     expect(response.status).toBe(429)
   })
 })
@@ -362,7 +383,7 @@ describe('CORS Configuration', () => {
 
   it('should reject invalid CORS config', () => {
     const invalidConfig = createCORSConfig({
-      allowedOrigins: [] as any,
+      allowedOrigins: [],
     })
     const validation = validateCORSConfig(invalidConfig)
     expect(validation.valid).toBe(false)
@@ -427,7 +448,7 @@ describe('Brute Force Protection', () => {
     // 模块级全局 Map 中并跨用例累积（同一 IP/路径键）→ 用例间必须显式清掉
     // 本套件共用的登录键，否则计数断言永远对不上（expected 5 to be 2）。
     const req = createMockRequest('https://example.com/api/auth/login', 'POST', {})
-    clearFailedAttempts(req as any, { trackByAccount: false } as any, 'test@example.com')
+    clearFailedAttempts(toNextRequest(req), { trackByAccount: false, maxAttempts: 3, baseLockoutDuration: 1000, attemptWindow: 60000, captchaThreshold: 3 }, 'test@example.com')
   })
 
   it('should block after max attempts', () => {
@@ -435,21 +456,22 @@ describe('Brute Force Protection', () => {
       email: 'test@example.com',
       password: 'wrong',
     })
-    const config = {
+    const config: BruteForceConfig = {
       maxAttempts: 3,
       baseLockoutDuration: 1000,
       attemptWindow: 60000,
+      captchaThreshold: 3,
     }
 
     // First 3 attempts should not block
     for (let i = 0; i < 3; i++) {
-      const check = checkBruteForceProtection(request as any, config, 'test@example.com')
+      const check = checkBruteForceProtection(toNextRequest(request), config, 'test@example.com')
       expect(check.blocked).toBe(false)
-      recordFailedAttempt(request as any, config, 'test@example.com')
+      recordFailedAttempt(toNextRequest(request), config, 'test@example.com')
     }
 
     // 4th attempt should block
-    const check = checkBruteForceProtection(request as any, config, 'test@example.com')
+    const check = checkBruteForceProtection(toNextRequest(request), config, 'test@example.com')
     expect(check.blocked).toBe(true)
   })
 
@@ -458,24 +480,25 @@ describe('Brute Force Protection', () => {
       email: 'test@example.com',
       password: 'correct',
     })
-    const config = {
+    const config: BruteForceConfig = {
       maxAttempts: 3,
       baseLockoutDuration: 1000,
       attemptWindow: 60000,
+      captchaThreshold: 3,
     }
 
     // Record failed attempts
     for (let i = 0; i < 2; i++) {
-      recordFailedAttempt(request as any, config, 'test@example.com')
+      recordFailedAttempt(toNextRequest(request), config, 'test@example.com')
     }
 
-    let check = checkBruteForceProtection(request as any, config, 'test@example.com')
+    let check = checkBruteForceProtection(toNextRequest(request), config, 'test@example.com')
     expect(check.attempt?.count).toBe(2)
 
     // Clear on success
-    clearFailedAttempts(request as any, config, 'test@example.com')
+    clearFailedAttempts(toNextRequest(request), config, 'test@example.com')
 
-    check = checkBruteForceProtection(request as any, config, 'test@example.com')
+    check = checkBruteForceProtection(toNextRequest(request), config, 'test@example.com')
     expect(check.attempt).toBeNull()
   })
 
@@ -483,15 +506,16 @@ describe('Brute Force Protection', () => {
     const request = createMockRequest('https://example.com/api/auth/login', 'POST', {
       email: 'test@example.com',
     })
-    const config = {
+    const config: BruteForceConfig = {
       maxAttempts: 5,
       baseLockoutDuration: 1000,
       attemptWindow: 60000,
+      captchaThreshold: 5,
     }
 
-    recordFailedAttempt(request as any, config, 'test@example.com')
+    recordFailedAttempt(toNextRequest(request), config, 'test@example.com')
 
-    const status = getBruteForceStatus(request as any, config, 'test@example.com')
+    const status = getBruteForceStatus(toNextRequest(request), config, 'test@example.com')
     expect(status.attemptCount).toBe(1)
     expect(status.remainingAttempts).toBe(4)
   })
@@ -499,26 +523,26 @@ describe('Brute Force Protection', () => {
 
 describe('Combined Security Middleware', () => {
   it('should apply all security measures', async () => {
-    const handler = async () => {
-      return { status: 200, data: { success: true } }
+    const handler = async (): Promise<NextResponse> => {
+      return NextResponse.json({ success: true }, { status: 200 })
     }
 
-    const secureHandler = withSecurity(handler as any, SecurityConfigs.protected)
+    const secureHandler = withSecurity(handler, SecurityConfigs.protected)
 
     const request = createMockRequest('https://example.com/api/test', 'GET', {
       email: 'test@example.com',
     })
 
-    const response = await secureHandler(request as any)
+    const response = await secureHandler(toNextRequest(request))
     expect(response.status).toBe(200)
   })
 
   it('should handle input validation errors', async () => {
-    const handler = async () => {
-      return { status: 200, data: { success: true } }
+    const handler = async (): Promise<NextResponse> => {
+      return NextResponse.json({ success: true }, { status: 200 })
     }
 
-    const secureHandler = withSecurity(handler as any, SecurityConfigs.auth, {
+    const secureHandler = withSecurity(handler, SecurityConfigs.auth, {
       bodySchema: {
         email: { isEmail: true },
         password: { minLength: 8 },
@@ -530,9 +554,9 @@ describe('Combined Security Middleware', () => {
       password: 'short',
     })
 
-    const response = await secureHandler(request as any)
+    const response = await secureHandler(toNextRequest(request))
     expect(response.status).toBe(400)
-    expect(response.error).toBeDefined()
+    expect(asTestResponse(response).error).toBeDefined()
   })
 })
 
@@ -544,30 +568,35 @@ describe('End-to-End Security Tests', () => {
   })
 
   it('should protect against XSS in request body', async () => {
-    const handler = async (req: any) => {
-      const body = await req.json()
-      return { status: 200, data: { message: body.message } }
+    const handler = async (req: NextRequest): Promise<NextResponse> => {
+      const body = (await req.json()) as { message?: string }
+      const response = NextResponse.json({ status: 200, data: { message: body.message } }, { status: 200 })
+      return asTestResponse(response)
+    }
+    const readDataMessage = async (res: NextResponse): Promise<string | undefined> => {
+      const parsed = (await res.clone().json()) as { data?: { message?: string } }
+      return parsed.data?.message
     }
 
-    const secureHandler = withSecurity(handler as any, SecurityConfigs.protected)
+    const secureHandler = withSecurity(handler, SecurityConfigs.protected)
 
     const request = createMockRequest('https://example.com/api/test', 'POST', {
       message: '<script>alert("XSS")</script>',
     })
 
-    const response = await secureHandler(request as any)
+    const response = await secureHandler(toNextRequest(request))
     // The handler should receive sanitized input
     expect(response.status).toBe(200)
-    expect(response.data?.message).not.toContain('<script>')
+    expect(await readDataMessage(response)).not.toContain('<script>')
   })
 
   it('should protect against SQL injection in query params', async () => {
-    const handler = async () => {
-      return { status: 200, data: { success: true } }
+    const handler = async (): Promise<NextResponse> => {
+      return NextResponse.json({ success: true }, { status: 200 })
     }
 
     const secureHandler = withSecurity(
-      handler as any,
+      handler,
       SecurityConfigs.protected,
       {},
       {
@@ -580,30 +609,30 @@ describe('End-to-End Security Tests', () => {
       'GET'
     )
 
-    const response = await secureHandler(request as any)
+    const response = await secureHandler(toNextRequest(request))
     expect(response.status).toBe(400)
-    expect(response.error?.details?.errors?.query).toBeDefined()
+    expect((asTestResponse(response).error as { details?: { errors?: { query?: unknown } } } | undefined)?.details?.errors?.query).toBeDefined()
   })
 
   it('should enforce rate limits on protected endpoints', async () => {
     let requestCount = 0
-    const handler = async () => {
+    const handler = async (): Promise<NextResponse> => {
       requestCount++
-      return { status: 200, data: { success: true } }
+      return NextResponse.json({ success: true }, { status: 200 })
     }
 
-    const secureHandler = withSecurity(handler as any, SecurityConfigs.protected)
+    const secureHandler = withSecurity(handler, SecurityConfigs.protected)
 
     const request = createMockRequest('https://example.com/api/test', 'GET')
 
     // First 60 requests should succeed (default limit)
     for (let i = 0; i < 60; i++) {
-      const response = await secureHandler(request as any)
+      const response = await secureHandler(toNextRequest(request))
       expect(response.status).toBe(200)
     }
 
     // 61st request should be rate limited
-    const response = await secureHandler(request as any)
+    const response = await secureHandler(toNextRequest(request))
     expect(response.status).toBe(429)
   })
 })
