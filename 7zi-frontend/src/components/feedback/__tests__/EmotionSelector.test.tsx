@@ -245,8 +245,15 @@ describe('FeedbackSatisfactionModal', () => {
       )
 
       // Select rating
-      const stars = screen.getAllByRole('button')
-      await user.click(stars[4])
+      // 依据实现：星级按钮（SatisfactionRating.tsx:225-231）带 'focus:outline-none' 类，
+      // 而 Modal mock 的 Close 按钮、情绪按钮、Skip/Submit 按钮都没有这个类。
+      // 原用例用 getAllByRole('button')[4] 取第 5 颗星 —— 但第 0 个按钮是 Modal 的
+      // Close 按钮，所以索引整体偏移了一位，实际点中的是第 4 颗星（rating=4）。
+      const starButtons = Array.from(document.querySelectorAll('button')).filter(button =>
+        button.className.includes('focus:outline-none')
+      )
+      expect(starButtons).toHaveLength(5)
+      await user.click(starButtons[4])
 
       // Select emotion
       const emotionButtons = screen.getAllByText(/😠|😕|😐|🙂|😄/)

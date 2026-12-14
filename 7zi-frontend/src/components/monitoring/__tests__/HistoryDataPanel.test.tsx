@@ -5,6 +5,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { HistoryDataPanel } from '../HistoryDataPanel'
 
 // Mock the monitoring module
@@ -109,8 +110,16 @@ describe('HistoryDataPanel', () => {
     })
   })
 
-  it('renders time range options', () => {
+  it('renders time range options', async () => {
+    const user = userEvent.setup()
     render(<HistoryDataPanel />)
+
+    // 依据实现（HistoryDataPanel.tsx:163-172）：TIME_RANGES 渲染在 SelectContent 里，
+    // 而 SelectContent 只在 Select 打开时才渲染（Select.tsx:104-106）。
+    // 所以必须先点开触发器才能看到选项文本。
+    // 受控 Select 的触发器显示当前值（默认 TIME_RANGES[2] = 6 小时 → '21600000'）。
+    await user.click(screen.getByRole('button', { name: '21600000' }))
+
     expect(screen.getByText('Last 15 minutes')).toBeInTheDocument()
     expect(screen.getByText('Last 1 hour')).toBeInTheDocument()
     expect(screen.getByText('Last 6 hours')).toBeInTheDocument()
@@ -118,13 +127,23 @@ describe('HistoryDataPanel', () => {
     expect(screen.getByText('Last 7 days')).toBeInTheDocument()
   })
 
-  it('renders metric type options', () => {
+  it('renders metric type options', async () => {
+    const user = userEvent.setup()
     render(<HistoryDataPanel />)
+
+    // 同上：Select 选项需要先展开 SelectContent 才能渲染。
+    // Metric Type 的 Select 初始值是 'all'（HistoryDataPanel.tsx:56），
+    // 受控触发器因此显示 'all'。
+    await user.click(screen.getByRole('button', { name: 'all' }))
+
+    // 'All Metrics' 与 'Custom' 只出现在 Select 选项里；
+    // 'API Requests' / 'Operations' / 'Errors' 同时也是聚合指标卡片的标题，
+    // 因此用 getAllByText 断言至少存在一处。
     expect(screen.getByText('All Metrics')).toBeInTheDocument()
-    expect(screen.getByText('API Requests')).toBeInTheDocument()
-    expect(screen.getByText('Operations')).toBeInTheDocument()
-    expect(screen.getByText('Errors')).toBeInTheDocument()
     expect(screen.getByText('Custom')).toBeInTheDocument()
+    expect(screen.getAllByText('API Requests').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Operations').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Errors').length).toBeGreaterThanOrEqual(1)
   })
 
   it('displays aggregated metrics values', async () => {

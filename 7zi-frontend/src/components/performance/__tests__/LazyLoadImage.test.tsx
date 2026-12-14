@@ -8,17 +8,33 @@ import userEvent from '@testing-library/user-event'
 import LazyLoadImage from '../LazyLoadImage'
 
 // Mock IntersectionObserver
-const mockIntersectionObserver = vi.fn((_callback?: IntersectionObserverCallback) => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+// 依据实现（LazyLoadImage.tsx:60-66）：组件使用 `new IntersectionObserver(callback, opts)`
+// —— 必须是可构造函数（constructible）。原先用箭头函数 vi.fn(...) 桩，
+// 箭头函数没有 [[Construct]] 内部槽 → 运行时报
+// "TypeError: (callback) => ({...}) is not a constructor"。
+// 改用 class 桩：既能 new，又能把 callback 收集起来供用例手动触发。
+const observerCallbacks: IntersectionObserverCallback[] = []
 
-vi.stubGlobal('IntersectionObserver', mockIntersectionObserver)
+class MockIntersectionObserver implements IntersectionObserver {
+  readonly root: Element | Document | null = null
+  readonly rootMargin: string = '50px'
+  readonly thresholds: ReadonlyArray<number> = [0.01]
+  observe = vi.fn()
+  unobserve = vi.fn()
+  disconnect = vi.fn()
+  takeRecords = vi.fn(() => [] as IntersectionObserverEntry[])
+
+  constructor(callback: IntersectionObserverCallback) {
+    observerCallbacks.push(callback)
+  }
+}
+
+vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
 
 describe('LazyLoadImage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    observerCallbacks.length = 0
   })
 
   afterEach(() => {
@@ -34,30 +50,23 @@ describe('LazyLoadImage', () => {
       />
     )
 
-    const placeholder = screen.getByRole('img', { hidden: true })
+    // 依据实现（LazyLoadImage.tsx:116-126）：未加载且未出错时渲染 placeholder <img alt="">，
+    // 它带 aria-hidden="true"，role 被屏蔽 → getByRole('img', { hidden: true }) 仍取不到。
+    // 正确做法：按 alt="" 定位这张占位图。
+    const placeholder = document.querySelector('img[alt=""]')
     expect(placeholder).toBeInTheDocument()
+    expect(placeholder).toHaveAttribute('src', 'data:image/svg+xml;base64,test')
   })
 
   it('loads image when in viewport', async () => {
     const mockEntry = { isIntersecting: true }
-    let observerCallback: IntersectionObserverCallback = () => {}
-
-    mockIntersectionObserver.mockImplementation((callback?: IntersectionObserverCallback) => {
-      if (callback) {
-        observerCallback = callback
-      }
-      return {
-        observe: vi.fn(),
-        unobserve: vi.fn(),
-        disconnect: vi.fn(),
-      }
-    })
 
     render(<LazyLoadImage src="test-image.jpg" alt="Test Image" priority={false} />)
 
-    // Simulate intersection
+    // Simulate intersection：用例桩在构造时收集了 callback
+    expect(observerCallbacks.length).toBeGreaterThan(0)
     act(() => {
-      observerCallback(
+      observerCallbacks[observerCallbacks.length - 1](
         [mockEntry as unknown as IntersectionObserverEntry],
         {} as IntersectionObserver
       )

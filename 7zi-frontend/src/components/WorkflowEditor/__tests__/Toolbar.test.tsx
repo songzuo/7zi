@@ -35,11 +35,20 @@ vi.mock('../WorkflowExporter', () => ({
       React.createElement('button', {
         'data-testid': 'export-btn',
         onClick: () =>
-          onExport?.({ version: '1.9.1', exportedAt: new Date().toISOString(), workflow }),
+          // 与真实实现（WorkflowExporter.tsx:31-40）保持一致的 WorkflowExport 载荷：
+          // { version, exportedAt, workflow, metadata }
+          onExport?.({
+            version: '1.9.1',
+            exportedAt: new Date().toISOString(),
+            workflow,
+            metadata: { name: workflow.name, description: workflow.description, tags: [] },
+          }),
       }),
       React.createElement('button', {
         'data-testid': 'import-btn',
         onClick: () =>
+          // 真实实现是 onImport(importData.workflow)，即一个 WorkflowDefinition
+          // （WorkflowExporter.tsx:100-101），不是 { nodes, edges } 片段。
           onImport?.({
             id: 'workflow-imported',
             name: 'Imported Workflow',
@@ -238,10 +247,17 @@ describe('Toolbar', () => {
       const exportBtn = screen.getByTestId('export-btn')
       await userEvent.click(exportBtn)
 
-      expect(mockOnExport).toHaveBeenCalledWith({
-        format: 'json',
-        data: mockWorkflow,
-      })
+      // 依据实现（WorkflowExporter.tsx:31-40 / types.ts:345-355）：
+      // onExport 收到的是 WorkflowExport 对象 { version, exportedAt, workflow, metadata }，
+      // 不存在 { format, data } 这种形状。
+      expect(mockOnExport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          version: '1.9.1',
+          workflow: mockWorkflow,
+          metadata: expect.objectContaining({ name: 'Test Workflow' }),
+        })
+      )
+      expect(mockOnExport).toHaveBeenCalledTimes(1)
     })
 
     it('点击导入按钮应该调用 onImport', async () => {
@@ -250,10 +266,17 @@ describe('Toolbar', () => {
       const importBtn = screen.getByTestId('import-btn')
       await userEvent.click(importBtn)
 
-      expect(mockOnImport).toHaveBeenCalledWith({
-        nodes: [],
-        edges: [],
-      })
+      // 依据实现（WorkflowExporter.tsx:100-101）：onImport 收到的是完整的
+      // WorkflowDefinition（id / name / nodes / edges），不是 { nodes, edges } 片段。
+      expect(mockOnImport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'workflow-imported',
+          name: 'Imported Workflow',
+          nodes: [],
+          edges: [],
+        })
+      )
+      expect(mockOnImport).toHaveBeenCalledTimes(1)
     })
   })
 

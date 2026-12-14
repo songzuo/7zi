@@ -128,11 +128,21 @@ describe('VirtualizedList', () => {
 
     const items = screen.getAllByTestId(/^item-/)
 
-    // Check that items have absolute positioning
-    items.forEach((item, index) => {
-      expect(item).toHaveClass('absolute')
-      const top = parseInt(item.style.top)
+    // 依据实现（VirtualizedList.tsx:130-137）：绝对定位（absolute / top / height）
+    // 施加在包裹 renderItem 输出的 <div> 上，而不是 renderItem 本身产出的节点。
+    // 所以这里断言 testid 元素的父节点。
+    //
+    // 注意：可渲染区间由 startIndex/endIndex 决定（VirtualizedList.tsx:66-105，
+    // 二分查找 + overscan=3），并非总是从 index 0 开始 —— 首屏实际渲染的是
+    // item-1 ~ item-9（实测）。因此 top 必须按元素自己的索引推算，
+    // 不能用「在数组中的位置 × 高度」。
+    items.forEach(item => {
+      const index = Number(item.getAttribute('data-testid')?.replace('item-', ''))
+      const wrapper = item.parentElement as HTMLElement
+      expect(wrapper).toHaveClass('absolute')
+      const top = parseInt(wrapper.style.top)
       expect(top).toBe(index * 50)
+      expect(parseInt(wrapper.style.height)).toBe(50)
     })
   })
 })

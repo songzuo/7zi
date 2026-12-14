@@ -23,6 +23,22 @@ describe('PerformanceChart', () => {
       unobserve: vi.fn(),
       disconnect: vi.fn(),
     }))
+
+    // 依据实现（PerformanceChart.tsx:52-58）：图表在 useEffect 里直接读取
+    // svg.clientWidth / svg.clientHeight 来算 chartWidth / chartHeight，
+    // 而 effect 在挂载时立即执行 —— 此时 jsdom 的 clientWidth 恒为 0，
+    // 导致 chartWidth = 0 - 70 = -70，mousemove 里的
+    // `if (mouseX < 0 || mouseX > chartWidth) return` 永远命中 → tooltip 永远不出现。
+    // 所以必须在渲染前（effect 执行前）就把原型上的 clientWidth/Height 定好，
+    // 不能像原用例那样在 render 之后再 defineProperty（那时 effect 已跑完）。
+    Object.defineProperty(SVGElement.prototype, 'clientWidth', {
+      value: 400,
+      configurable: true,
+    })
+    Object.defineProperty(SVGElement.prototype, 'clientHeight', {
+      value: 200,
+      configurable: true,
+    })
   })
 
   afterEach(() => {

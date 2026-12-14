@@ -87,11 +87,20 @@ describe('ErrorFallback Components', () => {
         />
       )
 
-      const toggleButton = screen.getByText('Show Error Details')
+      // 依据实现（ErrorFallback.tsx:139-141 / 300-315）：
+      // showDetails 初值 = config.showErrorDetails ?? NODE_ENV === 'development'，
+      // 显式传 showErrorDetails: true → 初值即 true → 按钮文案已经是 'Hide Error Details'，
+      // 详情区（Error Information + 错误信息）默认就是展开的。
+      // 原用例误以为初始是 'Show Error Details'（折叠态），因此找不到元素。
+      const toggleButton = screen.getByText('Hide Error Details')
+      expect(screen.getByText('Error Information')).toBeInTheDocument()
+      expect(screen.getByText('Error: Test error')).toBeInTheDocument()
+
+      // 点击后折叠：按钮变回 'Show Error Details'，详情区消失
       fireEvent.click(toggleButton)
 
-      expect(screen.getByText('Hide Error Details')).toBeInTheDocument()
-      expect(screen.getByText('Test error')).toBeInTheDocument()
+      expect(screen.getByText('Show Error Details')).toBeInTheDocument()
+      expect(screen.queryByText('Error Information')).not.toBeInTheDocument()
     })
 
     it('should copy error when Copy button is clicked', async () => {
@@ -107,8 +116,9 @@ describe('ErrorFallback Components', () => {
         />
       )
 
-      const toggleButton = screen.getByText('Show Error Details')
-      fireEvent.click(toggleButton)
+      // 依据实现（ErrorFallback.tsx:139-141）：showErrorDetails: true → 详情默认展开，
+      // 按钮文案已是 'Hide Error Details'，无需再点一次（点了反而会折叠掉 Copy 按钮）。
+      expect(screen.getByText('Hide Error Details')).toBeInTheDocument()
 
       const copyButton = screen.getByText('Copy')
       fireEvent.click(copyButton)
@@ -183,7 +193,10 @@ describe('ErrorFallback Components', () => {
         expect(screen.getByText('Retry Failed')).toBeInTheDocument()
       })
 
-      expect(screen.getByText('An error occurred while attempting to recover.')).toBeInTheDocument()
+      // 依据实现（ErrorFallback.tsx:283-286）：文案取 retryError.message，
+      // 仅当 message 为空时才回退到 'An error occurred while attempting to recover.'。
+      // 这里 mock 的错误是 new Error('Retry failed')，所以展示的是 'Retry failed'。
+      expect(screen.getByText('Retry failed')).toBeInTheDocument()
     })
 
     it('should show retrying state while retrying', async () => {
@@ -278,9 +291,13 @@ describe('ErrorFallback Components', () => {
         />
       )
 
-      const customButton = screen.getByText('Custom Action')
+      // 依据实现（ErrorFallback.tsx:399-410）：自定义动作按钮的内容是
+      // `{action.icon}{action.label}` 两个相邻文本节点，按钮 textContent 为
+      // "🎯Custom Action"。testing-library 的 getNodeText 只取元素的文本内容，
+      // 精确字符串 'Custom Action' / '🎯' 都匹配不上 → 改用正则 / 自定义匹配器。
+      const customButton = screen.getByRole('button', { name: /Custom Action/ })
       expect(customButton).toBeInTheDocument()
-      expect(screen.getByText('🎯')).toBeInTheDocument()
+      expect(customButton.textContent).toContain('🎯')
 
       fireEvent.click(customButton)
       expect(customAction).toHaveBeenCalled()
