@@ -441,7 +441,7 @@ docs/
 | **归档** | 过期报告按年度归入 `reports/archive-<YYYY>/`；**不要**新建 `docs/archive/`（该目录已不存在） | 季度整理一次 |
 | **报告归档目录（R187-D）** | 唯一归档目录 = `docs/reports/`；根目录**不再放** `T*_报告.md`；命名与轮次后缀规则见 [`docs/reports/README.md`](./reports/README.md) | 每次新增报告时遵守 |
 
-> **为什么不全量硬塞数百篇**：docs/ 下 1091 篇（`.md/.yaml`，2026-12-14 核对；以 `scripts/gen-docs-index.mjs` 自动清单统计为准）里有近半是任务流水账（`T###_报告.md`），
+> **为什么不全量硬塞数百篇**：docs/ 下 1092 篇（`.md/.yaml`，2026-12-14 核对；以 `scripts/gen-docs-index.mjs` 自动清单统计为准）里有近半是任务流水账（`T###_报告.md`），
 > 逐条写摘要既无信息增益，也会让 INDEX 每次都被改写、失去稳定性。
 > 规则是：**核心域逐文件列出 + 流水账按目录索引 + 根目录散落文档由脚本自动兜底**。
 
@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1091** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1092** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-14
 
 #### 根目录文档（docs/*.md）
@@ -728,6 +728,7 @@ docs/
 - `dockerfile-check-0512.md`
 - `e2e-test-plan.md`
 - `enterprise-reporting-design.md`
+- `eslint-perf-r5.md`
 - `feature-roadmap.md`
 - `future-roadmap.md`
 - `git-workflow-2026-05-08.md`
