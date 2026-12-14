@@ -366,7 +366,8 @@ export class CitationTracer {
       const sentences = content.split(/[。！？\n]/).filter(s => s.trim())
 
       for (const sentence of sentences) {
-        if (sentence.length > 20 && answer.includes(sentence.substring(0, 30))) {
+        // Threshold 8 (was 20, tuned for English): Chinese sentences in the R259-D probe were 11 chars each, so >20 filtered out every Chinese sentence. substring(0,30) is harmless on short sentences.
+        if (sentence.length > 8 && answer.includes(sentence.substring(0, 30))) {
           results.push({
             chunk,
             matchedText: sentence.trim(),

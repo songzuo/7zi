@@ -1094,24 +1094,25 @@ describe('T985 · knowledge · CitationTracer', () => {
     expect(r[0].chunk.chunkId).toBe('c1')
   })
 
-  it('traceSourceChunks: 句子恰好 <=20 字符 → 不匹配（怪癖：阈值是 >20）', () => {
-    // '短句。' 长度 3；用一个 20 字符的句子验证阈值边界
-    const s20 = '一二三四五六七八九十一二三四五六七八九十'
-    expect(s20).toHaveLength(20)
+  it('traceSourceChunks: 句子恰好 <=8 字符 → 不匹配（阈值 >8，R260-B/D-6 变更）', () => {
+    // 阈值变更依据：旧阈值 >20 按英文设计，中文自然句（探针实测各 11 字符）全被滤除致引用追溯恒失效，
+    // R259-D 定性为实现缺陷，R260-B 将阈值降为 >8。本例同步验证新边界：恰好 8 字符不匹配。
+    const s8 = '一二三四五六七八'
+    expect(s8).toHaveLength(8)
     const chunks: HybridSearchResult[] = [
       {
         chunkId: 'c1',
         documentId: 'd1',
-        content: s20,
+        content: s8,
         score: 0.9,
         combinedScore: 0.8,
         metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
       },
     ]
-    expect(tracer.traceSourceChunks(s20, chunks)).toEqual([])
+    expect(tracer.traceSourceChunks(s8, chunks)).toEqual([])
   })
 
-  it('traceSourceChunks: 句子短于 20 字符 → 不匹配', () => {
+  it('traceSourceChunks: 句子短于阈值（>8）字符 → 不匹配', () => {
     const chunks: HybridSearchResult[] = [
       {
         chunkId: 'c1',

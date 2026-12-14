@@ -1236,7 +1236,8 @@ export class AutomationEngine {
           ${transformConfig.transform}
         })(sourceData, context)
       `
-      const transformed = vm.runInNewContext(
+      // async IIFE returns a cross-realm Promise (instanceof Promise is false), so await the return value directly; otherwise errors become unhandled rejections and success is unconditional.
+      const transformed = await vm.runInNewContext(
         wrappedTransform,
         { sourceData, context },
         { timeout: 1000 }
