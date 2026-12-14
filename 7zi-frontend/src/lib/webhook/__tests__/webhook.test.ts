@@ -17,6 +17,9 @@ describe('Webhook 系统', () => {
   let deliveryService: WebhookDeliveryService
 
   beforeEach(() => {
+    // WebhookManager 构造时 loadFromStorage() 读 'webhook-subscriptions'，
+    // 前序用例 createSubscription 落盘会污染新实例，须先清理再构造以隔离状态。
+    localStorage.removeItem('webhook-subscriptions')
     manager = new WebhookManager()
     deliveryService = new WebhookDeliveryService()
   })

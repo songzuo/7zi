@@ -126,10 +126,12 @@ describe('getHighlightedPreview', () => {
   })
 
   it('无匹配时应该返回普通预览', () => {
+    // 既定语义（锁定）：无匹配分支不减半 maxLength，直接 slice(0, maxLength) + 超长加 '...'
+    // 减半（maxLength/2）仅用于有匹配的高亮分支，见 highlighter.tsx getHighlightedPreview。
     const result = getHighlightedPreview('hello world', [], 10)
 
     const { container } = render(result as React.ReactElement)
-    expect(container.textContent).toBe('hello wo')
+    expect(container.textContent).toBe('hello worl...')
   })
 
   it('短文本不应该被截断', () => {

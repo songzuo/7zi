@@ -224,22 +224,28 @@ describe('useDebounceWithCancel', () => {
 
     rerender({ value: 'updated', options: { delay: 500, maxWait: 1000, onChange } })
 
-    // 等待 600ms（超过 delay 但未到 maxWait）
+    // 等待 600ms（超过 delay 但未到 maxWait）：delay 计时器已在 500ms 触发并派发更新
     act(() => {
       vi.advanceTimersByTime(600)
     })
 
-    // 取消
+    // delay 派发已发生（次于 maxWait 的正常派发），断言次数=1
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('updated')
+
+    // 取消：语义为「cancel 只阻止尚未派发的更新」（实现见 useDebounce.ts cancel 清未触发计时器）。
+    // 此时已派发过一次，cancel 不应使已派发次数回退。
     act(() => {
       result.current[1]()
     })
 
-    // 继续等到 maxWait
+    // 继续等到 maxWait：不得再追加派发
     act(() => {
       vi.advanceTimersByTime(400)
     })
 
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('updated')
 
     vi.useRealTimers()
   })

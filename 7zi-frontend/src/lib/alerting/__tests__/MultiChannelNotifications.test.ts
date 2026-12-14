@@ -369,7 +369,9 @@ describe('MultiChannelAlertService', () => {
 
   beforeEach(() => {
     service = new MultiChannelAlertService()
-    mockFetch.mockClear()
+    // mockReset 清排队中的 Once 实现与上条用例的常驻 mockResolvedValue，避免历史调用累加；
+    // 本 describe 内需要 fetch 的用例均自带 mockResolvedValue/mockResolvedValueOnce，不依赖外部默认实现。
+    mockFetch.mockReset()
   })
 
   it('注册渠道', () => {
@@ -518,6 +520,8 @@ describe('MultiChannelAlertService', () => {
     const webhookConfig: WebhookChannelConfig = {
       type: 'webhook',
       url: 'https://example.com/webhook',
+      // 本例校验渠道间隔离，关闭 WebhookChannel 默认重试（3 次），避免失败重试放大调用次数
+      retries: 0,
     }
 
     service.registerChannel('slack', 'slack', slackConfig)
