@@ -293,9 +293,9 @@ describe('audio-utils 补齐', () => {
 
   it('generateTranscript: trim 并过滤空 segment', () => {
     const out = generateTranscript([
-      { text: '  hello  ', start: 0, end: 1 },
-      { text: '', start: 1, end: 2 },
-      { text: 'world', start: 2, end: 3 },
+      { text: '  hello  ' },
+      { text: '' },
+      { text: 'world' },
     ])
 
     expect(out).toBe('hello world')
@@ -488,7 +488,7 @@ describe('types 与 service 契约补齐 (T547)', () => {
     const service = new MultimodalService()
     // 替换 provider 为抛错实现，模拟健康检查网络异常
     const providers = (
-      service as unknown as { providers: Map<string, { healthCheck: () => Promise<boolean> }> }
+      service as unknown as { providers: Map<string, Record<string, unknown>> }
     ).providers
     providers.set('volcengine', {
       recognizeImage: async () => ({ success: false }),
