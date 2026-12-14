@@ -51,7 +51,10 @@ function createMockUser(overrides: Partial<User> = {}): User {
   }
 }
 
-function createMockUserWithRoles(userOverrides: Partial<User> = {}, roleIds: string[] = ['user']): UserWithRoles {
+function createMockUserWithRoles(
+  userOverrides: Partial<User> = {},
+  roleIds: string[] = ['user']
+): UserWithRoles {
   return createUserWithRoles(createMockUser(userOverrides), roleIds)
 }
 

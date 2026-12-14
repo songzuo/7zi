@@ -1,20 +1,20 @@
-'use client';
+'use client'
 
-import { MetricCategory, METRIC_CATEGORIES } from '../types/dashboard';
-import { formatNumber } from '../utils/format';
+import { MetricCategory, METRIC_CATEGORIES } from '../types/dashboard'
+import { formatNumber } from '../utils/format'
 
 interface StatCardProps {
-  title: string;
-  value: number;
-  unit?: string;
-  change?: number;
-  changeType?: 'increase' | 'decrease' | 'neutral';
-  trend?: Array<{ timestamp: number; value: number }>;
-  category: MetricCategory;
-  loading?: boolean;
+  title: string
+  value: number
+  unit?: string
+  change?: number
+  changeType?: 'increase' | 'decrease' | 'neutral'
+  trend?: Array<{ timestamp: number; value: number }>
+  category: MetricCategory
+  loading?: boolean
   /** 是否显示迷你趋势图（默认显示） */
-  showTrend?: boolean;
-  className?: string;
+  showTrend?: boolean
+  className?: string
 }
 
 export function StatCard({
@@ -29,43 +29,34 @@ export function StatCard({
   showTrend = true,
   className = '',
 }: StatCardProps) {
-  const categoryConfig = METRIC_CATEGORIES[category];
-  const { color } = categoryConfig;
+  const categoryConfig = METRIC_CATEGORIES[category]
+  const { color } = categoryConfig
 
   return (
     <div
-      className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-shadow ${className}`}
+      className={`rounded-xl border border-gray-200 bg-white p-6 transition-shadow hover:shadow-lg dark:border-gray-700 dark:bg-gray-800 ${className}`}
     >
       {/* Header */}
-      <div className="flex items-start justify-between mb-4">
+      <div className="mb-4 flex items-start justify-between">
         <div>
-          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400">
-            {title}
-          </h3>
-          <div className="flex items-baseline gap-2 mt-2">
+          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400">{title}</h3>
+          <div className="mt-2 flex items-baseline gap-2">
             {loading ? (
-              <div className="h-8 w-24 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+              <div className="h-8 w-24 animate-pulse rounded bg-gray-200 dark:bg-gray-700" />
             ) : (
               <>
-                <span className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+                <span className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">
                   {formatNumber(value)}
                 </span>
-                {unit && (
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {unit}
-                  </span>
-                )}
+                {unit && <span className="text-sm text-gray-500 dark:text-gray-400">{unit}</span>}
               </>
             )}
           </div>
         </div>
-        <div
-          className="p-2 rounded-lg"
-          style={{ backgroundColor: `${color}15` }}
-        >
+        <div className="rounded-lg p-2" style={{ backgroundColor: `${color}15` }}>
           {/* Use a simple SVG icon instead of Lucide icon */}
           <svg
-            className="w-6 h-6"
+            className="h-6 w-6"
             style={{ color }}
             fill="none"
             stroke="currentColor"
@@ -127,7 +118,7 @@ export function StatCard({
       {change !== undefined && changeType && (
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+            className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
               changeType === 'increase'
                 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                 : changeType === 'decrease'
@@ -136,19 +127,27 @@ export function StatCard({
             }`}
           >
             {changeType === 'increase' ? (
-              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+              <svg className="mr-1 h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 10l7-7m0 0l7 7m-7-7v18"
+                />
               </svg>
             ) : (
-              <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              <svg className="mr-1 h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 14l-7 7m0 0l-7-7m7 7V3"
+                />
               </svg>
             )}
             {change.toFixed(1)}%
           </span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            与上期相比
-          </span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">与上期相比</span>
         </div>
       )}
 
@@ -156,7 +155,7 @@ export function StatCard({
       {showTrend && trend && trend.length > 0 && !loading && (
         <div className="mt-4">
           <svg
-            className="w-full h-12"
+            className="h-12 w-full"
             viewBox={`0 0 ${trend.length * 30} 48`}
             preserveAspectRatio="none"
           >
@@ -166,43 +165,37 @@ export function StatCard({
                 <stop offset="100%" stopColor={color} stopOpacity="0" />
               </linearGradient>
             </defs>
-            <path
-              d={generateTrendPath(trend, 48)}
-              fill={`url(#gradient-${title})`}
-              stroke="none"
-            />
-            <path
-              d={generateTrendPath(trend, 48)}
-              fill="none"
-              stroke={color}
-              strokeWidth="2"
-            />
+            <path d={generateTrendPath(trend, 48)} fill={`url(#gradient-${title})`} stroke="none" />
+            <path d={generateTrendPath(trend, 48)} fill="none" stroke={color} strokeWidth="2" />
           </svg>
         </div>
       )}
     </div>
-  );
+  )
 }
 
 /**
  * Generate SVG path for trend chart
  */
-function generateTrendPath(data: Array<{ timestamp: number; value: number }>, height: number): string {
-  if (data.length === 0) return '';
+function generateTrendPath(
+  data: Array<{ timestamp: number; value: number }>,
+  height: number
+): string {
+  if (data.length === 0) return ''
 
-  const width = data.length * 30;
-  const values = data.map((d) => d.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
+  const width = data.length * 30
+  const values = data.map(d => d.value)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min || 1
 
   const points = data.map((d, i) => {
-    const x = i * 30 + 15;
-    const y = height - ((d.value - min) / range) * height;
-    return `${x},${y}`;
-  });
+    const x = i * 30 + 15
+    const y = height - ((d.value - min) / range) * height
+    return `${x},${y}`
+  })
 
-  return `M${points.join(' L ')} L${width},${height} L0,${height} Z`;
+  return `M${points.join(' L ')} L${width},${height} L0,${height} Z`
 }
 
-export default StatCard;
+export default StatCard

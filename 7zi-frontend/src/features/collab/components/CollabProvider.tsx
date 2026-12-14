@@ -98,7 +98,6 @@ export function CollabProvider({
   useEffect(() => {
     const unsubscribe = ws.onCursorMove((_remoteUserId, _position) => {
       // Get user info from presence or use defaults
-
       // Update in cursors hook
       // Note: In production, we'd get the user info from presence state
     })
@@ -117,7 +116,7 @@ export function CollabProvider({
 
   // Handle presence leave
   useEffect(() => {
-    const unsubscribe = ws.onPresenceLeave((_userId) => {
+    const unsubscribe = ws.onPresenceLeave(_userId => {
       // Remove user from cursors
     })
 
@@ -160,11 +159,7 @@ export function CollabProvider({
       {children}
       {/* Render cursor overlay when connected */}
       {ws.isConnected && (
-        <CursorOverlay
-          cursors={cursors.remoteCursors}
-          showNames={true}
-          animationDuration={150}
-        />
+        <CursorOverlay cursors={cursors.remoteCursors} showNames={true} animationDuration={150} />
       )}
     </CollabContext.Provider>
   )

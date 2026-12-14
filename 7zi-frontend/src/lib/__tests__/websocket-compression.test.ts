@@ -131,7 +131,7 @@ describe('MessageCompressor', () => {
       }
 
       // 等待批处理完成
-      await new Promise<void>((resolve) => {
+      await new Promise<void>(resolve => {
         setTimeout(() => resolve(), 100)
       })
 

@@ -494,11 +494,18 @@ export class TaskTimePredictor {
    */
   importData(data: unknown): void {
     if (!data || typeof data !== 'object') return
-    
-    const typedData = data as { historicalTimes?: Record<string, TimeRecord[]>; priors?: Record<string, PriorKnowledge>; config?: Partial<TimePredictionConfig> }
+
+    const typedData = data as {
+      historicalTimes?: Record<string, TimeRecord[]>
+      priors?: Record<string, PriorKnowledge>
+      config?: Partial<TimePredictionConfig>
+    }
     if (typedData.historicalTimes) {
       this.historicalTimes = new Map(
-        Object.entries(typedData.historicalTimes).map(([k, v]) => [k, Array.from(v as TimeRecord[])])
+        Object.entries(typedData.historicalTimes).map(([k, v]) => [
+          k,
+          Array.from(v as TimeRecord[]),
+        ])
       )
     }
     if (typedData.priors) {

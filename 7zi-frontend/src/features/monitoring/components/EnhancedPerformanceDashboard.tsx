@@ -6,7 +6,23 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { AlertTriangle, Clock, Zap, Activity, RefreshCw, Trash2, TrendingDown, CheckCircle, XCircle, Gauge, Database, Network, Cpu, Layout, MousePointer2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  Clock,
+  Zap,
+  Activity,
+  RefreshCw,
+  Trash2,
+  TrendingDown,
+  CheckCircle,
+  XCircle,
+  Gauge,
+  Database,
+  Network,
+  Cpu,
+  Layout,
+  MousePointer2,
+} from 'lucide-react'
 import { monitor, AggregatedMetrics, AlarmEvent } from '@/lib/monitoring'
 import {
   webVitalsMonitor,
@@ -83,7 +99,7 @@ export function EnhancedPerformanceDashboard({
     )
     if (triggeredAlarms.length > 0) {
       // 使用函数式更新，避免闭包捕获旧的 budgetAlarms 状态
-      setBudgetAlarms((prev) => [...prev, ...triggeredAlarms])
+      setBudgetAlarms(prev => [...prev, ...triggeredAlarms])
     }
   }, [])
 

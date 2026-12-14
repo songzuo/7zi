@@ -393,9 +393,7 @@ describe('WebSocketClient - 边界用例 (edge cases)', () => {
 
       vi.advanceTimersByTime(120)
 
-      const warnings = vi
-        .mocked(logger.warn)
-        .mock.calls.map(call => String(call[0]))
+      const warnings = vi.mocked(logger.warn).mock.calls.map(call => String(call[0]))
       expect(warnings.some(w => w.includes('Missed heartbeat'))).toBe(true)
     })
 
@@ -455,9 +453,7 @@ describe('WebSocketClient - 边界用例 (edge cases)', () => {
 
       expect(client.getState()).toBe(ConnectionState.CONNECTED)
       expect(
-        vi
-          .mocked(logger.error)
-          .mock.calls.some(call => String(call[0]).includes('Socket error'))
+        vi.mocked(logger.error).mock.calls.some(call => String(call[0]).includes('Socket error'))
       ).toBe(true)
     })
 
@@ -513,10 +509,7 @@ describe('WebSocketClient - 边界用例 (edge cases)', () => {
       const client = createClient()
       client.connect()
 
-      expect(mockIo).toHaveBeenCalledWith(
-        'http://test.com',
-        expect.objectContaining({ auth: {} })
-      )
+      expect(mockIo).toHaveBeenCalledWith('http://test.com', expect.objectContaining({ auth: {} }))
     })
 
     it('鉴权失败（connect_error）后应进入 error 状态并记录错误', () => {

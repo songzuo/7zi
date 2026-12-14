@@ -593,7 +593,11 @@ export class AgentCapabilityAssessor {
   /**
    * Generate recommendations based on assessment
    */
-  private generateRecommendations(overallScore: number, dimensions: DimensionScores, changes: Changes): string[] {
+  private generateRecommendations(
+    overallScore: number,
+    dimensions: DimensionScores,
+    changes: Changes
+  ): string[] {
     const recommendations: string[] = []
 
     // Overall score
@@ -755,29 +759,29 @@ export class AgentCapabilityAssessor {
    * Import assessment data
    */
   public importData(data: unknown): void {
-  if (!data || typeof data !== 'object') return
-  
-  const typedData = data as CapabilityAssessmentExportData
-  if (typedData.capabilityScores) {
-    this.capabilityScores = new Map(
-      Object.entries(typedData.capabilityScores).map(([agentId, scores]) => [
-        agentId,
-        new Map(Object.entries(scores) as [TaskType, CapabilityScore][]),
-      ])
-    )
+    if (!data || typeof data !== 'object') return
+
+    const typedData = data as CapabilityAssessmentExportData
+    if (typedData.capabilityScores) {
+      this.capabilityScores = new Map(
+        Object.entries(typedData.capabilityScores).map(([agentId, scores]) => [
+          agentId,
+          new Map(Object.entries(scores) as [TaskType, CapabilityScore][]),
+        ])
+      )
+    }
+    if (typedData.previousScores) {
+      this.previousScores = new Map(
+        Object.entries(typedData.previousScores).map(([agentId, scores]) => [
+          agentId,
+          new Map(Object.entries(scores) as [TaskType, number][]),
+        ])
+      )
+    }
+    if (typedData.config) {
+      this.config = { ...this.config, ...typedData.config }
+    }
   }
-  if (typedData.previousScores) {
-    this.previousScores = new Map(
-      Object.entries(typedData.previousScores).map(([agentId, scores]) => [
-        agentId,
-        new Map(Object.entries(scores) as [TaskType, number][]),
-      ])
-    )
-  }
-  if (typedData.config) {
-    this.config = { ...this.config, ...typedData.config }
-  }
-}
 
   /**
    * Clear all data

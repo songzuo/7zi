@@ -117,8 +117,12 @@ export function useCollabWebSocket(
   // Refs
   const managerRef = useRef<WebSocketManager | null>(null)
   const messageHandlersRef = useRef<Set<(message: CollabMessage) => void>>(new Set())
-  const cursorHandlersRef = useRef<Set<(userId: string, position: CursorPosition) => void>>(new Set())
-  const presenceJoinHandlersRef = useRef<Set<(user: CollabUser, sessionId: string) => void>>(new Set())
+  const cursorHandlersRef = useRef<Set<(userId: string, position: CursorPosition) => void>>(
+    new Set()
+  )
+  const presenceJoinHandlersRef = useRef<Set<(user: CollabUser, sessionId: string) => void>>(
+    new Set()
+  )
   const presenceLeaveHandlersRef = useRef<Set<(userId: string) => void>>(new Set())
   const errorHandlersRef = useRef<Set<(error: Error) => void>>(new Set())
   const lastCursorTimeRef = useRef<number>(0)
@@ -161,12 +165,14 @@ export function useCollabWebSocket(
         [ConnectionState.ERROR]: 'error',
       }
 
-      setConnectionInfo((prev) => ({
+      setConnectionInfo(prev => ({
         ...prev,
         state: stateMap[state],
         connectedAt: state === ConnectionState.CONNECTED ? Date.now() : prev.connectedAt,
         reconnectAttempts:
-          state === ConnectionState.RECONNECTING ? prev.reconnectAttempts + 1 : prev.reconnectAttempts,
+          state === ConnectionState.RECONNECTING
+            ? prev.reconnectAttempts + 1
+            : prev.reconnectAttempts,
       }))
 
       log('info', 'Connection state changed:', { state })
@@ -180,7 +186,7 @@ export function useCollabWebSocket(
         const message = data as CollabMessage
 
         // Notify general message handlers
-        messageHandlersRef.current.forEach((handler) => handler(message))
+        messageHandlersRef.current.forEach(handler => handler(message))
 
         // Route to specific handlers
         switch (message.type) {
@@ -188,31 +194,36 @@ export function useCollabWebSocket(
           case 'cursor:select':
             if (message.userId) {
               const position = (message.payload as { position: CursorPosition }).position
-              cursorHandlersRef.current.forEach((handler) => handler(message.userId!, position))
+              cursorHandlersRef.current.forEach(handler => handler(message.userId!, position))
             }
             break
 
           case 'presence:join':
             if (message.payload && typeof message.payload === 'object') {
               const { user, sessionId } = message.payload as { user: CollabUser; sessionId: string }
-              presenceJoinHandlersRef.current.forEach((handler) => handler(user, sessionId))
+              presenceJoinHandlersRef.current.forEach(handler => handler(user, sessionId))
             }
             break
 
           case 'presence:leave':
             if (message.userId) {
-              presenceLeaveHandlersRef.current.forEach((handler) => handler(message.userId!))
+              presenceLeaveHandlersRef.current.forEach(handler => handler(message.userId!))
             }
             break
 
           case 'error': {
-            const error = new Error((message.payload as { message?: string })?.message || 'Unknown error')
-            errorHandlersRef.current.forEach((handler) => handler(error))
+            const error = new Error(
+              (message.payload as { message?: string })?.message || 'Unknown error'
+            )
+            errorHandlersRef.current.forEach(handler => handler(error))
             break
           }
         }
       } catch (err) {
-        logger.error('[useCollabWebSocket] Failed to parse message', err instanceof Error ? err : undefined)
+        logger.error(
+          '[useCollabWebSocket] Failed to parse message',
+          err instanceof Error ? err : undefined
+        )
       }
     }
 
@@ -257,22 +268,25 @@ export function useCollabWebSocket(
   }, [])
 
   // Send message
-  const sendMessage = useCallback(<T,>(type: CollabMessageType, payload: T): boolean => {
-    if (!managerRef.current) {
-      log('warn', 'Cannot send message: manager not initialized')
-      return false
-    }
+  const sendMessage = useCallback(
+    <T>(type: CollabMessageType, payload: T): boolean => {
+      if (!managerRef.current) {
+        log('warn', 'Cannot send message: manager not initialized')
+        return false
+      }
 
-    const message: CollabMessage<T> = {
-      type,
-      payload,
-      timestamp: Date.now(),
-      userId,
-      sessionId: roomId,
-    }
+      const message: CollabMessage<T> = {
+        type,
+        payload,
+        timestamp: Date.now(),
+        userId,
+        sessionId: roomId,
+      }
 
-    return managerRef.current.emit('collab:message', message)
-  }, [userId, roomId, log])
+      return managerRef.current.emit('collab:message', message)
+    },
+    [userId, roomId, log]
+  )
 
   // Send cursor move (throttled)
   const sendCursorMove = useCallback(
@@ -319,15 +333,12 @@ export function useCollabWebSocket(
   )
 
   // Presence join listener
-  const onPresenceJoin = useCallback(
-    (handler: (user: CollabUser, sessionId: string) => void) => {
-      presenceJoinHandlersRef.current.add(handler)
-      return () => {
-        presenceJoinHandlersRef.current.delete(handler)
-      }
-    },
-    []
-  )
+  const onPresenceJoin = useCallback((handler: (user: CollabUser, sessionId: string) => void) => {
+    presenceJoinHandlersRef.current.add(handler)
+    return () => {
+      presenceJoinHandlersRef.current.delete(handler)
+    }
+  }, [])
 
   // Presence leave listener
   const onPresenceLeave = useCallback((handler: (userId: string) => void) => {

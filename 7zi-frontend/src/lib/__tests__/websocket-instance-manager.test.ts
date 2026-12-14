@@ -455,7 +455,7 @@ describe('WebSocketInstanceManager', () => {
 
       // Simulate state change by calling onStateChange callback
       const stateChangeCallback = vi.spyOn(manager, 'onStateChange')
-      stateChangeCallback.mockImplementation((callback) => {
+      stateChangeCallback.mockImplementation(callback => {
         callback(ConnectionState.CONNECTED, ConnectionState.CONNECTING)
       })
 

@@ -4,14 +4,14 @@
  */
 
 // 时间范围选项
-export type TimeRange = '1h' | '6h' | '24h' | '7d' | '30d' | 'custom';
+export type TimeRange = '1h' | '6h' | '24h' | '7d' | '30d' | 'custom'
 
 // 时间范围配置
 export interface TimeRangeConfig {
-  label: string;
-  value: TimeRange;
-  seconds: number;
-  interval: number; // 聚合间隔（秒）
+  label: string
+  value: TimeRange
+  seconds: number
+  interval: number // 聚合间隔（秒）
 }
 
 export const TIME_RANGES: TimeRangeConfig[] = [
@@ -20,20 +20,20 @@ export const TIME_RANGES: TimeRangeConfig[] = [
   { label: '24小时', value: '24h', seconds: 86400, interval: 600 },
   { label: '7天', value: '7d', seconds: 604800, interval: 3600 },
   { label: '30天', value: '30d', seconds: 2592000, interval: 86400 },
-];
+]
 
 // 指标类型
-export type MetricType = 'gauge' | 'counter' | 'histogram';
+export type MetricType = 'gauge' | 'counter' | 'histogram'
 
 // 指标定义
 export interface MetricDefinition {
-  name: string;
-  displayName: string;
-  type: MetricType;
-  unit: string;
-  category: MetricCategory;
-  description: string;
-  aggregation: 'avg' | 'sum' | 'min' | 'max' | 'p50' | 'p90' | 'p95' | 'p99';
+  name: string
+  displayName: string
+  type: MetricType
+  unit: string
+  category: MetricCategory
+  description: string
+  aggregation: 'avg' | 'sum' | 'min' | 'max' | 'p50' | 'p90' | 'p95' | 'p99'
 }
 
 // 指标分类
@@ -43,17 +43,20 @@ export type MetricCategory =
   | 'business'
   | 'workflow'
   | 'user'
-  | 'performance';
+  | 'performance'
 
 // 指标分类配置
-export const METRIC_CATEGORIES: Record<MetricCategory, { label: string; icon: string; color: string }> = {
+export const METRIC_CATEGORIES: Record<
+  MetricCategory,
+  { label: string; icon: string; color: string }
+> = {
   system: { label: '系统指标', icon: 'Server', color: '#3b82f6' },
   application: { label: '应用指标', icon: 'AppWindow', color: '#10b981' },
   business: { label: '业务指标', icon: 'TrendingUp', color: '#f59e0b' },
   workflow: { label: '工作流', icon: 'Workflow', color: '#8b5cf6' },
   user: { label: '用户活动', icon: 'Users', color: '#ec4899' },
   performance: { label: '性能指标', icon: 'Zap', color: '#ef4444' },
-};
+}
 
 // 预定义指标
 export const METRIC_DEFINITIONS: Record<string, MetricDefinition> = {
@@ -248,80 +251,80 @@ export const METRIC_DEFINITIONS: Record<string, MetricDefinition> = {
     description: '99分位延迟',
     aggregation: 'p99',
   },
-};
+}
 
 // 指标数据点
 export interface MetricDataPoint {
-  timestamp: number;
-  value: number;
-  tags?: Record<string, string>;
+  timestamp: number
+  value: number
+  tags?: Record<string, string>
 }
 
 // 聚合指标数据点
 export interface AggregatedMetricDataPoint {
-  timestamp: number;
-  count: number;
-  sum: number;
-  min: number;
-  max: number;
-  avg: number;
-  p50?: number;
-  p90?: number;
-  p95?: number;
-  p99?: number;
+  timestamp: number
+  count: number
+  sum: number
+  min: number
+  max: number
+  avg: number
+  p50?: number
+  p90?: number
+  p95?: number
+  p99?: number
 }
 
 // 统计卡片数据
 export interface StatCardData {
-  title: string;
-  value: number;
-  unit: string;
-  change?: number;
-  changeType?: 'increase' | 'decrease' | 'neutral';
-  trend?: MetricDataPoint[];
-  category: MetricCategory;
+  title: string
+  value: number
+  unit: string
+  change?: number
+  changeType?: 'increase' | 'decrease' | 'neutral'
+  trend?: MetricDataPoint[]
+  category: MetricCategory
 }
 
 // 图表数据
 export interface ChartData {
-  metricName: string;
-  metricDefinition: MetricDefinition;
-  data: AggregatedMetricDataPoint[];
-  timeRange: TimeRange;
+  metricName: string
+  metricDefinition: MetricDefinition
+  data: AggregatedMetricDataPoint[]
+  timeRange: TimeRange
 }
 
 // 仪表板配置
 export interface DashboardConfig {
-  id: string;
-  name: string;
-  description: string;
-  metrics: string[];
-  timeRange: TimeRange;
-  refreshInterval: number; // 秒
-  layout: DashboardLayout;
+  id: string
+  name: string
+  description: string
+  metrics: string[]
+  timeRange: TimeRange
+  refreshInterval: number // 秒
+  layout: DashboardLayout
 }
 
 // 仪表板布局
 export interface DashboardLayout {
-  stats: StatCardConfig[];
-  charts: ChartConfig[];
+  stats: StatCardConfig[]
+  charts: ChartConfig[]
 }
 
 // 统计卡片配置
 export interface StatCardConfig {
-  metricName: string;
-  aggregation?: string;
-  showTrend?: boolean;
-  width: number; // 1-12 (grid columns)
+  metricName: string
+  aggregation?: string
+  showTrend?: boolean
+  width: number // 1-12 (grid columns)
 }
 
 // 图表配置
 export interface ChartConfig {
-  metricName: string;
-  chartType: 'line' | 'bar' | 'area';
-  aggregation?: string;
-  height: number;
-  width: number; // 1-12 (grid columns)
+  metricName: string
+  chartType: 'line' | 'bar' | 'area'
+  aggregation?: string
+  height: number
+  width: number // 1-12 (grid columns)
 }
 
 // 预定义仪表板
@@ -349,11 +352,35 @@ export const DEFAULT_DASHBOARD: DashboardConfig = {
       { metricName: 'user.active_users', aggregation: 'avg', showTrend: true, width: 3 },
     ],
     charts: [
-      { metricName: 'system.cpu_usage', chartType: 'line', aggregation: 'avg', height: 300, width: 6 },
-      { metricName: 'system.memory_usage', chartType: 'line', aggregation: 'avg', height: 300, width: 6 },
-      { metricName: 'app.response_time', chartType: 'area', aggregation: 'p95', height: 300, width: 12 },
+      {
+        metricName: 'system.cpu_usage',
+        chartType: 'line',
+        aggregation: 'avg',
+        height: 300,
+        width: 6,
+      },
+      {
+        metricName: 'system.memory_usage',
+        chartType: 'line',
+        aggregation: 'avg',
+        height: 300,
+        width: 6,
+      },
+      {
+        metricName: 'app.response_time',
+        chartType: 'area',
+        aggregation: 'p95',
+        height: 300,
+        width: 12,
+      },
       { metricName: 'app.throughput', chartType: 'bar', aggregation: 'sum', height: 300, width: 6 },
-      { metricName: 'workflow.avg_duration', chartType: 'line', aggregation: 'avg', height: 300, width: 6 },
+      {
+        metricName: 'workflow.avg_duration',
+        chartType: 'line',
+        aggregation: 'avg',
+        height: 300,
+        width: 6,
+      },
     ],
   },
-};
+}

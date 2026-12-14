@@ -168,7 +168,7 @@ export function useYjsDoc(options: UseYjsDocOptions): UseYjsDocReturn {
 
   // Track connection state
   useEffect(() => {
-    setDocState((prev) => ({
+    setDocState(prev => ({
       ...prev,
       isConnected: connectionInfo.state === 'connected',
     }))
@@ -188,7 +188,7 @@ export function useYjsDoc(options: UseYjsDocOptions): UseYjsDocReturn {
   // Apply update from remote
   const applyUpdate = useCallback((update: Uint8Array) => {
     docRef.current.updates.push(update)
-    setDocState((prev) => ({
+    setDocState(prev => ({
       ...prev,
       pendingUpdates: Math.max(0, prev.pendingUpdates - 1),
     }))
@@ -218,12 +218,12 @@ export function useYjsDoc(options: UseYjsDocOptions): UseYjsDocReturn {
 
   // Connect (for manual connection control)
   const connect = useCallback(() => {
-    setDocState((prev) => ({ ...prev, isConnected: true }))
+    setDocState(prev => ({ ...prev, isConnected: true }))
   }, [])
 
   // Disconnect
   const disconnect = useCallback(() => {
-    setDocState((prev) => ({ ...prev, isConnected: false }))
+    setDocState(prev => ({ ...prev, isConnected: false }))
   }, [])
 
   // Destroy document

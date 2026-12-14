@@ -84,9 +84,7 @@ function generateCursorColor(userId: string): string {
 /**
  * useCollabCursors Hook
  */
-export function useCollabCursors(
-  options: UseCollabCursorsOptions
-): UseCollabCursorsReturn {
+export function useCollabCursors(options: UseCollabCursorsOptions): UseCollabCursorsReturn {
   const {
     userId,
     throttleInterval = DEFAULT_OPTIONS.throttleInterval,
@@ -160,7 +158,7 @@ export function useCollabCursors(
   // Update remote cursor from WebSocket
   const _updateRemoteCursor = useCallback(
     (remoteUserId: string, cursor: CursorPosition, user: Partial<CollabUser>) => {
-      setRemoteCursors((prev) => {
+      setRemoteCursors(prev => {
         const next = new Map(prev)
 
         // Clear existing timeout for this user
@@ -171,7 +169,7 @@ export function useCollabCursors(
 
         // Set auto-hide timeout
         const timeout = setTimeout(() => {
-          setRemoteCursors((current) => {
+          setRemoteCursors(current => {
             const updated = new Map(current)
             updated.delete(remoteUserId)
             return updated
@@ -206,7 +204,7 @@ export function useCollabCursors(
       cursorTimeoutsRef.current.delete(remoteUserId)
     }
 
-    setRemoteCursors((prev) => {
+    setRemoteCursors(prev => {
       const next = new Map(prev)
       next.delete(remoteUserId)
       return next
@@ -252,7 +250,7 @@ export function useCollabCursors(
       if (throttleTimerRef.current) {
         clearTimeout(throttleTimerRef.current)
       }
-      timeouts.forEach((timeout) => clearTimeout(timeout))
+      timeouts.forEach(timeout => clearTimeout(timeout))
     }
   }, [])
 

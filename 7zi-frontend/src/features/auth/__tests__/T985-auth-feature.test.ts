@@ -385,12 +385,12 @@ describe('T985 · auth · canAccessResource / getDefaultPermissions / createMock
 describe('T985 · rbac · 系统模型', () => {
   it('SYSTEM_PERMISSIONS 非空且每项 id 唯一', () => {
     expect(SYSTEM_PERMISSIONS.length).toBeGreaterThan(0)
-    const ids = SYSTEM_PERMISSIONS.map((p) => p.id)
+    const ids = SYSTEM_PERMISSIONS.map(p => p.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('SYSTEM_ROLES 含 6 个系统角色，level 递减', () => {
-    expect(SYSTEM_ROLES.map((r) => r.id)).toEqual([
+    expect(SYSTEM_ROLES.map(r => r.id)).toEqual([
       'super_admin',
       'admin',
       'team_leader',
@@ -411,7 +411,7 @@ describe('T985 · rbac · 系统模型', () => {
   })
 
   it('系统角色均为 isSystem=true', () => {
-    expect(SYSTEM_ROLES.every((r) => r.isSystem)).toBe(true)
+    expect(SYSTEM_ROLES.every(r => r.isSystem)).toBe(true)
   })
 })
 
@@ -428,7 +428,7 @@ describe('T985 · rbac · PermissionManager', () => {
     }
     expect(pm.addCustomPermission(def)).toBe(true)
     expect(pm.addCustomPermission(def)).toBe(false)
-    expect(pm.getAllPermissions().some((p) => p.id === 'custom:read')).toBe(true)
+    expect(pm.getAllPermissions().some(p => p.id === 'custom:read')).toBe(true)
   })
 
   it('addCustomPermission: isSystem=true → 抛错', () => {
@@ -580,7 +580,7 @@ describe('T985 · rbac · 权限检查函数', () => {
 
   it('createUserWithRoles: 解析角色并保留 roleIds', () => {
     const u = userWith(['admin', 'nope'])
-    expect(u.roles.map((r) => r.id)).toEqual(['admin'])
+    expect(u.roles.map(r => r.id)).toEqual(['admin'])
     expect(u.roleIds).toEqual(['admin', 'nope'])
   })
 
@@ -668,7 +668,10 @@ describe('T985 · rbac · 中间件与装饰器', () => {
   })
 
   it('createPermissionMiddleware: 有权限 → 调用 next', async () => {
-    const mw = createPermissionMiddleware({ resourceType: ResourceType.USER, action: ActionType.READ })
+    const mw = createPermissionMiddleware({
+      resourceType: ResourceType.USER,
+      action: ActionType.READ,
+    })
     const next = vi.fn(async () => 'ok')
     await expect(mw(ctx(['admin']), next)).resolves.toBe('ok')
     expect(next).toHaveBeenCalledTimes(1)
@@ -715,11 +718,7 @@ describe('T985 · rbac · 中间件与装饰器', () => {
       configurable: true,
       enumerable: false,
     }
-    RequirePermission(ResourceType.USER, ActionType.READ)(
-      target,
-      'run',
-      descriptor
-    )
+    RequirePermission(ResourceType.USER, ActionType.READ)(target, 'run', descriptor)
     const fn = descriptor.value as (c: unknown) => Promise<string>
 
     await expect(fn(ctx(['admin']))).resolves.toBe('ran')

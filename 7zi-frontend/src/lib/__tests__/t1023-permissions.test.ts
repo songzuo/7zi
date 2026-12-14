@@ -74,7 +74,7 @@ function makeUserWithRoles(roles: RoleDefinition[], userId = 'u-1'): UserWithRol
   return {
     ...baseUser,
     id: userId,
-    roleIds: roles.map((r) => r.id),
+    roleIds: roles.map(r => r.id),
     roles,
   }
 }
@@ -103,7 +103,7 @@ const customRole: RoleDefinition = {
 
 describe('T1023 系统角色与权限映射', () => {
   it('SYSTEM_ROLES 按等级从高到低排列 6 个系统角色', () => {
-    expect(SYSTEM_ROLES.map((r) => r.id)).toEqual([
+    expect(SYSTEM_ROLES.map(r => r.id)).toEqual([
       'super_admin',
       'admin',
       'team_leader',
@@ -111,8 +111,8 @@ describe('T1023 系统角色与权限映射', () => {
       'user',
       'guest',
     ])
-    expect(SYSTEM_ROLES.map((r) => r.level)).toEqual([100, 80, 60, 40, 20, 10])
-    expect(SYSTEM_ROLES.every((r) => r.isSystem)).toBe(true)
+    expect(SYSTEM_ROLES.map(r => r.level)).toEqual([100, 80, 60, 40, 20, 10])
+    expect(SYSTEM_ROLES.every(r => r.isSystem)).toBe(true)
   })
 
   it('SUPER_ADMIN_ROLE 拥有全部系统权限', () => {
@@ -158,8 +158,8 @@ describe('T1023 PermissionManager', () => {
     const all = manager.getAllPermissions()
 
     expect(all).toHaveLength(19)
-    expect(all.every((p) => p.isSystem)).toBe(true)
-    expect(all.map((p) => p.id)).toContain('user:read')
+    expect(all.every(p => p.isSystem)).toBe(true)
+    expect(all.map(p => p.id)).toContain('user:read')
   })
 
   it('getAllRoles 初始等于 SYSTEM_ROLES', () => {
@@ -328,9 +328,9 @@ describe('T1023 权限判定函数', () => {
   it('canAccessResource 资源所有者本人通过', () => {
     const context: PermissionContext = { userId: 'u-1', resourceOwnerId: 'u-1' }
 
-    expect(
-      canAccessResource(admin, ResourceType.PROJECT, ActionType.CREATE, context).allowed
-    ).toBe(true)
+    expect(canAccessResource(admin, ResourceType.PROJECT, ActionType.CREATE, context).allowed).toBe(
+      true
+    )
   })
 
   it('getUserMaxLevel 无角色返回 0，多角色取最大值', () => {
@@ -397,7 +397,7 @@ describe('T1023 权限工具函数与类型守卫', () => {
   it('createUserWithRoles 过滤未知角色 id，保留 roleIds 原样', () => {
     const user = createUserWithRoles(baseUser, ['admin', 'ghost', 'guest'])
 
-    expect(user.roles.map((r) => r.id)).toEqual(['admin', 'guest'])
+    expect(user.roles.map(r => r.id)).toEqual(['admin', 'guest'])
     expect(user.roleIds).toEqual(['admin', 'ghost', 'guest'])
     expect(user.id).toBe(baseUser.id)
   })
@@ -483,10 +483,7 @@ describe('T1023 权限装饰器', () => {
 
   it('RequirePermission 有权限时执行原方法', async () => {
     const original = vi.fn().mockResolvedValue('done')
-    const method = buildDescriptor(
-      RequirePermission(ResourceType.USER, ActionType.LIST),
-      original
-    )
+    const method = buildDescriptor(RequirePermission(ResourceType.USER, ActionType.LIST), original)
 
     expect(await method({ user: admin })).toBe('done')
     expect(original).toHaveBeenCalledTimes(1)

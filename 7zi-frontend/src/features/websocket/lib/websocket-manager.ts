@@ -178,8 +178,11 @@ export class WebSocketManager {
         })
         this.setupSocketListeners()
       })
-      .catch((error) => {
-        logger.error('[WebSocketManager] Failed to import socket.io-client:', error as Error | undefined)
+      .catch(error => {
+        logger.error(
+          '[WebSocketManager] Failed to import socket.io-client:',
+          error as Error | undefined
+        )
         this.setState(ConnectionState.ERROR)
         this.scheduleReconnection()
       })

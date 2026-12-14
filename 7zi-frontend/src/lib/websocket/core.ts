@@ -108,7 +108,13 @@ export class WebSocketClient {
     maxQueueSize: DEFAULT_QUEUE_CONFIG.maxSize,
     queueExpiry: DEFAULT_QUEUE_CONFIG.expiry,
     auth: {},
-    compression: { shortenFields: true, enableBatching: true, batchSize: 10, batchDelay: 16, minCompressSize: 200 },
+    compression: {
+      shortenFields: true,
+      enableBatching: true,
+      batchSize: 10,
+      batchDelay: 16,
+      minCompressSize: 200,
+    },
   }
 
   // Connection state persistence
@@ -526,9 +532,10 @@ export class WebSocketClient {
       if (this.reconnectionAttempts > 0 || this.state === ConnectionState.RECONNECTING) {
         this.stats.totalReconnections++
 
-        const duration = this.currentReconnectionStartTime > 0
-          ? Date.now() - this.currentReconnectionStartTime
-          : undefined
+        const duration =
+          this.currentReconnectionStartTime > 0
+            ? Date.now() - this.currentReconnectionStartTime
+            : undefined
 
         this.recordReconnection({
           id: generateSecureId('reconn'),
@@ -924,9 +931,8 @@ export class WebSocketClient {
     }
 
     const totalHeartbeats = this.consecutiveSuccessfulHeartbeats + this.failedHeartbeatAttempts
-    const successRate = totalHeartbeats > 0
-      ? this.consecutiveSuccessfulHeartbeats / totalHeartbeats
-      : 1
+    const successRate =
+      totalHeartbeats > 0 ? this.consecutiveSuccessfulHeartbeats / totalHeartbeats : 1
 
     const timeSinceReset = Date.now() - this.lastResetTime
     const timeFactor = Math.min(timeSinceReset / 60000, 1)
@@ -935,9 +941,8 @@ export class WebSocketClient {
 
     const heartbeatInterval = this.options.heartbeatInterval
     const expectedHeartbeats = Math.max(1, Math.floor(timeSinceReset / heartbeatInterval))
-    const packetLossEstimate = expectedHeartbeats > 0
-      ? Math.min(this.failedHeartbeatAttempts / expectedHeartbeats, 1)
-      : 0
+    const packetLossEstimate =
+      expectedHeartbeats > 0 ? Math.min(this.failedHeartbeatAttempts / expectedHeartbeats, 1) : 0
 
     let qualityLevel: ConnectionQuality['qualityLevel']
     const avgScore = (latencyScore + stabilityScore) / 2
@@ -1076,10 +1081,7 @@ export class WebSocketClient {
   /**
    * Check if alert should be triggered
    */
-  private checkAlert(
-    config: QualityAlertConfig,
-    quality: ConnectionQuality
-  ): void {
+  private checkAlert(config: QualityAlertConfig, quality: ConnectionQuality): void {
     const now = Date.now()
     const alertKey = `${config.triggerLevel}_${config.singleAlert ? 'single' : 'multi'}`
 
@@ -1097,16 +1099,11 @@ export class WebSocketClient {
           config.onAlert(quality, null)
           this.lastAlertTime.set(alertKey, now)
 
-          monitor.trackCustomMetric(
-            'websocket_quality_degraded',
-            quality.overallScore,
-            'score',
-            {
-              level: quality.qualityLevel,
-              triggerLevel: config.triggerLevel,
-              url: this.options.url,
-            }
-          )
+          monitor.trackCustomMetric('websocket_quality_degraded', quality.overallScore, 'score', {
+            level: quality.qualityLevel,
+            triggerLevel: config.triggerLevel,
+            url: this.options.url,
+          })
 
           logger.warn('[WebSocketClient] Quality alert triggered:', {
             level: quality.qualityLevel,
@@ -1182,10 +1179,7 @@ export class WebSocketClient {
         totalConnections: this.totalConnections,
       }
 
-      window.localStorage.setItem(
-        CONNECTION_STATE_STORAGE_KEY,
-        JSON.stringify(state)
-      )
+      window.localStorage.setItem(CONNECTION_STATE_STORAGE_KEY, JSON.stringify(state))
     } catch (error) {
       logger.error('[WebSocketClient] Failed to persist state:', error as Error)
     }

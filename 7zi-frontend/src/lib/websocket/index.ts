@@ -44,12 +44,6 @@ export {
 } from './constants'
 
 // Re-export compression
-export {
-  MessageCompressor,
-  DEFAULT_COMPRESSION_CONFIG,
-} from '../websocket-compression'
+export { MessageCompressor, DEFAULT_COMPRESSION_CONFIG } from '../websocket-compression'
 
-export type {
-  CompressionConfig,
-  CompressionStats,
-} from '../websocket-compression'
+export type { CompressionConfig, CompressionStats } from '../websocket-compression'

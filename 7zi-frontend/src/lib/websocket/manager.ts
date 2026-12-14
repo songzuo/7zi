@@ -17,13 +17,7 @@ export * from './types'
 export * from './constants'
 
 // 重新导出 compression 相关
-export {
-  MessageCompressor,
-  DEFAULT_COMPRESSION_CONFIG,
-} from '../websocket-compression'
+export { MessageCompressor, DEFAULT_COMPRESSION_CONFIG } from '../websocket-compression'
 
 // 从 compression 模块重新导出接口
-export type {
-  CompressionConfig,
-  CompressionStats,
-} from '../websocket-compression'
+export type { CompressionConfig, CompressionStats } from '../websocket-compression'

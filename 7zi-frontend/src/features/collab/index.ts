@@ -11,11 +11,7 @@
 export * from './types'
 
 // Hooks
-export {
-  useCollabWebSocket,
-  useYjsDoc,
-  useCollabCursors,
-} from './hooks'
+export { useCollabWebSocket, useYjsDoc, useCollabCursors } from './hooks'
 
 export type {
   UseCollabWebSocketOptions,
@@ -27,16 +23,8 @@ export type {
 } from './hooks'
 
 // Components
-export {
-  RemoteCursor,
-  CursorOverlay,
-  CollabProvider,
-  useCollab,
-} from './components'
+export { RemoteCursor, CursorOverlay, CollabProvider, useCollab } from './components'
 
-export type {
-  RemoteCursorProps,
-  CollabProviderProps,
-} from './types'
+export type { RemoteCursorProps, CollabProviderProps } from './types'
 
 export type { CursorOverlayProps } from './components'
