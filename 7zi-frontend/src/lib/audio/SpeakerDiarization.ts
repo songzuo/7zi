@@ -23,7 +23,11 @@ interface SpeakerSegment {
  * 说话人分离错误
  */
 export class DiarizationError extends Error {
-  constructor(message: string, public code: string, public details?: unknown) {
+  constructor(
+    message: string,
+    public code: string,
+    public details?: unknown
+  ) {
     super(message)
     this.name = 'DiarizationError'
   }
@@ -195,11 +199,7 @@ export class SpeakerDiarization {
     const energy = this.calculateEnergy(frame)
 
     // 返回简化的特征向量
-    return [
-      zeroCrossings / frame.length,
-      energy,
-      this.calculateSpectralCentroid(frame),
-    ]
+    return [zeroCrossings / frame.length, energy, this.calculateSpectralCentroid(frame)]
   }
 
   /**

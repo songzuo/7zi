@@ -18,12 +18,7 @@ import type {
   AudioFormat,
 } from './types'
 import { AudioProcessor } from './AudioProcessor'
-import {
-  getLanguageCode,
-  generateId,
-  float32ToInt16,
-  audioBufferToBlob,
-} from './utils'
+import { getLanguageCode, generateId, float32ToInt16, audioBufferToBlob } from './utils'
 import { logger } from '@/lib/logger'
 
 /**
@@ -101,8 +96,7 @@ export class SpeechToText {
         punctuation: true,
         temperature: 0,
       },
-      websocketUrl:
-        options.websocketUrl || process.env.NEXT_PUBLIC_STT_WEBSOCKET_URL || '',
+      websocketUrl: options.websocketUrl || process.env.NEXT_PUBLIC_STT_WEBSOCKET_URL || '',
       apiKey: options.apiKey || process.env.NEXT_PUBLIC_STT_API_KEY || '',
       audioFormat: options.audioFormat || 'wav',
     }
@@ -140,9 +134,7 @@ export class SpeechToText {
   /**
    * 开始实时转录
    */
-  async startRealtimeTranscription(
-    config?: RealtimeTranscriptionConfig
-  ): Promise<void> {
+  async startRealtimeTranscription(config?: RealtimeTranscriptionConfig): Promise<void> {
     if (this.isTranscribing) {
       throw new Error('Transcription already in progress')
     }
@@ -184,7 +176,7 @@ export class SpeechToText {
    */
   async stopRealtimeTranscription(): Promise<TranscriptionResult[]> {
     if (!this.isTranscribing) {
-      return this.finalResults.map((r) => ({
+      return this.finalResults.map(r => ({
         text: r.text,
         language: r.language,
         confidence: r.confidence,
@@ -209,7 +201,7 @@ export class SpeechToText {
     }
 
     // 返回最终结果
-    return this.finalResults.map((r) => ({
+    return this.finalResults.map(r => ({
       text: r.text,
       language: r.language,
       confidence: r.confidence,
@@ -260,9 +252,7 @@ export class SpeechToText {
   /**
    * 转录 AudioBuffer
    */
-  async transcribeAudioBuffer(
-    audioBuffer: AudioBuffer
-  ): Promise<TranscriptionResult> {
+  async transcribeAudioBuffer(audioBuffer: AudioBuffer): Promise<TranscriptionResult> {
     try {
       const convertedBuffer = await this.convertTo16kHzMono(audioBuffer)
       return await this.transcribeSingleChunk(convertedBuffer)
@@ -289,11 +279,11 @@ export class SpeechToText {
         resolve()
       }
 
-      this.websocket.onmessage = (event) => {
+      this.websocket.onmessage = event => {
         this.handleWebSocketMessage(event.data)
       }
 
-      this.websocket.onerror = (error) => {
+      this.websocket.onerror = error => {
         logger.error('[STT] WebSocket error:', error)
         reject(new Error('WebSocket connection failed'))
       }
@@ -448,9 +438,7 @@ export class SpeechToText {
   /**
    * 转录单个音频块
    */
-  private async transcribeSingleChunk(
-    audioBuffer: AudioBuffer
-  ): Promise<TranscriptionResult> {
+  private async transcribeSingleChunk(audioBuffer: AudioBuffer): Promise<TranscriptionResult> {
     // 将 AudioBuffer 转换为 Blob
     const blob = await audioBufferToBlob(audioBuffer, this.config.audioFormat)
     const arrayBuffer = await blob.arrayBuffer()
@@ -467,9 +455,7 @@ export class SpeechToText {
   /**
    * 通过 WebSocket 转录
    */
-  private async transcribeViaWebSocket(
-    arrayBuffer: ArrayBuffer
-  ): Promise<TranscriptionResult> {
+  private async transcribeViaWebSocket(arrayBuffer: ArrayBuffer): Promise<TranscriptionResult> {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(
         `${this.config.websocketUrl}?session=${generateId()}&language=${getLanguageCode(this.config.language)}&api_key=${this.config.apiKey}`
@@ -480,7 +466,7 @@ export class SpeechToText {
         ws.send(arrayBuffer)
       }
 
-      ws.onmessage = (event) => {
+      ws.onmessage = event => {
         const message = JSON.parse(event.data)
         if (message.type === 'final') {
           ws.close()
@@ -499,7 +485,7 @@ export class SpeechToText {
         }
       }
 
-      ws.onerror = (_error) => {
+      ws.onerror = _error => {
         ws.close()
         reject(new Error('WebSocket connection failed'))
       }
@@ -517,9 +503,7 @@ export class SpeechToText {
   /**
    * 本地转录（需要后端支持）
    */
-  private async transcribeLocally(
-    _arrayBuffer: ArrayBuffer
-  ): Promise<TranscriptionResult> {
+  private async transcribeLocally(_arrayBuffer: ArrayBuffer): Promise<TranscriptionResult> {
     // 这里应该调用后端 API 进行转录
     // 暂时返回模拟数据
     return {
@@ -534,9 +518,7 @@ export class SpeechToText {
   /**
    * 转录大音频文件（分片处理）
    */
-  private async transcribeLargeAudio(
-    audioBuffer: AudioBuffer
-  ): Promise<TranscriptionResult> {
+  private async transcribeLargeAudio(audioBuffer: AudioBuffer): Promise<TranscriptionResult> {
     const segmentSize = this.batchConfig.segmentSize
     const overlapSize = this.batchConfig.overlapSize
     const totalDuration = audioBuffer.duration
@@ -563,10 +545,7 @@ export class SpeechToText {
           endSample - startSample,
           audioBuffer.sampleRate
         )
-        segmentBuffer.copyToChannel(
-          audioBuffer.getChannelData(0).slice(startSample, endSample),
-          0
-        )
+        segmentBuffer.copyToChannel(audioBuffer.getChannelData(0).slice(startSample, endSample), 0)
         return this.transcribeSingleChunk(segmentBuffer)
       })
 
@@ -581,12 +560,9 @@ export class SpeechToText {
   /**
    * 合并转录结果
    */
-  private mergeTranscriptionResults(
-    results: TranscriptionResult[]
-  ): TranscriptionResult {
-    const text = results.map((r) => r.text).join(' ')
-    const confidence =
-      results.reduce((sum, r) => sum + r.confidence, 0) / results.length
+  private mergeTranscriptionResults(results: TranscriptionResult[]): TranscriptionResult {
+    const text = results.map(r => r.text).join(' ')
+    const confidence = results.reduce((sum, r) => sum + r.confidence, 0) / results.length
 
     return {
       text,
@@ -609,16 +585,14 @@ export class SpeechToText {
    * 发射事件
    */
   private emit(event: TranscriptionEvent): void {
-    this.listeners.forEach((listener) => listener(event))
+    this.listeners.forEach(listener => listener(event))
   }
 
   /**
    * 获取当前转录结果
    */
   getCurrentTranscription(): string {
-    return [...this.partialResults, ...this.finalResults.map((r) => r.text)].join(
-      ' '
-    )
+    return [...this.partialResults, ...this.finalResults.map(r => r.text)].join(' ')
   }
 
   /**

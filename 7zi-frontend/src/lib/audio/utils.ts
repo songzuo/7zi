@@ -60,7 +60,7 @@ export async function audioBufferToBlob(
 
     const chunks: Blob[] = []
 
-    mediaRecorder.ondataavailable = (e) => {
+    mediaRecorder.ondataavailable = e => {
       if (e.data.size > 0) {
         chunks.push(e.data)
       }
@@ -70,7 +70,7 @@ export async function audioBufferToBlob(
       resolve(new Blob(chunks, { type: `audio/${format}` }))
     }
 
-    mediaRecorder.onerror = (e) => {
+    mediaRecorder.onerror = e => {
       reject(e)
     }
 
@@ -147,10 +147,7 @@ export function calculateRMS(audioData: Float32Array): number {
 /**
  * 检测音频是否包含语音
  */
-export function detectSpeech(
-  audioData: Float32Array,
-  threshold: number = 0.01
-): boolean {
+export function detectSpeech(audioData: Float32Array, threshold: number = 0.01): boolean {
   const rms = calculateRMS(audioData)
   return rms > threshold
 }
@@ -234,9 +231,7 @@ export function checkMediaRecorderSupport(): {
 /**
  * 获取麦克风权限状态
  */
-export async function getMicrophonePermission(): Promise<
-  'granted' | 'denied' | 'prompt'
-> {
+export async function getMicrophonePermission(): Promise<'granted' | 'denied' | 'prompt'> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices) {
     return 'denied'
   }

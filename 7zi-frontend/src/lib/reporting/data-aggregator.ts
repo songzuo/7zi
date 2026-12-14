@@ -99,10 +99,7 @@ export class ReportDataAggregator {
   /**
    * 聚合数据
    */
-  async aggregate(
-    sourceName: string,
-    timeRange: TimeRangeConfig
-  ): Promise<AggregatedData> {
+  async aggregate(sourceName: string, timeRange: TimeRangeConfig): Promise<AggregatedData> {
     // 检查缓存
     if (this.cacheConfig.enabled) {
       const cacheKey = this.getCacheKey(sourceName, timeRange)
@@ -357,10 +354,7 @@ export class PerformanceDataSource implements DataSource {
  */
 export function createDefaultAggregator(): ReportDataAggregator {
   return new ReportDataAggregator({
-    dataSources: [
-      new UserActivityDataSource(),
-      new PerformanceDataSource(),
-    ],
+    dataSources: [new UserActivityDataSource(), new PerformanceDataSource()],
     cache: DEFAULT_CACHE_CONFIG,
   })
 }

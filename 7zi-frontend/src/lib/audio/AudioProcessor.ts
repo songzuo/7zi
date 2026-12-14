@@ -107,14 +107,12 @@ export class AudioProcessor implements IAudioProcessor {
       )
 
       // 初始化音频缓冲区
-      const maxSamples = Math.floor(
-        (this.config.sampleRate * this.config.maxBufferDuration) / 1000
-      )
+      const maxSamples = Math.floor((this.config.sampleRate * this.config.maxBufferDuration) / 1000)
       this.audioBuffer = new Float32Array(maxSamples)
       let bufferOffset = 0
 
       // 处理音频数据
-      this.processorNode.onaudioprocess = (event) => {
+      this.processorNode.onaudioprocess = event => {
         const inputData = event.inputBuffer.getChannelData(0)
 
         // 检测静音
@@ -171,7 +169,7 @@ export class AudioProcessor implements IAudioProcessor {
 
     // 停止媒体流
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach((track) => track.stop())
+      this.mediaStream.getTracks().forEach(track => track.stop())
       this.mediaStream = null
     }
 
@@ -195,12 +193,8 @@ export class AudioProcessor implements IAudioProcessor {
     let audioBuffer: AudioBuffer | null = null
     if (this.audioBuffer && this.audioContext) {
       // 计算实际音频长度
-      const recordingDuration = this.recordingStartTime
-        ? Date.now() - this.recordingStartTime
-        : 0
-      const sampleCount = Math.floor(
-        (this.config.sampleRate * recordingDuration) / 1000
-      )
+      const recordingDuration = this.recordingStartTime ? Date.now() - this.recordingStartTime : 0
+      const sampleCount = Math.floor((this.config.sampleRate * recordingDuration) / 1000)
 
       if (sampleCount > 0) {
         audioBuffer = this.audioContext.createBuffer(
@@ -270,7 +264,7 @@ export class AudioProcessor implements IAudioProcessor {
       error,
       timestamp: Date.now(),
     }
-    this.statusListeners.forEach((listener) => listener(event))
+    this.statusListeners.forEach(listener => listener(event))
   }
 
   /**
@@ -301,10 +295,7 @@ export class AudioProcessor implements IAudioProcessor {
   /**
    * 转换音频格式
    */
-  async convertFormat(
-    audioBuffer: AudioBuffer,
-    format: AudioFormat
-  ): Promise<Blob> {
+  async convertFormat(audioBuffer: AudioBuffer, format: AudioFormat): Promise<Blob> {
     if (!this.audioContext) {
       throw new Error('AudioContext not initialized')
     }
@@ -336,7 +327,7 @@ export class AudioProcessor implements IAudioProcessor {
 
     const chunks: Blob[] = []
     return new Promise((resolve, reject) => {
-      mediaRecorder.ondataavailable = (e) => {
+      mediaRecorder.ondataavailable = e => {
         if (e.data.size > 0) {
           chunks.push(e.data)
         }

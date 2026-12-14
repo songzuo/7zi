@@ -297,7 +297,8 @@ export class NLGProcessor {
       return 'N/A'
     }
 
-    const locale = this.config.language === 'zh' ? 'zh-CN' : this.config.language === 'ja' ? 'ja-JP' : 'en-US'
+    const locale =
+      this.config.language === 'zh' ? 'zh-CN' : this.config.language === 'ja' ? 'ja-JP' : 'en-US'
     return value.toLocaleString(locale, {
       maximumFractionDigits: 2,
     })
@@ -311,16 +312,18 @@ export class NLGProcessor {
       return TEXT_TEMPLATES.no_change[this.config.language]
     }
 
-    const trendText = TEXT_TEMPLATES[`trend_${metric.trend}` as keyof TextTemplate][this.config.language]
+    const trendText =
+      TEXT_TEMPLATES[`trend_${metric.trend}` as keyof TextTemplate][this.config.language]
 
     if (!this.config.includePercentages || metric.changePercent === undefined) {
       return trendText
     }
 
     const percent = Math.abs(metric.changePercent * 100).toFixed(2)
-    const changeText = metric.changePercent >= 0
-      ? TEXT_TEMPLATES.positive_change[this.config.language].replace('{percent}', percent)
-      : TEXT_TEMPLATES.negative_change[this.config.language].replace('{percent}', percent)
+    const changeText =
+      metric.changePercent >= 0
+        ? TEXT_TEMPLATES.positive_change[this.config.language].replace('{percent}', percent)
+        : TEXT_TEMPLATES.negative_change[this.config.language].replace('{percent}', percent)
 
     return `${trendText}，${changeText}`
   }
@@ -391,7 +394,10 @@ export class NLGProcessor {
 /**
  * 创建默认 NLG 处理器
  */
-export function createNLGProcessor(language: Language = 'zh', tone: ToneStyle = 'formal'): NLGProcessor {
+export function createNLGProcessor(
+  language: Language = 'zh',
+  tone: ToneStyle = 'formal'
+): NLGProcessor {
   return new NLGProcessor({
     tone,
     language,

@@ -4,11 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import {
-  ReportGenerator,
-  type ReportConfig,
-  type ReportType,
-} from '../report-generator'
+import { ReportGenerator, type ReportConfig, type ReportType } from '../report-generator'
 import type { AggregatedData } from '../data-aggregator'
 
 describe('ReportGenerator', () => {

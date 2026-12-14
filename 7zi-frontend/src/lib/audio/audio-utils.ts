@@ -234,12 +234,10 @@ export class AudioUtils {
           // 平滑过渡
           if (desiredGain < currentGain) {
             // 攻击阶段
-            currentGain +=
-              (desiredGain - currentGain) / attackSamples
+            currentGain += (desiredGain - currentGain) / attackSamples
           } else {
             // 释放阶段
-            currentGain +=
-              (desiredGain - currentGain) / releaseSamples
+            currentGain += (desiredGain - currentGain) / releaseSamples
           }
 
           outputData[i] = inputData[i] * currentGain * targetGain
@@ -287,9 +285,7 @@ export class AudioUtils {
           data[i] = amplitude * (2 * ((t * frequency) % 1) - 1)
           break
         case 'triangle':
-          data[i] =
-            amplitude *
-            (2 * Math.abs(2 * ((t * frequency) % 1) - 1) - 1)
+          data[i] = amplitude * (2 * Math.abs(2 * ((t * frequency) % 1) - 1) - 1)
           break
       }
     }
@@ -300,10 +296,7 @@ export class AudioUtils {
   /**
    * 提取波形数据（用于可视化）
    */
-  static extractWaveformData(
-    audioBuffer: AudioBuffer,
-    samples: number = 1000
-  ): WaveformData[] {
+  static extractWaveformData(audioBuffer: AudioBuffer, samples: number = 1000): WaveformData[] {
     const channelData = audioBuffer.getChannelData(0)
     const step = Math.floor(channelData.length / samples)
     const waveform: WaveformData[] = []
@@ -330,10 +323,7 @@ export class AudioUtils {
   /**
    * 提取频谱数据（用于可视化）
    */
-  static extractSpectrumData(
-    audioBuffer: AudioBuffer,
-    fftSize: number = 2048
-  ): SpectrumData[] {
+  static extractSpectrumData(audioBuffer: AudioBuffer, fftSize: number = 2048): SpectrumData[] {
     const audioContext = new AudioContext()
     const analyser = audioContext.createAnalyser()
     analyser.fftSize = fftSize
@@ -498,11 +488,7 @@ export class AudioUtils {
     // 创建新的 AudioBuffer
     const outputBuffer = new AudioContext({
       sampleRate,
-    }).createBuffer(
-      audioBuffer.numberOfChannels,
-      end - start,
-      sampleRate
-    )
+    }).createBuffer(audioBuffer.numberOfChannels, end - start, sampleRate)
 
     // 复制数据
     for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
@@ -529,11 +515,7 @@ export class AudioUtils {
     // 创建新的 AudioBuffer
     const outputBuffer = new AudioContext({
       sampleRate,
-    }).createBuffer(
-      audioBuffer.numberOfChannels,
-      audioBuffer.length,
-      sampleRate
-    )
+    }).createBuffer(audioBuffer.numberOfChannels, audioBuffer.length, sampleRate)
 
     // 对每个通道应用淡入淡出
     for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
@@ -562,16 +544,13 @@ export class AudioUtils {
   /**
    * 混合多个音频
    */
-  static async mixAudioBuffers(
-    buffers: AudioBuffer[],
-    gains?: number[]
-  ): Promise<AudioBuffer> {
+  static async mixAudioBuffers(buffers: AudioBuffer[], gains?: number[]): Promise<AudioBuffer> {
     if (buffers.length === 0) {
       throw new Error('No audio buffers to mix')
     }
 
     // 找到最长的音频
-    const maxLength = Math.max(...buffers.map((b) => b.length))
+    const maxLength = Math.max(...buffers.map(b => b.length))
     const sampleRate = buffers[0].sampleRate
     const numChannels = buffers[0].numberOfChannels
 
@@ -606,20 +585,13 @@ export class AudioUtils {
   /**
    * 改变音高（简单实现）
    */
-  static async changePitch(
-    audioBuffer: AudioBuffer,
-    semitones: number
-  ): Promise<AudioBuffer> {
+  static async changePitch(audioBuffer: AudioBuffer, semitones: number): Promise<AudioBuffer> {
     const ratio = Math.pow(2, semitones / 12)
     const newLength = Math.floor(audioBuffer.length / ratio)
 
     const outputBuffer = new AudioContext({
       sampleRate: audioBuffer.sampleRate,
-    }).createBuffer(
-      audioBuffer.numberOfChannels,
-      newLength,
-      audioBuffer.sampleRate
-    )
+    }).createBuffer(audioBuffer.numberOfChannels, newLength, audioBuffer.sampleRate)
 
     for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
       const inputData = audioBuffer.getChannelData(channel)
@@ -632,9 +604,7 @@ export class AudioUtils {
         const fraction = sourceIndex - index
 
         if (index + 1 < inputData.length) {
-          outputData[i] =
-            inputData[index] * (1 - fraction) +
-            inputData[index + 1] * fraction
+          outputData[i] = inputData[index] * (1 - fraction) + inputData[index + 1] * fraction
         } else {
           outputData[i] = inputData[index]
         }
@@ -647,19 +617,12 @@ export class AudioUtils {
   /**
    * 改变速度
    */
-  static async changeSpeed(
-    audioBuffer: AudioBuffer,
-    speed: number
-  ): Promise<AudioBuffer> {
+  static async changeSpeed(audioBuffer: AudioBuffer, speed: number): Promise<AudioBuffer> {
     const newLength = Math.floor(audioBuffer.length / speed)
 
     const outputBuffer = new AudioContext({
       sampleRate: audioBuffer.sampleRate,
-    }).createBuffer(
-      audioBuffer.numberOfChannels,
-      newLength,
-      audioBuffer.sampleRate
-    )
+    }).createBuffer(audioBuffer.numberOfChannels, newLength, audioBuffer.sampleRate)
 
     for (let channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
       const inputData = audioBuffer.getChannelData(channel)
@@ -677,9 +640,7 @@ export class AudioUtils {
   /**
    * 获取音频元数据
    */
-  static async getMetadata(
-    blob: Blob
-  ): Promise<AudioMetadata> {
+  static async getMetadata(blob: Blob): Promise<AudioMetadata> {
     return new Promise((resolve, reject) => {
       const audio = new Audio()
       const url = URL.createObjectURL(blob)
@@ -761,11 +722,7 @@ export class AudioUtils {
   /**
    * 写入字符串到 DataView
    */
-  private static writeString(
-    view: DataView,
-    offset: number,
-    string: string
-  ): void {
+  private static writeString(view: DataView, offset: number, string: string): void {
     for (let i = 0; i < string.length; i++) {
       view.setUint8(offset + i, string.charCodeAt(i))
     }
@@ -829,19 +786,13 @@ export function generateWaveform(options?: WaveformOptions): AudioBuffer {
 /**
  * 便捷函数：提取波形数据
  */
-export function extractWaveformData(
-  audioBuffer: AudioBuffer,
-  samples?: number
-): WaveformData[] {
+export function extractWaveformData(audioBuffer: AudioBuffer, samples?: number): WaveformData[] {
   return AudioUtils.extractWaveformData(audioBuffer, samples)
 }
 
 /**
  * 便捷函数：提取频谱数据
  */
-export function extractSpectrumData(
-  audioBuffer: AudioBuffer,
-  fftSize?: number
-): SpectrumData[] {
+export function extractSpectrumData(audioBuffer: AudioBuffer, fftSize?: number): SpectrumData[] {
   return AudioUtils.extractSpectrumData(audioBuffer, fftSize)
 }

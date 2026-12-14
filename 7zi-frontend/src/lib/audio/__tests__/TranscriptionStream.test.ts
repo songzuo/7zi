@@ -335,11 +335,7 @@ describe('TranscriptionStream', () => {
 
   describe('TranscriptionStreamError', () => {
     it('should create error with code', () => {
-      const error = new TranscriptionStreamError(
-        'Test error',
-        'TEST_CODE',
-        { detail: 'test' }
-      )
+      const error = new TranscriptionStreamError('Test error', 'TEST_CODE', { detail: 'test' })
 
       expect(error.message).toBe('Test error')
       expect(error.code).toBe('TEST_CODE')

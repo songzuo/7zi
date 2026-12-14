@@ -7,7 +7,12 @@
  * @version 1.13.0
  */
 
-import type { StreamTranscriptionConfig, TranscriptionEvent, TranscriptionWithSpeaker, AudioEventListener } from './types'
+import type {
+  StreamTranscriptionConfig,
+  TranscriptionEvent,
+  TranscriptionWithSpeaker,
+  AudioEventListener,
+} from './types'
 import { logger } from '@/lib/logger'
 
 /**
@@ -95,10 +100,7 @@ export class TranscriptionStream {
         }
         wsUrl.searchParams.set('language', this.config.language)
         wsUrl.searchParams.set('model', this.config.model)
-        wsUrl.searchParams.set(
-          'diarization',
-          this.config.enableDiarization.toString()
-        )
+        wsUrl.searchParams.set('diarization', this.config.enableDiarization.toString())
 
         this.ws = new WebSocket(wsUrl.toString())
 
@@ -113,21 +115,17 @@ export class TranscriptionStream {
           resolve()
         }
 
-        this.ws.onmessage = (event) => {
+        this.ws.onmessage = event => {
           this.handleMessage(event)
         }
 
-        this.ws.onerror = (error) => {
+        this.ws.onerror = error => {
           logger.error('WebSocket error:', error)
           this.isConnecting = false
 
           if (!this.isConnected) {
             reject(
-              new TranscriptionStreamError(
-                'WebSocket connection failed',
-                'CONNECTION_ERROR',
-                error
-              )
+              new TranscriptionStreamError('WebSocket connection failed', 'CONNECTION_ERROR', error)
             )
           }
         }
@@ -137,10 +135,7 @@ export class TranscriptionStream {
           this.isConnecting = false
 
           // 自动重连
-          if (
-            this.reconnectAttempts < this.config.retryAttempts &&
-            this.isStreaming
-          ) {
+          if (this.reconnectAttempts < this.config.retryAttempts && this.isStreaming) {
             this.scheduleReconnect()
           }
         }
@@ -246,10 +241,7 @@ export class TranscriptionStream {
    */
   sendAudio(audioData: Int16Array): void {
     if (!this.isConnected || !this.ws) {
-      throw new TranscriptionStreamError(
-        'WebSocket not connected',
-        'NOT_CONNECTED'
-      )
+      throw new TranscriptionStreamError('WebSocket not connected', 'NOT_CONNECTED')
     }
 
     // 将 Int16Array 转换为 Base64
@@ -298,10 +290,7 @@ export class TranscriptionStream {
     }
 
     if (!this.ws) {
-      throw new TranscriptionStreamError(
-        'WebSocket not initialized',
-        'NOT_INITIALIZED'
-      )
+      throw new TranscriptionStreamError('WebSocket not initialized', 'NOT_INITIALIZED')
     }
 
     this.isStreaming = true
@@ -374,7 +363,7 @@ export class TranscriptionStream {
         logger.debug(
           `Attempting to reconnect (${this.reconnectAttempts}/${this.config.retryAttempts})`
         )
-        this.connect().catch((error) => {
+        this.connect().catch(error => {
           logger.error('Reconnection failed:', error)
         })
       }
@@ -400,7 +389,7 @@ export class TranscriptionStream {
    * 发送事件
    */
   private emit(event: TranscriptionEvent): void {
-    this.listeners.forEach((listener) => {
+    this.listeners.forEach(listener => {
       try {
         listener(event)
       } catch (error) {

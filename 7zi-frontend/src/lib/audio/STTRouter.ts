@@ -7,7 +7,16 @@
  * @version 1.13.0
  */
 
-import type { STTProvider, STTRouterConfig, STTRouteResult, TranscriptionResult, TranscriptionWithSpeaker, WhisperConfig, StreamTranscriptionConfig, SupportedLanguage } from './types'
+import type {
+  STTProvider,
+  STTRouterConfig,
+  STTRouteResult,
+  TranscriptionResult,
+  TranscriptionWithSpeaker,
+  WhisperConfig,
+  StreamTranscriptionConfig,
+  SupportedLanguage,
+} from './types'
 import { WhisperClient } from './WhisperClient'
 import { TranscriptionStream } from './TranscriptionStream'
 
@@ -84,11 +93,7 @@ export class STTRouter {
 
     try {
       // 尝试使用指定提供商
-      const result = await this.transcribeWithProvider(
-        provider,
-        audioBlob,
-        whisperConfig
-      )
+      const result = await this.transcribeWithProvider(provider, audioBlob, whisperConfig)
 
       return {
         provider,
@@ -103,11 +108,7 @@ export class STTRouter {
         if (fallback === provider) continue
 
         try {
-          const result = await this.transcribeWithProvider(
-            fallback,
-            audioBlob,
-            whisperConfig
-          )
+          const result = await this.transcribeWithProvider(fallback, audioBlob, whisperConfig)
 
           usedFallback = true
           this.currentProvider = fallback
@@ -236,10 +237,7 @@ export class STTRouter {
         throw new Error('Whisper client not available')
       }
 
-      const results = await client.transcribeWithDiarization(
-        audioBlob,
-        whisperConfig
-      )
+      const results = await client.transcribeWithDiarization(audioBlob, whisperConfig)
 
       return {
         provider,

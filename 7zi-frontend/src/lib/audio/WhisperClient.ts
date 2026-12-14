@@ -106,21 +106,14 @@ export class WhisperClient {
         },
       })
     } catch (error) {
-      throw new WhisperError(
-        'Failed to initialize Whisper WASM model',
-        'WASM_INIT_ERROR',
-        error
-      )
+      throw new WhisperError('Failed to initialize Whisper WASM model', 'WASM_INIT_ERROR', error)
     }
   }
 
   /**
    * 转录音频（完整音频）
    */
-  async transcribe(
-    audioBlob: Blob,
-    whisperConfig: WhisperConfig
-  ): Promise<TranscriptionResult> {
+  async transcribe(audioBlob: Blob, whisperConfig: WhisperConfig): Promise<TranscriptionResult> {
     if (this.config.useWASM) {
       return this.transcribeWASM(audioBlob, whisperConfig)
     } else {
@@ -162,11 +155,7 @@ export class WhisperClient {
         isFinal: true,
       }
     } catch (error) {
-      throw new WhisperError(
-        'WASM transcription failed',
-        'WASM_TRANSCRIBE_ERROR',
-        error
-      )
+      throw new WhisperError('WASM transcription failed', 'WASM_TRANSCRIBE_ERROR', error)
     }
   }
 
@@ -290,7 +279,7 @@ export class WhisperClient {
     const results: TranscriptionWithSpeaker[] = []
 
     if (response.segments) {
-      response.segments.forEach((segment) => {
+      response.segments.forEach(segment => {
         results.push({
           text: segment.text.trim(),
           language: whisperConfig.language,
@@ -343,8 +332,7 @@ export class WhisperClient {
 
     // 基于 no_speech_prob 计算平均置信度
     const avgNoSpeechProb =
-      response.segments.reduce((sum, seg) => sum + seg.no_speech_prob, 0) /
-      response.segments.length
+      response.segments.reduce((sum, seg) => sum + seg.no_speech_prob, 0) / response.segments.length
 
     return 1 - avgNoSpeechProb
   }
@@ -352,11 +340,7 @@ export class WhisperClient {
   /**
    * 发起 HTTP 请求（带重试）
    */
-  private async makeRequest<T>(
-    url: string,
-    options: RequestInit,
-    attempt = 1
-  ): Promise<T> {
+  private async makeRequest<T>(url: string, options: RequestInit, attempt = 1): Promise<T> {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), this.config.timeout)
 

@@ -12,12 +12,12 @@ import { generateSecureId } from '@/lib/utils'
  * 报表类型
  */
 export type ReportType =
-  | 'summary'      // 汇总报表
-  | 'detailed'     // 详细报表
-  | 'trend'        // 趋势报表
-  | 'comparison'  // 对比报表
-  | 'analytics'    // 分析报表
-  | 'export'       // 导出报表
+  | 'summary' // 汇总报表
+  | 'detailed' // 详细报表
+  | 'trend' // 趋势报表
+  | 'comparison' // 对比报表
+  | 'analytics' // 分析报表
+  | 'export' // 导出报表
 
 /**
  * 自定义报表类型（可通过 addTemplate 注册）
@@ -142,7 +142,14 @@ const REPORT_TEMPLATES: Record<string, ReportTemplate> = {
 
 ---
 *报表生成时间: {{generated_at}}*`,
-    variables: ['title', 'description', 'detailed_data', 'metric_analysis', 'insights', 'generated_at'],
+    variables: [
+      'title',
+      'description',
+      'detailed_data',
+      'metric_analysis',
+      'insights',
+      'generated_at',
+    ],
   },
   trend: {
     type: 'trend',
@@ -164,7 +171,14 @@ const REPORT_TEMPLATES: Record<string, ReportTemplate> = {
 
 ---
 *报表生成时间: {{generated_at}}*`,
-    variables: ['title', 'description', 'trend_overview', 'trend_charts', 'change_analysis', 'generated_at'],
+    variables: [
+      'title',
+      'description',
+      'trend_overview',
+      'trend_charts',
+      'change_analysis',
+      'generated_at',
+    ],
   },
   comparison: {
     type: 'comparison',
@@ -186,7 +200,14 @@ const REPORT_TEMPLATES: Record<string, ReportTemplate> = {
 
 ---
 *报表生成时间: {{generated_at}}*`,
-    variables: ['title', 'description', 'comparison_overview', 'comparison_data', 'top_performers', 'generated_at'],
+    variables: [
+      'title',
+      'description',
+      'comparison_overview',
+      'comparison_data',
+      'top_performers',
+      'generated_at',
+    ],
   },
   analytics: {
     type: 'analytics',
@@ -208,7 +229,14 @@ const REPORT_TEMPLATES: Record<string, ReportTemplate> = {
 
 ---
 *报表生成时间: {{generated_at}}*`,
-    variables: ['title', 'description', 'analytics_data', 'key_findings', 'recommendations', 'generated_at'],
+    variables: [
+      'title',
+      'description',
+      'analytics_data',
+      'key_findings',
+      'recommendations',
+      'generated_at',
+    ],
   },
   export: {
     type: 'export',
@@ -290,17 +318,16 @@ export class ReportGenerator {
   /**
    * 准备模板变量
    */
-  private prepareVariables(
-    config: ReportConfig,
-    options: ReportOptions
-  ): Record<string, string> {
+  private prepareVariables(config: ReportConfig, options: ReportOptions): Record<string, string> {
     const data = config.data
     const lang = options.language || 'zh'
 
     const variables: Record<string, string> = {
       title: config.title,
       description: config.description || '',
-      generated_at: new Date().toLocaleString(lang === 'zh' ? 'zh-CN' : lang === 'ja' ? 'ja-JP' : 'en-US'),
+      generated_at: new Date().toLocaleString(
+        lang === 'zh' ? 'zh-CN' : lang === 'ja' ? 'ja-JP' : 'en-US'
+      ),
     }
 
     switch (config.type) {
@@ -352,11 +379,35 @@ export class ReportGenerator {
   /**
    * 格式化指标摘要
    */
-  private formatMetricsSummary(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatMetricsSummary(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     const labels = {
-      zh: { active_users: '活跃用户', new_users: '新增用户', sessions: '会话数', avg_response_time: '平均响应时间', error_rate: '错误率', throughput: '吞吐量' },
-      en: { active_users: 'Active Users', new_users: 'New Users', sessions: 'Sessions', avg_response_time: 'Avg Response Time', error_rate: 'Error Rate', throughput: 'Throughput' },
-      ja: { active_users: 'アクティブユーザー', new_users: '新規ユーザー', sessions: 'セッション数', avg_response_time: '平均応答時間', error_rate: 'エラー率', throughput: 'スループット' },
+      zh: {
+        active_users: '活跃用户',
+        new_users: '新增用户',
+        sessions: '会话数',
+        avg_response_time: '平均响应时间',
+        error_rate: '错误率',
+        throughput: '吞吐量',
+      },
+      en: {
+        active_users: 'Active Users',
+        new_users: 'New Users',
+        sessions: 'Sessions',
+        avg_response_time: 'Avg Response Time',
+        error_rate: 'Error Rate',
+        throughput: 'Throughput',
+      },
+      ja: {
+        active_users: 'アクティブユーザー',
+        new_users: '新規ユーザー',
+        sessions: 'セッション数',
+        avg_response_time: '平均応答時間',
+        error_rate: 'エラー率',
+        throughput: 'スループット',
+      },
     }
 
     const l = labels[lang as keyof typeof labels] || labels.zh
@@ -376,7 +427,10 @@ export class ReportGenerator {
   /**
    * 格式化趋势分析
    */
-  private formatTrendAnalysis(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatTrendAnalysis(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     const labels = {
       zh: '根据数据分析，整体呈现稳定趋势。',
       en: 'Based on the data analysis, the overall trend is stable.',
@@ -388,9 +442,17 @@ export class ReportGenerator {
     const downCount = metricsData.filter(m => m.trend === 'down').length
 
     if (upCount > downCount) {
-      return lang === 'zh' ? '整体趋势向好，多项指标呈上升趋势。' : lang === 'en' ? 'Overall trend is positive, with multiple metrics showing upward trends.' : '全体的な傾向は良好で、複数の指標が上昇傾向を示しています。'
+      return lang === 'zh'
+        ? '整体趋势向好，多项指标呈上升趋势。'
+        : lang === 'en'
+          ? 'Overall trend is positive, with multiple metrics showing upward trends.'
+          : '全体的な傾向は良好で、複数の指標が上昇傾向を示しています。'
     } else if (downCount > upCount) {
-      return lang === 'zh' ? '部分指标有所下降，建议关注。' : lang === 'en' ? 'Some metrics have declined, attention recommended.' : '一部指標が低下しており、注視をお勧めします。'
+      return lang === 'zh'
+        ? '部分指标有所下降，建议关注。'
+        : lang === 'en'
+          ? 'Some metrics have declined, attention recommended.'
+          : '一部指標が低下しており、注視をお勧めします。'
     }
 
     return labels[lang as keyof typeof labels] || labels.zh
@@ -399,13 +461,22 @@ export class ReportGenerator {
   /**
    * 格式化详细数据
    */
-  private formatDetailedData(data: AggregatedData | Record<string, AggregatedData>, _lang: string): string {
+  private formatDetailedData(
+    data: AggregatedData | Record<string, AggregatedData>,
+    _lang: string
+  ): string {
     const metricsData = this.getMetricsData(data)
     let output = '| 指标 | 数值 | 变化 | 变化率 |\n| --- | --- | --- | --- |\n'
 
     for (const metric of metricsData) {
-      const change = metric.change !== undefined ? (metric.change > 0 ? `+${metric.change}` : `${metric.change}`) : '-'
-      const changePercent = metric.changePercent !== undefined ? `${(metric.changePercent * 100).toFixed(2)}%` : '-'
+      const change =
+        metric.change !== undefined
+          ? metric.change > 0
+            ? `+${metric.change}`
+            : `${metric.change}`
+          : '-'
+      const changePercent =
+        metric.changePercent !== undefined ? `${(metric.changePercent * 100).toFixed(2)}%` : '-'
       output += `| ${metric.name} | ${metric.value.toLocaleString()} | ${change} | ${changePercent} |\n`
     }
 
@@ -415,7 +486,10 @@ export class ReportGenerator {
   /**
    * 格式化指标分析
    */
-  private formatMetricAnalysis(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatMetricAnalysis(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     const labels = {
       zh: '详细分析各指标的当前值和变化趋势。',
       en: 'Detailed analysis of current values and trends for each metric.',
@@ -427,7 +501,10 @@ export class ReportGenerator {
   /**
    * 生成洞察
    */
-  private generateInsights(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private generateInsights(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     const labels = {
       zh: '根据数据分析，发现以下关键洞察：\n1. 用户活跃度保持稳定\n2. 系统性能表现良好\n3. 建议持续监控关键指标',
       en: 'Based on data analysis, the following key insights are found:\n1. User activity remains stable\n2. System performance is good\n3. Continuous monitoring of key metrics is recommended',
@@ -439,46 +516,85 @@ export class ReportGenerator {
   /**
    * 格式化趋势概览
    */
-  private formatTrendOverview(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '以下是各项指标的趋势概览。' : lang === 'en' ? 'Below is an overview of trends for each metric.' : '以下は各指標の傾向の概要です。'
+  private formatTrendOverview(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '以下是各项指标的趋势概览。'
+      : lang === 'en'
+        ? 'Below is an overview of trends for each metric.'
+        : '以下は各指標の傾向の概要です。'
   }
 
   /**
    * 格式化趋势图表
    */
-  private formatTrendCharts(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '趋势图表数据已生成。' : lang === 'en' ? 'Trend chart data has been generated.' : 'トレンドチャートデータが生成されました。'
+  private formatTrendCharts(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '趋势图表数据已生成。'
+      : lang === 'en'
+        ? 'Trend chart data has been generated.'
+        : 'トレンドチャートデータが生成されました。'
   }
 
   /**
    * 格式化变化分析
    */
-  private formatChangeAnalysis(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '分析各项指标的变化情况。' : lang === 'en' ? 'Analyze changes in various metrics.' : '各指標の変化を分析します。'
+  private formatChangeAnalysis(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '分析各项指标的变化情况。'
+      : lang === 'en'
+        ? 'Analyze changes in various metrics.'
+        : '各指標の変化を分析します。'
   }
 
   /**
    * 格式化对比概览
    */
-  private formatComparisonOverview(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '以下是各数据源的对比概览。' : lang === 'en' ? 'Below is a comparison overview of data sources.' : '以下はデータソースの比較概要です。'
+  private formatComparisonOverview(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '以下是各数据源的对比概览。'
+      : lang === 'en'
+        ? 'Below is a comparison overview of data sources.'
+        : '以下はデータソースの比較概要です。'
   }
 
   /**
    * 格式化对比数据
    */
-  private formatComparisonData(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatComparisonData(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     return this.formatDetailedData(data, lang)
   }
 
   /**
    * 格式化最佳表现
    */
-  private formatTopPerformers(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatTopPerformers(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     const metricsData = this.getMetricsData(data)
     const sorted = [...metricsData].sort((a, b) => (b.changePercent || 0) - (a.changePercent || 0))
 
-    let output = lang === 'zh' ? '表现最佳的指标：\n' : lang === 'en' ? 'Top performing metrics:\n' : '最も優秀な指標：\n'
+    let output =
+      lang === 'zh'
+        ? '表现最佳的指标：\n'
+        : lang === 'en'
+          ? 'Top performing metrics:\n'
+          : '最も優秀な指標：\n'
     sorted.slice(0, 3).forEach((m, i) => {
       output += `${i + 1}. ${m.name}: ${(m.changePercent! * 100).toFixed(2)}%\n`
     })
@@ -489,28 +605,48 @@ export class ReportGenerator {
   /**
    * 格式化分析数据
    */
-  private formatAnalyticsData(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatAnalyticsData(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     return this.formatDetailedData(data, lang)
   }
 
   /**
    * 格式化关键发现
    */
-  private formatKeyFindings(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '1. 数据整体呈现稳定趋势\n2. 部分指标有显著变化\n3. 需要关注异常数据' : lang === 'en' ? '1. Data shows overall stable trend\n2. Some metrics show significant changes\n3. Need to pay attention to abnormal data' : '1. データは全体的な安定傾向を示しています\n2. 一部の指標は大きな変化を示しています\n3. 異常データに注意を払う必要があります'
+  private formatKeyFindings(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '1. 数据整体呈现稳定趋势\n2. 部分指标有显著变化\n3. 需要关注异常数据'
+      : lang === 'en'
+        ? '1. Data shows overall stable trend\n2. Some metrics show significant changes\n3. Need to pay attention to abnormal data'
+        : '1. データは全体的な安定傾向を示しています\n2. 一部の指標は大きな変化を示しています\n3. 異常データに注意を払う必要があります'
   }
 
   /**
    * 格式化建议
    */
-  private formatRecommendations(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
-    return lang === 'zh' ? '1. 继续监控关键指标\n2. 定期生成报表分析\n3. 及时发现和处理异常' : lang === 'en' ? '1. Continue monitoring key metrics\n2. Generate reports regularly for analysis\n3. Detect and handle anomalies promptly' : '1. 主要指標の監視を継続\n2. 定期的なレポート生成と分析\n3. 異常の適時の検出と処理'
+  private formatRecommendations(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
+    return lang === 'zh'
+      ? '1. 继续监控关键指标\n2. 定期生成报表分析\n3. 及时发现和处理异常'
+      : lang === 'en'
+        ? '1. Continue monitoring key metrics\n2. Generate reports regularly for analysis\n3. Detect and handle anomalies promptly'
+        : '1. 主要指標の監視を継続\n2. 定期的なレポート生成と分析\n3. 異常の適時の検出と処理'
   }
 
   /**
    * 格式化导出数据
    */
-  private formatExportData(data: AggregatedData | Record<string, AggregatedData>, lang: string): string {
+  private formatExportData(
+    data: AggregatedData | Record<string, AggregatedData>,
+    lang: string
+  ): string {
     return this.formatDetailedData(data, lang)
   }
 
@@ -599,7 +735,9 @@ export class ReportGenerator {
   /**
    * 准备原始数据
    */
-  private prepareRawData(data: AggregatedData | Record<string, AggregatedData>): Record<string, unknown> {
+  private prepareRawData(
+    data: AggregatedData | Record<string, AggregatedData>
+  ): Record<string, unknown> {
     if ('metrics' in data) {
       return {
         metrics: data.metrics,

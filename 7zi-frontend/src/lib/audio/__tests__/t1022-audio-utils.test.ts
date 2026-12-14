@@ -90,11 +90,7 @@ class FakeAudioContext {
     this.sampleRate = options?.sampleRate ?? 44100
   }
 
-  createBuffer(
-    numberOfChannels: number,
-    length: number,
-    sampleRate: number
-  ): FakeAudioBuffer {
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number): FakeAudioBuffer {
     return new FakeAudioBuffer(numberOfChannels, length, sampleRate)
   }
 
@@ -187,10 +183,7 @@ function ensureBlobArrayBuffer(): void {
 describe('T1022 AudioUtils', () => {
   beforeEach(() => {
     audioLoadMode = 'success'
-    vi.stubGlobal(
-      'AudioContext',
-      FakeAudioContext as unknown as typeof AudioContext
-    )
+    vi.stubGlobal('AudioContext', FakeAudioContext as unknown as typeof AudioContext)
     vi.stubGlobal('Audio', FakeAudioElement as unknown as typeof Audio)
     // vitest 的 URL.createObjectURL 对 jsdom Blob 会抛内部错误，这里换成纯 fake
     vi.stubGlobal('URL', {
@@ -262,10 +255,7 @@ describe('T1022 AudioUtils', () => {
         adaptive: false,
       })
 
-      expect(adaptive.getChannelData(0)[0]).toBeCloseTo(
-        fixed.getChannelData(0)[0],
-        8
-      )
+      expect(adaptive.getChannelData(0)[0]).toBeCloseTo(fixed.getChannelData(0)[0], 8)
     })
 
     it('保留通道数与长度', async () => {
@@ -330,9 +320,7 @@ describe('T1022 AudioUtils', () => {
     })
 
     it('多通道自动增益：RMS 取各通道 RMS 的算术平均（怪癖：非整体 RMS）', async () => {
-      const input = makeBuffer(2, 100, 1000, (c, data) =>
-        data.fill(c === 0 ? 0.4 : 0)
-      )
+      const input = makeBuffer(2, 100, 1000, (c, data) => data.fill(c === 0 ? 0.4 : 0))
 
       const output = await AudioUtils.applyGain(input, {
         autoGain: true,
@@ -357,7 +345,7 @@ describe('T1022 AudioUtils', () => {
       expect(buffer.numberOfChannels).toBe(1)
       expect(data[0]).toBeCloseTo(0, 8)
       // 1/4 周期处应达到峰值
-      const quarter = Math.floor((44100 / 440) / 4)
+      const quarter = Math.floor(44100 / 440 / 4)
       expect(Math.abs(data[quarter])).toBeCloseTo(0.5, 3)
     })
 
@@ -434,7 +422,7 @@ describe('T1022 AudioUtils', () => {
       const waveform = AudioUtils.extractWaveformData(input, 2000)
 
       expect(waveform.length).toBe(2000)
-      expect(waveform.every((p) => p.amplitude === 0)).toBe(true)
+      expect(waveform.every(p => p.amplitude === 0)).toBe(true)
     })
   })
 
@@ -458,17 +446,13 @@ describe('T1022 AudioUtils', () => {
   /* ------------------------------ 统计量计算 -------------------------------- */
   describe('calculateRMS / calculatePeak / calculateDynamicRange', () => {
     it('RMS 为各通道 RMS 的算术平均', () => {
-      const input = makeBuffer(2, 100, 1000, (c, data) =>
-        data.fill(c === 0 ? 0.4 : 0)
-      )
+      const input = makeBuffer(2, 100, 1000, (c, data) => data.fill(c === 0 ? 0.4 : 0))
 
       expect(AudioUtils.calculateRMS(input)).toBeCloseTo(0.2, 6)
     })
 
     it('峰值取所有通道的最大绝对值', () => {
-      const input = makeBuffer(2, 100, 1000, (c, data) =>
-        data.fill(c === 0 ? 0.3 : -0.7)
-      )
+      const input = makeBuffer(2, 100, 1000, (c, data) => data.fill(c === 0 ? 0.3 : -0.7))
 
       expect(AudioUtils.calculatePeak(input)).toBeCloseTo(0.7, 6)
     })
@@ -583,9 +567,7 @@ describe('T1022 AudioUtils', () => {
   /* ----------------------------- mixAudioBuffers ---------------------------- */
   describe('mixAudioBuffers', () => {
     it('空数组抛错', async () => {
-      await expect(AudioUtils.mixAudioBuffers([])).rejects.toThrow(
-        'No audio buffers to mix'
-      )
+      await expect(AudioUtils.mixAudioBuffers([])).rejects.toThrow('No audio buffers to mix')
     })
 
     it('按增益混合并钳制到 [-1, 1]', async () => {
@@ -693,9 +675,7 @@ describe('T1022 AudioUtils', () => {
       audioLoadMode = 'error'
       const blob = new Blob([new Uint8Array(10)], { type: 'audio/mp3' })
 
-      await expect(AudioUtils.getMetadata(blob)).rejects.toThrow(
-        'Failed to load audio metadata'
-      )
+      await expect(AudioUtils.getMetadata(blob)).rejects.toThrow('Failed to load audio metadata')
     })
   })
 
@@ -710,8 +690,17 @@ describe('T1022 AudioUtils', () => {
 
       expect(blob.type).toBe('audio/wav')
       expect(buffer.byteLength).toBe(44 + 10 * 2)
-      expect(String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3))).toBe('RIFF')
-      expect(String.fromCharCode(view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11))).toBe('WAVE')
+      expect(
+        String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3))
+      ).toBe('RIFF')
+      expect(
+        String.fromCharCode(
+          view.getUint8(8),
+          view.getUint8(9),
+          view.getUint8(10),
+          view.getUint8(11)
+        )
+      ).toBe('WAVE')
       expect(view.getUint32(16, true)).toBe(16)
       expect(view.getUint16(20, true)).toBe(1)
       expect(view.getUint16(22, true)).toBe(1)
@@ -742,9 +731,7 @@ describe('T1022 AudioUtils', () => {
   /* -------------------------- float32 / int16 互转 -------------------------- */
   describe('float32ToInt16 / int16ToFloat32', () => {
     it('正样本按 0x7fff、负样本按 0x8000 缩放', () => {
-      const int16 = AudioUtils.float32ToInt16(
-        new Float32Array([1, -1, 0])
-      )
+      const int16 = AudioUtils.float32ToInt16(new Float32Array([1, -1, 0]))
 
       expect(int16[0]).toBe(0x7fff)
       expect(int16[1]).toBe(-0x8000)
@@ -759,9 +746,7 @@ describe('T1022 AudioUtils', () => {
     })
 
     it('int16 → float32 为近似逆变换', () => {
-      const float32 = AudioUtils.int16ToFloat32(
-        new Int16Array([0x7fff, -0x8000, 0])
-      )
+      const float32 = AudioUtils.int16ToFloat32(new Int16Array([0x7fff, -0x8000, 0]))
 
       expect(float32[0]).toBeCloseTo(1, 6)
       expect(float32[1]).toBeCloseTo(-1, 6)
@@ -770,9 +755,7 @@ describe('T1022 AudioUtils', () => {
 
     it('往返转换后误差在 1 LSB 量级', () => {
       const original = new Float32Array([0.25, -0.5, 0.75])
-      const roundTrip = AudioUtils.int16ToFloat32(
-        AudioUtils.float32ToInt16(original)
-      )
+      const roundTrip = AudioUtils.int16ToFloat32(AudioUtils.float32ToInt16(original))
 
       expect(roundTrip[0]).toBeCloseTo(0.25, 4)
       expect(roundTrip[1]).toBeCloseTo(-0.5, 4)

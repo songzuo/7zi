@@ -191,11 +191,7 @@ describe('WhisperClient', () => {
       vi.mocked(fetch).mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          data: [
-            { id: 'tiny' },
-            { id: 'base' },
-            { id: 'small' },
-          ],
+          data: [{ id: 'tiny' }, { id: 'base' }, { id: 'small' }],
         }),
       } as Response)
 

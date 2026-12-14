@@ -226,7 +226,7 @@ export class AudioRecorder {
       this.mediaRecorder = new MediaRecorder(this.mediaStream, recorderOptions)
 
       // 设置事件处理器
-      this.mediaRecorder.ondataavailable = (event) => {
+      this.mediaRecorder.ondataavailable = event => {
         if (event.data.size > 0) {
           this.chunks.push(event.data)
           this.state.chunkCount++
@@ -241,7 +241,7 @@ export class AudioRecorder {
         }
       }
 
-      this.mediaRecorder.onerror = (event) => {
+      this.mediaRecorder.onerror = event => {
         const error = (event as ErrorEvent).message || 'Recording error'
         this.emit({
           type: 'error',
@@ -413,7 +413,7 @@ export class AudioRecorder {
    */
   private cleanup(): void {
     if (this.mediaStream) {
-      this.mediaStream.getTracks().forEach((track) => track.stop())
+      this.mediaStream.getTracks().forEach(track => track.stop())
       this.mediaStream = null
     }
 
@@ -467,7 +467,7 @@ export class AudioRecorder {
    * 发射事件
    */
   private emit(event: RecordingEvent): void {
-    this.listeners.forEach((listener) => listener(event))
+    this.listeners.forEach(listener => listener(event))
   }
 
   /**
@@ -479,7 +479,7 @@ export class AudioRecorder {
       error,
       timestamp: Date.now(),
     }
-    this.statusListeners.forEach((listener) => listener(event))
+    this.statusListeners.forEach(listener => listener(event))
   }
 
   /**
@@ -547,14 +547,12 @@ export class AudioRecorder {
       return new Promise((resolve, reject) => {
         const recorder = new MediaRecorder(stream, {
           mimeType: 'audio/webm', // 大多数浏览器不支持直接录制 MP3
-          audioBitsPerSecond: options.quality
-            ? Math.floor(128000 * options.quality)
-            : 128000,
+          audioBitsPerSecond: options.quality ? Math.floor(128000 * options.quality) : 128000,
         })
 
         const chunks: Blob[] = []
 
-        recorder.ondataavailable = (e) => {
+        recorder.ondataavailable = e => {
           if (e.data.size > 0) {
             chunks.push(e.data)
           }
@@ -607,10 +605,7 @@ export class AudioRecorder {
   /**
    * 转换为 WebM
    */
-  private async convertToWebm(
-    blob: Blob,
-    options?: FormatConversionOptions
-  ): Promise<Blob> {
+  private async convertToWebm(blob: Blob, options?: FormatConversionOptions): Promise<Blob> {
     if (blob.type.startsWith('audio/webm')) {
       return blob
     }
@@ -627,14 +622,12 @@ export class AudioRecorder {
     return new Promise((resolve, reject) => {
       const recorder = new MediaRecorder(stream, {
         mimeType: 'audio/webm;codecs=opus',
-        audioBitsPerSecond: options?.quality
-          ? Math.floor(128000 * options.quality)
-          : 128000,
+        audioBitsPerSecond: options?.quality ? Math.floor(128000 * options.quality) : 128000,
       })
 
       const chunks: Blob[] = []
 
-      recorder.ondataavailable = (e) => {
+      recorder.ondataavailable = e => {
         if (e.data.size > 0) {
           chunks.push(e.data)
         }
@@ -654,10 +647,7 @@ export class AudioRecorder {
   /**
    * 转换为 OGG
    */
-  private async convertToOgg(
-    blob: Blob,
-    options?: FormatConversionOptions
-  ): Promise<Blob> {
+  private async convertToOgg(blob: Blob, options?: FormatConversionOptions): Promise<Blob> {
     if (blob.type.startsWith('audio/ogg')) {
       return blob
     }
@@ -674,14 +664,12 @@ export class AudioRecorder {
     return new Promise((resolve, reject) => {
       const recorder = new MediaRecorder(stream, {
         mimeType: 'audio/ogg;codecs=opus',
-        audioBitsPerSecond: options?.quality
-          ? Math.floor(128000 * options.quality)
-          : 128000,
+        audioBitsPerSecond: options?.quality ? Math.floor(128000 * options.quality) : 128000,
       })
 
       const chunks: Blob[] = []
 
-      recorder.ondataavailable = (e) => {
+      recorder.ondataavailable = e => {
         if (e.data.size > 0) {
           chunks.push(e.data)
         }
@@ -701,10 +689,7 @@ export class AudioRecorder {
   /**
    * 转换为 FLAC
    */
-  private async convertToFlac(
-    blob: Blob,
-    _options?: FormatConversionOptions
-  ): Promise<Blob> {
+  private async convertToFlac(blob: Blob, _options?: FormatConversionOptions): Promise<Blob> {
     // FLAC 需要特殊处理，大多数浏览器不支持直接编码
     // 这里先转换为 WAV，后续可以使用 flac.js 转换
     return this.convertToWav(blob)
@@ -800,9 +785,10 @@ export class AudioRecorder {
     const hours = Math.floor(minutes / 60)
 
     if (hours > 0) {
-      return `${hours}:${String(minutes % 60).padStart(2, '0')}:${String(
-        seconds % 60
-      ).padStart(2, '0')}`
+      return `${hours}:${String(minutes % 60).padStart(2, '0')}:${String(seconds % 60).padStart(
+        2,
+        '0'
+      )}`
     }
 
     return `${minutes}:${String(seconds % 60).padStart(2, '0')}`

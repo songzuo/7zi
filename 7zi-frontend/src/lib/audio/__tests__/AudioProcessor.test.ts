@@ -30,11 +30,7 @@ class MockAudioContext {
     } as any
   }
 
-  createScriptProcessor(
-    bufferSize: number,
-    numberOfInputs: number,
-    numberOfOutputs: number
-  ) {
+  createScriptProcessor(bufferSize: number, numberOfInputs: number, numberOfOutputs: number) {
     return {
       connect: vi.fn(),
       disconnect: vi.fn(),
@@ -42,11 +38,7 @@ class MockAudioContext {
     } as any
   }
 
-  createBuffer(
-    numberOfChannels: number,
-    length: number,
-    sampleRate: number
-  ) {
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number) {
     return {
       numberOfChannels,
       length,

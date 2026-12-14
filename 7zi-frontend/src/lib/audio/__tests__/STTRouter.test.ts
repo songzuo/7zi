@@ -17,7 +17,11 @@ vi.mock('../WhisperClient', () => {
   return {
     WhisperClient: MockWhisperClient,
     WhisperError: class extends Error {
-      constructor(message: string, public code: string, public details?: unknown) {
+      constructor(
+        message: string,
+        public code: string,
+        public details?: unknown
+      ) {
         super(message)
         this.name = 'WhisperError'
       }
@@ -123,10 +127,12 @@ describe('STTRouter', () => {
         })
         return instance
       }
-      
+
       // Replace the mock with factory
       Object.defineProperty(global.window, 'webkitSpeechRecognition', {
-        value: function MockRecognitionFactory() { return createMockRecognition() },
+        value: function MockRecognitionFactory() {
+          return createMockRecognition()
+        },
         configurable: true,
       })
 
@@ -193,9 +199,7 @@ describe('STTRouter', () => {
       const whisperClient = (router as any).providers.get('whisper')
 
       // Diarization fails
-      whisperClient.transcribeWithDiarization.mockRejectedValue(
-        new Error('Diarization failed')
-      )
+      whisperClient.transcribeWithDiarization.mockRejectedValue(new Error('Diarization failed'))
 
       // Regular transcription succeeds
       whisperClient.transcribe.mockResolvedValue({
@@ -260,9 +264,7 @@ describe('STTRouter', () => {
     it('should throw error when switching to unavailable provider', async () => {
       await router.initialize()
 
-      await expect(router.switchProvider('websocket' as any)).rejects.toThrow(
-        'is not available'
-      )
+      await expect(router.switchProvider('websocket' as any)).rejects.toThrow('is not available')
     })
   })
 

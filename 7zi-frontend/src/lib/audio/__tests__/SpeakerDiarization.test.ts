@@ -56,7 +56,7 @@ describe('SpeakerDiarization', () => {
 
       // 生成一个简单的正弦波信号
       for (let i = 0; i < numSamples; i++) {
-        audioData[i] = Math.sin(2 * Math.PI * 440 * i / sampleRate) * 0.5
+        audioData[i] = Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 0.5
       }
 
       const result = diarization.process(audioData, sampleRate)
@@ -119,7 +119,7 @@ describe('SpeakerDiarization', () => {
   describe('feature extraction', () => {
     it('should calculate energy', () => {
       const audioData = new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5])
-      
+
       // 访问私有方法需要通过 public 接口
       // 这里测试整体行为
       const result = diarization.process(audioData, 16000)
@@ -130,7 +130,7 @@ describe('SpeakerDiarization', () => {
   describe('speaker colors', () => {
     it('should have unique colors for speakers', () => {
       const colors = new Set<string>()
-      
+
       for (let i = 1; i <= 6; i++) {
         const speaker = diarization.getSpeaker(`speaker_${i}`)
         if (speaker) {
@@ -141,7 +141,7 @@ describe('SpeakerDiarization', () => {
       // 设置说话人数量以获取更多颜色
       diarization.setNumSpeakers(6)
       const speakers = diarization.getSpeakers()
-      
+
       // 验证颜色数量
       const uniqueColors = new Set(speakers.map(s => s.color))
       expect(uniqueColors.size).toBeGreaterThanOrEqual(2)

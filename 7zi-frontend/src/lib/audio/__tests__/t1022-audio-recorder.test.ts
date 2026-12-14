@@ -94,10 +94,7 @@ class FakeMediaRecorder {
   /** start() 收到的 timeSlice */
   startedWith: number | undefined
 
-  constructor(
-    stream: unknown,
-    options?: MediaRecorderOptions
-  ) {
+  constructor(stream: unknown, options?: MediaRecorderOptions) {
     recorderCtorArgs.push({ stream, options })
     this.mimeType = options?.mimeType ?? 'audio/webm'
     this.audioBitsPerSecond = options?.audioBitsPerSecond ?? 0
@@ -148,11 +145,7 @@ class FakeAudioContext {
     this.sampleRate = options?.sampleRate ?? 44100
   }
 
-  createBuffer(
-    numberOfChannels: number,
-    length: number,
-    sampleRate: number
-  ): FakeAudioBuffer {
+  createBuffer(numberOfChannels: number, length: number, sampleRate: number): FakeAudioBuffer {
     return new FakeAudioBuffer(numberOfChannels, length, sampleRate)
   }
 
@@ -199,11 +192,7 @@ class FakeOfflineAudioContext {
   }
 
   async startRendering(): Promise<FakeAudioBuffer> {
-    return new FakeAudioBuffer(
-      this.numberOfChannels,
-      this.length,
-      this.sampleRate
-    )
+    return new FakeAudioBuffer(this.numberOfChannels, this.length, this.sampleRate)
   }
 }
 
@@ -225,8 +214,7 @@ function makeFakeStream(): unknown {
   return {
     id: 'mic-stream',
     getTracks: () => [fakeTrack],
-    getAudioTracks: () =>
-      getUserMediaMode === 'no-track' ? [] : [fakeTrack],
+    getAudioTracks: () => (getUserMediaMode === 'no-track' ? [] : [fakeTrack]),
   }
 }
 
@@ -267,14 +255,8 @@ describe('T1022 AudioRecorder', () => {
     events = []
     statusEvents = []
 
-    vi.stubGlobal(
-      'MediaRecorder',
-      FakeMediaRecorder as unknown as typeof MediaRecorder
-    )
-    vi.stubGlobal(
-      'AudioContext',
-      FakeAudioContext as unknown as typeof AudioContext
-    )
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder as unknown as typeof MediaRecorder)
+    vi.stubGlobal('AudioContext', FakeAudioContext as unknown as typeof AudioContext)
     vi.stubGlobal(
       'OfflineAudioContext',
       FakeOfflineAudioContext as unknown as typeof OfflineAudioContext
@@ -288,8 +270,8 @@ describe('T1022 AudioRecorder', () => {
     })
 
     recorder = new AudioRecorder()
-    recorder.on((event) => events.push(event))
-    recorder.onStatusChange((event) => statusEvents.push(event))
+    recorder.on(event => events.push(event))
+    recorder.onStatusChange(event => statusEvents.push(event))
   })
 
   afterEach(() => {
@@ -319,7 +301,7 @@ describe('T1022 AudioRecorder', () => {
       await recorder.startRecording()
 
       expect(recorder.isRecordingNow()).toBe(true)
-      expect(events.map((e) => e.type)).toContain('start')
+      expect(events.map(e => e.type)).toContain('start')
       expect(statusEvents[0]?.status).toBe('recording')
     })
 
@@ -361,9 +343,7 @@ describe('T1022 AudioRecorder', () => {
     it('重复启动会抛 Already recording', async () => {
       await recorder.startRecording()
 
-      await expect(recorder.startRecording()).rejects.toThrow(
-        'Already recording'
-      )
+      await expect(recorder.startRecording()).rejects.toThrow('Already recording')
     })
 
     it('权限被拒：抛出原始错误并发出 error 事件与 error 状态', async () => {
@@ -378,11 +358,9 @@ describe('T1022 AudioRecorder', () => {
         },
       })
 
-      await expect(recorder.startRecording()).rejects.toThrow(
-        'Permission denied'
-      )
+      await expect(recorder.startRecording()).rejects.toThrow('Permission denied')
 
-      const errorEvent = events.find((e) => e.type === 'error')
+      const errorEvent = events.find(e => e.type === 'error')
       expect(errorEvent?.error).toBe('Permission denied')
       expect(statusEvents.at(-1)?.status).toBe('error')
       expect(statusEvents.at(-1)?.error).toBe('Permission denied')
@@ -391,20 +369,14 @@ describe('T1022 AudioRecorder', () => {
     it('无音轨时抛出 No audio track found', async () => {
       getUserMediaMode = 'no-track'
 
-      await expect(recorder.startRecording()).rejects.toThrow(
-        'No audio track found'
-      )
-      expect(events.find((e) => e.type === 'error')?.error).toBe(
-        'No audio track found'
-      )
+      await expect(recorder.startRecording()).rejects.toThrow('No audio track found')
+      expect(events.find(e => e.type === 'error')?.error).toBe('No audio track found')
     })
 
     it('没有任何受支持的 MIME 类型时抛出 No supported audio MIME type found', async () => {
       supportedTypes = []
 
-      await expect(recorder.startRecording()).rejects.toThrow(
-        'No supported audio MIME type found'
-      )
+      await expect(recorder.startRecording()).rejects.toThrow('No supported audio MIME type found')
     })
 
     it('用户指定的 MIME 类型受支持时优先使用', async () => {
@@ -439,7 +411,7 @@ describe('T1022 AudioRecorder', () => {
       const blob = new Blob(['12345'], { type: 'audio/webm' })
       instance.ondataavailable?.({ data: blob })
 
-      const dataEvents = events.filter((e) => e.type === 'dataavailable')
+      const dataEvents = events.filter(e => e.type === 'dataavailable')
       expect(dataEvents.length).toBe(1)
       expect(dataEvents[0].chunk).toBe(blob)
       expect(dataEvents[0].state?.chunkCount).toBe(1)
@@ -452,7 +424,7 @@ describe('T1022 AudioRecorder', () => {
       const instance = lastRecorderInstance()
       instance.ondataavailable?.({ data: new Blob([], { type: 'audio/webm' }) })
 
-      expect(events.filter((e) => e.type === 'dataavailable').length).toBe(0)
+      expect(events.filter(e => e.type === 'dataavailable').length).toBe(0)
     })
 
     it('stopRecording 返回合并后的 Blob 并重置状态', async () => {
@@ -470,7 +442,7 @@ describe('T1022 AudioRecorder', () => {
       // 怪癖：stopRecording 用新 onstop 覆盖原处理器，且在调用原处理器前已把
       // mediaRecorder 置空（原处理器的调用条件 `originalOnStop && this.mediaRecorder`
       // 因此不成立），所以「stop」RecordingEvent 不会被发出，只有 status 会变为 idle。
-      expect(events.map((e) => e.type)).not.toContain('stop')
+      expect(events.map(e => e.type)).not.toContain('stop')
       expect(statusEvents.at(-1)?.status).toBe('idle')
     })
 
@@ -508,7 +480,7 @@ describe('T1022 AudioRecorder', () => {
       recorder.pauseRecording()
 
       expect(recorder.isPausedNow()).toBe(true)
-      expect(events.map((e) => e.type)).toContain('pause')
+      expect(events.map(e => e.type)).toContain('pause')
     })
 
     it('resumeRecording 发出 resume 事件并清除暂停态', async () => {
@@ -518,7 +490,7 @@ describe('T1022 AudioRecorder', () => {
       recorder.resumeRecording()
 
       expect(recorder.isPausedNow()).toBe(false)
-      expect(events.map((e) => e.type)).toContain('resume')
+      expect(events.map(e => e.type)).toContain('resume')
     })
 
     it('未录制时 pause/resume 是空操作', () => {
@@ -618,9 +590,7 @@ describe('T1022 AudioRecorder', () => {
         },
       } as unknown as Blob
 
-      await expect(recorder.convertToWav(broken)).rejects.toThrow(
-        /Failed to convert to WAV/
-      )
+      await expect(recorder.convertToWav(broken)).rejects.toThrow(/Failed to convert to WAV/)
     })
 
     it('convertToMp3：audio/mpeg 直接返回原 Blob', async () => {
@@ -661,9 +631,9 @@ describe('T1022 AudioRecorder', () => {
     it('convertFormat：未知格式抛 Unsupported target format', async () => {
       const blob = new Blob(['x'], { type: 'audio/webm' })
 
-      await expect(
-        recorder.convertFormat(blob, 'aiff' as 'wav')
-      ).rejects.toThrow(/Unsupported target format/)
+      await expect(recorder.convertFormat(blob, 'aiff' as 'wav')).rejects.toThrow(
+        /Unsupported target format/
+      )
     })
 
     it('convertFormat：ogg 输入原样返回', async () => {
@@ -677,7 +647,7 @@ describe('T1022 AudioRecorder', () => {
   describe('监听器管理', () => {
     it('on 返回取消订阅函数', async () => {
       const seen: RecordingEvent[] = []
-      const unsubscribe = recorder.on((e) => seen.push(e))
+      const unsubscribe = recorder.on(e => seen.push(e))
       unsubscribe()
 
       await recorder.startRecording()
@@ -687,7 +657,7 @@ describe('T1022 AudioRecorder', () => {
 
     it('onStatusChange 返回取消订阅函数', async () => {
       const seen: AudioStatusEvent[] = []
-      const unsubscribe = recorder.onStatusChange((e) => seen.push(e))
+      const unsubscribe = recorder.onStatusChange(e => seen.push(e))
       unsubscribe()
 
       await recorder.startRecording()
@@ -706,7 +676,7 @@ describe('T1022 AudioRecorder', () => {
       // 而该处理器不会把 isRecording 复位，所以 destroy 后 isRecordingNow() 仍为 true
       expect(recorder.isRecordingNow()).toBe(true)
       expect(fakeTrack.stop).toHaveBeenCalled()
-      expect(events.map((e) => e.type)).toContain('stop')
+      expect(events.map(e => e.type)).toContain('stop')
     })
   })
 })

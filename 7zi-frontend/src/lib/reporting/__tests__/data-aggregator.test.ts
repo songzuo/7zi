@@ -69,9 +69,9 @@ describe('ReportDataAggregator', () => {
     it('should throw error for unknown source', async () => {
       const timeRange = createTimeRange('day')
 
-      await expect(
-        aggregator.aggregate('unknown-source', timeRange)
-      ).rejects.toThrow('Data source not found')
+      await expect(aggregator.aggregate('unknown-source', timeRange)).rejects.toThrow(
+        'Data source not found'
+      )
     })
 
     it('should use cache for repeated requests', async () => {

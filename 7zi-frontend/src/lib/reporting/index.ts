@@ -25,10 +25,7 @@ export type {
 
 // Report Generator
 // USED in: src/app/api/reports/route.ts
-export {
-  ReportGenerator,
-  createReportGenerator,
-} from './report-generator'
+export { ReportGenerator, createReportGenerator } from './report-generator'
 
 export type {
   ReportType,
@@ -49,12 +46,7 @@ export {
   generateMultiToneText,
 } from './nlg-processor'
 
-export type {
-  ToneStyle,
-  Language,
-  NLGConfig,
-  GeneratedText,
-} from './nlg-processor'
+export type { ToneStyle, Language, NLGConfig, GeneratedText } from './nlg-processor'
 
 // NOTE: All exports above are actively used in the reporting API route.
 // No unused exports to remove at this time.
