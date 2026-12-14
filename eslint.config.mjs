@@ -78,6 +78,12 @@ const eslintConfig = [
       'tests/**',
       'e2e/**',
       'scripts/**',
+      // r5 性能诊断补齐：本地留档/副本与缓存目录永不参与根级 lint
+      // （当前根级 lint 只跑 src/，此项为防未来裸跑 `eslint .` 时误扫；低风险）
+      '.local-archive/**',
+      '.openclaw/**',
+      '.vercel/**',
+      '**/.turbo/**',
     ],
   },
   {
