@@ -16,6 +16,7 @@ type MockSocketIOServer = {
 }
 import { initializeSocketIO, getSocketIO } from '../socket'
 import { notificationService } from '../services/notification'
+import { logger } from '../logger'
 
 // Mock notification service
 vi.mock('../services/notification', () => ({
@@ -84,13 +85,14 @@ describe('Socket.IO Initialization', () => {
     })
 
     it('should log initialization success', async () => {
-      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+      // 实现（socket.ts）通过 logger.debug 输出初始化成功日志，而非 console.log
+      const debugSpy = vi.spyOn(logger, 'debug').mockImplementation(() => {})
 
       await initializeSocketIO(mockHttpServer)
 
-      expect(consoleSpy).toHaveBeenCalledWith('[Socket.IO] Server initialized and ready')
+      expect(debugSpy).toHaveBeenCalledWith('[Socket.IO] Server initialized and ready')
 
-      consoleSpy.mockRestore()
+      debugSpy.mockRestore()
     })
   })
 

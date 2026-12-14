@@ -990,7 +990,8 @@ describe('Notification Service Edge Cases', () => {
         message: 'Message',
       })
 
-      expect(notification.id).toMatch(/^notif_\d+_[a-z0-9]+$/)
+      // 实现使用 generateSecureId('notif')，产出 notif_<随机串>（无时间戳段）
+      expect(notification.id).toMatch(/^notif_[a-z0-9]+$/)
     })
   })
 

@@ -404,10 +404,11 @@ describe('Sanitization Functions', () => {
 
       const result = await validateAndSanitizeBody(body, registerSchema, 'html')
 
-      expect(result.success).toBe(false) // 因为清理后的用户名包含特殊字符可能仍然无效
-      if (!result.success) {
-        // 验证了输入被清理过
-        expect(result.errors).toBeDefined()
+      // 与 R251 security 版口径一致：消毒先于校验执行，'user<script>'
+      // 经 html 消毒剥净后剩余 'user' 合法，故 success=true 且 username 为消毒结果
+      expect(result.success).toBe(true)
+      if (result.success) {
+        expect(result.data.username).toBe('user')
       }
     })
   })

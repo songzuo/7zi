@@ -187,8 +187,9 @@ describe('Audio Utils', () => {
       const id1 = generateId()
       const id2 = generateId()
 
-      expect(id1).toMatch(/^audio_\d+_[a-z0-9]+$/)
-      expect(id2).toMatch(/^audio_\d+_[a-z0-9]+$/)
+      // generateId 委托 generateSecureId('audio')，产出 audio_<随机串>（无时间戳段）
+      expect(id1).toMatch(/^audio_[a-z0-9]+$/)
+      expect(id2).toMatch(/^audio_[a-z0-9]+$/)
       expect(id1).not.toBe(id2)
     })
   })
