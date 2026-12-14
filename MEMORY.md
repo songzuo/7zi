@@ -763,3 +763,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 ### R267-D 测试类型检查基线与 @ts-nocheck 试点（2026-12-15 05:30）
 - 已入库 `702f884ee4`：摘除 `src/components/search/__tests__/` 下 4 个测试文件的整文件 `// @ts-nocheck`（GlobalSearch / SearchHistory / SearchResults / T791-GlobalSearch-gap），0 类型错误、0 新增 `as any`、0 断言改动（测试助手本就是宽类型，`@ts-nocheck` 属多余）。主管独立复核：作用域 tsconfig `tsc --noEmit` exit 0、`--listFilesOnly` 确认 5 个测试文件在检查范围、vitest 5 文件 77/77 全绿。剩余 **146** 个测试文件仍带 `@ts-nocheck`（全仓 `@ts-expect-error` 129 处，非测试文件 95 处）。
 - **重要约束（本机硬件）**：全量测试类型检查在本机不可行——`tsc -p tsconfig.test.json --noEmit` 两种跑法均失败（`NODE_OPTIONS=--max-old-space-size=6144` 约 142s OOM exit 134；直跑 node 900s 超时 exit 143，输出 0 行）。机器内存 7.8GiB（可用约 4.5GiB）。**后续测试类型门禁必须分片执行**（按一级目录生成临时 tsconfig 逐片跑并汇总落盘），或换更大内存机器跑全量；不要试图在本机全量跑。
+
+### R268-A/R269-B 收口（2026-12-15 06:40，已 push ad41094fe6）
+- `e16a9f6acc`（并行主线提交，本线复核）：R268-A 对齐 7zi-frontend 9 个组件测试到真实实现契约（20 例失败归零），主管复跑九文件 130/130 全绿（含 PerformanceMonitorDashboard 179 行大改、TDZ/fake-timers/尺寸 mock 根因修复）。
+- `a2fb5c2dd7`（并行主线提交）：R268-C 第二批摘除 search/utils/cache/permissions 共 27 个测试文件的整文件 `@ts-nocheck`；`@ts-nocheck` 剩余约 119 个（150→146→部分批次），后续继续按目录分批。
+- `ad41094fe6`（本线）：R269-B auth refreshSession 毫秒竞态（假时钟钉死、delta=125min 严格断言）与 notification-system 分组排序（实现按 updatedAt 倒序、SUCCESS 居首；假时钟 0/10/20ms 消除同毫秒并列）两例时序 flaky 修复，主管复跑两文件 86/86。R268-A/R269-B 报告一并归档。子代理声称 `src/lib+src/hooks` 三轮 4175/4175，本线仅复跑改动范围（全量 4175 约 104–149s，未重复全量，记为子代理自证）。
+- 未入库在制品（并行 worker 进行中）：HEARTBEAT.md、PerformanceDashboard.tsx、根仓 websocket 一批测试、7zi-frontend api-integration 测试、type-check 分片脚本（scripts/type-check-tests.mjs、reports/type-check-shards/）、DEV_TASKS R268/R269/R270 记录、未跟踪 memory 与 url-query-params 测试。有并行主线在持续提交（R268-A/C），本机 HEAD ahead 情形已统一推送至 ad41094fe6。
