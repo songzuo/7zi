@@ -41,6 +41,34 @@ function formatMessage(
   return formatted
 }
 
+/**
+ * Check whether a value is "empty" for validation purposes.
+ *
+ * Deliberately narrower than the engine-level `isEmpty()` in
+ * `form-validator.ts`, which also treats whitespace-only strings and empty
+ * arrays as empty:
+ *
+ * - The engine short-circuits the whole rule before `validate()` is called,
+ *   so it already skips empty/whitespace/empty-array input. These rules only
+ *   need to honour the same contract when `validate()` is invoked directly.
+ * - Keeping the direct-call path *stricter* than the engine for whitespace
+ *   and empty arrays avoids weakening the rules: e.g. `minLength(3)` must
+ *   still reject `[]` when called directly, and `email()` must still reject
+ *   a whitespace-only string.
+ *
+ * A rule declaring `skipIfEmpty: true` uses this to honour its own contract
+ * when `validate()` is called directly instead of through the engine.
+ */
+export function isEmptyValue(value: unknown): boolean {
+  if (value === null || value === undefined) {
+    return true
+  }
+  if (typeof value === 'string' && value.length === 0) {
+    return true
+  }
+  return false
+}
+
 /** Get error message with i18n support */
 function getErrorMessage(
   key: DefaultMessageKey,
@@ -123,6 +151,10 @@ export function email(message?: string): ValidationRule {
   return {
     name: 'email',
     validate: (value: unknown) => {
+      // Optional field: an empty value means "not provided" -> skip the format check
+      if (isEmptyValue(value)) {
+        return createResult(true)
+      }
       if (typeof value !== 'string') {
         return createResult(false, getErrorMessage('email', undefined, message))
       }
@@ -141,6 +173,10 @@ export function minLength(min: number, message?: string): ValidationRule {
   return {
     name: 'minLength',
     validate: (value: unknown) => {
+      // Optional field: empty value skips the length requirement
+      if (isEmptyValue(value)) {
+        return createResult(true)
+      }
       if (typeof value !== 'string' && !Array.isArray(value)) {
         return createResult(true) // Skip if not applicable
       }
@@ -177,6 +213,10 @@ export function pattern(regex: RegExp, message?: string): ValidationRule {
   return {
     name: 'pattern',
     validate: (value: unknown) => {
+      // Optional field: empty value skips the format check
+      if (isEmptyValue(value)) {
+        return createResult(true)
+      }
       if (typeof value !== 'string') {
         return createResult(true) // Skip if not applicable
       }
@@ -230,6 +270,10 @@ export function url(message?: string): ValidationRule {
   return {
     name: 'url',
     validate: (value: unknown) => {
+      // Optional field: empty value skips the format check
+      if (isEmptyValue(value)) {
+        return createResult(true)
+      }
       if (typeof value !== 'string') {
         return createResult(false, getErrorMessage('url', undefined, message))
       }

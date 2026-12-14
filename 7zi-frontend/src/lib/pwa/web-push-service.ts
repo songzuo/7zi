@@ -82,14 +82,16 @@ export class WebPushService {
    */
   async initialize(): Promise<boolean> {
     try {
-      // Check if service worker is supported
-      if (!('serviceWorker' in navigator)) {
+      // Check if service worker is supported.
+      // 注意：不能用 `'serviceWorker' in navigator` 判定 —— 在非安全上下文（如 Firefox http 环境）
+      // 属性存在但值为 undefined，`in` 判定会误判为“支持”，随后访问 .ready 直接抛 TypeError。
+      if (typeof navigator === 'undefined' || !navigator.serviceWorker) {
         console.warn('Service Worker not supported')
         return false
       }
 
-      // Check if push manager is supported
-      if (!('PushManager' in window)) {
+      // Check if push manager is supported（同理：值必须真实可用，而非仅仅属性存在）
+      if (typeof window === 'undefined' || !window.PushManager) {
         console.warn('Push API not supported')
         return false
       }
@@ -118,8 +120,8 @@ export class WebPushService {
     return (
       typeof navigator !== 'undefined' &&
       typeof window !== 'undefined' &&
-      'serviceWorker' in navigator &&
-      'PushManager' in window
+      Boolean(navigator.serviceWorker) &&
+      Boolean(window.PushManager)
     )
   }
 

@@ -27,12 +27,48 @@ const mockSubscription = {
   unsubscribe: vi.fn(),
 }
 
+// 合法的 base64 编码 VAPID 公钥（可被 atob 正常解码）。
+// 原测试使用的 'test-vapid-key' 含非法 base64 字符且长度不是 4 的倍数，
+// window.atob 会抛 InvalidCharacterError，导致 subscribe 走 catch 分支返回 null。
+const VALID_VAPID_KEY = 'dGVzdC12YXBpZC1rZXk='
+
+// jsdom 不实现 Service Worker / Push / Notification 相关 API，
+// 需要在测试文件内自行打桩（不污染 src/test/setup.ts 全局 setup）。
+// 注意：WebPushService 是单例，service.subscription / swRegistration 会跨用例残留，
+// 因此每个用例都必须重置 mock 的实现（mockReset），否则前一个用例的
+// mockResolvedValue 会泄漏到下一个用例（表现为 "Already subscribed" 分支被误命中）。
+function resetMocks() {
+  vi.clearAllMocks()
+
+  mockRegistration.pushManager.getSubscription.mockReset().mockResolvedValue(null)
+  mockRegistration.pushManager.subscribe.mockReset().mockResolvedValue(mockSubscription)
+  mockRegistration.showNotification.mockReset().mockResolvedValue(undefined)
+
+  mockSubscription.toJSON.mockReset().mockReturnValue(mockSubscription)
+  mockSubscription.unsubscribe.mockReset().mockResolvedValue(true)
+}
+
+/**
+ * WebPushService 是单例，内部状态（swRegistration / subscription）会跨用例残留，
+ * 导致后一个用例走「Already subscribed」等分支而误判。这里显式重置内部状态，
+ * 保证每个用例从干净状态开始（不改生产代码的语义）。
+ */
+function resetServiceState(instance: WebPushService) {
+  const internals = instance as unknown as {
+    swRegistration: unknown
+    subscription: unknown
+  }
+  internals.swRegistration = null
+  internals.subscription = null
+}
+
 describe('WebPushService', () => {
   let service: WebPushService
 
   beforeEach(() => {
     service = WebPushService.getInstance()
-    vi.clearAllMocks()
+    resetMocks()
+    resetServiceState(service)
 
     // Mock navigator.serviceWorker
     Object.defineProperty(navigator, 'serviceWorker', {
@@ -42,6 +78,14 @@ describe('WebPushService', () => {
       configurable: true,
     })
 
+    // Mock window.PushManager —— jsdom 不实现 Push API，
+    // 若不打桩，initialize() 会走「Push API not supported」分支导致用例失败。
+    Object.defineProperty(window, 'PushManager', {
+      value: class PushManager {},
+      configurable: true,
+      writable: true,
+    })
+
     // Mock Notification
     Object.defineProperty(window, 'Notification', {
       value: {
@@ -49,10 +93,12 @@ describe('WebPushService', () => {
         requestPermission: vi.fn(),
       },
       configurable: true,
+      writable: true,
     })
 
-    // Mock fetch
-    global.fetch = vi.fn()
+    // Mock fetch —— 必须返回可用的 Response 对象，
+    // 否则实现里 `response.ok` 会因 undefined 抛 TypeError。
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200 })
   })
 
   afterEach(() => {
@@ -167,6 +213,7 @@ describe('WebPushService', () => {
 
   describe('subscribe', () => {
     beforeEach(async () => {
+      // getSubscription 默认返回 null（见 resetMocks），此时尚无订阅
       await service.initialize()
     })
 
@@ -174,7 +221,7 @@ describe('WebPushService', () => {
       mockRegistration.pushManager.subscribe.mockResolvedValue(mockSubscription)
       mockSubscription.toJSON.mockReturnValue(mockSubscription)
 
-      const vapidKey = 'test-vapid-key'
+      const vapidKey = VALID_VAPID_KEY
       const subscription = await service.subscribe(vapidKey)
 
       expect(subscription).toEqual(mockSubscription)
@@ -190,7 +237,7 @@ describe('WebPushService', () => {
 
       await service.initialize()
 
-      const vapidKey = 'test-vapid-key'
+      const vapidKey = VALID_VAPID_KEY
       const subscription = await service.subscribe(vapidKey)
 
       expect(subscription).toEqual(mockSubscription)
@@ -200,7 +247,7 @@ describe('WebPushService', () => {
     it('should return null on error', async () => {
       mockRegistration.pushManager.subscribe.mockRejectedValue(new Error('Subscribe failed'))
 
-      const vapidKey = 'test-vapid-key'
+      const vapidKey = VALID_VAPID_KEY
       const subscription = await service.subscribe(vapidKey)
 
       expect(subscription).toBe(null)
@@ -209,10 +256,11 @@ describe('WebPushService', () => {
 
   describe('unsubscribe', () => {
     beforeEach(async () => {
-      await service.initialize()
+      // 先布置 mock，再初始化，确保 service 内部确实持有 subscription
       mockRegistration.pushManager.getSubscription.mockResolvedValue(mockSubscription)
       mockSubscription.toJSON.mockReturnValue(mockSubscription)
       mockSubscription.unsubscribe.mockResolvedValue(true)
+      await service.initialize()
     })
 
     it('should unsubscribe from push notifications', async () => {
