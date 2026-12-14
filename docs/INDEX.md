@@ -315,7 +315,7 @@
 
 > 📌 **报告归档唯一目录（R187-D 起）**：`docs/reports/` 是**唯一报告归档目录**，新报告一律写入此目录；**仓库根目录冻结，不再新增 `T*_报告.md`**（R187-D 已用 `git mv` 把根目录存量 280 篇迁入 `docs/reports/`，历史保留可 `git log --follow` 追溯）。归档约定与命名规范见 **[`docs/reports/README.md`](./reports/README.md)**（含轮次后缀规则）。
 >
-> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件，R185-C 时点）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `./reports/R186-A-performance-gate-fix.md`、`./reports/R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
+> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件为 R185-C 时点数；2026-12-14 实测 tracked 文件 310 个，其中 `.md/.yaml` 304 个，精确篇数以 `git ls-files reports` 为准）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `./reports/R186-A-performance-gate-fix.md`、`./reports/R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
 >
 > **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
 >
@@ -1188,7 +1188,7 @@ docs/
 > （2026-04-03 / v1.10.0 与 2026-03-29 / v1.3.0），现已统一为下面这一份。
 
 - **维护者**: 📚 咨询师 (AI 团队)
-- **最后审查**: 2026-12-13（T1727 文档一致性核查）
+- **最后审查**: 2026-12-14（R244/R245 文档一致性核查）
 - **下次审查**: 2027-03-10（下一季度）
 - **文档版本**: v1.14.4（与根 `package.json` 一致）
 - **GitHub 仓库**: https://github.com/songzuo/7zi
@@ -1250,6 +1250,9 @@ docs/
 | `html/` | 静态 HTML 产物与资源（index.html、assets、favicon） | ⚠️ 谨慎 | 构建/导出产物，多为自动生成，勿手改 |
 | `blog/` | 博客文章（product-story、quick-start、use-cases） | ✅ 可改 | 站点内容源文件；发布流程以外部渠道为准 |
 | `DailyDevelopmentReports/` | 按日期归档的开发日报 | ✅ 可改 | 历史日报存档，可查阅但不必全部纳入 `docs/` 索引 |
+| `7zi-frontend/`、`7zi-backend/`、`prisma/`、`scripts/`、`monitoring/`、`e2e/`、`tests/`、`__tests__/`、`test/`、`public/`、`server/`、`deploy/`、`tools/`、`.github/` | 源码/受维护目录：主前端与后端、数据库 schema、仓库脚本、监控、端到端与单元测试、静态资产、服务端、部署配置、内部工具与 CI 配置 | ✅ 可改（仍遵守 AGENTS.md 铁律） | 已在 README 结构树/正文或自动清单相关章节登记；本行用于补全“顶层目录登记表”权威清单，避免被误判为未登记残留 |
+| `archive/`、`data/`、`state/`、`promotion/`、`project-log/`、`commander/`、`xunshi-inspector/` | 归档/数据/状态/运营辅助类目录 | ⚠️ 谨慎 | 历史归档与运行状态混存；改动前先确认用途与引用方，不作为正式文档索引逐文件登记 |
+| `exports/`、`backups/`、`logs/`、`coverage/`、`dist/`、`cron-reports/`、`playwright-report/`、`test-results/`、`mem9/`、`WORKSPACE/`、`.local-archive/`、`.clawhub/`、`.openclaw/`、`.tasks/`、`.vercel/`、`.next/`、`node_modules/` | 运行时/生成物/缓存/本地状态目录 | ⚠️ 谨慎 | 产物目录，不索引；`.local-archive/` 为本地 patch 备份（已在 `.gitignore` 忽略）。勿将生成物误判为源码残留，也勿手改构建产物 |
 
 > 备注：`docs/` 目录本身已由上方 `AUTO-DOCS-INDEX` 自动区块完整登记，本表不重复列举。
 > `docs/archive/` 在本仓**不存在**（已在 `docs/INDEX.md` 中声明），无需登记。
