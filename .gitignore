@@ -310,3 +310,7 @@ public/uploads/feedback-t710-test/
 
 # 本地在制品备份目录（铁律第 3 条：patch 备份留本地，禁止误入库）
 .local-archive/
+
+# type-check-tests 分片运行产物（可重生成，勿跟踪）
+reports/type-check-shards/
+.tsc-shards/
