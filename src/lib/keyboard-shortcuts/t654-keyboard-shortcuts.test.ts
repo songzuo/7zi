@@ -13,6 +13,12 @@ function ev(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   return new KeyboardEvent('keydown', { key, cancelable: true, ...init }) as KeyboardEvent
 }
 
+/** 调用内部 handler：ShortcutManager.handleKeyDown 是私有方法，以具体签名取用 */
+function invokeHandler(mgr: ShortcutManager, ev: KeyboardEvent): void {
+  const handler = (mgr as unknown as { handleKeyDown: (e: KeyboardEvent) => void }).handleKeyDown
+  handler.call(mgr, ev)
+}
+
 let manager: ShortcutManager
 beforeEach(() => {
   manager = new ShortcutManager({ debug: false, preventDefaultAll: false })
@@ -30,7 +36,7 @@ describe('T654 ctrl/meta 主修饰键分组（修复回归）', () => {
       description: 'palette',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('9', { ctrlKey: true }))
+    ;invokeHandler(manager, ev('9', { ctrlKey: true }))
     expect(action).toHaveBeenCalledTimes(1)
   })
 
@@ -45,7 +51,7 @@ describe('T654 ctrl/meta 主修饰键分组（修复回归）', () => {
       description: 'palette',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('8', { metaKey: true }))
+    ;invokeHandler(manager, ev('8', { metaKey: true }))
     expect(action).toHaveBeenCalledTimes(1)
   })
 
@@ -59,7 +65,7 @@ describe('T654 ctrl/meta 主修饰键分组（修复回归）', () => {
       description: 'undo',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('z'))
+    ;invokeHandler(manager, ev('z'))
     expect(action).not.toHaveBeenCalled()
   })
 
@@ -73,8 +79,8 @@ describe('T654 ctrl/meta 主修饰键分组（修复回归）', () => {
       description: 'meta',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('m', { metaKey: true }))
-    ;(manager as never)['handleKeyDown'](ev('m', { ctrlKey: true }))
+    ;invokeHandler(manager, ev('m', { metaKey: true }))
+    ;invokeHandler(manager, ev('m', { ctrlKey: true }))
     expect(action).toHaveBeenCalledTimes(2)
   })
 
@@ -87,7 +93,7 @@ describe('T654 ctrl/meta 主修饰键分组（修复回归）', () => {
       description: 'plain',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('q', { ctrlKey: true }))
+    ;invokeHandler(manager, ev('q', { ctrlKey: true }))
     expect(action).not.toHaveBeenCalled()
   })
 })
@@ -103,9 +109,9 @@ describe('T654 修饰键严格匹配与冲突', () => {
       description: 'alt a',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('a'))
+    ;invokeHandler(manager, ev('a'))
     expect(action).not.toHaveBeenCalled()
-    ;(manager as never)['handleKeyDown'](ev('a', { altKey: true }))
+    ;invokeHandler(manager, ev('a', { altKey: true }))
     expect(action).toHaveBeenCalled()
   })
 
@@ -118,7 +124,7 @@ describe('T654 修饰键严格匹配与冲突', () => {
       description: 'a',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('A', { shiftKey: true }))
+    ;invokeHandler(manager, ev('A', { shiftKey: true }))
     expect(action).not.toHaveBeenCalled()
   })
 
@@ -132,10 +138,10 @@ describe('T654 修饰键严格匹配与冲突', () => {
       description: 'new task',
       action,
     })
-    ;(manager as never)['handleKeyDown'](ev('c'))
+    ;invokeHandler(manager, ev('c'))
     expect(action).not.toHaveBeenCalled()
     manager.setContext('tasks')
-    ;(manager as never)['handleKeyDown'](ev('c'))
+    ;invokeHandler(manager, ev('c'))
     expect(action).toHaveBeenCalled()
   })
 
@@ -144,7 +150,7 @@ describe('T654 修饰键严格匹配与冲突', () => {
     const second = vi.fn()
     manager.register({ id: 't654.first', key: 'x', context: 'global', description: '1', action: first })
     manager.register({ id: 't654.second', key: 'x', context: 'global', description: '2', action: second })
-    ;(manager as never)['handleKeyDown'](ev('x'))
+    ;invokeHandler(manager, ev('x'))
     expect(first).toHaveBeenCalledTimes(1)
     expect(second).not.toHaveBeenCalled()
   })
@@ -159,10 +165,10 @@ describe('T654 修饰键严格匹配与冲突', () => {
       action,
     })
     manager.disable('t654.toggle')
-    ;(manager as never)['handleKeyDown'](ev('t'))
+    ;invokeHandler(manager, ev('t'))
     expect(action).not.toHaveBeenCalled()
     manager.enable('t654.toggle')
-    ;(manager as never)['handleKeyDown'](ev('t'))
+    ;invokeHandler(manager, ev('t'))
     expect(action).toHaveBeenCalledTimes(1)
   })
 })
@@ -203,8 +209,8 @@ describe('T654 批量启停、上下文与无效目标', () => {
       Object.defineProperty(e, 'target', { value: { tagName: 'INPUT' }, configurable: true })
       return e
     }
-    ;(manager as never)['handleKeyDown'](mk('Escape'))
-    ;(manager as never)['handleKeyDown'](mk('a'))
+    ;invokeHandler(manager, mk('Escape'))
+    ;invokeHandler(manager, mk('a'))
     expect(escAction).toHaveBeenCalledTimes(1)
     expect(aAction).not.toHaveBeenCalled()
   })
@@ -212,7 +218,7 @@ describe('T654 批量启停、上下文与无效目标', () => {
   it('target 为 null（程序化派发）不抛 TypeError', () => {
     const e = ev('a') as KeyboardEvent
     Object.defineProperty(e, 'target', { value: null, configurable: true })
-    expect(() => (manager as never)['handleKeyDown'](e)).not.toThrow()
+    expect(() => invokeHandler(manager, e)).not.toThrow()
   })
 })
 
