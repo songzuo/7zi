@@ -37,7 +37,7 @@
 
 ## 🚀 快速开始（从 clone 到本地跑起来）
 
-> 本节是**当前仓库的真实安装与使用说明**（2026-12-13 核对，T1727；2026-12-14 R252 复核：命令/路径仍与三处 `package.json` 一致）。
+> 本节是**当前仓库的真实安装与使用说明**（2026-12-13 核对，T1727；2026-12-14 R252 复核：命令/路径仍与三处 `package.json` 一致；2026-12-15 文档与 Bug 巡检复核：`tsc --noEmit`、`eslint src`、`docs:index:check` 与 README/INDEX 相对链接校验均通过，命令/路径口径不变）。
 > 文末的「版本历史 / 最新进展」章节保留为历史记录，口径可能与现状不一致，以本节为准。
 
 ### 环境要求
@@ -1951,7 +1951,7 @@ vercel --prod
 
 1. **`.env.production` 仅存在于各副本本地，不入库**
    实测 `git ls-files` 未跟踪该文件，`.gitignore` 的 `.env.*` 规则已将其排除；
-   服务器副本另用 `git update-index --skip-worktree` 隔离，改端口/密钥只改本地文件。
+   当前工作副本中该文件未被 git 跟踪、仅靠 `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先 `git update-index --skip-worktree` 再同步），改端口/密钥只改本地文件。
 2. **`prisma/` 尚未安装 prisma**
    `prisma/schema.prisma` 已就位，但依赖未装；未安装前 `prisma migrate` / `db seed` 不可用
    （`node prisma/verify-t605.cjs` 仍可直接跑通，它不依赖 Prisma）。
@@ -1981,7 +1981,7 @@ vercel --prod
 3. **未提交改动 = 其他 worker 的在制品，一律不丢**：先 `git diff HEAD > patch` 备份，
    未跟踪文件逐个判断，再建留档分支，最后才对齐上游。
 
-另：`.env.production` 不跟上游走（服务器已 `git update-index --skip-worktree`），改端口/密钥只改本地文件。
+另：`.env.production` 不跟上游走（本地文件、被 `.gitignore` 排除，无 skip-worktree 标记），改端口/密钥只改本地文件。
 
 ### 贡献流程
 
