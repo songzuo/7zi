@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T743 — export async / jobs/[jobId] / jobs/[jobId]/download 真实 handler 覆盖
  *

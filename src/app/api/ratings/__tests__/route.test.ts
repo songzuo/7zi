@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for Ratings API routes
  */
@@ -6,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST, GET_RATING, DELETE_RATING, POST_HELPFUL } from '@/app/api/ratings/route'
 import { NextRequest } from 'next/server'
+import type { DatabaseConnection } from '@/lib/db/index'
 
 // Mock dependencies
 vi.mock('@/lib/feedback/anti-spam', () => ({
@@ -124,6 +124,10 @@ const mockDb = {
   rollback: vi.fn(),
   isInTransaction: vi.fn().mockReturnValue(false),
 }
+// Single adapter: mockDb is a partial vi.fn() stub, not a real DatabaseConnection
+// (src/lib/db/connection.ts:229-246 requires typed query/get/prepare/batch...).
+// Route only calls queryRows/exec (ratings/route.ts), so cast once here and reuse.
+const mockDbConnection = mockDb as unknown as DatabaseConnection
 
 // Get the mocked function
 const { getDatabaseAsync } = await import('@/lib/db/index')
@@ -136,7 +140,7 @@ describe('GET /api/ratings', () => {
     vi.resetAllMocks()
     mockDb.queryRows.mockReset()
     mockDb.exec.mockReset()
-    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDbConnection)
   })
 
   it('should return ratings list', async () => {
@@ -222,7 +226,7 @@ describe('POST /api/ratings', () => {
     vi.resetAllMocks()
     mockDb.queryRows.mockReset()
     mockDb.exec.mockReset()
-    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDbConnection)
   })
 
   it('should create a new rating', async () => {
@@ -407,7 +411,7 @@ describe('GET_RATING /api/ratings/[id]', () => {
     vi.resetAllMocks()
     mockDb.queryRows.mockReset()
     mockDb.exec.mockReset()
-    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDbConnection)
   })
 
   it('should return single rating', async () => {
@@ -437,7 +441,7 @@ describe('DELETE_RATING /api/ratings/[id]', () => {
     vi.resetAllMocks()
     mockDb.queryRows.mockReset()
     mockDb.exec.mockReset()
-    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDbConnection)
   })
 
   it('should delete rating owned by user', async () => {
@@ -511,7 +515,7 @@ describe('POST_HELPFUL /api/ratings/[id]/helpful', () => {
     vi.resetAllMocks()
     mockDb.queryRows.mockReset()
     mockDb.exec.mockReset()
-    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDb)
+    vi.mocked(getDatabaseAsync).mockResolvedValue(mockDbConnection)
   })
 
   it('should mark rating as helpful', async () => {

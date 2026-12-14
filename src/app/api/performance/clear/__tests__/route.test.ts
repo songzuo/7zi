@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 const mockClearApi = vi.fn(), mockClearQ = vi.fn(), mockDelete = vi.fn()
 const mockWithAdmin = vi.fn()

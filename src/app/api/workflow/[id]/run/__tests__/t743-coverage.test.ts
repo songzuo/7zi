@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T743 — workflow/[id]/run POST/GET 真实 handler 覆盖
  *

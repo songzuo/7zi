@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T743 — workflow/[id]/stream SSE 真实 handler 覆盖
  *
@@ -77,11 +76,14 @@ async function readFrames(res: any, frames: number, timeoutMs = 1500): Promise<{
  * project 树因 writer.write 死锁不会 resolve —— 用 300ms 宽限后返回 pending，
  * 调用方据此分支断言（死锁如实锁定，见文件头注释）。
  */
-async function startGet(req: any, id: string) {
-  const p: Promise<any> = GET(req, P(id))
-  const winner = await Promise.race([
-    p.then((r) => ({ kind: 'resolved' as const, res: r })),
-    new Promise((res) => setTimeout(() => res({ kind: 'pending' as const }), 300)),
+type Winner =
+  | { kind: 'resolved'; res: Awaited<ReturnType<typeof GET>> }
+  | { kind: 'pending' }
+async function startGet(req: NextRequest, id: string) {
+  const p = GET(req, P(id))
+  const winner: Winner = await Promise.race([
+    p.then((r): Winner => ({ kind: 'resolved', res: r })),
+    new Promise<Winner>((res) => setTimeout(() => res({ kind: 'pending' }), 300)),
   ])
   return { p, winner }
 }

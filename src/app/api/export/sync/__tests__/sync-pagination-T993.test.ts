@@ -1,4 +1,3 @@
-// @ts-nocheck
 // @vitest-environment node
 /**
  * T993 — /api/export/sync 的 page/pageSize 解析迁移单测（GET query + POST body）。
@@ -71,7 +70,7 @@ const postReq = (body: Record<string, unknown>) =>
   })
 
 describe('T993 export/sync GET page/pageSize（保留 undefined 分支 + pageSize 上限钳制）', () => {
-  it.each([
+  it.each<[string, number | undefined, number | undefined, string]>([
     // [query, 期望 page, 期望 pageSize, 备注]
     ['', undefined, undefined, '双缺失 → 双 undefined（仓储回落默认 1/100）'],
     ['&page=2&pageSize=50', 2, 50, '正常值原样（与旧一致）'],
@@ -100,7 +99,7 @@ describe('T993 export/sync GET page/pageSize（保留 undefined 分支 + pageSiz
 })
 
 describe('T993 export/sync POST page/pageSize（body 数字同口径）', () => {
-  it.each([
+  it.each<[Record<string, unknown>, number | undefined, number | undefined, string]>([
     [{}, undefined, undefined, '双缺失 → 双 undefined'],
     [{ page: 2, pageSize: 50 }, 2, 50, '正常值原样'],
     [{ page: 0, pageSize: 0 }, undefined, undefined, '「0」→ undefined 回落缺省（与旧一致）'],

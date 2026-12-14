@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * R155-T856 — export API 边界测试补强
  *

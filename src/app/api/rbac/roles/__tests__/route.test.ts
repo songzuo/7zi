@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for RBAC Roles API route
  */
@@ -6,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GET, POST } from '@/app/api/rbac/roles/route'
 import { NextRequest } from 'next/server'
+import type { RoleDefinition } from '@/lib/permissions/types'
 
 // Mock dependencies
 vi.mock('@/lib/auth/middleware-rbac', () => ({
@@ -14,10 +14,11 @@ vi.mock('@/lib/auth/middleware-rbac', () => ({
   }),
 }))
 
-vi.mock('@/lib/permissions/repository', () => {
-  const mockRoles = [
-    { id: 'admin', name: 'Administrator', permissions: ['*'], isSystem: true },
-    { id: 'user', name: 'User', permissions: ['projects:read', 'tasks:read'], isSystem: true },
+vi.mock('@/lib/permissions/repository', async () => {
+  const { Permission } = await vi.importActual<typeof import('@/lib/permissions/types')>('@/lib/permissions/types')
+  const mockRoles: RoleDefinition[] = [
+    { id: 'admin', name: 'Administrator', permissions: [Permission.SYSTEM_MANAGE], isSystem: true },
+    { id: 'user', name: 'User', permissions: [Permission.TASK_READ, Permission.TASK_READ], isSystem: true },
   ]
 
   return {
@@ -107,7 +108,7 @@ describe('GET /api/rbac/roles', () => {
 
   it('should handle empty role list', async () => {
     const { getAllRoles } = await import('@/lib/permissions/repository')
-    vi.mocked(getAllRoles).mockReturnValueOnce([])
+    vi.mocked(getAllRoles).mockResolvedValueOnce([])
 
     const request = new NextRequest('http://localhost/api/rbac/roles')
     const response = await GET(request)
@@ -175,7 +176,7 @@ describe('POST /api/rbac/roles', () => {
 
   it('should reject duplicate role IDs', async () => {
     const { getRoleById } = await import('@/lib/permissions/repository')
-    vi.mocked(getRoleById).mockResolvedValueOnce({ id: 'existing-role', name: 'Existing' })
+    vi.mocked(getRoleById).mockResolvedValueOnce({ id: 'existing-role', name: 'Existing', permissions: [] })
 
     const roleData = {
       id: 'existing-role',
