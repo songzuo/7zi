@@ -530,3 +530,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 ### R240 前端页面分片同步（2026-12-14 19:10，已 push 至 2667f29210）
 - 本地新增 2 个并行分片提交：`d0e78cb5ce` WorkflowEditor 与 `2667f29210` 页面/零散组件。已核对 ahead/behind 2/0、105 文件范围、无敏感路径，docs 门禁通过，仅快进推送。另在提交前对 56 个已跟踪前端文件做 Prettier 归一化语义对照，未发现语义差异（纯格式/分号/括号风格）。
 - 剩余未处理（刻意保留）：`HEARTBEAT.md`、`T1112_报告.md`、`botmem` 子模块指针、`.local-archive/` 本地 patch 备份、未跟踪 `7zi-frontend/src/components/pricing/`（PricingCard 从页面导入未导出的 Translations/PricingFeatures/PricingTier，且无其它引用；需其作者意图确认后再接线或删除，不能直接提交破损组件）。
+
+### R241 PricingCard 未跟踪组件修复（2026-12-14 19:16，已 push d4bd538844）
+- 核对确认：`7zi-frontend/src/components/pricing/PricingCard.tsx` 无任何 import 引用，pricing 页面内的 `PricingCard` 为独立实现，页面中的 `PricingTier`/`PricingFeatures`/`Translations` 未导出。组件原导入 `@/app/pricing/page` 的三类必报错。
+- 最小修复：不改在用页面，改为在组件内自包含定义并导出 `PricingTier`、`PricingFeatures` 与供本组件使用的最小 `Translations` 结构；定向 tsc（pricing 单文件）退出 0。已单独提交 `d4bd538844 fix(pricing): 补齐未跟踪 PricingCard 自包含类型并入库（R241）` 并推送。
+- 剩余未处理仍为 `HEARTBEAT.md`、`T1112_报告.md`、`botmem` 子模块指针及 `.local-archive/` 本地备份，均非本次范围。
