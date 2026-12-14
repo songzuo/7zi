@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
 // @ts-expect-error - Mock type compatibility issues
  * WebSocket Server Tests
@@ -12,6 +11,7 @@ import { NextRequest } from 'next/server'
 import { createServer, getServer, getStats } from '@/lib/websocket/server'
 import type { Socket } from 'socket.io'
 import { verifyToken } from '@/lib/auth/jwt'
+import { UserRole } from '@/lib/auth/types'
 
 // Import collaboration modules (these are mocked in vi-mocks.ts)
 import {
@@ -189,7 +189,7 @@ describe('WebSocket Server', () => {
 
   describe('Authentication', () => {
     it('should reject connections without token', async () => {
-      verifyToken.mockRejectedValue(new Error('No token'))
+      vi.mocked(verifyToken).mockRejectedValue(new Error('No token'))
 
       const mockSocket = {
         handshake: { auth: {} },
@@ -204,7 +204,7 @@ describe('WebSocket Server', () => {
     })
 
     it('should reject connections with invalid token', async () => {
-      verifyToken.mockRejectedValue(new Error('Invalid token'))
+      vi.mocked(verifyToken).mockRejectedValue(new Error('Invalid token'))
 
       const mockSocket = {
         handshake: { auth: { token: 'invalid-token' } },
@@ -215,10 +215,13 @@ describe('WebSocket Server', () => {
     })
 
     it('should accept connections with valid token', async () => {
-      verifyToken.mockResolvedValue({
+      vi.mocked(verifyToken).mockResolvedValue({
         userId: 'user-1',
-        name: 'Test User',
         email: 'test@example.com',
+        role: UserRole.MEMBER,
+        roles: [],
+        permissions: [],
+        customPermissions: [],
       })
 
       const mockSocket = {

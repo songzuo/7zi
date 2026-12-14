@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T551 (R102) — websocket domain coverage additions.
  *

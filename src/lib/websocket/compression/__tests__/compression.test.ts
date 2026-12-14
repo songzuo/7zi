@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * WebSocket Compression Tests
  * 
@@ -9,6 +8,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import type { CompressedMessage, ClientCapabilities } from '../index'
+import type { DiffResult, DiffOperation } from '../index'
 import {
   CompressionManager,
   BatchMessageProcessor,
@@ -31,6 +32,18 @@ import {
 // Compression Manager Tests
 // ============================================================================
 
+/**
+ * compress() 在「不需要压缩 / 不支持该算法」时直接返回原始 Buffer，
+ * 正常压缩时返回 CompressedMessage。用例断言的是压缩后的结构，
+ * 这里用显式的类型守卫把二者区分开（不使用 as any 兜底）。
+ */
+function expectCompressed(result: CompressedMessage | Buffer): CompressedMessage {
+  if (Buffer.isBuffer(result)) {
+    throw new Error('expected a CompressedMessage, got raw Buffer')
+  }
+  return result
+}
+
 describe('CompressionManager', () => {
   let manager: CompressionManager
 
@@ -48,7 +61,7 @@ describe('CompressionManager', () => {
 
   it('should compress large messages with brotli', () => {
     const largeData = 'x'.repeat(10000)
-    const result = manager.compress(largeData, 'brotli')
+    const result = expectCompressed(manager.compress(largeData, 'brotli'))
 
     expect(result).toHaveProperty('compressed')
     expect(result).toHaveProperty('method', 'brotli')
@@ -58,7 +71,7 @@ describe('CompressionManager', () => {
 
   it('should compress large messages with gzip', () => {
     const largeData = 'x'.repeat(10000)
-    const result = manager.compress(largeData, 'gzip')
+    const result = expectCompressed(manager.compress(largeData, 'gzip'))
 
     expect(result).toHaveProperty('compressed')
     expect(result).toHaveProperty('method', 'gzip')
@@ -74,7 +87,7 @@ describe('CompressionManager', () => {
 
   it('should decompress brotli data', () => {
     const data = 'x'.repeat(10000)
-    const compressed = manager.compress(data, 'brotli') as any
+    const compressed = expectCompressed(manager.compress(data, 'brotli'))
     const decompressed = manager.decompress(compressed.compressed, 'brotli')
 
     expect(decompressed.toString()).toBe(data)
@@ -82,7 +95,7 @@ describe('CompressionManager', () => {
 
   it('should decompress gzip data', () => {
     const data = 'x'.repeat(10000)
-    const compressed = manager.compress(data, 'gzip') as any
+    const compressed = expectCompressed(manager.compress(data, 'gzip'))
     const decompressed = manager.decompress(compressed.compressed, 'gzip')
 
     expect(decompressed.toString()).toBe(data)
@@ -104,11 +117,11 @@ describe('CompressionManager', () => {
     const data = 'x'.repeat(10000)
     
     // First compression
-    const result1 = manager.compress(data, 'brotli') as any
+    const result1 = expectCompressed(manager.compress(data, 'brotli'))
     expect(result1).toHaveProperty('compressed')
 
     // Second compression (should hit cache)
-    const result2 = manager.compress(data, 'brotli') as any
+    const result2 = expectCompressed(manager.compress(data, 'brotli'))
     expect(result2).toHaveProperty('compressed')
 
     const stats = manager.getStats()
@@ -117,13 +130,13 @@ describe('CompressionManager', () => {
 
   it('should respect client capabilities', () => {
     const data = 'x'.repeat(10000)
-    const clientCaps = {
+    const clientCaps: ClientCapabilities = {
       supportsGzip: true,
       supportsBrotli: false,
       wantsCompression: true
     }
 
-    const result = manager.compress(data, 'brotli', clientCaps) as any
+    const result = expectCompressed(manager.compress(data, 'brotli', clientCaps))
     expect(result.method).toBe('gzip')
   })
 })
@@ -256,9 +269,12 @@ describe('IncrementalUpdateManager', () => {
     const newData = { name: 'test', value: 456 }
 
     manager.generateUpdate('key1', oldData)
-    const update = manager.generateUpdate('key1', newData) as any
+    // manager 是 IncrementalUpdateManager<unknown>（T 默认为 unknown），
+    // update.diff 可选，用 ?? [] 收敛后再传给 applyDiff。
+    const update: DiffResult = manager.generateUpdate('key1', newData)
+    const diff: DiffOperation[] = update.diff ?? []
 
-    const result = manager.applyDiff(oldData, update.diff)
+    const result = manager.applyDiff(oldData, diff)
     expect(result).toEqual(newData)
   })
 

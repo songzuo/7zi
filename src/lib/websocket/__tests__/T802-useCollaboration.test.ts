@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T802 — useCollaboration 直测
  *
@@ -83,6 +82,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { useCollaboration } from '../useCollaboration'
+import type { Operation } from '@/lib/collaboration/manager'
 
 // ---------------------------------------------------------------------------
 // 工具
@@ -447,7 +447,7 @@ describe('T802 useCollaboration — 文档 / 光标 / 输入', () => {
         document: { content: 'hello', revision: 1 },
       })
     )
-    const op = { type: 'insert', position: 5, content: '!' }
+    const op: Operation = { type: 'insert', position: 5, content: '!' }
     act(() => result.current.sendOperation(op))
     const emits = lastSocket().emittedFor('doc:operation')
     expect(emits.length).toBe(1)

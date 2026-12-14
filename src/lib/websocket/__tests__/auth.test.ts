@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * WebSocket Auth Module Unit Tests
  * 
@@ -6,7 +5,40 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import type { AuthenticatedSocket } from './types'
+import type { AuthenticatedSocket } from '../types'
+import { UserRole, UserStatus } from '@/lib/auth/types'
+import type { User } from '@/lib/auth/types'
+
+/**
+ * authenticateSocket 的入参是完整的 AuthenticatedSocket（Socket.IO Socket），
+ * 但用例只想桩出 id / handshake / data 三处。这里用「缺省为 Partial 的
+ * stub 类型」描述桩对象，再断言成 AuthenticatedSocket 传进去——
+ * 断言方向是窄化（AuthenticatedSocket 可赋给 stub），不是 as any 兜底。
+ */
+type AuthSocketStub = {
+  id: string
+  handshake: Pick<AuthenticatedSocket['handshake'], 'auth'>
+  data: Partial<AuthenticatedSocket['data']>
+}
+
+/** 构造一个字段齐全的 User 实体（getUserById 的返回类型）。 */
+function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: 'user-123',
+    name: 'Test User',
+    email: 'test@example.com',
+    avatar: 'https://example.com/avatar.png',
+    password: 'hashed-password',
+    role: UserRole.MEMBER,
+    roles: [],
+    status: UserStatus.ACTIVE,
+    permissions: [],
+    metadata: {},
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }
+}
 
 // Import the functions to test
 import { generateUserColor } from '../auth'
@@ -111,20 +143,20 @@ describe('WebSocket Auth Module', () => {
     it('should be a function that accepts socket and next callback', async () => {
       const { authenticateSocket } = await import('../auth')
       
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {
             token: 'valid-token',
           },
         },
-        data: {} as any,
-      } as unknown as AuthenticatedSocket
+        data: {},
+      }
 
       const next = vi.fn()
       
       // This will call verifyJwtToken which is mocked
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       // Next should be called (either with error or without)
       expect(next).toHaveBeenCalled()
@@ -133,17 +165,17 @@ describe('WebSocket Auth Module', () => {
     it('should reject when no token is provided', async () => {
       const { authenticateSocket } = await import('../auth')
       
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {},
         },
         data: {},
-      } as unknown as AuthenticatedSocket
+      }
 
       const next = vi.fn()
       
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       expect(next).toHaveBeenCalledWith(expect.any(Error))
       const errorArg = next.mock.calls[0][0]
@@ -159,32 +191,27 @@ describe('WebSocket Auth Module', () => {
       vi.mocked(verifyJwtToken).mockResolvedValue({
         userId: 'user-123',
         email: 'test@example.com',
-        role: 'user',
+        role: UserRole.MEMBER,
         roles: [],
         permissions: [],
         customPermissions: [],
       })
 
-      vi.mocked(getUserById).mockResolvedValue({
-        id: 'user-123',
-        name: 'Test User',
-        email: 'test@example.com',
-        avatar: 'https://example.com/avatar.png',
-      })
+      vi.mocked(getUserById).mockResolvedValue(makeUser())
 
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {
             token: 'valid-token',
           },
         },
-        data: {} as any,
-      } as unknown as AuthenticatedSocket
+        data: {},
+      }
 
       const next = vi.fn()
       
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       expect(next).toHaveBeenCalledWith()
       expect(mockSocket.data.user).toEqual({
@@ -203,7 +230,7 @@ describe('WebSocket Auth Module', () => {
       
       vi.mocked(verifyJwtToken).mockResolvedValue(null)
 
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {
@@ -211,11 +238,11 @@ describe('WebSocket Auth Module', () => {
           },
         },
         data: {},
-      } as unknown as AuthenticatedSocket
+      }
 
       const next = vi.fn()
       
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       expect(next).toHaveBeenCalledWith(expect.any(Error))
       const errorArg = next.mock.calls[0][0]
@@ -230,7 +257,7 @@ describe('WebSocket Auth Module', () => {
       vi.mocked(verifyJwtToken).mockResolvedValue({
         userId: 'nonexistent-user',
         email: 'nonexistent@example.com',
-        role: 'user',
+        role: UserRole.MEMBER,
         roles: [],
         permissions: [],
         customPermissions: [],
@@ -238,7 +265,7 @@ describe('WebSocket Auth Module', () => {
 
       vi.mocked(getUserById).mockResolvedValue(null)
 
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {
@@ -246,11 +273,11 @@ describe('WebSocket Auth Module', () => {
           },
         },
         data: {},
-      } as unknown as AuthenticatedSocket
+      }
 
       const next = vi.fn()
       
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       expect(next).toHaveBeenCalledWith(expect.any(Error))
       const errorArg = next.mock.calls[0][0]
@@ -263,7 +290,7 @@ describe('WebSocket Auth Module', () => {
       
       vi.mocked(verifyJwtToken).mockRejectedValue(new Error('Database error'))
 
-      const mockSocket = {
+      const mockSocket: AuthSocketStub = {
         id: 'test-socket-id',
         handshake: {
           auth: {
@@ -271,11 +298,11 @@ describe('WebSocket Auth Module', () => {
           },
         },
         data: {},
-      } as unknown as AuthenticatedSocket
+      }
 
       const next = vi.fn()
       
-      await authenticateSocket(mockSocket, next)
+      await authenticateSocket(mockSocket as AuthenticatedSocket, next)
       
       expect(next).toHaveBeenCalledWith(expect.any(Error))
       const errorArg = next.mock.calls[0][0]

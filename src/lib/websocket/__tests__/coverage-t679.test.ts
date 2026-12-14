@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T679 — websocket coverage additions (new file; existing tests untouched).
  * Covers collab-lock lifecycle, collab-session participants, broadcast/task-status
@@ -19,13 +18,34 @@ import {
   getRoomParticipantInfo, createCollaborationEvent,
 } from '../collab-session'
 import { RoomManager } from '../rooms'
+import type { CollaborationSession, CollaborationParticipant, EditLock } from '../collab-types'
 
-function makeSessionWith(ids: string[]) {
+function makeSessionWith(ids: string[]): CollaborationSession {
   const s = createCollaborationSession('sess-t679', 'room-t679', ids[0])
   for (const id of ids) addParticipantToSession(s, id, `Name-${id}`, `${id}@x.io`)
   return s
 }
-function wrap(s: any) { return { locks: new Map(), sessions: new Map([[s.id, s]]), s } }
+function wrap(s: CollaborationSession) {
+  return {
+    locks: new Map<string, EditLock>(),
+    sessions: new Map<string, CollaborationSession>([[s.id, s]]),
+    s,
+  }
+}
+
+/** 取锁；锁必然存在（用例已先 acquireLock），但 TS 不知道。 */
+function lockOf(locks: Map<string, EditLock>, nodeId: string): EditLock {
+  const l = locks.get(nodeId)
+  if (!l) throw new Error(`lock ${nodeId} not found`)
+  return l
+}
+
+/** 取参与者；参与者必然存在（用例已先 addParticipantToSession），但 TS 不知道。 */
+function participantOf(s: CollaborationSession, id: string): CollaborationParticipant {
+  const p = s.participants.get(id)
+  if (!p) throw new Error(`participant ${id} not found`)
+  return p
+}
 
 // ---------- collab-lock ----------
 describe('collab-lock (T679)', () => {
@@ -35,8 +55,8 @@ describe('collab-lock (T679)', () => {
     vi.setSystemTime(1000)
     const s = makeSessionWith(['u1', 'u2']); const { locks } = wrap(s)
     expect(acquireLock(locks, s, 'u1', 'n1', 5000)).toEqual({ success: true })
-    expect(s.participants.get('u1').lockedNodes.has('n1')).toBe(true)
-    expect(getLockInfo(locks, 'n1')).toMatchObject({ userId: 'u1', userName: 'Name-u1', expiresAt: 6000 })
+    expect(participantOf(s, 'u1').lockedNodes.has('n1')).toBe(true)
+    expect(lockOf(locks, 'n1')).toMatchObject({ userId: 'u1', userName: 'Name-u1', expiresAt: 6000 })
   })
   it('acquire denied while held by another user with explicit error', () => {
     const s = makeSessionWith(['u1', 'u2']); const { locks } = wrap(s)
@@ -49,7 +69,7 @@ describe('collab-lock (T679)', () => {
     acquireLock(locks, s, 'u1', 'n1', 1000)
     vi.setSystemTime(1500)
     expect(acquireLock(locks, s, 'u1', 'n1', 1000).success).toBe(true)
-    expect(getLockInfo(locks, 'n1').expiresAt).toBe(2500)
+    expect(lockOf(locks, 'n1').expiresAt).toBe(2500)
     expect(locks.size).toBe(1)
   })
   it('expired lock can be taken over by another user', () => {
@@ -58,7 +78,7 @@ describe('collab-lock (T679)', () => {
     acquireLock(locks, s, 'u1', 'n1', 1000)
     vi.setSystemTime(2001)
     expect(acquireLock(locks, s, 'u2', 'n1', 1000).success).toBe(true)
-    expect(getLockInfo(locks, 'n1').userId).toBe('u2')
+    expect(lockOf(locks, 'n1').userId).toBe('u2')
   })
   it('acquire by non-participant fails with User not in session', () => {
     const s = makeSessionWith(['u1']); const { locks } = wrap(s)
@@ -72,14 +92,14 @@ describe('collab-lock (T679)', () => {
     expect(locks.has('n1')).toBe(true)
     expect(releaseLock(locks, sessions, 'missing', 'u1')).toBe(false)
     expect(releaseLock(locks, sessions, 'n1', 'u1')).toBe(true)
-    expect(s.participants.get('u1').lockedNodes.has('n1')).toBe(false)
+    expect(participantOf(s, 'u1').lockedNodes.has('n1')).toBe(false)
   })
   it('renewLock strictly extends expiry even within same millisecond', () => {
     vi.setSystemTime(1000)
     const s = makeSessionWith(['u1', 'u2']); const { locks } = wrap(s)
     acquireLock(locks, s, 'u1', 'n1', 1000)
     expect(renewLock(locks, 'n1', 'u1', 1000)).toBe(true)
-    expect(getLockInfo(locks, 'n1').expiresAt).toBeGreaterThan(2000)
+    expect(lockOf(locks, 'n1').expiresAt).toBeGreaterThan(2000)
     expect(renewLock(locks, 'n1', 'u2', 1000)).toBe(false)
     expect(renewLock(locks, 'nope', 'u1', 1000)).toBe(false)
   })
@@ -109,7 +129,7 @@ describe('collab-lock (T679)', () => {
     const { cleaned, events } = cleanupExpiredLocks(locks, sessions)
     expect(cleaned.map(l => l.nodeId)).toEqual(['n1'])
     expect(events).toHaveLength(1); expect(events[0]).toMatchObject({ type: 'lock_expired', userId: 'u1' })
-    expect(s.participants.get('u1').lockedNodes.has('n1')).toBe(false)
+    expect(participantOf(s, 'u1').lockedNodes.has('n1')).toBe(false)
     expect(locks.has('n2')).toBe(true)
   })
   it('cleanupSessionLocks runs only for existing session participants; unknown session no-op', () => {
@@ -125,7 +145,7 @@ describe('collab-lock (T679)', () => {
     const s = makeSessionWith(['u1', 'u2']); const { locks, sessions } = wrap(s)
     acquireLock(locks, s, 'u1', 'n1', 5000); acquireLock(locks, s, 'u1', 'n2', 5000); acquireLock(locks, s, 'u2', 'n3', 5000)
     expect(releaseAllUserLocks(locks, sessions, 'u1').sort()).toEqual(['n1', 'n2'])
-    expect(s.participants.get('u1').lockedNodes.size).toBe(0)
+    expect(participantOf(s, 'u1').lockedNodes.size).toBe(0)
     expect(getUserLocks(locks, sessions, 'u2')).toHaveLength(1)
     expect(releaseAllUserLocks(locks, sessions, 'ghost')).toEqual([])
   })
@@ -163,7 +183,7 @@ describe('collab-session (T679)', () => {
   })
   it('updateParticipantActivity refreshes known participant, ignores unknown', () => {
     const s = makeSessionWith(['u1'])
-    const p = s.participants.get('u1'); const old = p.lastActivity
+    const p = participantOf(s, 'u1'); const old = p.lastActivity
     p.lastActivity = new Date(0)
     updateParticipantActivity(s, 'u1')
     expect(p.lastActivity.getTime()).toBeGreaterThan(old.getTime() - 1000)
@@ -172,11 +192,11 @@ describe('collab-session (T679)', () => {
   it('updateParticipantCursor/Selection set values for known, false for unknown', () => {
     const s = makeSessionWith(['u1'])
     expect(updateParticipantCursor(s, 'u1', { line: 1, column: 2 })).toBe(true)
-    expect((s.participants.get('u1') as any).cursor).toEqual({ line: 1, column: 2 })
+    expect(participantOf(s, 'u1').cursor).toEqual({ line: 1, column: 2 })
     expect(updateParticipantCursor(s, 'ghost', { line: 0, column: 0 })).toBe(false)
     const sel = { start: { line: 0, column: 0 }, end: { line: 2, column: 4 } }
     expect(updateParticipantSelection(s, 'u1', sel)).toBe(true)
-    expect((s.participants.get('u1') as any).selection).toEqual(sel)
+    expect(participantOf(s, 'u1').selection).toEqual(sel)
     expect(updateParticipantSelection(s, 'ghost', sel)).toBe(false)
   })
   it('getRoomParticipantInfo uses supplied RoomManager instance (no singleton leak)', () => {
@@ -223,8 +243,11 @@ describe('broadcast edges (T679)', () => {
   })
   it('getRoomSockets collects only sockets in room; getOnlineUserIds dedupes & requires rooms.has + user', async () => {
     const b = await import('../broadcast')
-    const mk = (id: string, rooms: string[], userId?: string) => [id, { rooms: new Set(rooms), data: { rooms: new Set(rooms), user: userId ? { id: userId } : undefined } }]
-    const map = new Map([mk('s1', ['r1'], 'u1'), mk('s2', ['r1'], 'u1'), mk('s3', ['r2'], 'u2'), mk('s4', ['r1'])])
+    const mk = (id: string, rooms: string[], userId?: string): [string, { rooms: Set<string>; data: { rooms: Set<string>; user: { id: string } | undefined } }] =>
+      [id, { rooms: new Set(rooms), data: { rooms: new Set(rooms), user: userId ? { id: userId } : undefined } }]
+    const map = new Map<string, { rooms: Set<string>; data: { rooms: Set<string>; user: { id: string } | undefined } }>(
+      [mk('s1', ['r1'], 'u1'), mk('s2', ['r1'], 'u1'), mk('s3', ['r2'], 'u2'), mk('s4', ['r1'])]
+    )
     b.setIO({ sockets: { sockets: map } } as any)
     expect([...b.getRoomSockets('r1')].sort()).toEqual(['s1', 's2', 's4'])
     expect([...b.getOnlineUserIdsInRoom('r1', new Map())]).toEqual(['u1'])
@@ -412,10 +435,10 @@ describe('MessageCache extended (T679)', () => {
   })
   it('updateConfig lowering maxSize evicts; clear empties; size/memoryUsage consistent', async () => {
     const { MessageCache } = await import('../compression/message-cache')
-    const c = new MessageCache({ maxSize: 5 } as any)
+    const c = new MessageCache({ maxSize: 5 })
     c.set('a', { n: 1 }); c.set('b', { n: 2 }); c.set('cc', { n: 3 })
     expect(c.size()).toBe(3); expect(c.memoryUsage()).toBeGreaterThan(0)
-    c.updateConfig({ maxSize: 1 } as any)
+    c.updateConfig({ maxSize: 1 })
     expect(c.size()).toBeLessThanOrEqual(1)
     c.clear(); expect(c.size()).toBe(0); expect(c.getStats().totalEntries).toBe(0)
   })

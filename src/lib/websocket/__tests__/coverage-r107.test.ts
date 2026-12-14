@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T669 (R107) — websocket coverage additions.
  * Covers collab-doc-sync, BatchMessageProcessor, compression integration
@@ -235,9 +234,9 @@ describe('BatchMessageProcessor (R107)', () => {
   })
   it('createBatch builds batch descriptor from explicit messages', () => {
     const bp = new BatchMessageProcessor({ autoFlush: false })
-    const b = bp.createBatch([
+    const b = bp.createBatch<{ x: number }>([
       { id: 'm1', event: 'ev', data: { x: 1 }, priority: MessagePriority.NORMAL, timestamp: 1, size: 10 },
-    ] as any)
+    ])
     expect(b.events).toEqual([{ event: 'ev', data: { x: 1 }, target: undefined }])
     expect(b.totalSize).toBe(10)
     expect(b.batchId).toMatch(/^batch_/)
@@ -251,7 +250,12 @@ describe('BatchMessageProcessor (R107)', () => {
     resetBatchProcessor()
   })
   it('createBatchPayload/parseBatchPayload round-trip and reject invalid', () => {
-    const payload = createBatchPayload([{ event: 'a', data: { v: 1 } }, { event: 'b', data: 2 }])
+    // 显式给出 data 的联合类型，避免 T 从首元素推断成 { v: number } 而把
+    // 第二项的 number 判为不可赋值。
+    const payload = createBatchPayload<number | { v: number }>([
+      { event: 'a', data: { v: 1 } },
+      { event: 'b', data: 2 },
+    ])
     expect(payload).toMatchObject({ type: 'batch', count: 2 })
     expect(parseBatchPayload(payload)).toHaveLength(2)
     expect(parseBatchPayload(null)).toBeNull()
@@ -270,7 +274,7 @@ describe('MessageCache edges (R107)', () => {
   afterEach(() => vi.useRealTimers())
   it('expired entry is evicted on get and counted as miss', () => {
     vi.useFakeTimers()
-    const c = new MessageCache({ enableStats: true, maxSize: 10 } as any)
+    const c = new MessageCache({ enableStats: true, maxSize: 10 })
     c.set('k1', { v: 1 }, { ttl: 1000 })
     expect(c.get('k1')).not.toBeNull()
     vi.advanceTimersByTime(2000)
@@ -288,7 +292,7 @@ describe('MessageCache edges (R107)', () => {
     expect(c.get('k')).toBeNull()
   })
   it('LRU eviction keeps size within capacity', () => {
-    const c = new MessageCache({ maxSize: 3 } as any)
+    const c = new MessageCache({ maxSize: 3 })
     c.set('a', { n: 'a1' }); c.set('b', { n: 'b1' }); c.set('c', { n: 'c1' })
     c.get('a') // touch a -> b becomes LRU
     c.set('d', { n: 'd1' })
@@ -297,7 +301,7 @@ describe('MessageCache edges (R107)', () => {
     expect(c.get('d')).not.toBeNull()
   })
   it('same payload under many keys still respects capacity (alias path)', () => {
-    const c = new MessageCache({ maxSize: 2 } as any)
+    const c = new MessageCache({ maxSize: 2 })
     c.set('k1', { same: true })
     c.set('k2', { same: true })
     c.set('k3', { same: true })
