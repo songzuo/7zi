@@ -478,3 +478,17 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   5. **可选上下文断言**（middleware-rbac）：`ctx.permissionContext` 可能 undefined 处补 `!`；handler 签名需含 `| null` 的 context。
 - 事故教训（如实记录）：中途一次定向 tsc「无输出」曾被误判为通过——实际 tsconfig 已被删、grep 空转；后用显式 include 列表重跑确认 exit 0/0 行才定案。今后定向复核必须看 exit code 与错误计数，不认静默。
 - 全量 tsc（tsconfig.test.json）本机 OOM（exit 134，8GB 内存）；后续全量统计需在内存充足环境或分片跑。
+
+### R232 收口（2026-12-14 17:55，测试类型债第八批 12 份，已 push 3e7e9b8db4）
+- 12 份清零隔离提交：`59f4985d4f` SearchFilter / `3e6b449710` T773ServiceWorker / `95aa0fe7f4` t412-boundary / `4560ff3fd3` T1111-issues / `94cc0aed7d` R193B-types-schemas / `94735a40b3` t704-retention / `cf95f07528` T845-billing / `9b1893d165` T670-debug-audit / `5ec12314d0` unified-error / `c3c53f0750` logger-coverage-t709 / `9a2226b0e0` coverage-extra / `3e7e9b8db4` escalation-render-extra。复验：**415 例中 413 绿**，定向 tsc 0 错误，生产源码 0 改动。
+- ⚠️ **t704 有 2 个既有功能失败**（stash 复跑未改版同样失败，非本批引入）：`t704-csv-import parses quoted fields...` 与 `header-only file imports 0 records...`（`res.success expected false to be true`，均在 importFromCSV 路径）。类型部分已清零，功能失败待另案排查。
+- 本批根因：
+  1. **memo() 泛型组件显式类型参**（TS2558 Expected 0 type arguments）：`<SearchFilter<Row>>` 在 JSX 里给 memo 包裹组件写类型参 → 报错；去掉 `<Row>` 又被推成约束下限 `object` 更糟。正解：测试层别名 `const SearchFilter = SearchFilterBase as <T extends object>(props: SearchFilterProps<T>) => ReactNode`，别名是泛型函数组件，显式 `<Row>` 合法。
+  2. **虚构枚举字面量**（TS2322）：AlertCategory 无 'memory'/'network'、AlertStatus 无 'triggered' → 测试意图（未知值走不匹配分支）用 `'x' as never`。
+  3. **可选字段 new Date()**（TS2769）：`nextRunAt: string | undefined` → `new Date(nextRunAt!)`。
+  4. **Record<string,unknown> 取嵌套字段**（TS2339）：`body.error?.message` —— error 先 cast 成 `{ message?: string } | undefined`。
+  5. **ZodError 结构放宽**（TS2345）：helper 入参从窄结构改为 `unknown` 再内部 cast，适配所有 schema 的 ZodError。
+  6. **只抛错的 handler 返回 never**（TS2339）：`withUnifiedErrorHandling(async () => { throw })` 的 T 被推为返回 never 的函数 → res cast 成带 status/json 的结构。
+  7. **mock 元组/下标收窄**（TS2493/TS18047/TS2352）：`vi.fn(async () => ...)` 改 `..._args: unknown[]`；`calls[0][1]` → `calls[0]![1] as unknown as RequestInit`；`getSubscription(...)!` 的 `!` 优先级问题要写 `(await ...)..!`；`reg.active: unknown` 给 makeRegistration 的 active 字段标 worker 返回类型。
+  8. **过量字段**（TS2353）：`TranscriptionSegmentLike` 只有 `text`，测试写的 start/end 删掉（generateTranscript 只读 text）；providers.set 的 Map 值类型过窄 → 放宽为 `Record<string, unknown>`。
+  9. **memoize 入参约束**（TS2345）：`Mock<(x:number)=>number>` 不满足 `(...args: unknown[]) => unknown` → `fn as (...args: unknown[]) => number` cast 后再 memoize。
