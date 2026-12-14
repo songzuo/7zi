@@ -233,10 +233,61 @@ describe('ConflictResolver', () => {
       expect(resolved.success).toBe(true)
     })
 
-    // TODO: Re-enable after fixing fake timer issue with auto-resolve
-    it.skip('should auto-resolve on timeout', async () => {
-      // This test is skipped due to vitest fake timer complexity with setTimeout
-      // The auto-resolve functionality is tested via manual verification
+    // R264-E: 原为空壳 skip（零断言），改为真实 auto-resolve 断言：
+    // requestManualResolution 注册 pending 后由 setTimeout(autoResolveTimeout) 触发 autoResolve，
+    // 其以空 changes 调 resolve()（manual 回退 LWW），promise 应被 resolve 且 pending 被清除。
+    it('should auto-resolve on timeout', async () => {
+      vi.useFakeTimers()
+      const autoResolver = new ConflictResolver({
+        defaultStrategy: 'manual',
+        debug: true,
+        autoResolveTimeout: 50,
+      })
+      try {
+        const conflict: Conflict = {
+          id: 'conflict-auto',
+          nodeId: 'node-1',
+          type: 'concurrent_edit',
+          changes: [
+            {
+              id: 'change-1',
+              type: 'update',
+              nodeId: 'node-1',
+              userId: 'user-1',
+              userName: 'User 1',
+              timestamp: Date.now(),
+              version: 1,
+            },
+          ],
+          detectedAt: Date.now(),
+          resolved: false,
+        }
+
+        let settled = false
+        const promise = autoResolver.requestManualResolution(conflict).then(result => {
+          settled = true
+          return result
+        })
+
+        // R264-E: 超时前（49ms）promise 未 settle → 初始状态未解决
+        await vi.advanceTimersByTimeAsync(49)
+        expect(settled).toBe(false)
+
+        // R264-E: 推进越过 50ms timeout → autoResolve 触发，promise settle
+        await vi.advanceTimersByTimeAsync(1)
+        const result = await promise
+        expect(settled).toBe(true)
+        // R264-E: autoResolve 以空 changes 调 resolve()，manual 回退 LWW 得 success:false
+        expect(result.success).toBe(false)
+        expect(result.strategy).toBe('last-write-wins')
+        expect(result.resolvedChanges).toEqual([])
+
+        // R264-E: pending 已清除，后续手动解决无 pending → null
+        expect(autoResolver.resolveManually(conflict.id, 'accept_local')).toBeNull()
+      } finally {
+        autoResolver.destroy()
+        vi.useRealTimers()
+      }
     })
   })
 
