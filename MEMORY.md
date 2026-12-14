@@ -551,3 +551,7 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 高优先安全项（需主人决策）：`.env.production` 等真实 env 曾在历史提交 `e47cb7c2a5`（2026-03-07）/`671639a62e`（2026-04-28）入库，2026-12-10 的 `eb4e0c1a17` 仅删除当前跟踪、历史仍可经 `git show` 恢复。其中出现过的密钥（DB/JWT/API key）应视为已泄露并轮换；`git filter-repo` 改写历史+强推为破坏性操作，未擅自执行。
 - 现场待核：`monitoring/alertmanager/alertmanager.yml:12` 的 `smtp_auth_password` 为 111 字符字面量形态而非 `${ALERTMANAGER_SMTP_PASSWORD}` 变量引用（未取明文判断）。若为真实 SMTP 密码须立即轮换并改变量引用。
 - r3/r4 其余结论：仓库 HEAD 与 origin 对齐，仅剩 `M botmem`（按 R243 核验不更新指针）；`tsc --noEmit` 通过、最近当日构建成功（17:14 BUILD_ID），lint 全量 90–180s 超时无输出（工具链慢，建议 `--cache` 或分目录）；文档链接零死链、版本口径一致；INDEX 顶层目录登记表未补全、`reports/` 216→228、`dispatch/` 漏列、README 增量滞后 R206–R242 为低优先文档卫生项，未在本轮展开。
+
+### R245 INDEX 顶层目录登记与报告计数刷新（2026-12-14 19:50，已 push）
+- `docs/INDEX.md` 最小修正：①根 `reports/` 计数字句改为“216 篇为 R185-C 时点；2026-12-14 实测 tracked 310 个、其中 `.md/.yaml` 304 个（以 `git ls-files reports` 为准）”，消除过期定值；②文档维护区最后审查日期 12-13→12-14（R244/R245）；③顶层目录登记表补登此前缺失目录：源码/受维护类（`7zi-frontend/`、`7zi-backend/`、`prisma/`、`scripts/`、`monitoring/`、`e2e/`、`tests/`、`__tests__/`、`test/`、`public/`、`server/`、`deploy/`、`tools/`、`.github/`）、归档/数据/运营类（`archive/`、`data/`、`state/`、`promotion/`、`project-log/`、`commander/`、`xunshi-inspector/`）、运行时/生成物类（`exports/`、`backups/`、`logs/`、`coverage/`、`dist/`、`cron-reports/`、`playwright-report/`、`test-results/`、`mem9/`、`WORKSPACE/`、`.local-archive/`、`.clawhub/`、`.openclaw/`、`.tasks/`、`.vercel/`、`.next/`、`node_modules/`）并标注“产物目录，不索引”。
+- 复验：`node scripts/gen-docs-index.mjs --check` 通过；仅改 docs/INDEX.md（5+/2-），未动 AUTO 区块与 botmem。
