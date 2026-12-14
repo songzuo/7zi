@@ -255,20 +255,20 @@ describe('scheduler next-run calculation', () => {
 
   it('t704-nextrun daily -> tomorrow 02:00 local time', async () => {
     const s = await mk(BackupFrequency.DAILY)
-    const d = new Date(s.nextRunAt)
+    const d = new Date(s.nextRunAt!)
     expect([d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]).toEqual([22, 2, 0, 0])
     expect(s.lastRunAt).toBeUndefined()
   })
 
   it('t704-nextrun weekly -> +7d 02:00 local', async () => {
     const s = await mk(BackupFrequency.WEEKLY)
-    const d = new Date(s.nextRunAt)
+    const d = new Date(s.nextRunAt!)
     expect([d.getDate(), d.getHours()]).toEqual([28, 2])
   })
 
   it('t704-nextrun monthly -> 1st of next month 02:00 local', async () => {
     const s = await mk(BackupFrequency.MONTHLY)
-    const d = new Date(s.nextRunAt)
+    const d = new Date(s.nextRunAt!)
     expect([d.getMonth(), d.getDate(), d.getHours()]).toEqual([3, 1, 2])
   })
 
@@ -307,7 +307,7 @@ describe('scheduler next-run calculation', () => {
     expect(jobs[0].backupId).toBeDefined()
     const after = (await getScheduledBackups()).find(x => x.id === s.id)!
     expect(after.lastRunAt).toBeDefined()
-    { const d = new Date(after.nextRunAt); expect([d.getDate(), d.getHours()]).toEqual([22, 2]) }
+    { const d = new Date(after.nextRunAt!); expect([d.getDate(), d.getHours()]).toEqual([22, 2]) }
   })
 
   it('t704-nextrun schedule at exactly now is due (<= comparison)', async () => {
