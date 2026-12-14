@@ -731,3 +731,11 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `test(monitoring)` R264-F：webhook-alert timeout 解封。机制=AbortSignal.timeout（webhook-alert.ts:101），fake timers 不驱动，故 mock 按规格模拟 abort→TimeoutError 同虚拟时钟调度；pin maxRetries=0；原断言 rejects.toThrow() 逐字保留。复跑 34/34 三轮、tsc exit 0（主管复跑一致）。注：R264-E 曾报该文件 tsc 错误（459 行 RetryConfig 缺属性），系并发在制品中间态，F 落盘后已无此问题、tsc exit 0。
 - **全仓 skip/todo 扫描的可纯测试侧解封项至此派完**（P0 双单 7 例 R264-D + P1 双单 2 例 R264-E/F）。剩余全为需裁决类：realtime（设计级接线）、vendor 64 处冻结副本（待处置策略）、error-handling 第10例状态码重试（待契约）、ErrorStatistics.reset()（待决定是否补实现）、websocket-manager 空壳 3 例（需真 WS 服务）。
 - 待主人裁决（不变）：D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略。
+
+### R265 四路巡检合并（2026-12-15 04:20，只读巡检已归档）
+- 报告 `reports/r265-inspection-merge-20261215.md`。总评：HEAD/origin 同步；根仓/子项目 tsc exit 0、pnpm audit 0 漏洞、真实 env 未被追踪、next.config 安全头齐全、docs index check 通过、链接 0 失效。
+- **P0（须主人决策）**：历史提交 `e47cb7c2a5` 含 `.env.production`，`eb4e0c1a17` 已 rm --cached 但旧 blob 经多分支/标签仍可达（GitHub 权威源）。须轮换全部密钥+gitleaks 全历史扫描；filter-repo 重写历史与禁 force-push 铁律冲突，须协调多副本单独决策，禁止擅自执行。
+- P1：CORS 通配默认值（middleware/cors.ts 等）须核查生产挂载并收窄；人工审 `src/lib/middleware/csrf.ts` 硬编码命中；150 测试文件 @ts-nocheck + 主 tsconfig exclude 测试的类型盲区（建议 type-check:test 入 CI、分批摘）；生产 @ts-expect-error 集群逐簇还债；vercel npm/pnpm 不一致统一。
+- 文档：README/CHANGELOG 手工段落停在 R202/R203（log 已到 R264+）、README 两处 skip-worktree 表述与 AGENTS 正本矛盾（实测无 S 标记）、INDEX 手工计数漂移（根 md 550/500、reports tracked 320）。
+- 结构风险：rooms 测试三副本（`__tests__/` 不在 vitest include 永不执行、`tests/`、`src/` 并存）——巡检时点另有 worker 在制品（双份 rooms +305/+302、HEARTBEAT、PerformanceDashboard、INDEX R265 头部、url-query-params.test.ts 未跟踪），未触碰。
+- **已派低风险双单**：R265-A 大小写双份收敛（PascalCase 正本+小写 re-export shim，含其专门测试适配）；R265-B README 两处 skip-worktree 表述对齐正本（仅 README 两行，不碰 INDEX——其有在制品）。
