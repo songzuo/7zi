@@ -136,47 +136,47 @@ describe('MapCacheCleaner',()=>{
 
 describe('MemoryAwareLRUCache',()=>{
   it('setWithSize/getValue + memory accounting + percent',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,1000); c.setWithSize('k','v',250)
+    const c=new MemoryAwareLRUCache<string, unknown>(10,1000); c.setWithSize('k','v',250)
     expect(c.getValue('k')).toBe('v'); expect(c.getMemoryUsage()).toBe(250); expect(c.getMemoryUsagePercent()).toBe(25)
   })
   it('miss returns null',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,1000); expect(c.getValue('nope')).toBeNull()
+    const c=new MemoryAwareLRUCache<string, unknown>(10,1000); expect(c.getValue('nope')).toBeNull()
   })
   it('multiple inserts accumulate size',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,1000); c.setWithSize('a','1',100); c.setWithSize('b','2',200)
+    const c=new MemoryAwareLRUCache<string, unknown>(10,1000); c.setWithSize('a','1',100); c.setWithSize('b','2',200)
     expect(c.getMemoryUsage()).toBe(300)
   })
   it('QUIRK LOCK: evictOneEntry no-op placeholder; oversized into EMPTY cache stored, accounting > limit',()=>{
     // NOTE: non-empty + over-limit setWithSize would infinite-loop (while calls no-op evictOneEntry,
     // with const currentSize snapshot never refreshed) — intentionally NOT exercised (would hang suite).
     // Empty-cache guard (currentSize===0) is the only safe path past the memory check.
-    const c=new MemoryAwareLRUCache<string>(10,100); c.setWithSize('big','2',150)
+    const c=new MemoryAwareLRUCache<string, unknown>(10,100); c.setWithSize('big','2',150)
     expect(c.getValue('big')).toBe('2'); expect(c.getMemoryUsage()).toBe(150)
     expect(c.getMemoryUsagePercent()).toBe(150)
   })
   it('QUIRK LOCK: overwrite same key double-counts memory (no subtraction of old size)',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,10000); c.setWithSize('k','v1',100); c.setWithSize('k','v2',100)
+    const c=new MemoryAwareLRUCache<string, unknown>(10,10000); c.setWithSize('k','v1',100); c.setWithSize('k','v2',100)
     expect(c.getValue('k')).toBe('v2'); expect(c.getMemoryUsage()).toBe(200)
     expect(c.size).toBe(1)
   })
   it('deleteEntry subtracts size + fires onEviction; missing key no-op no callback',()=>{
-    const ev=vi.fn(); const c=new MemoryAwareLRUCache<string>(10,1000,ev)
+    const ev=vi.fn(); const c=new MemoryAwareLRUCache<string, unknown>(10,1000,ev)
     c.setWithSize('k','v',100); c.deleteEntry('k')
     expect(c.getMemoryUsage()).toBe(0); expect(c.getValue('k')).toBeNull()
     expect(ev).toHaveBeenCalledWith('k',{value:'v',size:100})
     ev.mockClear(); c.deleteEntry('missing'); expect(ev).not.toHaveBeenCalled(); expect(c.getMemoryUsage()).toBe(0)
   })
   it('deleteEntry on overwritten key subtracts only latest size (leaves double-count residue)',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,10000); c.setWithSize('k','v1',100); c.setWithSize('k','v2',100); c.deleteEntry('k')
+    const c=new MemoryAwareLRUCache<string, unknown>(10,10000); c.setWithSize('k','v1',100); c.setWithSize('k','v2',100); c.deleteEntry('k')
     // QUIRK: 200-100=100 residue even though cache empty
     expect(c.getMemoryUsage()).toBe(100); expect(c.size).toBe(0)
   })
   it('clear resets memory to 0 and empties',()=>{
-    const c=new MemoryAwareLRUCache<string>(10,1000); c.setWithSize('a','1',100); c.setWithSize('b','2',100); c.clear()
+    const c=new MemoryAwareLRUCache<string, unknown>(10,1000); c.setWithSize('a','1',100); c.setWithSize('b','2',100); c.clear()
     expect(c.getMemoryUsage()).toBe(0); expect(c.size).toBe(0); expect(c.getValue('a')).toBeNull()
   })
   it('LRU eviction by maxEntries (base class): oldest evicted, get refreshes recency',()=>{
-    const c=new MemoryAwareLRUCache<string>(2,100000)
+    const c=new MemoryAwareLRUCache<string, unknown>(2,100000)
     c.setWithSize('a','1',10); c.setWithSize('b','2',10)
     expect(c.getValue('a')).toBe('1') // refresh a -> b LRU
     c.setWithSize('c','3',10)
@@ -186,17 +186,17 @@ describe('MemoryAwareLRUCache',()=>{
     // Base divergence: workspace LRUCache guards maxSize<=0 (stores nothing);
     // deploy-tree LRUCache lacks that guard (stores anyway). Probe base to lock per-tree.
     const probe = new LRUCache<string>(0); probe.set('p','v'); const baseStores = probe.get('p') !== null
-    const c=new MemoryAwareLRUCache<string>(0,1000); c.setWithSize('k','v',100)
+    const c=new MemoryAwareLRUCache<string, unknown>(0,1000); c.setWithSize('k','v',100)
     expect(c.getMemoryUsage()).toBe(100) // counter increments unconditionally (QUIRK, both trees)
     expect(c.getValue('k')).toBe(baseStores ? 'v' : null)
   })
   it('getMemoryUsagePercent with default 100MB',()=>{
-    const c=new MemoryAwareLRUCache<string>(); c.setWithSize('k','v',1024)
+    const c=new MemoryAwareLRUCache<string, unknown>(); c.setWithSize('k','v',1024)
     expect(c.getMemoryUsagePercent()).toBeCloseTo(1024/(100*1024*1024)*100)
   })
   it('ttl param passes through to base (expired -> null)',()=>{
     vi.useFakeTimers(); vi.setSystemTime(1000)
-    const c=new MemoryAwareLRUCache<string>(10,1000); c.setWithSize('k','v',10,100)
+    const c=new MemoryAwareLRUCache<string, unknown>(10,1000); c.setWithSize('k','v',10,100)
     expect(c.getValue('k')).toBe('v'); vi.setSystemTime(1200); expect(c.getValue('k')).toBeNull()
   })
 })
@@ -254,7 +254,7 @@ describe('Factories + types',()=>{
     expect(createResourceTracker()).toBeInstanceOf(ResourceTracker); expect(createResourceTracker(1000)).toBeInstanceOf(ResourceTracker)
   })
   it('MemoryAwareLRUCache is instanceof base-shaped API (size/getCacheSize inherited)',()=>{
-    const c=new MemoryAwareLRUCache<string>(5,1000); c.setWithSize('k','v',10)
+    const c=new MemoryAwareLRUCache<string, unknown>(5,1000); c.setWithSize('k','v',10)
     expect(c.size).toBe(1); expect(c.getCacheSize()).toBe(1); expect(c.has('k')).toBe(true)
   })
 })
