@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T791 GlobalSearch gap coverage (baseline T732 19 cases in GlobalSearch.test.tsx).
  * Baseline covered: placeholder/defaultTarget, clear visibility, autocomplete

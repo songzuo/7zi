@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T732 SearchHistory coverage. NOTE: this component persists via fetch API
  * (/api/search/history), NOT localStorage — tests assert the API boundary

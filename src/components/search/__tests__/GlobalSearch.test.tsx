@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T732 GlobalSearch coverage
  * Note (source reality, verified): no debounce timer, no Ctrl+K handler,
