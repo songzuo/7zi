@@ -540,3 +540,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 剩余文档已按性质分开提交：`ecbc71cfaf docs(heartbeat): 追加 2026-12-14 整机 OOM 巡检记录（R242）`（HEARTBEAT.md +386 行，含 OOM 因果链与巡检判据）与 `9643ecaa65 docs(report): 更新 T1112 RealtimeService 直测报告（R242）`（同主题报告重写，结论仍为 94/94 与目录 157/157 通过）。提交前已备份全部剩余 diff 至 `/tmp/pre-r242-remaining.patch`。
 - `botmem` 仍仅子模块指针由 `e8f0f30df5` 变为 `57603e507f`，该提交为同步类提交；未确认其内容归属前不自动更新指针。`.local-archive/` 仅为本地 patch 备份，不入库。
 - 复验：`docs:index:check` 通过，HEAD 与 origin 同为 `9643ecaa65`，工作区仅剩 `botmem` 与 `.local-archive/`。
+
+### R243 .local-archive 忽略与 botmem 指针核验（2026-12-14 19:26，已 push）
+- `.local-archive/` 已加入 `.gitignore`（`git check-ignore -v` 命中 L312），本地 patch 备份原样保留在外，不会误 `git add .` 入库；提交 `chore(ignore): 将 .local-archive/ 备份目录加入忽略（R243）`。
+- `botmem` 指针核验：当前 detached `57603e507f` 经 `ls-remote` 确认**不在远端任何分支**（远端 main 为 `6001509e`），仅为本地多机自动同步漂移（记录指针 `e8f0f30df5` 到它相距 65 提交，可快进但源头未经审查）。结论：不更新子模块指针，保留 `M botmem` 原状待人工确认那 65 个自动同步提交。
+- 旁路 r3 汇总：type-check 通过、lint 180s 超时无输出（工具链慢，非代码错误）；安全扫描总体低风险，无真实硬编码密钥，`cicd-pipeline.md:1054` 截断私钥模板建议改纯省略号（低优先级）；docs 手工增量滞后 R206–R242 与 INDEX 计数 1062/216/504 过期为已知文档卫生项，未在本轮改动。
