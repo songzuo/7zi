@@ -14,6 +14,9 @@
 import {useState, useEffect} from 'react'
 import {AlertCircle, Activity, TrendingUp, TrendingDown, Minus} from 'lucide-react'
 
+const RECONNECT_DELAY_MS = 5_000
+const MAX_ALERTS = 20
+
 // ============================================
 // 类型定义
 // ============================================
@@ -80,7 +83,10 @@ export default function PerformanceDashboard() {
   // WebSocket 连接
   useEffect(() => {
     let socket: WebSocket | null = null
-    let reconnectTimer: NodeJS.Timeout | null = null
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    // cleanup 后 socket.close() 仍会异步触发 onclose，若不守卫会排定
+    // 幽灵重连（组件已卸载却再连）。disposed 在 cleanup 最先置位。
+    let disposed = false
 
     const connect = () => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -116,7 +122,7 @@ export default function PerformanceDashboard() {
                 setAlerts(message.data)
                 break
               case 'alert':
-                setAlerts(prev => [message.data, ...prev].slice(0, 20))
+                setAlerts(prev => [message.data, ...prev].slice(0, MAX_ALERTS))
                 break
             }
           } catch (error) {
@@ -129,6 +135,7 @@ export default function PerformanceDashboard() {
         }
 
         socket.onclose = () => {
+          if (disposed) return
           console.log('[PerformanceDashboard] Disconnected')
           setConnected(false)
 
@@ -136,7 +143,7 @@ export default function PerformanceDashboard() {
           reconnectTimer = setTimeout(() => {
             console.log('[PerformanceDashboard] Reconnecting...')
             connect()
-          }, 5000)
+          }, RECONNECT_DELAY_MS)
         }
       } catch (error) {
         console.error('[PerformanceDashboard] Failed to connect:', error)
@@ -147,11 +154,14 @@ export default function PerformanceDashboard() {
     connect()
 
     return () => {
-      if (socket) {
-        socket.close()
-      }
+      disposed = true
       if (reconnectTimer) {
         clearTimeout(reconnectTimer)
+        reconnectTimer = null
+      }
+      if (socket) {
+        socket.close()
+        socket = null
       }
     }
   }, [])
