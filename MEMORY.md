@@ -594,3 +594,13 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   - 根 `.env.production`（仅公开值）、`.env.secrets`（SSH/WINDOWS 密码，从未入库）**无需轮换**。
   - 处置顺序：先轮换外部服务凭据（GitHub token 撤销重发、SMTP 改密、DB/Redis 账号密码、Sentry DSN）→ 再轮换应用内签名密钥（会使现有 token/会话失效，属预期）→ 覆盖服务器/本机/网络盘三副本与线上容器 → 历史改写（`filter-repo` 强推）为破坏性操作须单独审批，且**改写历史不等于轮换密钥**，轮换是必做项。
 - 文件名含 `secret`/`credential` 会被 `.gitignore:231/233` 规则拦截（该规则本意防密钥物料入库），故改用 `env-rotation-checklist-20261214.md`。
+
+### R251 存量失败集中清理（2026-12-14 22:20，已 push ec0449fa2b）
+- 本轮处理 R239 目录范围内的存量失败与子项目类型错误，主管复核后分片提交，未改动测试期望以外的业务语义之外的东西：
+  - `ab48be160b` performance：新增 alerting/anomaly-detection/root-cause-analysis 三个 barrel index.ts，修复 `performance/index.ts:79/84/89` 模块解析；`optimizer.ts` 删除未定义标识符与跨仓穿仓引用，改为子项目内 `resource-hints.ts` 等价实现。子项目 `tsc --noEmit` 由 6 errors → exit 0。
+  - `f6d5d20bae` validators+pwa：validators 新增收窄的 `isEmptyValue`（仅 null/undefined/空串）使 email/minLength/pattern/url 直接调用时按 skipIfEmpty 契约跳过（引擎层 `form-validator` 语义未动）；web-push 支持性判定改真值判定（`'serviceWorker' in navigator` 在非安全上下文会误判 true 后访问 `.ready` 抛错）；测试补 jsdom 桩并重置单例状态。
+  - `9b720bf744` security 清理函数：`sanitizeHtml` 旧正则要求成对闭合标签致裸 `<embed>` 残存且 `on\w+=` 只去名留值，改为按标签整体移除并连值去事件属性、补 `vbscript:`；`sanitizeCommandString` 先剥元字符致 `$(whoami)`/`\${HOME}`/反引号命令内容残存，改为先整段移除命令替换；`sanitizeSqlString` 补 `=`/`*` 移除与空白合并，`sanitizeNoSqlString` 补 JSON 操作符键值对与冒号成对移除。测试侧三处期望更新均附注释（script 整段移除比留正文更安全；SQL 保留单词间空格与文件中 'normal bio' 既有预期一致；validateAndSanitizeBody 用例补齐原缺失的 password/confirmPassword）。
+  - `ec0449fa2b` AI 意图识别：`includes()` 子串匹配改为英文词边界正则 + 中文按长度加权，`why/为什么` 在 how_to 子类判定中提前于 `what/什么`，消除 'hi' 命中 'this'、'为什么会出现错误？' 误判 what 两类误命中。
+- 实测复验（7zi-frontend，`--retry=0`）：validation-schemas-security 48/48、validation+pwa 242 passed、performance 428 passed、ai 193 passed，合计本轮相关范围 609 passed / 0 failed；子项目 `tsc --noEmit` exit 0。
+- 仍为存量未处理（不在本轮范围）：`src/lib` 其余失败文件（audio/auth/socket/storage/webhook/search/alerting/services/i18n 等）与 hooks 的 useDebounce/usePerformanceMonitoring/useWorkflowTemplate 4 例，均有先行同数记录、与本轮改动无因果。
+- 任务书留档：`DEV_TASKS_20261214_2140_R251.md`。
