@@ -22,9 +22,7 @@ export default function RichTextEditorExample() {
 
         {/* 基础示例 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">
-            基础示例
-          </h2>
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">基础示例</h2>
           <RichTextEditor
             value={content}
             onChange={(value, _html) => {
@@ -50,9 +48,7 @@ export default function RichTextEditorExample() {
 
         {/* 只读模式 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">
-            只读模式
-          </h2>
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">只读模式</h2>
           <RichTextEditor
             value="# 只读内容\n\n这是**粗体**文本，这是*斜体*文本。\n\n- 列表项 1\n- 列表项 2"
             readOnly
@@ -77,11 +73,7 @@ export default function RichTextEditorExample() {
           <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">
             底部工具栏
           </h2>
-          <RichTextEditor
-            placeholder="工具栏在底部"
-            toolbarPosition="bottom"
-            minHeight={150}
-          />
+          <RichTextEditor placeholder="工具栏在底部" toolbarPosition="bottom" minHeight={150} />
         </section>
 
         {/* 带错误提示 */}
@@ -99,9 +91,7 @@ export default function RichTextEditorExample() {
 
         {/* 功能说明 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">
-            功能说明
-          </h2>
+          <h2 className="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-200">功能说明</h2>
           <div className="rounded-lg bg-white p-6 shadow dark:bg-gray-800">
             <h3 className="mb-3 text-lg font-medium text-gray-900 dark:text-gray-100">
               支持的功能
@@ -118,33 +108,71 @@ export default function RichTextEditorExample() {
               <li>快捷键：Ctrl+B、Ctrl+I、Ctrl+U、Ctrl+K、Ctrl+Z、Ctrl+Y</li>
             </ul>
 
-            <h3 className="mb-3 mt-6 text-lg font-medium text-gray-900 dark:text-gray-100">
+            <h3 className="mt-6 mb-3 text-lg font-medium text-gray-900 dark:text-gray-100">
               快捷键
             </h3>
             <ul className="list-inside list-disc space-y-2 text-gray-700 dark:text-gray-300">
-              <li><kbd className="rounded border px-1">Ctrl+B</kbd> - 粗体</li>
-              <li><kbd className="rounded border px-1">Ctrl+I</kbd> - 斜体</li>
-              <li><kbd className="rounded border px-1">Ctrl+U</kbd> - 下划线</li>
-              <li><kbd className="rounded border px-1">Ctrl+K</kbd> - 插入链接</li>
-              <li><kbd className="rounded border px-1">Ctrl+Z</kbd> - 撤销</li>
-              <li><kbd className="rounded border px-1">Ctrl+Y</kbd> - 重做</li>
-              <li><kbd className="rounded border px-1">Tab</kbd> - 插入空格</li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+B</kbd> - 粗体
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+I</kbd> - 斜体
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+U</kbd> - 下划线
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+K</kbd> - 插入链接
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+Z</kbd> - 撤销
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Ctrl+Y</kbd> - 重做
+              </li>
+              <li>
+                <kbd className="rounded border px-1">Tab</kbd> - 插入空格
+              </li>
             </ul>
 
-            <h3 className="mb-3 mt-6 text-lg font-medium text-gray-900 dark:text-gray-100">
+            <h3 className="mt-6 mb-3 text-lg font-medium text-gray-900 dark:text-gray-100">
               Markdown 语法
             </h3>
             <ul className="list-inside list-disc space-y-2 text-gray-700 dark:text-gray-300">
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700"># 标题</code> - H1</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">## 标题</code> - H2</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">### 标题</code> - H3</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">**粗体**</code> - 粗体</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">*斜体*</code> - 斜体</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">~~删除线~~</code> - 删除线</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">[链接](url)</code> - 链接</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">`代码`</code> - 行内代码</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">- 列表项</code> - 无序列表</li>
-              <li><code className="rounded bg-gray-100 px-1 dark:bg-gray-700">1. 列表项</code> - 有序列表</li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700"># 标题</code> - H1
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">## 标题</code> - H2
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">### 标题</code> - H3
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">**粗体**</code> - 粗体
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">*斜体*</code> - 斜体
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">~~删除线~~</code> -
+                删除线
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">[链接](url)</code> -
+                链接
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">`代码`</code> - 行内代码
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">- 列表项</code> -
+                无序列表
+              </li>
+              <li>
+                <code className="rounded bg-gray-100 px-1 dark:bg-gray-700">1. 列表项</code> -
+                有序列表
+              </li>
             </ul>
           </div>
         </section>

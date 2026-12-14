@@ -93,10 +93,10 @@ describe('ErrorBoundary', () => {
 
   it('should reset error state when reset button is clicked', async () => {
     // When ErrorBoundary catches an error and shows fallback, clicking "Try Again"
-    // calls resetErrorBoundary which clears the error state. However, since the 
+    // calls resetErrorBoundary which clears the error state. However, since the
     // child component still throws, we need to verify reset happens but not
     // expect the error to stay cleared (as child will rethrow).
-    
+
     render(
       <ErrorBoundary>
         <ThrowError shouldThrow={true} />
@@ -112,9 +112,12 @@ describe('ErrorBoundary', () => {
 
     // After reset, the error boundary will re-render and catch the error again
     // since the child still throws. This verifies the reset mechanism works.
-    await waitFor(() => {
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    }, { timeout: 3000 })
+    await waitFor(
+      () => {
+        expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+      },
+      { timeout: 3000 }
+    )
   })
 
   it('should reset error state when resetKeys change', () => {
@@ -125,11 +128,7 @@ describe('ErrorBoundary', () => {
       return (
         <div>
           <ErrorBoundary resetKeys={[resetKey]}>
-            {shouldThrow ? (
-              <ThrowError shouldThrow={true} />
-            ) : (
-              <div>No error</div>
-            )}
+            {shouldThrow ? <ThrowError shouldThrow={true} /> : <div>No error</div>}
           </ErrorBoundary>
           <button onClick={() => setResetKey(key => key + 1)}>Reset</button>
         </div>
@@ -160,9 +159,12 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>
     )
 
-    await waitFor(() => {
-      expect(monitor.trackError).toHaveBeenCalled()
-    }, { timeout: 3000 })
+    await waitFor(
+      () => {
+        expect(monitor.trackError).toHaveBeenCalled()
+      },
+      { timeout: 3000 }
+    )
 
     const mockFn = monitor.trackError as any
     const callArgs = mockFn.mock.calls[0]

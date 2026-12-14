@@ -13,7 +13,7 @@ import {
   UseNotificationsReturn,
 } from '@/hooks/useNotifications'
 
-type NotificationContextValue = UseNotificationsReturn;
+type NotificationContextValue = UseNotificationsReturn
 
 export type { NotificationContextValue }
 

@@ -65,31 +65,31 @@ export function PWAInstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50">
-      <div className="bg-white rounded-lg shadow-2xl border-2 border-blue-500 overflow-hidden animate-in slide-in-from-bottom-4 duration-300">
+    <div className="fixed right-4 bottom-4 left-4 z-50 md:right-4 md:left-auto md:w-96">
+      <div className="animate-in slide-in-from-bottom-4 overflow-hidden rounded-lg border-2 border-blue-500 bg-white shadow-2xl duration-300">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-500 to-purple-600 px-4 py-3 flex justify-between items-center">
+        <div className="flex items-center justify-between bg-gradient-to-r from-blue-500 to-purple-600 px-4 py-3">
           <div className="flex items-center gap-2 text-white">
-            <Smartphone className="w-5 h-5" />
+            <Smartphone className="h-5 w-5" />
             <span className="font-semibold">Install App</span>
           </div>
           <button
             onClick={handleDismiss}
-            className="text-white hover:bg-white/20 rounded p-1 transition"
+            className="rounded p-1 text-white transition hover:bg-white/20"
             aria-label="Dismiss"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Content */}
         <div className="p-4">
           <div className="flex items-start gap-3">
-            <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold text-xl">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 text-xl font-bold text-white">
               7zi
             </div>
             <div className="flex-1">
-              <h3 className="font-semibold text-gray-900 mb-1">Install 7zi App</h3>
+              <h3 className="mb-1 font-semibold text-gray-900">Install 7zi App</h3>
               <p className="text-sm text-gray-600">
                 Get the full experience with offline support, push notifications, and quick access.
               </p>
@@ -99,15 +99,15 @@ export function PWAInstallPrompt() {
           {/* Features */}
           <ul className="mt-4 space-y-2 text-sm text-gray-700">
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
+              <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
               Works offline
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
+              <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
               Faster loading
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
+              <span className="h-1.5 w-1.5 rounded-full bg-green-500"></span>
               Push notifications
             </li>
           </ul>
@@ -116,14 +116,14 @@ export function PWAInstallPrompt() {
           <div className="mt-4 flex gap-2">
             <button
               onClick={handleInstall}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-medium hover:opacity-90 transition"
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 px-4 py-2 font-medium text-white transition hover:opacity-90"
             >
-              <Download className="w-4 h-4" />
+              <Download className="h-4 w-4" />
               Install Now
             </button>
             <button
               onClick={handleDismiss}
-              className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition"
+              className="rounded-lg bg-gray-100 px-4 py-2 font-medium text-gray-700 transition hover:bg-gray-200"
             >
               Later
             </button>

@@ -18,7 +18,7 @@ export function KnowledgeLatticeSimple({ nodes = [] }: KnowledgeLatticeSimplePro
   const displayNodes = nodes.length > 0 ? nodes : generateSampleNodes()
 
   return (
-    <Card className="p-6 h-full min-h-[400px] w-full bg-gradient-to-br from-slate-900 to-slate-800">
+    <Card className="h-full min-h-[400px] w-full bg-gradient-to-br from-slate-900 to-slate-800 p-6">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white">Knowledge Graph</h3>
@@ -30,7 +30,7 @@ export function KnowledgeLatticeSimple({ nodes = [] }: KnowledgeLatticeSimplePro
           {displayNodes.map((node, index) => (
             <div
               key={node.id}
-              className="aspect-square rounded-full flex items-center justify-center text-xs font-medium transition-all hover:scale-110 cursor-pointer"
+              className="flex aspect-square cursor-pointer items-center justify-center rounded-full text-xs font-medium transition-all hover:scale-110"
               style={{
                 backgroundColor: `hsl(${(index * 36) % 360}, 70%, 50%)`,
                 animationDelay: `${index * 50}ms`,
@@ -43,20 +43,20 @@ export function KnowledgeLatticeSimple({ nodes = [] }: KnowledgeLatticeSimplePro
         </div>
 
         {/* Node List */}
-        <div className="space-y-2 max-h-[300px] overflow-y-auto">
+        <div className="max-h-[300px] space-y-2 overflow-y-auto">
           {displayNodes.slice(0, 10).map((node, index) => (
             <div
               key={node.id}
-              className="flex items-center gap-3 p-2 rounded-lg bg-slate-800/50 hover:bg-slate-700/50 transition-colors"
+              className="flex items-center gap-3 rounded-lg bg-slate-800/50 p-2 transition-colors hover:bg-slate-700/50"
             >
               <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
                 style={{ backgroundColor: `hsl(${(index * 36) % 360}, 70%, 50%)` }}
               >
                 {index + 1}
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{node.label}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-white">{node.label}</p>
                 <p className="text-xs text-slate-400">
                   {node.connections.length} connection{node.connections.length !== 1 ? 's' : ''}
                 </p>
@@ -80,7 +80,7 @@ export function KnowledgeLatticeSimple({ nodes = [] }: KnowledgeLatticeSimplePro
  */
 export function KnowledgeLatticeSkeleton() {
   return (
-    <Card className="p-6 h-full min-h-[400px] w-full">
+    <Card className="h-full min-h-[400px] w-full p-6">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <Skeleton className="h-6 w-32" />
@@ -94,7 +94,7 @@ export function KnowledgeLatticeSkeleton() {
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3">
-              <Skeleton className="w-8 h-8 rounded-full" />
+              <Skeleton className="h-8 w-8 rounded-full" />
               <div className="flex-1 space-y-1">
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-3 w-20" />

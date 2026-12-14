@@ -42,8 +42,11 @@ function ConsentSwitch({
 }) {
   return (
     <div className="flex items-start gap-3 rounded-lg p-3 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800">
-      <div className="flex flex-col gap-1 min-w-0 flex-1">
-        <label htmlFor={id} className={`text-sm font-medium cursor-pointer ${disabled ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <label
+          htmlFor={id}
+          className={`cursor-pointer text-sm font-medium ${disabled ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}
+        >
           {label}
         </label>
         <p className="text-xs text-gray-500 dark:text-gray-400">{description}</p>
@@ -56,10 +59,8 @@ function ConsentSwitch({
         id={id}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
-        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-          checked
-            ? 'bg-indigo-600'
-            : 'bg-gray-200 dark:bg-gray-700'
+        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+          checked ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700'
         }`}
       >
         <span
@@ -125,10 +126,13 @@ export default function CookieConsentBanner() {
     window.dispatchEvent(new CustomEvent('cookie-consent-change', { detail: minimalConsent }))
   }, [])
 
-  const handleCustomChange = useCallback((category: CookieCategory, value: boolean) => {
-    const updated = { ...consent, [category]: value }
-    setConsent(updated)
-  }, [consent])
+  const handleCustomChange = useCallback(
+    (category: CookieCategory, value: boolean) => {
+      const updated = { ...consent, [category]: value }
+      setConsent(updated)
+    },
+    [consent]
+  )
 
   const handleSaveCustom = useCallback(() => {
     const finalConsent = { ...consent, necessary: true } // ensure necessary is always true
@@ -167,25 +171,19 @@ export default function CookieConsentBanner() {
         role="dialog"
         aria-modal="true"
         aria-label="Cookie 同意管理"
-        className={`fixed bottom-0 left-0 right-0 z-50 flex flex-col items-stretch transition-all duration-300 ease-out ${
-          animateIn
-            ? 'translate-y-0 opacity-100'
-            : 'translate-y-full opacity-0'
+        className={`fixed right-0 bottom-0 left-0 z-50 flex flex-col items-stretch transition-all duration-300 ease-out ${
+          animateIn ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
         }`}
       >
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
-            showCustomize
-              ? 'max-h-[90vh]'
-              : 'max-h-[500px]'
+            showCustomize ? 'max-h-[90vh]' : 'max-h-[500px]'
           }`}
         >
           {/* Main Banner */}
           <div
             className={`mx-auto w-full shadow-2xl ${
-              isDark
-                ? 'bg-gray-900 border-gray-800'
-                : 'bg-white border-gray-200'
+              isDark ? 'border-gray-800 bg-gray-900' : 'border-gray-200 bg-white'
             }`}
           >
             <div className="flex flex-col gap-4 p-4 sm:p-6">
@@ -193,27 +191,31 @@ export default function CookieConsentBanner() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🍪</span>
-                  <h2 className={`text-base sm:text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  <h2
+                    className={`text-base font-semibold sm:text-lg ${isDark ? 'text-white' : 'text-gray-900'}`}
+                  >
                     我们使用 Cookie 来改善您的体验
                   </h2>
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300 font-medium whitespace-nowrap">
+                <span className="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300">
                   GDPR
                 </span>
               </div>
 
               {/* Description */}
-              <p className={`text-sm leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+              <p
+                className={`text-sm leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-600'}`}
+              >
                 我们使用 Cookie 来增强您的浏览体验、分析网站流量和提供个性化内容。
                 您可以随时在设置中修改您的偏好。
               </p>
 
               {/* Action Buttons */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:gap-3 sm:items-center sm:justify-end">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
                 <button
                   type="button"
                   onClick={handleAcceptNecessary}
-                  className={`order-2 sm:order-1 w-full sm:w-auto px-4 py-2 text-sm font-medium rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  className={`order-2 w-full rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none sm:order-1 sm:w-auto ${
                     isDark
                       ? 'border-gray-700 text-gray-300 hover:bg-gray-800'
                       : 'border-gray-300 text-gray-700 hover:bg-gray-50'
@@ -224,7 +226,7 @@ export default function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleOpenCustomize}
-                  className={`order-1 sm:order-2 w-full sm:w-auto px-4 py-2 text-sm font-medium rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  className={`order-1 w-full rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none sm:order-2 sm:w-auto ${
                     isDark
                       ? 'border-gray-700 text-gray-300 hover:bg-gray-800'
                       : 'border-gray-300 text-gray-700 hover:bg-gray-50'
@@ -235,7 +237,7 @@ export default function CookieConsentBanner() {
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="order-0 sm:order-3 w-full sm:w-auto px-4 py-2.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                  className="order-0 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:outline-none sm:order-3 sm:w-auto"
                 >
                   接受全部
                 </button>
@@ -243,33 +245,41 @@ export default function CookieConsentBanner() {
 
               {/* Customize Panel */}
               {showCustomize && (
-                <div
-                  className={`mt-4 rounded-xl p-4 ${
-                    isDark ? 'bg-gray-800' : 'bg-gray-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                <div className={`mt-4 rounded-xl p-4 ${isDark ? 'bg-gray-800' : 'bg-gray-50'}`}>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3
+                      className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}
+                    >
                       Cookie 分类设置
                     </h3>
                     <button
                       type="button"
                       onClick={handleCloseCustomize}
-                      className={`p-1 rounded-lg transition-colors ${
+                      className={`rounded-lg p-1 transition-colors ${
                         isDark
                           ? 'text-gray-400 hover:bg-gray-700 hover:text-white'
                           : 'text-gray-500 hover:bg-gray-200 hover:text-gray-700'
                       }`}
                       aria-label="关闭自定义面板"
                     >
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      <svg
+                        className="h-5 w-5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
                       </svg>
                     </button>
                   </div>
 
                   <div className="space-y-1">
-                    {COOKIE_CATEGORIES.map((category) => (
+                    {COOKIE_CATEGORIES.map(category => (
                       <ConsentSwitch
                         key={category.id}
                         id={`cookie-${category.id}`}
@@ -277,7 +287,7 @@ export default function CookieConsentBanner() {
                         description={category.description}
                         checked={consent[category.id]}
                         disabled={category.required}
-                        onChange={(value) => handleCustomChange(category.id, value)}
+                        onChange={value => handleCustomChange(category.id, value)}
                       />
                     ))}
                   </div>
@@ -286,7 +296,7 @@ export default function CookieConsentBanner() {
                     <button
                       type="button"
                       onClick={handleSaveCustom}
-                      className="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                      className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:outline-none"
                     >
                       保存设置
                     </button>

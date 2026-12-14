@@ -81,7 +81,7 @@ export function RoomCard({
     <button
       onClick={() => onClick?.(room)}
       className={clsx(
-        'w-full rounded-lg border p-3 sm:p-4 text-left transition-all',
+        'w-full rounded-lg border p-3 text-left transition-all sm:p-4',
         // 移动端阴影优化（禁用以提升性能）
         'sm:hover:shadow-md',
         // 激活状态
@@ -103,14 +103,14 @@ export function RoomCard({
           {/* Room Name */}
           <div className="mb-1 flex items-center gap-2">
             <span className="text-base sm:text-lg">{roomTypeIcon}</span>
-            <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100 sm:text-base">
+            <h3 className="truncate text-sm font-semibold text-gray-900 sm:text-base dark:text-gray-100">
               {room.name}
             </h3>
           </div>
 
           {/* Description - 移动端简化显示 */}
           {room.description && (
-            <p className="line-clamp-2 text-xs text-gray-600 dark:text-gray-400 sm:text-sm">
+            <p className="line-clamp-2 text-xs text-gray-600 sm:text-sm dark:text-gray-400">
               {room.description}
             </p>
           )}
@@ -130,10 +130,10 @@ export function RoomCard({
 
       {/* Details Row - 移动端精简 */}
       {showDetails ? (
-        <div className="flex flex-col gap-2 border-t border-gray-100 pt-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-gray-100 pt-2 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:text-gray-400">
           {/* Online Percentage Bar */}
           <div className="flex flex-1 items-center gap-2">
-            <div className="h-1.5 w-full max-w-[80px] sm:max-w-[100px] rounded-full bg-gray-200 dark:bg-gray-700">
+            <div className="h-1.5 w-full max-w-[80px] rounded-full bg-gray-200 sm:max-w-[100px] dark:bg-gray-700">
               <div
                 className="h-1.5 rounded-full bg-green-500 transition-all"
                 style={{ width: `${onlinePercentage}%` }}

@@ -429,7 +429,11 @@ export function RoomPanel({
             <div className="flex items-center gap-3 rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-300 dark:bg-gray-600">
                 {selectedMember.avatar ? (
-                  <img src={selectedMember.avatar} alt={`${selectedMember.name} 的头像`} className="h-full w-full rounded-full" />
+                  <img
+                    src={selectedMember.avatar}
+                    alt={`${selectedMember.name} 的头像`}
+                    className="h-full w-full rounded-full"
+                  />
                 ) : (
                   <span>👤</span>
                 )}

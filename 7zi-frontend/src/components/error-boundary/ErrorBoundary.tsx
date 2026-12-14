@@ -93,7 +93,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
       // 收集性能指标
       if (typeof window !== 'undefined' && 'performance' in window) {
-        const perfData = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming
+        const perfData = performance.getEntriesByType(
+          'navigation'
+        )[0] as PerformanceNavigationTiming
         if (perfData) {
           const extPerf = performance as ExtendedPerformance
           context.performance = {
@@ -110,12 +112,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       // 上报错误
-      await monitor.trackError(
-        error.name || 'ReactError',
-        error.message,
-        error.stack,
-        context
-      )
+      await monitor.trackError(error.name || 'ReactError', error.message, error.stack, context)
 
       // 控制台输出 (开发环境)
       if (process.env.NODE_ENV === 'development') {
@@ -234,7 +231,7 @@ export function DefaultErrorFallback({
         </p>
 
         {errorId && (
-          <div className="mb-4 rounded bg-gray-100 p-2 text-xs font-mono dark:bg-gray-700">
+          <div className="mb-4 rounded bg-gray-100 p-2 font-mono text-xs dark:bg-gray-700">
             <span className="text-gray-600 dark:text-gray-400">Error ID: </span>
             <span className="text-gray-900 dark:text-white">{errorId}</span>
           </div>
@@ -250,7 +247,7 @@ export function DefaultErrorFallback({
                 {error.name}: {error.message}
               </div>
               {error.stack && (
-                <pre className="whitespace-pre-wrap font-mono text-gray-700 dark:text-gray-300">
+                <pre className="font-mono whitespace-pre-wrap text-gray-700 dark:text-gray-300">
                   {error.stack}
                 </pre>
               )}
@@ -259,7 +256,7 @@ export function DefaultErrorFallback({
                   <div className="mb-1 font-semibold text-gray-700 dark:text-gray-300">
                     Component Stack:
                   </div>
-                  <pre className="whitespace-pre-wrap font-mono text-gray-600 dark:text-gray-400">
+                  <pre className="font-mono whitespace-pre-wrap text-gray-600 dark:text-gray-400">
                     {errorInfo.componentStack}
                   </pre>
                 </div>
@@ -271,13 +268,13 @@ export function DefaultErrorFallback({
         <div className="flex gap-3">
           <button
             onClick={resetErrorBoundary}
-            className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus:ring-offset-2"
+            className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus:ring-offset-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
           >
             Try Again
           </button>
           <button
             onClick={() => window.location.reload()}
-            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:outline-none dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
           >
             Reload Page
           </button>

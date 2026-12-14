@@ -12,7 +12,8 @@ import { useState, useEffect } from 'react'
 import { usePWA } from '@/hooks/usePWA'
 
 export function PWASettings() {
-  const { state, requestPushPermission, subscribeToPush, unsubscribeFromPush, clearCaches } = usePWA()
+  const { state, requestPushPermission, subscribeToPush, unsubscribeFromPush, clearCaches } =
+    usePWA()
   const [vapidKey, setVapidKey] = useState('')
 
   useEffect(() => {
@@ -71,11 +72,9 @@ export function PWASettings() {
 
   if (!state.isSupported) {
     return (
-      <div className="p-4 bg-gray-100 rounded-lg">
-        <h3 className="text-lg font-semibold mb-2">PWA Not Supported</h3>
-        <p className="text-gray-600">
-          Your browser does not support Progressive Web App features.
-        </p>
+      <div className="rounded-lg bg-gray-100 p-4">
+        <h3 className="mb-2 text-lg font-semibold">PWA Not Supported</h3>
+        <p className="text-gray-600">Your browser does not support Progressive Web App features.</p>
       </div>
     )
   }
@@ -83,24 +82,30 @@ export function PWASettings() {
   return (
     <div className="space-y-6">
       {/* PWA Status */}
-      <div className="p-4 bg-white border rounded-lg">
-        <h3 className="text-lg font-semibold mb-4">PWA Status</h3>
+      <div className="rounded-lg border bg-white p-4">
+        <h3 className="mb-4 text-lg font-semibold">PWA Status</h3>
         <div className="space-y-2">
           <div className="flex justify-between">
             <span className="text-gray-600">PWA Supported:</span>
-            <span className={`font-medium ${state.isSupported ? 'text-green-600' : 'text-red-600'}`}>
+            <span
+              className={`font-medium ${state.isSupported ? 'text-green-600' : 'text-red-600'}`}
+            >
               {state.isSupported ? 'Yes' : 'No'}
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-gray-600">Installed:</span>
-            <span className={`font-medium ${state.isInstalled ? 'text-green-600' : 'text-gray-600'}`}>
+            <span
+              className={`font-medium ${state.isInstalled ? 'text-green-600' : 'text-gray-600'}`}
+            >
               {state.isInstalled ? 'Yes' : 'No'}
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-gray-600">Service Worker:</span>
-            <span className={`font-medium ${state.serviceWorkerReady ? 'text-green-600' : 'text-red-600'}`}>
+            <span
+              className={`font-medium ${state.serviceWorkerReady ? 'text-green-600' : 'text-red-600'}`}
+            >
               {state.serviceWorkerReady ? 'Ready' : 'Not Ready'}
             </span>
           </div>
@@ -122,26 +127,28 @@ export function PWASettings() {
       </div>
 
       {/* Push Notifications */}
-      <div className="p-4 bg-white border rounded-lg">
-        <h3 className="text-lg font-semibold mb-4">Push Notifications</h3>
+      <div className="rounded-lg border bg-white p-4">
+        <h3 className="mb-4 text-lg font-semibold">Push Notifications</h3>
         <div className="space-y-4">
-          <div className="flex justify-between items-center">
+          <div className="flex items-center justify-between">
             <span className="text-gray-600">Permission:</span>
             <span
-              className={`font-medium px-3 py-1 rounded-full text-sm ${
+              className={`rounded-full px-3 py-1 text-sm font-medium ${
                 state.pushPermission === 'granted'
                   ? 'bg-green-100 text-green-800'
                   : state.pushPermission === 'denied'
-                  ? 'bg-red-100 text-red-800'
-                  : 'bg-gray-100 text-gray-800'
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-gray-100 text-gray-800'
               }`}
             >
               {state.pushPermission}
             </span>
           </div>
-          <div className="flex justify-between items-center">
+          <div className="flex items-center justify-between">
             <span className="text-gray-600">Subscribed:</span>
-            <span className={`font-medium ${state.isPushSubscribed ? 'text-green-600' : 'text-gray-600'}`}>
+            <span
+              className={`font-medium ${state.isPushSubscribed ? 'text-green-600' : 'text-gray-600'}`}
+            >
               {state.isPushSubscribed ? 'Yes' : 'No'}
             </span>
           </div>
@@ -149,14 +156,14 @@ export function PWASettings() {
             {!state.isPushSubscribed ? (
               <button
                 onClick={handleSubscribe}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
+                className="rounded bg-blue-600 px-4 py-2 text-white transition hover:bg-blue-700"
               >
                 Subscribe
               </button>
             ) : (
               <button
                 onClick={handleUnsubscribe}
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition"
+                className="rounded bg-red-600 px-4 py-2 text-white transition hover:bg-red-700"
               >
                 Unsubscribe
               </button>
@@ -164,7 +171,7 @@ export function PWASettings() {
             {state.pushPermission === 'default' && (
               <button
                 onClick={requestPushPermission}
-                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 transition"
+                className="rounded bg-gray-600 px-4 py-2 text-white transition hover:bg-gray-700"
               >
                 Request Permission
               </button>
@@ -174,11 +181,11 @@ export function PWASettings() {
       </div>
 
       {/* Cache Management */}
-      <div className="p-4 bg-white border rounded-lg">
-        <h3 className="text-lg font-semibold mb-4">Cache Management</h3>
+      <div className="rounded-lg border bg-white p-4">
+        <h3 className="mb-4 text-lg font-semibold">Cache Management</h3>
         <button
           onClick={handleClearCache}
-          className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700 transition"
+          className="rounded bg-yellow-600 px-4 py-2 text-white transition hover:bg-yellow-700"
         >
           Clear All Caches
         </button>
@@ -186,9 +193,9 @@ export function PWASettings() {
 
       {/* Install Instructions (for iOS) */}
       {state.isIOS && !state.isInstalled && (
-        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <h3 className="text-lg font-semibold mb-2 text-blue-800">Install on iOS</h3>
-          <ol className="list-decimal list-inside space-y-2 text-blue-900">
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <h3 className="mb-2 text-lg font-semibold text-blue-800">Install on iOS</h3>
+          <ol className="list-inside list-decimal space-y-2 text-blue-900">
             <li>Tap the Share button</li>
             <li>Scroll down and tap "Add to Home Screen"</li>
             <li>Tap "Add" to install the app</li>
