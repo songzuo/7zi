@@ -719,3 +719,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - **R264-B 全仓 skip/todo 扫描**：命中 25 文件/104 处；真可动根仓项 P0-1 base-alert-channel 4 例、P0-2 batch-request 3 例（均为 fake-timer 误判，断言已写完）、P1 conflict-resolver 零断言空壳 1 例（API 现成 autoResolveTimeout 可补真断言）、P1 webhook-alert timeout 1 例；vendor 64 处冻结副本不逐个改（应同步上游修复，待策略确认）；条件门控/真环境/e2e 运行时 skip 不动；websocket-manager 空壳需真 WS 服务不属单测解封；realtime P2 已定性见上。
 - 已派 R264-D：P0 双单（base-alert-channel 4+batch-request 3）解封，纯测试侧。
 - 待裁决更新：第1项 D-5 流式空结果文案；第2项权限语义 D-1~D-4 立项；第3项 notification 选项 A（推荐）/B；第4项全局 clearMocks；第5项 websocket 默认上限 D-8；第6项 robots 双实现统一口径；新增：realtime 数据源接线方案 a/b、ErrorStatistics.reset() 是否补实现、状态码重试契约（error-handling 第10例）、vendor 冻结副本处置策略。
+
+### R264-D 收口 + P1 双单派出（2026-12-15 03:30，代码 b9ca67c787 已推）
+- **R264-D**：子项目 P0 双单 7 例解封全绿（base-alert-channel 29 + batch-request 19 = 48 passed、skip 归零、连跑两轮无抖动、tsc exit 0，主管复跑一致）。断言数值零改动；4 处 rejects/resolves 为等价重挂。两点 fixture 适配已在提交说明+代码注释明示：batch-request 真实 setTimeout 等待在 fake timers 下永不触发改异步推进；base-alert-channel 根因非 timer——默认 retryableErrors 名单经构造合并保留、fixture 泛用 'Send failed' 不在名单（实测仅 1 次尝试），四例补 retryableErrors:['Send failed'] 声明意图；用例1 原 fail-once 与 rejects+4 次断言自相矛盾，改持续失败，fail-once 成功由用例3覆盖。订正：该提交信息标题前缀误写 seo（内容自洽，不回滚）。
+- **R264-E**（conflict-resolver 空壳 1 例补真断言：小 autoResolveTimeout+fake timers 断言自动 resolve）与 **R264-F**（webhook-alert timeout 1 例改 fake timers 去抖、连跑 3 次；禁止引用相等比较）已派。
+- R264-B 扫描剩余真可动根仓项已派完 P0+P1；余下：realtime（已定性，设计级待裁决）、vendor 64 处（待处置策略）、error-handling 第10例状态码重试（待契约）、websocket-manager 空壳 3 例（需真 WS 服务）。
+- 待主人裁决（不变）：D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略。
