@@ -618,3 +618,11 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `47b68ae257` API 低风险收紧：feedback/notifications 查询参数由 `as any` 改枚举白名单，分页/数值参数加 finite 与上限校验，新增路由测试 86 行。
 - `3131b81345` 分诊报告：`src/lib`+`src/hooks` 去重后 20 例失败/16 文件（hooks 4 例与 R251 一致），按 P0/P1/P2 排序，未在本轮修复。
 - 主管复跑：相关 5 测试文件 150 passed；`7zi-frontend` `tsc --noEmit` exit 0；工作区干净，本地领先 `origin/main`（fetch 后无分叉）。
+
+### R254 P0/P1 存量快修收口（2026-12-14 23:20，已 push 186c3ef219）
+- 按 R253-T3 分诊 P0（8 项纯测试）+ P1（3 项小改生产）派三路并行子代理，主管逐文件复核 diff 后分三片入库，另亲手收口 H2 一例：
+  - `e04e851cff` P1 生产：`auth.ts` 抽 PASSWORD_SPECIAL_CHARS 共享常量（生成器与强度判定共用，修复随机判弱）；`db/storage.ts` query 的 createdAt/updatedAt 改与 expiresAt 一致的包含边界方向并用 `!== undefined` 替代 truthy（修 after=0 短路），补同毫秒边界回归用例。
+  - `9197434577` P0a：socket 日志断言改 logger.debug（保留文案断言）、audio/notif ID 正则改无时间戳段、validation 姊妹例与 R251 口径对齐（消毒后 'user' 合法）、perfmon 尾参改 4 参、perfmon SSR 例 H2 改验证守卫可达语义（jsdom 无法模拟无 window，桩 window 实测令 ReactDOM 崩溃，不以假环境凑绿）。
+  - `186c3ef219` P0b+H1：highlighter 期望改 'hello worl...' 并锁定无匹配不减半语义、webhook beforeEach 清 localStorage 隔离、alerting mockClear 改 mockReset 与 retries:0、debounce 测试按「cancel 只阻止未派发」语义改断言（实现正确未动）。
+- 实测：涉及的 10 个测试文件 301 passed 中仅剩 2 例——webhook L16「应该处理超时」（P3，需作者确认 AbortError→timeout 与 retry 优先级，未动）。
+- 剩余存量（src/lib+hooks 口径）：20 例降至约 9 例：P2 桩类 3 项（STTRouter 浏览器桩、i18n client mock 链、getMetadata jsdom Blob）+ P3 待定性 3 项（workflowTemplate 加载错误上浮 H4、notification 分组键默认 L12、webhook 超时映射 L16）+ services 相关 2 例待复核；components/app/tests 目录的约 31 例仍未分片实测。
