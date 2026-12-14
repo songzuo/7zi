@@ -535,3 +535,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 核对确认：`7zi-frontend/src/components/pricing/PricingCard.tsx` 无任何 import 引用，pricing 页面内的 `PricingCard` 为独立实现，页面中的 `PricingTier`/`PricingFeatures`/`Translations` 未导出。组件原导入 `@/app/pricing/page` 的三类必报错。
 - 最小修复：不改在用页面，改为在组件内自包含定义并导出 `PricingTier`、`PricingFeatures` 与供本组件使用的最小 `Translations` 结构；定向 tsc（pricing 单文件）退出 0。已单独提交 `d4bd538844 fix(pricing): 补齐未跟踪 PricingCard 自包含类型并入库（R241）` 并推送。
 - 剩余未处理仍为 `HEARTBEAT.md`、`T1112_报告.md`、`botmem` 子模块指针及 `.local-archive/` 本地备份，均非本次范围。
+
+### R242 巡检与报告文档分开收口（2026-12-14 19:22，已 push 9643ecaa65）
+- 剩余文档已按性质分开提交：`ecbc71cfaf docs(heartbeat): 追加 2026-12-14 整机 OOM 巡检记录（R242）`（HEARTBEAT.md +386 行，含 OOM 因果链与巡检判据）与 `9643ecaa65 docs(report): 更新 T1112 RealtimeService 直测报告（R242）`（同主题报告重写，结论仍为 94/94 与目录 157/157 通过）。提交前已备份全部剩余 diff 至 `/tmp/pre-r242-remaining.patch`。
+- `botmem` 仍仅子模块指针由 `e8f0f30df5` 变为 `57603e507f`，该提交为同步类提交；未确认其内容归属前不自动更新指针。`.local-archive/` 仅为本地 patch 备份，不入库。
+- 复验：`docs:index:check` 通过，HEAD 与 origin 同为 `9643ecaa65`，工作区仅剩 `botmem` 与 `.local-archive/`。
