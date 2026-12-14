@@ -631,3 +631,13 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `6e151a20a4` TODO 三处低风险修复：`WorkflowVersionHistoryPage` 的 rollbackBy 改取 useAuthStore 当前用户并附 Bearer token（原写死 user@example.com）；`sync-manager` 新增可选 `endpointPrefix`（默认 `/api/sync` 不变，前端仓仍无该路由、后端需另行落地）；websocket-service `.env.example` 的 demo-secret-key P0 经核实代码已修复（jwt-secret.js 生产未设置/过短退出），仅文档残留已更新占位值与生成命令。实测 offline 38 passed、前端 tsc/eslint exit 0。
 - `935198ab4c` 静态审计最低风险项：`performanceMeasure` 删除无条件 console.log（measure 仍入 Performance timeline），对应测试改断言（根仓 57 passed）。审计量化（2802 文件）：console.* 1618、空 catch 164/1957、`.then` 无 catch 粗筛 53；**敏感字面量过滤后非测试 10 处全为假阳性，无真实硬编码密钥**（枚举 API_KEY、mock 模板、randomBytes 运行时生成）。建议后续加 gitleaks 防回归；空 catch 补日志与 console 迁移未批量盲修。
 - `ab0e49c443` 归档三报告：`reports/r255-r254-verify.md`（R254 三提交文件集零交集、无错误迁就，303 用例 302 过、唯一失败 P3 webhook 超时；建议后续以 node env 补真实 SSR 例）、`reports/r255-todo-fixes.md`（TODO 27/FIXME 0/HACK 0）、`reports/r255-static-audit.md`。
+
+### ⚠️ 重大口径订正：两套测试体系（R255-A 实测，2026-12-14）
+- 仓库存在**两套独立 vitest 体系**，此前「存量失败 51 例 → 9 例」的口径只覆盖了子项目：
+  - **根仓**（`vitest.config.mts`，`pnpm run test:run`）：include `src/**` + `tests/**` + `app/**`，测试文件约 1366（src 1194 + tests 172），setup `tests/setup.ts`，alias `@`→根 `src`。
+  - **子项目** `7zi-frontend/`（`vitest.config.ts`，jsdom，setup `src/test/setup.ts`）：测试文件约 304（src 271 + tests 33）。
+- **根仓基线（R255-A 实测，1200s timeout 截断，下限）**：677 个已解析文件级结果中 **552 通过 / 123 失败**，失败测试 **885 例**，已报告 21439 例。根仓体量远大于子项目，此前几轮清理（`src/lib/performance`、`src/lib/validation` 等）多在子项目，**主体存量在根仓**。
+- 根仓失败主因抽样确认是**契约漂移**而非环境问题：权限模块角色名已 i18n 化（期望 `Admin` 实际 `管理员`）、`checkPermission/checkPermissions` 导出变更致 TypeError、多为 API coverage 测试整文件 mock/签名漂移。仅 2 个 0-test 的 DB 集成文件属环境问题。
+- 根仓配置已知坑（`vitest.config.mts` 注释）：`retry: 0` 已去掉 CI 重试（避免 draft-storage 的 fake IDBRequest 吃满 timeout）；`fileTimeout` 是无效选项已删；Playwright 的 `*.spec.ts` 已按目录排除。
+- 后续策略：根仓 123 失败文件需按目录分片跑（`vitest run <dir>`）而非全量；权限模块契约（角色名/导出签名）须先定性再改，参照 `DEV_TASKS_20261214_R253_T2_PERMISSIONS_AUDIT.md` 的三副本对账结论。
+- 报告：`reports/r255-test-baseline.md`（含 123 失败文件分组清单与 Top 榜）。
