@@ -54,24 +54,34 @@ vi.mock('@/lib/tenant/service', () => ({
 }))
 
 import { crossTenantAccessControl } from '../cross-tenant'
+import { TenantMemberRole, TenantPlan, TenantStatus } from '@/lib/tenant/types'
+import type { TenantUserContext } from '../types'
 
-const ADMIN = {
+// 真实类型里 role/tenantRole 是 TenantMemberRole 枚举、tenantPlan 是 TenantPlan 枚举、
+// tenantStatus 是 TenantStatus 枚举；字面量字符串与枚举不同型，故用真实枚举值。
+const ADMIN: TenantUserContext = {
   userId: 'admin-1',
   email: 'admin@example.com',
-  role: 'owner',
+  role: TenantMemberRole.OWNER,
   roles: [],
   permissions: [],
   customPermissions: [],
   tenantId: 'tenant-src',
   tenantSlug: 'src',
-  tenantPlan: 'professional',
-  tenantStatus: 'active',
-  tenantRole: 'owner',
+  tenantPlan: TenantPlan.PROFESSIONAL,
+  tenantStatus: TenantStatus.ACTIVE,
+  tenantRole: TenantMemberRole.OWNER,
   isOwner: true,
   isAdmin: true,
 }
 
-const MEMBER = { ...ADMIN, tenantRole: 'member', role: 'member', isOwner: false, isAdmin: false }
+const MEMBER: TenantUserContext = {
+  ...ADMIN,
+  tenantRole: TenantMemberRole.MEMBER,
+  role: TenantMemberRole.MEMBER,
+  isOwner: false,
+  isAdmin: false,
+}
 
 const INVITE = {
   id: 'invite-1',
@@ -145,7 +155,7 @@ describe('crossTenantAccessControl.transferUser — 租户隔离 (T649)', () => 
     userId: 'target-user',
     sourceTenantId: 'tenant-src',
     targetTenantId: 'tenant-dst',
-    targetRole: 'member' as const,
+    targetRole: TenantMemberRole.MEMBER,
   }
 
   it('拒绝：调用者不是源租户成员 —— 不改任何成员关系', async () => {
