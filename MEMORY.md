@@ -492,3 +492,11 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   7. **mock 元组/下标收窄**（TS2493/TS18047/TS2352）：`vi.fn(async () => ...)` 改 `..._args: unknown[]`；`calls[0][1]` → `calls[0]![1] as unknown as RequestInit`；`getSubscription(...)!` 的 `!` 优先级问题要写 `(await ...)..!`；`reg.active: unknown` 给 makeRegistration 的 active 字段标 worker 返回类型。
   8. **过量字段**（TS2353）：`TranscriptionSegmentLike` 只有 `text`，测试写的 start/end 删掉（generateTranscript 只读 text）；providers.set 的 Map 值类型过窄 → 放宽为 `Record<string, unknown>`。
   9. **memoize 入参约束**（TS2345）：`Mock<(x:number)=>number>` 不满足 `(...args: unknown[]) => unknown` → `fn as (...args: unknown[]) => number` cast 后再 memoize。
+
+### R233 旁路审计收尾（2026-12-14 18:08，已 push ecbe46e403 + 本归档）
+- 后端纯格式化在制品已隔离提交：`ecbe46e403 style(backend): 提交 websocket 与 workflow-engine 格式化在制品（R233，测试复绿 162 例）`。复核：`websocket/` 11 套件 **148 例全绿**、`workflow-engine` 3 套件 **14 例全绿**；`lib/*` 仅换行/引号/参数括号风格，无语义变化。提交前已备份全工作区 diff 到 `/tmp/pre-backend-format-backup.patch`。
+- `docs/WORK_AUDIT_2026-12-14.md` 为新增未跟踪只读审计报告，暂不随本次入库：纳入会改变 docs 自动索引计数，且它本身基于 `73df5e2e2d` 快照；待前端在制品与 INDEX 收口时一并处理。
+- 工作区盘点（审计时点）：699 件（已修改 662、未跟踪 37、暂存 0）；`7zi-frontend/src` 627 件、仓根 `src/lib` 25 件、后端 websocket 13 + workflow-engine 3。热点：`HEARTBEAT.md` +386；根 `src/lib` 有真实逻辑（multi-agent、permissions、ReportExporter、tenant/auth、multimodal _auth），前端侧多为格式化。风险：巨型堆积易被误伤、双副本权威性需逐文件确认、未跟踪 pricing/performance 新源码若被引用不可漏提、根目录报告需归档。
+- `api/ai` + `api/alerts` 抽查：12 文件全改但 TODO/FIXME/ts-ignore/eslint-disable 零命中，以重排为主；`alerts/rules/[id]/route.ts`（164 行）合并前须单独看非空白 diff。仓根无此路由，以 `7zi-frontend/src/app/api` 为准。
+- 前端测试抽查：login + rate-limit 相关 7 文件 83 例全绿；`7zi-frontend/tsconfig.json` 原 36 条错误集中于未跟踪 `performance/code-splitting.ts`，旁路已最小修复（重命名 `.tsx` 并提升 imports；该文件正被并行 worker 改动，勿重复落刀）。剩余 10 条仍在 pricing/performance 在制品：PricingCard 伪导入、performance barrel 三处不可解析、optimizer 引用不存在模块/未定义符号——等归属确认再修。
+- 后端观察项（未修）：`workflow-engine/server.js:resolvePort` 返回字符串/数字不一致，调用方已 `String(port)` 归一，当前无害；`collectCoverageFrom` 无阈值，覆盖率回归不拦截。`websocket/lib/handlers.js:applyOperation` 对 position 无下界/NaN 校验、未知类型也 bump revision，现有测试明确断言此行为，属设计约定。
