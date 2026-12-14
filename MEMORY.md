@@ -568,3 +568,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 本地复验：热 cache `eslint src --cache` 6.2s，exit 0，warning 与记录一致。`--concurrency auto` 可降到 162s 但 RSS 升至 1.64GB，未默认启用。
 - 连带：`docs/INDEX.md` 自动清单因新增 `docs/eslint-perf-r5.md` 由 1091→1092，已 `--write` 重新生成并同步手工计数，`gen-docs-index --check` 通过。
 - 巡检口径修正：长任务冷跑预算至少 240s，不得用 90s/180s 超时判定 lint 失败。
+
+### R248 回归基线复核与口径修正（2026-12-14 20:20，尚未提交）
+- 独立复核 r5 回归结论：R239–R241 四个提交 185 文件全在 `7zi-frontend/**`，与根 `src/**` 无关，核查对象为子项目 `7zi-frontend/`（vitest 5.1.2，配置自带 `retry:1`，需 `--retry=0` 暴露真实失败）。
+- 实测（当前 HEAD）：`validation-schemas-security.test.ts` + `WorkflowEditor/__tests__/Toolbar.test.tsx` 共 **13 failed / 58 passed**（11 + 2），与 r5 报告逐条一致。
+- **基线对照（主代理亲自复核）**：将这两个测试文件回退到 R239 父提交 `150bb4f3e7` 版本后复跑，失败数与用例**完全相同（13 failed / 58 passed）** → 证明 R239–R241 未引入新回归，既有失败为存量债。（注：临时 worktree 因 pnpm store 软链在 /tmp 下无法解析 vitest，改用原地回退方式对照，完成后已恢复并 `git worktree prune`。）
+- **口径修正**：R239 提交自述「16 例存量失败」与可复现结果不符（按目录全量 `--retry=0` 实为 **51 例 / 18 文件**；WorkflowEditor「2 例」与实测吻合）。后续基线记录统一改用 51/18 + 2 的口径。存量失败集中在 `validation-schemas-security`（11 例，消毒实现与测试期望系统性不一致，需单独排期判断是实现收紧还是期望过时）、web-push-service（7，jsdom Push API）、health/server-actions（7，依赖构建产物）、AI dialogue（7）、validators（4）等。
