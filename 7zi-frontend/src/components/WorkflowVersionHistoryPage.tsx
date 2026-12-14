@@ -21,6 +21,7 @@ import {
   GitBranch,
 } from 'lucide-react'
 import type { WorkflowVersionHistoryResponse } from '@/types/workflow-version'
+import { useAuthStore } from '@/stores/auth-store'
 
 // ============================================
 // Types
@@ -81,14 +82,19 @@ export function WorkflowVersionHistoryPage({
     try {
       setRollingBack(versionId)
 
+      // 回滚操作须归属到当前登录用户（与 FeedbackAdminPanel 同一模式：
+      // 从 auth store 取 token/用户信息）；未登录时回滚人记为 anonymous，
+      // 服务端仍以 rollbackBy 为必填审计字段。
+      const { user, token } = useAuthStore.getState()
       const response = await fetch(`/api/workflows/${workflowId}/rollback`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           versionId,
-          rollbackBy: 'user@example.com', // TODO: Get from auth
+          rollbackBy: user?.email || user?.id || 'anonymous',
           rollbackReason: `Manual rollback to version ${version}`,
         }),
       })

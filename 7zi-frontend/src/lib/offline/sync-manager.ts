@@ -51,6 +51,13 @@ export interface SyncConfig {
   triggers: SyncTrigger[] // Enabled triggers
   autoResume: boolean // Auto-resume on network change
   throttlePeriod: number // Min time between syncs in ms
+  /**
+   * 同步接口基路径（可选）。默认 `/api/sync`，拼接规则：
+   * - 推送：`{endpointPrefix}/{collection}`
+   * - 拉取增量：`{endpointPrefix}/updates?since=...`
+   * 部署到非同源/网关后时可传完整基地址（如 `https://api.example.com/sync`）。
+   */
+  endpointPrefix?: string
 }
 
 // Default config
@@ -401,10 +408,9 @@ export class SyncManager {
   }
 
   /**
-   * Send data to server (simulated - replace with actual API)
+   * Send data to server via `{endpointPrefix}/{collection}` (default `/api/sync/{collection}`).
    */
   private async sendToServer(item: SyncQueueItem, data: any): Promise<Response> {
-    // Simulate API call - replace with actual fetch
     const payload = {
       operation: item.operation,
       dataId: item.dataId,
@@ -412,8 +418,7 @@ export class SyncManager {
       timestamp: item.timestamp,
     }
 
-    // TODO: Replace with actual API endpoint
-    return await fetch(`/api/sync/${item.collection}`, {
+    return await fetch(`${this.config.endpointPrefix ?? '/api/sync'}/${item.collection}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -430,7 +435,7 @@ export class SyncManager {
       const lastSyncTimestamp = typeof lastSyncMeta === 'number' ? lastSyncMeta : 0
 
       // Fetch updates since last sync
-      const response = await fetch(`/api/sync/updates?since=${lastSyncTimestamp}`)
+      const response = await fetch(`${this.config.endpointPrefix ?? '/api/sync'}/updates?since=${lastSyncTimestamp}`)
 
       if (!response.ok) {
         logger.warn('[SyncManager] Failed to fetch server updates')
