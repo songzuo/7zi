@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1090** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1091** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-14
 
 #### 根目录文档（docs/*.md）
@@ -669,6 +669,7 @@ docs/
 - `WEB_VITALS_IMPLEMENTATION_SUMMARY.md`
 - `WEB_VITALS_OPTIMIZATION.md`
 - `WHATS_NEW_v1.4.0.md`
+- `WORK_AUDIT_2026-12-14.md`
 - `XLSX_VULNERABILITY_ASSESSMENT.md`
 - `agent-market-analysis.md`
 - `ai-agent-report-2026.md`
