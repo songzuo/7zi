@@ -11,6 +11,7 @@ import {
   WebhookDeliveryService,
 } from '@/lib/webhook'
 import type { CreateWebhookInput, WebhookEvent, WebhookEventType } from '@/lib/webhook'
+import { TimeoutError } from '@/lib/webhook'
 
 describe('Webhook 系统', () => {
   let manager: WebhookManager
@@ -326,6 +327,52 @@ describe('Webhook 系统', () => {
         const delivery = await deliveryService.send(input, 50)
 
         expect(delivery.status).toBe('timeout')
+      })
+
+      it('应该处理 AbortError 为超时（显式回归：外部 abort 契约）', async () => {
+        const input = {
+          subscriptionId: 'sub_test',
+          eventId: 'evt_test',
+          eventType: 'workflow.started' as WebhookEventType,
+          url: 'https://example.com/webhook',
+          payload: JSON.stringify({ test: 'data' }),
+          headers: { 'Content-Type': 'application/json' },
+          attempt: 1,
+          maxAttempts: 3,
+        }
+
+        // 真实 fetch 被 AbortController 中止时抛 DOMException(AbortError)；
+        // 自研 fetchWithTimeout 的定时器先触发，故底层即便抛 AbortError 也应映射 timeout。
+        global.fetch = vi.fn<typeof fetch>(() =>
+          Promise.reject(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }))
+        )
+
+        const delivery = await deliveryService.send(input, 50)
+
+        expect(delivery.status).toBe('timeout')
+        expect(delivery.error).toBe('Request timeout')
+      })
+
+      it('应该区分非超时网络错误仍走重试（不受超时修复影响）', async () => {
+        const input = {
+          subscriptionId: 'sub_test',
+          eventId: 'evt_test',
+          eventType: 'workflow.started' as WebhookEventType,
+          url: 'https://example.com/webhook',
+          payload: JSON.stringify({ test: 'data' }),
+          headers: { 'Content-Type': 'application/json' },
+          attempt: 1,
+          maxAttempts: 3,
+        }
+
+        global.fetch = vi.fn<typeof fetch>(() => Promise.reject(new Error('ECONNRESET')))
+
+        const delivery = await deliveryService.send(input, 5000)
+
+        expect(delivery.status).toBe('retrying')
+        expect(delivery.error).toBe('ECONNRESET')
+        // TimeoutError 标记契约：send() 不外泄原始错误，状态映射是公开契约。
+        expect(new TimeoutError().timedOut).toBe(true)
       })
     })
 

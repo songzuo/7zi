@@ -18,4 +18,6 @@ export {
   shouldRetry,
   DEFAULT_TIMEOUT,
   DEFAULT_MAX_ATTEMPTS,
+  TimeoutError,
+  isTimeoutError,
 } from './delivery'

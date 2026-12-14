@@ -20,6 +20,28 @@ export const RETRY_DELAY_BASE = 1000
 /** 重试延迟最大值 (毫秒) */
 export const RETRY_DELAY_MAX = 30000
 
+// ==================== 超时错误 ====================
+
+/** 自研定时器超时触发时抛出的错误（与外部 AbortError 区分） */
+export class TimeoutError extends Error {
+  /** 标记为自研超时：无论底层 fetch 是否遵守 AbortSignal，都应映射为 timeout 状态 */
+  readonly timedOut = true as const
+
+  constructor(message = 'Request timeout') {
+    super(message)
+    this.name = 'TimeoutError'
+  }
+}
+
+export function isTimeoutError(error: unknown): boolean {
+  return (
+    error instanceof TimeoutError ||
+    (error instanceof Error &&
+      (error.name === 'TimeoutError' ||
+        (error as Error & { timedOut?: unknown }).timedOut === true))
+  )
+}
+
 // ==================== 工具函数 ====================
 
 /**
@@ -172,7 +194,7 @@ export class WebhookDeliveryService {
 
       // 判断错误类型
       if (error instanceof Error) {
-        if (error.name === 'AbortError') {
+        if (error.name === 'AbortError' || isTimeoutError(error)) {
           delivery.status = 'timeout'
           delivery.error = 'Request timeout'
         } else {
@@ -204,17 +226,37 @@ export class WebhookDeliveryService {
     timeout: number
   ): Promise<Response> {
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), timeout)
+    let timedOut = false
+    let timeoutError: TimeoutError | undefined
+    let rejectTimeout: ((err: TimeoutError) => void) | undefined
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      rejectTimeout = reject
+    })
+    const timeoutId = setTimeout(() => {
+      timedOut = true
+      timeoutError = new TimeoutError('Request timeout')
+      controller.abort()
+      rejectTimeout?.(timeoutError)
+    }, timeout)
 
     try {
-      const response = await fetch(url, {
-        ...options,
-        signal: controller.signal,
-      })
+      // Promise.race 保证忽略 AbortSignal 的 fetch（或外部迟迟未响应）也必须在自研超时点被判定为 timeout，
+      // 不能等底层 fetch 自然报错再落入 shouldRetry 的重试分支。
+      const response = await Promise.race([
+        fetch(url, {
+          ...options,
+          signal: controller.signal,
+        }),
+        timeoutPromise,
+      ])
       clearTimeout(timeoutId)
       return response
     } catch (error) {
       clearTimeout(timeoutId)
+      // 自研定时器已触发：无论底层抛 AbortError / 普通 Error('Timeout')，统一标为 timeout
+      if (timedOut && timeoutError) {
+        throw timeoutError
+      }
       throw error
     }
   }
