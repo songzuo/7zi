@@ -50,7 +50,7 @@ export function usePerformanceMonitor({
     const now = Date.now()
 
     for (let i = 0; i < 24; i++) {
-      const timestamp = new Date(now - (23 - i) * timeRange / 24).toISOString()
+      const timestamp = new Date(now - ((23 - i) * timeRange) / 24).toISOString()
       data.push({
         timestamp,
         cpuUsage: 35 + Math.random() * 45,
@@ -175,13 +175,7 @@ export function usePerformanceMetrics({
   refreshInterval = 30000,
   timeRange = 30 * 60 * 1000,
 }: UsePerformanceMetricsOptions = {}) {
-  const {
-    aggregatedData,
-    isRefreshing,
-    lastUpdate,
-    refresh,
-    error,
-  } = usePerformanceMonitor({
+  const { aggregatedData, isRefreshing, lastUpdate, refresh, error } = usePerformanceMonitor({
     autoRefresh,
     refreshInterval,
     initialTimeRange: timeRange,

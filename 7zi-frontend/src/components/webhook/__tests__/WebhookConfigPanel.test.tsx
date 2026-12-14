@@ -14,7 +14,7 @@ const hooks = vi.hoisted(() => ({
   isLoading: false,
 }))
 
-vi.mock('@/hooks/useWebhooks', async (importOriginal) => {
+vi.mock('@/hooks/useWebhooks', async importOriginal => {
   const actual = await importOriginal<typeof import('@/hooks/useWebhooks')>()
   return {
     ...actual,
@@ -212,13 +212,7 @@ describe('WebhookConfigPanel', () => {
 
     it('edit 模式调用 updateSubscription 并带上订阅 id', async () => {
       const onSave = vi.fn()
-      render(
-        <WebhookConfigPanel
-          mode="edit"
-          subscription={existingSubscription}
-          onSave={onSave}
-        />
-      )
+      render(<WebhookConfigPanel mode="edit" subscription={existingSubscription} onSave={onSave} />)
 
       fireEvent.change(screen.getByPlaceholderText('例如：工作流完成通知'), {
         target: { value: '改过的名字' },

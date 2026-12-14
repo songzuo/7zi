@@ -156,12 +156,9 @@ export function useWorkflowTemplate(
   /**
    * 根据 ID 获取模板
    */
-  const getTemplateById = useCallback(
-    (id: string): Template | undefined => {
-      return templateManager.getTemplateById(id)
-    },
-    []
-  )
+  const getTemplateById = useCallback((id: string): Template | undefined => {
+    return templateManager.getTemplateById(id)
+  }, [])
 
   /**
    * 从模板创建工作流

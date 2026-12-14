@@ -17,7 +17,12 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Send, Loader2 } from 'lucide-react'
 
-type EmotionLevel = 'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'
+type EmotionLevel =
+  | 'very-dissatisfied'
+  | 'dissatisfied'
+  | 'neutral'
+  | 'satisfied'
+  | 'very-satisfied'
 
 interface EmotionSelectorProps {
   value: EmotionLevel
@@ -103,11 +108,7 @@ export function EmotionSelector({
 
   return (
     <div className="space-y-3">
-      {showLabel && (
-        <p className="text-sm text-gray-600">
-          {t('feedback.emotions.selectPrompt')}
-        </p>
-      )}
+      {showLabel && <p className="text-sm text-gray-600">{t('feedback.emotions.selectPrompt')}</p>}
 
       <div className={`flex ${sizeClasses.container}`}>
         {EMOTION_OPTIONS.map(option => (
@@ -116,29 +117,14 @@ export function EmotionSelector({
             type="button"
             onClick={() => !disabled && onChange(option.value)}
             disabled={disabled}
-            className={`
-              ${sizeClasses.button}
-              ${sizeClasses.icon}
-              relative
-              flex
-              flex-col
-              items-center
-              rounded-xl
-              border-2
-              transition-all
-              ${option.hoverColor}
-              ${
-                value === option.value
-                  ? `${option.color} border-transparent text-white shadow-md scale-110`
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
-              }
-              ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}
-            `}
+            className={` ${sizeClasses.button} ${sizeClasses.icon} relative flex flex-col items-center rounded-xl border-2 transition-all ${option.hoverColor} ${
+              value === option.value
+                ? `${option.color} scale-110 border-transparent text-white shadow-md`
+                : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+            } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} `}
             title={t(option.labelKey)}
           >
-            <span
-              className={value === option.value ? 'filter drop-shadow-sm' : ''}
-            >
+            <span className={value === option.value ? 'drop-shadow-sm filter' : ''}>
               {option.icon}
             </span>
 
@@ -155,11 +141,7 @@ export function EmotionSelector({
             {/* Selection indicator */}
             {value === option.value && (
               <div className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-blue-500">
-                <svg
-                  className="h-3 w-3"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
+                <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
                   <path
                     fillRule="evenodd"
                     d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
@@ -175,7 +157,8 @@ export function EmotionSelector({
       {/* Selected emotion description */}
       {value && (
         <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
-          {t('feedback.emotions.selected')}: {t(EMOTION_OPTIONS.find(o => o.value === value)?.labelKey || '')}
+          {t('feedback.emotions.selected')}:{' '}
+          {t(EMOTION_OPTIONS.find(o => o.value === value)?.labelKey || '')}
         </p>
       )}
     </div>
@@ -214,11 +197,7 @@ export function SatisfactionRating({
 
   return (
     <div className="space-y-2">
-      {showLabel && (
-        <p className="text-sm text-gray-600">
-          {t('feedback.rating.selectPrompt')}
-        </p>
-      )}
+      {showLabel && <p className="text-sm text-gray-600">{t('feedback.rating.selectPrompt')}</p>}
 
       <div className="flex items-center space-x-1">
         {Array.from({ length: maxStars }, (_, index) => {
@@ -237,9 +216,7 @@ export function SatisfactionRating({
             >
               <svg
                 className={`h-8 w-8 transition-all ${
-                  isFilled
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'fill-gray-200 text-gray-300'
+                  isFilled ? 'fill-yellow-400 text-yellow-400' : 'fill-gray-200 text-gray-300'
                 } ${!disabled && 'hover:scale-110'}`}
                 viewBox="0 0 24 24"
               >
@@ -268,11 +245,7 @@ export function SatisfactionRating({
 interface FeedbackSatisfactionModalProps {
   isOpen: boolean
   feedbackId: string
-  onSubmit: (satisfaction: {
-    rating: number
-    emotion: string
-    comment: string
-  }) => Promise<void>
+  onSubmit: (satisfaction: { rating: number; emotion: string; comment: string }) => Promise<void>
   onClose: () => void
 }
 
@@ -284,7 +257,9 @@ export function FeedbackSatisfactionModal({
 }: FeedbackSatisfactionModalProps) {
   const { t } = useTranslation('feedback')
   const [rating, setRating] = useState(0)
-  const [emotion, setEmotion] = useState<'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'>('neutral')
+  const [emotion, setEmotion] = useState<
+    'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'
+  >('neutral')
   const [comment, setComment] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -314,40 +289,24 @@ export function FeedbackSatisfactionModal({
   }
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={t('feedback.satisfaction.title')}
-      size="md"
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title={t('feedback.satisfaction.title')} size="md">
       {submitted ? (
         <div className="py-8 text-center">
           <div className="mb-4 text-5xl">🎉</div>
           <h3 className="mb-2 text-lg font-medium text-gray-900">
             {t('feedback.satisfaction.thankYou')}
           </h3>
-          <p className="text-sm text-gray-600">
-            {t('feedback.satisfaction.submitted')}
-          </p>
+          <p className="text-sm text-gray-600">{t('feedback.satisfaction.submitted')}</p>
         </div>
       ) : (
         <div className="space-y-6">
-          <p className="text-sm text-gray-600">
-            {t('feedback.satisfaction.prompt')}
-          </p>
+          <p className="text-sm text-gray-600">{t('feedback.satisfaction.prompt')}</p>
 
           {/* Rating */}
-          <SatisfactionRating
-            value={rating}
-            onChange={setRating}
-          />
+          <SatisfactionRating value={rating} onChange={setRating} />
 
           {/* Emotion */}
-          <EmotionSelector
-            value={emotion}
-            onChange={setEmotion}
-            size="sm"
-          />
+          <EmotionSelector value={emotion} onChange={setEmotion} size="sm" />
 
           {/* Comment */}
           <div>

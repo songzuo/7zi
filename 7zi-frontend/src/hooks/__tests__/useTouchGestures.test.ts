@@ -17,7 +17,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useTouchGestures, useSwipe, usePinchToZoom } from '../useTouchGestures'
-import type { TouchGestureOptions, TouchGestureHandlers, SwipeHandlers, PinchToZoomOptions } from '../useTouchGestures'
+import type {
+  TouchGestureOptions,
+  TouchGestureHandlers,
+  SwipeHandlers,
+  PinchToZoomOptions,
+} from '../useTouchGestures'
 
 // Helper to create touch event
 function createTouch(x: number, y: number, identifier: number = 0): Touch {
@@ -154,9 +159,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 
   it('should toggle zoom on double-tap (1 <-> 2)', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -199,9 +202,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 
   it('should zoom in with pinch gesture', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -230,9 +231,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 
   it('should zoom out with pinch gesture', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -264,9 +263,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
   })
 
   it('should not exceed maxZoom', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true, maxZoom: 2 })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true, maxZoom: 2 }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -296,9 +293,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
   })
 
   it('should not go below minZoom', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true, minZoom: 1 })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true, minZoom: 1 }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -329,9 +324,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 
   it('should call onZoom callback', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -355,9 +348,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 
   it('should pass correct scale to onZoom', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -380,9 +371,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
   })
 
   it('should update isZooming state', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -409,9 +398,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
   })
 
   it('should reset isZooming on touch end', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -449,9 +436,7 @@ describe('useTouchGestures - Zoom Gestures', () => {
 describe('useTouchGestures - Drag Gestures', () => {
   it('should drag when zoomed in', () => {
     const onDrag = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true }, { onDrag })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }, { onDrag }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -479,9 +464,7 @@ describe('useTouchGestures - Drag Gestures', () => {
 
   it('should update translateX on horizontal drag', () => {
     const onDrag = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true }, { onDrag })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }, { onDrag }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -504,9 +487,7 @@ describe('useTouchGestures - Drag Gestures', () => {
   })
 
   it('should update translateY on vertical drag', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -530,9 +511,7 @@ describe('useTouchGestures - Drag Gestures', () => {
 
   it('should call onDrag callback', () => {
     const onDrag = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true }, { onDrag })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }, { onDrag }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -556,9 +535,7 @@ describe('useTouchGestures - Drag Gestures', () => {
 
   it('should call onDrag with correct delta', () => {
     const onDrag = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true }, { onDrag })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }, { onDrag }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -581,9 +558,7 @@ describe('useTouchGestures - Drag Gestures', () => {
   })
 
   it('should set isDragging state correctly', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -609,9 +584,7 @@ describe('useTouchGestures - Drag Gestures', () => {
 
   it('should only allow drag when scale > 1', () => {
     const onDrag = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true }, { onDrag })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }, { onDrag }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -631,9 +604,7 @@ describe('useTouchGestures - Drag Gestures', () => {
   })
 
   it('should reset isDragging on touch end', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableDrag: true })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableDrag: true }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -666,9 +637,7 @@ describe('useTouchGestures - Drag Gestures', () => {
 describe('useTouchGestures - Swipe Gestures', () => {
   it('should trigger onSwipe(right) when swiping right beyond threshold', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -688,9 +657,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should trigger onSwipe(left) when swiping left beyond threshold', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -710,9 +677,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should trigger onSwipe(up) when swiping up beyond threshold', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -732,9 +697,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should trigger onSwipe(down) when swiping down beyond threshold', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -777,9 +740,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should prioritize horizontal swipe over vertical', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -800,9 +761,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should not trigger swipe when dragging', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -835,9 +794,7 @@ describe('useTouchGestures - Swipe Gestures', () => {
 
   it('should not trigger swipe when zooming', () => {
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1010,9 +967,7 @@ describe('useTouchGestures - Long Press', () => {
 
   it('should not trigger tap on long press', () => {
     const onTap = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableLongPress: true }, { onTap })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableLongPress: true }, { onTap }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1046,9 +1001,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
 
   it('should trigger onTap on quick tap', () => {
     const onTap = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableLongPress: false }, { onTap })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableLongPress: false }, { onTap }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1072,9 +1025,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
 
   it('should detect double tap within 300ms', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1101,9 +1052,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
   it('should not detect double tap after 300ms', () => {
     const onZoom = vi.fn()
     const onTap = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom, onTap })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom, onTap }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1131,9 +1080,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
   it('should prioritize double-tap zoom over onTap', () => {
     const onZoom = vi.fn()
     const onTap = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom, onTap })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom, onTap }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1189,9 +1136,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
   it('should not trigger onTap on swipe', () => {
     const onTap = vi.fn()
     const onSwipe = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableSwipe: true }, { onTap, onSwipe })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableSwipe: true }, { onTap, onSwipe }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1214,9 +1159,7 @@ describe('useTouchGestures - Tap / Double Tap', () => {
 describe('useTouchGestures - Edge Cases', () => {
   it('should handle null element reference', () => {
     const onZoom = vi.fn()
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true }, { onZoom })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true }, { onZoom }))
 
     expect(() => {
       act(() => {
@@ -1228,9 +1171,7 @@ describe('useTouchGestures - Edge Cases', () => {
   })
 
   it('should clamp zoom to maxZoom', () => {
-    const { result } = renderHook(() =>
-      useTouchGestures({ enableZoom: true, maxZoom: 2 })
-    )
+    const { result } = renderHook(() => useTouchGestures({ enableZoom: true, maxZoom: 2 }))
 
     const element = document.createElement('div')
     result.current.gestureRef.current = element
@@ -1240,6 +1181,6 @@ describe('useTouchGestures - Edge Cases', () => {
     })
 
     // Try to force scale beyond max
-    expect(result.current.gestureState.scale).toBeLessThanOrEqual(3);
-  });
-});
+    expect(result.current.gestureState.scale).toBeLessThanOrEqual(3)
+  })
+})

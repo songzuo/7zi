@@ -20,22 +20,32 @@ vi.mock('@/lib/i18n/client', () => ({
 // Mock UI components
 vi.mock('@/components/ui/Button', () => ({
   Button: ({ children, onClick, disabled, variant, ...props }: ButtonProps) => (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      data-variant={variant}
-      {...props}
-    >
+    <button onClick={onClick} disabled={disabled} data-variant={variant} {...props}>
       {children}
     </button>
   ),
 }))
 
 vi.mock('@/components/ui/Input', () => ({
-  Input: ({ label, id, error, success, warning, helperText, prefix, suffix, size, fullWidth, validationState, showValidationIcon, animated, ...inputProps }: InputProps) => (
+  Input: ({
+    label,
+    id,
+    error,
+    success,
+    warning,
+    helperText,
+    prefix,
+    suffix,
+    size,
+    fullWidth,
+    validationState,
+    showValidationIcon,
+    animated,
+    ...inputProps
+  }: InputProps) => (
     <div>
       {label && <label htmlFor={id}>{label}</label>}
-      <input id={id} {...inputProps as React.InputHTMLAttributes<HTMLInputElement>} />
+      <input id={id} {...(inputProps as React.InputHTMLAttributes<HTMLInputElement>)} />
     </div>
   ),
 }))
@@ -71,24 +81,14 @@ describe('MultiStepFeedbackForm', () => {
 
   describe('Initial Render', () => {
     it('should render first step (type selection)', () => {
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       expect(screen.getByText(/steps\.type\.title/i)).toBeInTheDocument()
       expect(screen.getByText(/steps\.type\.subtitle/i)).toBeInTheDocument()
     })
 
     it('should render all 5 steps in progress indicator', () => {
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       expect(screen.getByText('1')).toBeInTheDocument()
       expect(screen.getByText('2')).toBeInTheDocument()
@@ -130,12 +130,7 @@ describe('MultiStepFeedbackForm', () => {
   describe('Step Navigation', () => {
     it('should move to next step when clicking next', async () => {
       const user = userEvent.setup()
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       // Step 1 has no blocking validation, so Next should be enabled
       await user.click(screen.getByText(/actions\.next/i))
@@ -147,12 +142,7 @@ describe('MultiStepFeedbackForm', () => {
 
     it('should move to previous step when clicking previous', async () => {
       const user = userEvent.setup()
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       // Go to step 2
       await user.click(screen.getByText(/actions\.next/i))
@@ -165,12 +155,7 @@ describe('MultiStepFeedbackForm', () => {
 
     it('should disable next button when validation fails', async () => {
       const user = userEvent.setup()
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       // Go to step 2 (description)
       await user.click(screen.getByText(/actions\.next/i))
@@ -185,7 +170,10 @@ describe('MultiStepFeedbackForm', () => {
       const descriptionInput = screen.getByLabelText(/steps\.description\.description/i)
 
       await user.type(titleInput, 'Test Title')
-      await user.type(descriptionInput, 'This is a test description that is at least 10 characters long')
+      await user.type(
+        descriptionInput,
+        'This is a test description that is at least 10 characters long'
+      )
 
       // Button should be enabled
       await waitFor(() => {
@@ -257,9 +245,12 @@ describe('MultiStepFeedbackForm', () => {
       await user.type(titleInput, 'Test Title')
 
       // Wait for auto-save debounce to fire (2 seconds)
-      await waitFor(() => {
-        expect(localStorage.getItem('feedback-draft')).toBeTruthy()
-      }, { timeout: 3000 })
+      await waitFor(
+        () => {
+          expect(localStorage.getItem('feedback-draft')).toBeTruthy()
+        },
+        { timeout: 3000 }
+      )
 
       // Complete remaining steps
       const descInput = screen.getByLabelText(/steps\.description\.description/i)
@@ -275,21 +266,19 @@ describe('MultiStepFeedbackForm', () => {
       await waitFor(() => {
         expect(mockResolvedOnSubmit).toHaveBeenCalled()
       })
-      await waitFor(() => {
-        expect(localStorage.getItem('feedback-draft')).toBeNull()
-      }, { timeout: 3000 })
+      await waitFor(
+        () => {
+          expect(localStorage.getItem('feedback-draft')).toBeNull()
+        },
+        { timeout: 3000 }
+      )
     })
   })
 
   describe('Draft Saving', () => {
     it('should save draft to localStorage', async () => {
       const user = userEvent.setup()
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       // Navigate to description step
       await user.click(screen.getByText(/actions\.next/i))
@@ -330,12 +319,7 @@ describe('MultiStepFeedbackForm', () => {
 
       localStorage.setItem('feedback-draft', JSON.stringify(draftData))
 
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       // Navigate to description step to check loaded values
       fireEvent.click(screen.getByText(/actions\.next/i))
@@ -348,12 +332,7 @@ describe('MultiStepFeedbackForm', () => {
   describe('Cancel', () => {
     it('should call onCancel when cancel button is clicked', async () => {
       const user = userEvent.setup()
-      render(
-        <MultiStepFeedbackForm
-          onSubmit={mockOnSubmit}
-          onCancel={mockOnCancel}
-        />
-      )
+      render(<MultiStepFeedbackForm onSubmit={mockOnSubmit} onCancel={mockOnCancel} />)
 
       await user.click(screen.getByText(/actions\.cancel/i))
 

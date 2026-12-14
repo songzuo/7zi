@@ -561,10 +561,7 @@ describe('useNotifications Hook', () => {
         await new Promise(resolve => setTimeout(resolve, 50))
       })
 
-      expect(mockSocketInstance.emit).toHaveBeenCalledWith(
-        'subscribe',
-        expect.objectContaining({})
-      )
+      expect(mockSocketInstance.emit).toHaveBeenCalledWith('subscribe', expect.objectContaining({}))
     })
 
     it('should subscribe to user channel', async () => {

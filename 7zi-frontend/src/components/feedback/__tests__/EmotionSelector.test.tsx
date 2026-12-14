@@ -56,12 +56,7 @@ vi.mock('@/components/ui/Modal', () => ({
 describe('EmotionSelector', () => {
   describe('Basic Rendering', () => {
     it('should render all 5 emotion options', () => {
-      render(
-        <EmotionSelector
-          value="neutral"
-          onChange={() => {}}
-        />
-      )
+      render(<EmotionSelector value="neutral" onChange={() => {}} />)
 
       expect(screen.getByText('😠')).toBeInTheDocument()
       expect(screen.getByText('😕')).toBeInTheDocument()
@@ -71,25 +66,14 @@ describe('EmotionSelector', () => {
     })
 
     it('should highlight selected emotion', () => {
-      render(
-        <EmotionSelector
-          value="satisfied"
-          onChange={() => {}}
-        />
-      )
+      render(<EmotionSelector value="satisfied" onChange={() => {}} />)
 
       const satisfiedButton = screen.getByText('🙂').closest('button')
       expect(satisfiedButton).toHaveClass('bg-lime-500')
     })
 
     it('should show labels when showLabel is true', () => {
-      render(
-        <EmotionSelector
-          value="neutral"
-          onChange={() => {}}
-          showLabel={true}
-        />
-      )
+      render(<EmotionSelector value="neutral" onChange={() => {}} showLabel={true} />)
 
       expect(screen.getByText(/feedback\.emotions\.selectPrompt/i)).toBeInTheDocument()
     })
@@ -99,12 +83,7 @@ describe('EmotionSelector', () => {
     it('should call onChange when emotion is clicked', () => {
       const handleChange = vi.fn()
 
-      render(
-        <EmotionSelector
-          value="neutral"
-          onChange={handleChange}
-        />
-      )
+      render(<EmotionSelector value="neutral" onChange={handleChange} />)
 
       const satisfiedButton = screen.getByText('🙂').closest('button')
       fireEvent.click(satisfiedButton!)
@@ -115,13 +94,7 @@ describe('EmotionSelector', () => {
     it('should not call onChange when disabled', () => {
       const handleChange = vi.fn()
 
-      render(
-        <EmotionSelector
-          value="neutral"
-          onChange={handleChange}
-          disabled={true}
-        />
-      )
+      render(<EmotionSelector value="neutral" onChange={handleChange} disabled={true} />)
 
       const satisfiedButton = screen.getByText('🙂').closest('button')
       fireEvent.click(satisfiedButton!)
@@ -133,11 +106,7 @@ describe('EmotionSelector', () => {
   describe('Size Variants', () => {
     it('should render small size correctly', () => {
       const { container } = render(
-        <EmotionSelector
-          value="neutral"
-          onChange={() => {}}
-          size="sm"
-        />
+        <EmotionSelector value="neutral" onChange={() => {}} size="sm" />
       )
 
       const buttons = container.querySelectorAll('button')
@@ -148,11 +117,7 @@ describe('EmotionSelector', () => {
 
     it('should render large size correctly', () => {
       const { container } = render(
-        <EmotionSelector
-          value="neutral"
-          onChange={() => {}}
-          size="lg"
-        />
+        <EmotionSelector value="neutral" onChange={() => {}} size="lg" />
       )
 
       const buttons = container.querySelectorAll('button')
@@ -166,37 +131,21 @@ describe('EmotionSelector', () => {
 describe('SatisfactionRating', () => {
   describe('Basic Rendering', () => {
     it('should render 5 stars by default', () => {
-      render(
-        <SatisfactionRating
-          value={0}
-          onChange={() => {}}
-        />
-      )
+      render(<SatisfactionRating value={0} onChange={() => {}} />)
 
       const stars = screen.getAllByRole('button')
       expect(stars).toHaveLength(5)
     })
 
     it('should render custom number of stars', () => {
-      render(
-        <SatisfactionRating
-          value={0}
-          onChange={() => {}}
-          maxStars={3}
-        />
-      )
+      render(<SatisfactionRating value={0} onChange={() => {}} maxStars={3} />)
 
       const stars = screen.getAllByRole('button')
       expect(stars).toHaveLength(3)
     })
 
     it('should fill stars up to the rating value', () => {
-      render(
-        <SatisfactionRating
-          value={3}
-          onChange={() => {}}
-        />
-      )
+      render(<SatisfactionRating value={3} onChange={() => {}} />)
 
       const stars = screen.getAllByRole('button')
 
@@ -212,12 +161,7 @@ describe('SatisfactionRating', () => {
     })
 
     it('should show rating text when rating > 0', () => {
-      render(
-        <SatisfactionRating
-          value={4}
-          onChange={() => {}}
-        />
-      )
+      render(<SatisfactionRating value={4} onChange={() => {}} />)
 
       expect(screen.getByText(/4 \/ 5/)).toBeInTheDocument()
     })
@@ -227,12 +171,7 @@ describe('SatisfactionRating', () => {
     it('should set rating when star is clicked', () => {
       const handleChange = vi.fn()
 
-      render(
-        <SatisfactionRating
-          value={0}
-          onChange={handleChange}
-        />
-      )
+      render(<SatisfactionRating value={0} onChange={handleChange} />)
 
       const stars = screen.getAllByRole('button')
       fireEvent.click(stars[3])
@@ -243,12 +182,7 @@ describe('SatisfactionRating', () => {
     it('should toggle off when same star is clicked', () => {
       const handleChange = vi.fn()
 
-      render(
-        <SatisfactionRating
-          value={3}
-          onChange={handleChange}
-        />
-      )
+      render(<SatisfactionRating value={3} onChange={handleChange} />)
 
       const stars = screen.getAllByRole('button')
       fireEvent.click(stars[2])

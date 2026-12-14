@@ -45,20 +45,23 @@ describe('useSwipe - Basic Swipe Detection', () => {
     const handlers: SwipeHandlers = {
       onRight: vi.fn(),
     }
-    
+
     const { result, rerender } = renderHook(() => useSwipe(handlers, 50))
-    
+
     const element = document.createElement('div')
     result.current.current = element
-    
+
     // Rerender after setting ref so useEffect runs with element
     rerender()
-    
+
     // Wait for React to process the useEffect
     await waitFor(() => expect(result.current.current).toBe(element))
 
     fireEvent.touchStart(element, { touches: [createTouch(100, 100)] })
-    fireEvent.touchEnd(element, { touches: [createTouch(200, 100)], changedTouches: [createTouch(200, 100)] })
+    fireEvent.touchEnd(element, {
+      touches: [createTouch(200, 100)],
+      changedTouches: [createTouch(200, 100)],
+    })
 
     expect(handlers.onRight).toHaveBeenCalled()
   })
@@ -72,11 +75,14 @@ describe('useSwipe - Basic Swipe Detection', () => {
     const element = document.createElement('div')
     result.current.current = element
     rerender()
-    
+
     await waitFor(() => expect(result.current.current).toBe(element))
 
     fireEvent.touchStart(element, { touches: [createTouch(200, 100)] })
-    fireEvent.touchEnd(element, { touches: [createTouch(100, 100)], changedTouches: [createTouch(100, 100)] })
+    fireEvent.touchEnd(element, {
+      touches: [createTouch(100, 100)],
+      changedTouches: [createTouch(100, 100)],
+    })
 
     expect(handlers.onLeft).toHaveBeenCalled()
   })

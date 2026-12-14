@@ -141,7 +141,9 @@ export default function FeedbackStatusTracker({
   if (compact) {
     const currentStep = STATUS_STEPS.find(s => s.status === currentStatus)
     return (
-      <div className={`inline-flex items-center space-x-2 rounded-full px-3 py-1 ${currentStep?.bgColor}`}>
+      <div
+        className={`inline-flex items-center space-x-2 rounded-full px-3 py-1 ${currentStep?.bgColor}`}
+      >
         {currentStep?.icon}
         <span className={`text-sm font-medium ${currentStep?.color}`}>
           {t(currentStep?.labelKey || '')}
@@ -154,7 +156,7 @@ export default function FeedbackStatusTracker({
     <div className="space-y-4">
       {/* Progress bar */}
       <div className="relative">
-        <div className="absolute top-1/2 left-0 right-0 h-0.5 -translate-y-1/2 bg-gray-200" />
+        <div className="absolute top-1/2 right-0 left-0 h-0.5 -translate-y-1/2 bg-gray-200" />
         <div className="relative flex justify-between">
           {STATUS_STEPS.map((step, _index) => {
             const isCompleted = isStepCompleted(step.status)
@@ -164,22 +166,15 @@ export default function FeedbackStatusTracker({
             return (
               <div key={step.status} className="flex flex-col items-center">
                 <div
-                  className={`
-                    relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all
-                    ${
-                      isCompleted
-                        ? 'border-green-500 bg-green-500 text-white'
-                        : isCurrent
-                          ? 'border-blue-500 bg-blue-500 text-white'
-                          : 'border-gray-300 bg-white text-gray-400'
-                    }
-                  `}
+                  className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all ${
+                    isCompleted
+                      ? 'border-green-500 bg-green-500 text-white'
+                      : isCurrent
+                        ? 'border-blue-500 bg-blue-500 text-white'
+                        : 'border-gray-300 bg-white text-gray-400'
+                  } `}
                 >
-                  {isCompleted ? (
-                    <CheckCircle2 className="h-5 w-5" />
-                  ) : (
-                    step.icon
-                  )}
+                  {isCompleted ? <CheckCircle2 className="h-5 w-5" /> : step.icon}
                 </div>
 
                 {showLabels && (
@@ -199,7 +194,7 @@ export default function FeedbackStatusTracker({
 
       {/* Timeline */}
       <div className="space-y-3">
-        {STATUS_STEPS.map((step) => {
+        {STATUS_STEPS.map(step => {
           const timestamp = getStepTimestamp(step.status)
           const isCompleted = isStepCompleted(step.status)
           const isCurrent = isStepCurrent(step.status)
@@ -209,10 +204,7 @@ export default function FeedbackStatusTracker({
           return (
             <div key={step.status} className="flex items-start space-x-3">
               <div
-                className={`
-                  mt-0.5 flex h-6 w-6 items-center justify-center rounded-full
-                  ${isCompleted ? step.bgColor : isCurrent ? step.bgColor : 'bg-gray-100'}
-                `}
+                className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full ${isCompleted ? step.bgColor : isCurrent ? step.bgColor : 'bg-gray-100'} `}
               >
                 {isCompleted ? (
                   <CheckCircle2 className={`h-4 w-4 ${step.color}`} />
@@ -231,16 +223,12 @@ export default function FeedbackStatusTracker({
                     {t(step.labelKey)}
                   </p>
                   {timestamp && (
-                    <p className="text-xs text-gray-500">
-                      {formatTimestamp(timestamp)}
-                    </p>
+                    <p className="text-xs text-gray-500">{formatTimestamp(timestamp)}</p>
                   )}
                 </div>
 
                 {isCurrent && (
-                  <p className="mt-1 text-xs text-blue-600">
-                    {t('feedback.status.current')}
-                  </p>
+                  <p className="mt-1 text-xs text-blue-600">{t('feedback.status.current')}</p>
                 )}
               </div>
             </div>
@@ -309,9 +297,7 @@ export function FeedbackStatusTimeline({ events }: FeedbackStatusTimelineProps) 
         return (
           <div key={index} className="relative">
             {/* Timeline line */}
-            {!isLast && (
-              <div className="absolute left-3 top-8 h-full w-0.5 bg-gray-200" />
-            )}
+            {!isLast && <div className="absolute top-8 left-3 h-full w-0.5 bg-gray-200" />}
 
             <div className="flex items-start space-x-3">
               <div
@@ -322,12 +308,8 @@ export function FeedbackStatusTimeline({ events }: FeedbackStatusTimelineProps) 
 
               <div className="flex-1 rounded-lg bg-gray-50 p-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-gray-900">
-                    {t(step.labelKey)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {formatTimestamp(event.timestamp)}
-                  </p>
+                  <p className="text-sm font-medium text-gray-900">{t(step.labelKey)}</p>
+                  <p className="text-xs text-gray-500">{formatTimestamp(event.timestamp)}</p>
                 </div>
 
                 {event.actor && (
@@ -336,9 +318,7 @@ export function FeedbackStatusTimeline({ events }: FeedbackStatusTimelineProps) 
                   </p>
                 )}
 
-                {event.note && (
-                  <p className="mt-2 text-sm text-gray-700">{event.note}</p>
-                )}
+                {event.note && <p className="mt-2 text-sm text-gray-700">{event.note}</p>}
               </div>
             </div>
           </div>

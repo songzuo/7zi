@@ -133,9 +133,7 @@ describe('MobileLayout', () => {
       return null
     }
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(() => render(<Consumer />)).toThrow(
-      'useMobileNav must be used within MobileNavProvider'
-    )
+    expect(() => render(<Consumer />)).toThrow('useMobileNav must be used within MobileNavProvider')
     spy.mockRestore()
   })
 })

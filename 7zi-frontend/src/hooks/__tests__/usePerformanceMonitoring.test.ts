@@ -4,7 +4,11 @@
  */
 
 import { renderHook, act, waitFor } from '@testing-library/react'
-import { usePerformanceMonitoring, useCustomMetrics, usePerformanceMetrics } from '../usePerformanceMonitoring'
+import {
+  usePerformanceMonitoring,
+  useCustomMetrics,
+  usePerformanceMetrics,
+} from '../usePerformanceMonitoring'
 
 // Mock performance modules
 vi.mock('@/lib/performance/web-vitals', () => ({
@@ -158,13 +162,7 @@ describe('useCustomMetrics', () => {
     })
 
     const { monitor } = await import('@/lib/monitoring')
-    expect(monitor.trackAPIRequest).toHaveBeenCalledWith(
-      'GET',
-      '/api/test',
-      200,
-      200,
-      undefined
-    )
+    expect(monitor.trackAPIRequest).toHaveBeenCalledWith('GET', '/api/test', 200, 200, undefined)
   })
 
   it('should record error', async () => {
@@ -176,12 +174,9 @@ describe('useCustomMetrics', () => {
     })
 
     const { monitor } = await import('@/lib/monitoring')
-    expect(monitor.trackError).toHaveBeenCalledWith(
-      'Error',
-      'Test error',
-      testError.stack,
-      { context: 'test' }
-    )
+    expect(monitor.trackError).toHaveBeenCalledWith('Error', 'Test error', testError.stack, {
+      context: 'test',
+    })
   })
 
   it('should record custom metric', async () => {
@@ -192,12 +187,9 @@ describe('useCustomMetrics', () => {
     })
 
     const { monitor } = await import('@/lib/monitoring')
-    expect(monitor.trackCustomMetric).toHaveBeenCalledWith(
-      'test_metric',
-      100,
-      'ms',
-      { tag: 'test' }
-    )
+    expect(monitor.trackCustomMetric).toHaveBeenCalledWith('test_metric', 100, 'ms', {
+      tag: 'test',
+    })
   })
 })
 

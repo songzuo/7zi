@@ -87,7 +87,9 @@ export default function MultiStepFeedbackForm({
     phone: '',
   })
 
-  const [emotion, setEmotion] = useState<'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'>('neutral')
+  const [emotion, setEmotion] = useState<
+    'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'
+  >('neutral')
 
   // Load initial data
   useEffect(() => {
@@ -317,7 +319,9 @@ export default function MultiStepFeedbackForm({
   const renderAttachmentsStep = () => (
     <div className="space-y-6">
       <div>
-        <h3 className="mb-4 text-lg font-medium text-gray-900">{t('steps.attachments.subtitle')}</h3>
+        <h3 className="mb-4 text-lg font-medium text-gray-900">
+          {t('steps.attachments.subtitle')}
+        </h3>
         <ScreenshotAnnotation
           onImageAdd={handleAttachmentAdd}
           onImageRemove={handleAttachmentRemove}
@@ -397,9 +401,7 @@ export default function MultiStepFeedbackForm({
 
       {!currentUser && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-          <p className="text-sm text-blue-800">
-            ℹ️ {t('steps.contact.loginHint')}
-          </p>
+          <p className="text-sm text-blue-800">ℹ️ {t('steps.contact.loginHint')}</p>
         </div>
       )}
     </div>
@@ -415,7 +417,8 @@ export default function MultiStepFeedbackForm({
           <div>
             <span className="text-sm font-medium text-gray-600">{t('steps.review.type')}:</span>
             <span className="ml-2 text-sm text-gray-900">
-              {FEEDBACK_TYPES.find(t => t.value === feedback.type)?.icon} {t(FEEDBACK_TYPES.find(t => t.value === feedback.type)?.label || '')}
+              {FEEDBACK_TYPES.find(t => t.value === feedback.type)?.icon}{' '}
+              {t(FEEDBACK_TYPES.find(t => t.value === feedback.type)?.label || '')}
             </span>
           </div>
 
@@ -428,9 +431,7 @@ export default function MultiStepFeedbackForm({
 
           <div>
             <span className="text-sm font-medium text-gray-600">{t('steps.review.emotion')}:</span>
-            <span className="ml-2 text-sm text-gray-900">
-              {emotion}
-            </span>
+            <span className="ml-2 text-sm text-gray-900">{emotion}</span>
           </div>
 
           <div>
@@ -439,8 +440,10 @@ export default function MultiStepFeedbackForm({
           </div>
 
           <div>
-            <span className="text-sm font-medium text-gray-600">{t('steps.review.description')}:</span>
-            <p className="mt-1 text-sm text-gray-900 whitespace-pre-wrap">{feedback.description}</p>
+            <span className="text-sm font-medium text-gray-600">
+              {t('steps.review.description')}:
+            </span>
+            <p className="mt-1 text-sm whitespace-pre-wrap text-gray-900">{feedback.description}</p>
           </div>
 
           {feedback.url && (
@@ -459,8 +462,12 @@ export default function MultiStepFeedbackForm({
 
           {feedback.attachments.length > 0 && (
             <div>
-              <span className="text-sm font-medium text-gray-600">{t('steps.review.attachments')}:</span>
-              <span className="ml-2 text-sm text-gray-900">{feedback.attachments.length} {t('steps.review.files')}</span>
+              <span className="text-sm font-medium text-gray-600">
+                {t('steps.review.attachments')}:
+              </span>
+              <span className="ml-2 text-sm text-gray-900">
+                {feedback.attachments.length} {t('steps.review.files')}
+              </span>
             </div>
           )}
 
@@ -520,7 +527,7 @@ export default function MultiStepFeedbackForm({
               </div>
               {index < STEPS.length - 1 && (
                 <div
-                  className={`flex-1 h-0.5 mx-2 transition-all ${
+                  className={`mx-2 h-0.5 flex-1 transition-all ${
                     index < getCurrentStepIndex() ? 'bg-blue-500' : 'bg-gray-300'
                   }`}
                 />
@@ -550,9 +557,7 @@ export default function MultiStepFeedbackForm({
             )}
             {t('actions.saveDraft')}
           </Button>
-          {showSaveSuccess && (
-            <span className="text-sm text-green-600">{t('actions.saved')}</span>
-          )}
+          {showSaveSuccess && <span className="text-sm text-green-600">{t('actions.saved')}</span>}
         </div>
 
         <div className="flex items-center space-x-2">

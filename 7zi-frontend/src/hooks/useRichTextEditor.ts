@@ -173,67 +173,70 @@ export function useRichTextEditor(options: RichTextEditorOptions = {}): RichText
   }, [content, editor])
 
   // 快捷键处理
-  const handleKeyDown = useCallback((event: ReactKeyboardEvent<Element>) => {
-    // Ctrl/Cmd + B: Bold
-    if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
-      event.preventDefault()
-      editor?.chain().focus().toggleBold().run()
-    }
-
-    // Ctrl/Cmd + I: Italic
-    if ((event.ctrlKey || event.metaKey) && event.key === 'i') {
-      event.preventDefault()
-      editor?.chain().focus().toggleItalic().run()
-    }
-
-    // Ctrl/Cmd + U: Underline
-    if ((event.ctrlKey || event.metaKey) && event.key === 'u') {
-      event.preventDefault()
-      editor?.chain().focus().toggleUnderline().run()
-    }
-
-    // Ctrl/Cmd + Shift + S: Strikethrough
-    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'S') {
-      event.preventDefault()
-      editor?.chain().focus().toggleStrike().run()
-    }
-
-    // Ctrl/Cmd + K: Link
-    if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
-      event.preventDefault()
-      const url = prompt('输入链接地址：')
-      if (url) {
-        editor?.chain().focus().setLink({ href: url }).run()
+  const handleKeyDown = useCallback(
+    (event: ReactKeyboardEvent<Element>) => {
+      // Ctrl/Cmd + B: Bold
+      if ((event.ctrlKey || event.metaKey) && event.key === 'b') {
+        event.preventDefault()
+        editor?.chain().focus().toggleBold().run()
       }
-    }
 
-    // Ctrl/Cmd + Shift + C: Code Block
-    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'C') {
-      event.preventDefault()
-      editor?.chain().focus().toggleCodeBlock().run()
-    }
+      // Ctrl/Cmd + I: Italic
+      if ((event.ctrlKey || event.metaKey) && event.key === 'i') {
+        event.preventDefault()
+        editor?.chain().focus().toggleItalic().run()
+      }
 
-    // Ctrl/Cmd + Shift + B: Blockquote
-    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'B') {
-      event.preventDefault()
-      editor?.chain().focus().toggleBlockquote().run()
-    }
+      // Ctrl/Cmd + U: Underline
+      if ((event.ctrlKey || event.metaKey) && event.key === 'u') {
+        event.preventDefault()
+        editor?.chain().focus().toggleUnderline().run()
+      }
 
-    // Ctrl/Cmd + Z: Undo
-    if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) {
-      event.preventDefault()
-      editor?.chain().focus().undo().run()
-    }
+      // Ctrl/Cmd + Shift + S: Strikethrough
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'S') {
+        event.preventDefault()
+        editor?.chain().focus().toggleStrike().run()
+      }
 
-    // Ctrl/Cmd + Shift + Z: Redo (或 Ctrl/Cmd + Y)
-    if (
-      ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'z') ||
-      ((event.ctrlKey || event.metaKey) && event.key === 'y')
-    ) {
-      event.preventDefault()
-      editor?.chain().focus().redo().run()
-    }
-  }, [editor])
+      // Ctrl/Cmd + K: Link
+      if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+        event.preventDefault()
+        const url = prompt('输入链接地址：')
+        if (url) {
+          editor?.chain().focus().setLink({ href: url }).run()
+        }
+      }
+
+      // Ctrl/Cmd + Shift + C: Code Block
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'C') {
+        event.preventDefault()
+        editor?.chain().focus().toggleCodeBlock().run()
+      }
+
+      // Ctrl/Cmd + Shift + B: Blockquote
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'B') {
+        event.preventDefault()
+        editor?.chain().focus().toggleBlockquote().run()
+      }
+
+      // Ctrl/Cmd + Z: Undo
+      if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        editor?.chain().focus().undo().run()
+      }
+
+      // Ctrl/Cmd + Shift + Z: Redo (或 Ctrl/Cmd + Y)
+      if (
+        ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'z') ||
+        ((event.ctrlKey || event.metaKey) && event.key === 'y')
+      ) {
+        event.preventDefault()
+        editor?.chain().focus().redo().run()
+      }
+    },
+    [editor]
+  )
 
   // 内容操作
   const getHTML = useCallback(() => {
@@ -248,9 +251,12 @@ export function useRichTextEditor(options: RichTextEditorOptions = {}): RichText
     return editor?.getText() || ''
   }, [editor])
 
-  const setContent = useCallback((content: string) => {
-    editor?.commands.setContent(content, { emitUpdate: false })
-  }, [editor])
+  const setContent = useCallback(
+    (content: string) => {
+      editor?.commands.setContent(content, { emitUpdate: false })
+    },
+    [editor]
+  )
 
   // 格式化工具
   const toggleBold = useCallback(() => {
@@ -269,9 +275,16 @@ export function useRichTextEditor(options: RichTextEditorOptions = {}): RichText
     editor?.chain().focus().toggleStrike().run()
   }, [editor])
 
-  const toggleHeading = useCallback((level: number) => {
-    editor?.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run()
-  }, [editor])
+  const toggleHeading = useCallback(
+    (level: number) => {
+      editor
+        ?.chain()
+        .focus()
+        .toggleHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 })
+        .run()
+    },
+    [editor]
+  )
 
   const toggleBulletList = useCallback(() => {
     editor?.chain().focus().toggleBulletList().run()
@@ -289,9 +302,12 @@ export function useRichTextEditor(options: RichTextEditorOptions = {}): RichText
     editor?.chain().focus().toggleCodeBlock().run()
   }, [editor])
 
-  const setLink = useCallback((url: string) => {
-    editor?.chain().focus().setLink({ href: url }).run()
-  }, [editor])
+  const setLink = useCallback(
+    (url: string) => {
+      editor?.chain().focus().setLink({ href: url }).run()
+    },
+    [editor]
+  )
 
   const unsetLink = useCallback(() => {
     editor?.chain().focus().unsetLink().run()
@@ -311,9 +327,12 @@ export function useRichTextEditor(options: RichTextEditorOptions = {}): RichText
   }, [editor])
 
   // 状态查询
-  const isActive = useCallback((name: string, attributes?: any) => {
-    return editor?.isActive(name, attributes) || false
-  }, [editor])
+  const isActive = useCallback(
+    (name: string, attributes?: any) => {
+      return editor?.isActive(name, attributes) || false
+    },
+    [editor]
+  )
 
   const canUndo = useCallback(() => {
     return editor?.can().undo() || false

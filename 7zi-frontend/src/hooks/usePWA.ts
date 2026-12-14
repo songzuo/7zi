@@ -11,7 +11,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { webPushService, type PushNotificationPayload } from '@/lib/pwa/web-push-service'
 import { serviceWorkerManager } from '@/lib/pwa/service-worker-manager'
-import { isPWAInstalled, isMobile, isIOS, isAndroid, isOnline, listenNetworkStatus } from '@/lib/pwa/utils'
+import {
+  isPWAInstalled,
+  isMobile,
+  isIOS,
+  isAndroid,
+  isOnline,
+  listenNetworkStatus,
+} from '@/lib/pwa/utils'
 
 export interface PWAState {
   isSupported: boolean
@@ -78,7 +85,7 @@ export function usePWA(): UsePWAReturn {
       const android = isAndroid()
       const online = isOnline()
 
-      setState((prev) => ({
+      setState(prev => ({
         ...prev,
         isSupported: supported,
         isInstalled: installed,
@@ -92,7 +99,7 @@ export function usePWA(): UsePWAReturn {
 
       // Initialize Service Worker
       const swReady = await serviceWorkerManager.initialize()
-      setState((prev) => ({ ...prev, serviceWorkerReady: swReady }))
+      setState(prev => ({ ...prev, serviceWorkerReady: swReady }))
 
       // Initialize Web Push
       await webPushService.initialize()
@@ -101,7 +108,7 @@ export function usePWA(): UsePWAReturn {
       const permission = await webPushService.getPermissionState()
       const subscribed = webPushService.isSubscribed()
 
-      setState((prev) => ({
+      setState(prev => ({
         ...prev,
         pushPermission: permission,
         isPushSubscribed: subscribed,
@@ -109,13 +116,13 @@ export function usePWA(): UsePWAReturn {
 
       // Listen for update available
       const unsubscribeUpdate = serviceWorkerManager.onUpdateAvailable(() => {
-        setState((prev) => ({ ...prev, updateAvailable: true }))
+        setState(prev => ({ ...prev, updateAvailable: true }))
       })
 
       // Listen for network status
       const unsubscribeNetwork = listenNetworkStatus(
-        () => setState((prev) => ({ ...prev, isOnline: true })),
-        () => setState((prev) => ({ ...prev, isOnline: false }))
+        () => setState(prev => ({ ...prev, isOnline: true })),
+        () => setState(prev => ({ ...prev, isOnline: false }))
       )
 
       return () => {
@@ -144,7 +151,7 @@ export function usePWA(): UsePWAReturn {
   // Request push permission
   const requestPushPermission = useCallback(async (): Promise<NotificationPermission> => {
     const permission = await webPushService.requestPermission()
-    setState((prev) => ({ ...prev, pushPermission: permission }))
+    setState(prev => ({ ...prev, pushPermission: permission }))
     return permission
   }, [])
 
@@ -153,7 +160,7 @@ export function usePWA(): UsePWAReturn {
     const subscription = await webPushService.subscribe(vapidKey)
 
     if (subscription) {
-      setState((prev) => ({ ...prev, isPushSubscribed: true }))
+      setState(prev => ({ ...prev, isPushSubscribed: true }))
       await webPushService.sendSubscriptionToServer(subscription)
       return true
     }
@@ -170,7 +177,7 @@ export function usePWA(): UsePWAReturn {
 
       if (success) {
         await webPushService.removeSubscriptionFromServer(subscription)
-        setState((prev) => ({ ...prev, isPushSubscribed: false }))
+        setState(prev => ({ ...prev, isPushSubscribed: false }))
       }
 
       return success

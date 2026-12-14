@@ -3,15 +3,15 @@
  * Supports the new ShortcutManager
  */
 
-import { useEffect, useCallback, useRef, useState } from 'react';
-import { shortcutManager, ShortcutConflict } from '@/lib/keyboard/shortcut-manager';
-import { Shortcut } from '@/lib/keyboard/shortcut-registry';
+import { useEffect, useCallback, useRef, useState } from 'react'
+import { shortcutManager, ShortcutConflict } from '@/lib/keyboard/shortcut-manager'
+import { Shortcut } from '@/lib/keyboard/shortcut-registry'
 
 export interface UseKeyboardShortcutsEnhancedOptions {
-  enabled?: boolean;
-  preventDefault?: boolean;
-  stopPropagation?: boolean;
-  onConflict?: (conflict: ShortcutConflict) => void;
+  enabled?: boolean
+  preventDefault?: boolean
+  stopPropagation?: boolean
+  onConflict?: (conflict: ShortcutConflict) => void
 }
 
 /**
@@ -21,94 +21,87 @@ export function useKeyboardShortcutsEnhanced(
   shortcuts: Shortcut[],
   options: UseKeyboardShortcutsEnhancedOptions = {}
 ) {
-  const {
-    enabled = true,
-    preventDefault = true,
-    stopPropagation = false,
-    onConflict,
-  } = options;
+  const { enabled = true, preventDefault = true, stopPropagation = false, onConflict } = options
 
-  const shortcutsRef = useRef<Shortcut[]>(shortcuts);
-  const [conflicts, setConflicts] = useState<ShortcutConflict[]>([]);
+  const shortcutsRef = useRef<Shortcut[]>(shortcuts)
+  const [conflicts, setConflicts] = useState<ShortcutConflict[]>([])
 
   // Update ref when shortcuts change
   useEffect(() => {
-    shortcutsRef.current = shortcuts;
-  }, [shortcuts]);
+    shortcutsRef.current = shortcuts
+  }, [shortcuts])
 
   // Register shortcuts and detect conflicts
   useEffect(() => {
-    const result = shortcutManager.registerBatch(shortcuts);
+    const result = shortcutManager.registerBatch(shortcuts)
 
     if (result.conflicts.length > 0) {
-      setConflicts(result.conflicts);
+      setConflicts(result.conflicts)
       result.conflicts.forEach(conflict => {
-        onConflict?.(conflict);
-      });
+        onConflict?.(conflict)
+      })
     } else {
-      setConflicts([]);
+      setConflicts([])
     }
 
     return () => {
       shortcuts.forEach(shortcut => {
-        shortcutManager.unregister(shortcut.key);
-      });
-      setConflicts([]);
-    };
-  }, [shortcuts, onConflict]);
+        shortcutManager.unregister(shortcut.key)
+      })
+      setConflicts([])
+    }
+  }, [shortcuts, onConflict])
 
   // Parse key combination
   const parseKey = useCallback((event: KeyboardEvent): string => {
-    const parts: string[] = [];
+    const parts: string[] = []
 
-    if (event.ctrlKey) parts.push('ctrl');
-    if (event.metaKey) parts.push('cmd');
-    if (event.shiftKey) parts.push('shift');
-    if (event.altKey) parts.push('alt');
+    if (event.ctrlKey) parts.push('ctrl')
+    if (event.metaKey) parts.push('cmd')
+    if (event.shiftKey) parts.push('shift')
+    if (event.altKey) parts.push('alt')
 
-    const key = event.key.toLowerCase();
-    parts.push(key);
+    const key = event.key.toLowerCase()
+    parts.push(key)
 
-    return parts.join('+');
-  }, []);
+    return parts.join('+')
+  }, [])
 
   // Handle keyboard events
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (!enabled) return;
+      if (!enabled) return
 
-      const keyCombo = parseKey(event);
+      const keyCombo = parseKey(event)
 
       // Check all registered shortcuts
-      const allShortcuts = shortcutManager.getAll();
+      const allShortcuts = shortcutManager.getAll()
       const matchingShortcut = allShortcuts.find(
-        shortcut =>
-          shortcut.key === keyCombo &&
-          shortcut.enabled !== false
-      );
+        shortcut => shortcut.key === keyCombo && shortcut.enabled !== false
+      )
 
       if (matchingShortcut) {
         if (preventDefault) {
-          event.preventDefault();
+          event.preventDefault()
         }
         if (stopPropagation) {
-          event.stopPropagation();
+          event.stopPropagation()
         }
 
-        matchingShortcut.action();
+        matchingShortcut.action()
       }
     },
     [enabled, preventDefault, stopPropagation, parseKey]
-  );
+  )
 
   // Add event listener
   useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown)
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [handleKeyDown]);
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [handleKeyDown])
 
   return {
     manager: shortcutManager,
@@ -123,7 +116,7 @@ export function useKeyboardShortcutsEnhanced(
     resetToDefault: shortcutManager.resetToDefault.bind(shortcutManager),
     exportConfig: shortcutManager.exportConfig.bind(shortcutManager),
     importConfig: shortcutManager.importConfig.bind(shortcutManager),
-  };
+  }
 }
 
 /**
@@ -133,72 +126,70 @@ export function useKeyboardShortcutEnhanced(
   shortcut: Shortcut,
   options: UseKeyboardShortcutsEnhancedOptions = {}
 ) {
-  return useKeyboardShortcutsEnhanced([shortcut], options);
+  return useKeyboardShortcutsEnhanced([shortcut], options)
 }
 
 /**
  * Hook for getting all registered shortcuts with reactive updates
  */
 export function useRegisteredShortcutsEnhanced() {
-  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
-  const [conflicts, setConflicts] = useState<ShortcutConflict[]>([]);
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([])
+  const [conflicts, setConflicts] = useState<ShortcutConflict[]>([])
 
   useEffect(() => {
     // Initial load
-    setShortcuts(shortcutManager.getAll());
-    setConflicts(shortcutManager.getConflicts());
+    setShortcuts(shortcutManager.getAll())
+    setConflicts(shortcutManager.getConflicts())
 
     // Poll for updates
     const interval = setInterval(() => {
-      setShortcuts(shortcutManager.getAll());
-      setConflicts(shortcutManager.getConflicts());
-    }, 500);
+      setShortcuts(shortcutManager.getAll())
+      setConflicts(shortcutManager.getConflicts())
+    }, 500)
 
-    return () => clearInterval(interval);
-  }, []);
+    return () => clearInterval(interval)
+  }, [])
 
   return {
     shortcuts,
     conflicts,
     manager: shortcutManager,
-  };
+  }
 }
 
 /**
  * Hook for custom key binding management
  */
 export function useCustomBindings() {
-  const [customBindings, setCustomBindings] = useState(
-    shortcutManager.getCustomBindings()
-  );
+  const [customBindings, setCustomBindings] = useState(shortcutManager.getCustomBindings())
 
   const setBinding = useCallback((originalKey: string, customKey: string) => {
-    const result = shortcutManager.setCustomBinding(originalKey, customKey);
+    const result = shortcutManager.setCustomBinding(originalKey, customKey)
     if (result.success) {
-      setCustomBindings(shortcutManager.getCustomBindings());
+      setCustomBindings(shortcutManager.getCustomBindings())
     }
-    return result;
-  }, []);
+    return result
+  }, [])
 
   const resetBinding = useCallback((originalKey: string, defaultKey: string) => {
-    const success = shortcutManager.resetToDefault(originalKey, defaultKey);
+    const success = shortcutManager.resetToDefault(originalKey, defaultKey)
     if (success) {
-      setCustomBindings(shortcutManager.getCustomBindings());
+      setCustomBindings(shortcutManager.getCustomBindings())
     }
-    return success;
-  }, []);
+    return success
+  }, [])
 
   const exportBindings = useCallback(() => {
-    return shortcutManager.exportConfig();
-  }, []);
+    return shortcutManager.exportConfig()
+  }, [])
 
   const importBindings = useCallback((config: Record<string, any>) => {
-    const result = shortcutManager.importConfig(config);
+    const result = shortcutManager.importConfig(config)
     if (result.success) {
-      setCustomBindings(shortcutManager.getCustomBindings());
+      setCustomBindings(shortcutManager.getCustomBindings())
     }
-    return result;
-  }, []);
+    return result
+  }, [])
 
   return {
     customBindings,
@@ -207,5 +198,5 @@ export function useCustomBindings() {
     exportBindings,
     importBindings,
     hasCustomBindings: customBindings.length > 0,
-  };
+  }
 }

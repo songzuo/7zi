@@ -37,46 +37,26 @@ export function HamburgerMenu({ isOpen, onToggle, ariaLabel = '菜单' }: Hambur
       aria-label={isOpen ? '关闭菜单' : ariaLabel}
       aria-expanded={isOpen}
       aria-controls="mobile-menu"
-      className={`
-        relative flex h-12 w-12 items-center justify-center
-        rounded-xl transition-all duration-300
-        bg-gray-100 hover:bg-gray-200
-        dark:bg-gray-800 dark:hover:bg-gray-700
-        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus:ring-offset-2
-        dark:focus:ring-offset-gray-900
-        ${isAnimating ? 'scale-95' : 'scale-100'}
-      `}
+      className={`relative flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 transition-all duration-300 hover:bg-gray-200 focus:ring-offset-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:bg-gray-800 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-900 ${isAnimating ? 'scale-95' : 'scale-100'} `}
       style={{ minHeight: '48px', minWidth: '48px' }}
     >
       <div className="relative h-6 w-6">
         {/* 汉堡图标 */}
         <Menu
-          className={`
-            absolute inset-0 transition-all duration-300
-            ${isOpen ? 'rotate-180 opacity-0 scale-0' : 'rotate-0 opacity-100 scale-100'}
-            text-gray-700 dark:text-gray-300
-          `}
+          className={`absolute inset-0 transition-all duration-300 ${isOpen ? 'scale-0 rotate-180 opacity-0' : 'scale-100 rotate-0 opacity-100'} text-gray-700 dark:text-gray-300`}
           aria-hidden="true"
         />
 
         {/* 关闭图标 */}
         <X
-          className={`
-            absolute inset-0 transition-all duration-300
-            ${isOpen ? 'rotate-0 opacity-100 scale-100' : '-rotate-180 opacity-0 scale-0'}
-            text-gray-700 dark:text-gray-300
-          `}
+          className={`absolute inset-0 transition-all duration-300 ${isOpen ? 'scale-100 rotate-0 opacity-100' : 'scale-0 -rotate-180 opacity-0'} text-gray-700 dark:text-gray-300`}
           aria-hidden="true"
         />
       </div>
 
       {/* 触觉反馈动画 */}
       <span
-        className={`
-          absolute inset-0 rounded-xl
-          transition-opacity duration-300
-          ${isAnimating ? 'bg-blue-500/10' : 'opacity-0'}
-        `}
+        className={`absolute inset-0 rounded-xl transition-opacity duration-300 ${isAnimating ? 'bg-blue-500/10' : 'opacity-0'} `}
         aria-hidden="true"
       />
     </button>

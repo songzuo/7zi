@@ -11,7 +11,7 @@ import {
   type TimeRange,
   type WorkflowStats,
   type TrendData,
-  type ExecutionDetail
+  type ExecutionDetail,
 } from '@/lib/analytics/service'
 
 export interface UseAnalyticsOptions {
@@ -59,7 +59,7 @@ export function useAnalytics(
       const [statsData, trendData, detailsData] = await Promise.all([
         analyticsService.getWorkflowStats(workflowId, timeRange),
         analyticsService.getExecutionTrend(workflowId, trendDays),
-        analyticsService.getExecutionDetails(workflowId, timeRange, 50)
+        analyticsService.getExecutionDetails(workflowId, timeRange, 50),
       ])
 
       setStats(statsData)
@@ -88,7 +88,7 @@ export function useAnalytics(
     details,
     loading,
     error,
-    refetch: fetchData
+    refetch: fetchData,
   }
 }
 

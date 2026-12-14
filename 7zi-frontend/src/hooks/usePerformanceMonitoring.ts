@@ -6,9 +6,18 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { webVitalsMonitor, initWebVitalsMonitoring, WebVitalsConfig } from '@/lib/performance/web-vitals'
+import {
+  webVitalsMonitor,
+  initWebVitalsMonitoring,
+  WebVitalsConfig,
+} from '@/lib/performance/web-vitals'
 import { customMetricsTracker, initCustomMetricsTracking } from '@/lib/performance/custom-metrics'
-import { budgetManager, initPerformanceBudget, PerformanceBudget, PerformanceBudgetReport } from '@/lib/performance/budget-manager'
+import {
+  budgetManager,
+  initPerformanceBudget,
+  PerformanceBudget,
+  PerformanceBudgetReport,
+} from '@/lib/performance/budget-manager'
 import { monitor } from '@/lib/monitoring'
 import { logger } from '@/lib/logger'
 import type { WebVitalsMetrics, CustomMetrics } from '@/lib/performance'
@@ -178,12 +187,7 @@ export function useCustomMetrics() {
   )
 
   const recordError = useCallback(async (error: Error, context?: Record<string, any>) => {
-    await monitor.trackError(
-      error.name,
-      error.message,
-      error.stack,
-      context
-    )
+    await monitor.trackError(error.name, error.message, error.stack, context)
   }, [])
 
   const recordCustomMetric = useCallback(

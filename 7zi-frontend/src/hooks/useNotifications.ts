@@ -108,7 +108,9 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
           if (isMounted.current) {
             setNotifications(initialNotifs)
             setUnreadCount(initialNotifs.filter(n => !n.read).length)
-            logger.debug(`[useNotifications] Received ${initialNotifs.length} initial notifications`)
+            logger.debug(
+              `[useNotifications] Received ${initialNotifs.length} initial notifications`
+            )
           }
         })
 
@@ -177,7 +179,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
           logger.debug('[useNotifications] Subscribed to channels:', channels)
         })
       })
-      .catch((error) => {
+      .catch(error => {
         logger.error('[useNotifications] Failed to import socket.io-client:', error)
         setStatus('error')
       })

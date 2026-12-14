@@ -1,12 +1,16 @@
 /**
  * useCollaboration Hook Tests
- * 
+ *
  * Tests for real-time collaboration hook interface
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useCollaboration, useCollaborationCursor, useCollaborationLocks } from '@/hooks/useCollaboration'
+import {
+  useCollaboration,
+  useCollaborationCursor,
+  useCollaborationLocks,
+} from '@/hooks/useCollaboration'
 
 // Mock all collab modules with proper constructor functions
 vi.mock('@/lib/collab/cursor-sync', () => {
@@ -66,7 +70,13 @@ vi.mock('@/features/collab/types', () => ({
   CollabUser: {},
 }))
 
-const mockUser = { id: 'user-1', name: 'Test User', color: '#ff0000', isOnline: true, lastActivity: Date.now() }
+const mockUser = {
+  id: 'user-1',
+  name: 'Test User',
+  color: '#ff0000',
+  isOnline: true,
+  lastActivity: Date.now(),
+}
 
 describe('useCollaboration', () => {
   beforeEach(() => {

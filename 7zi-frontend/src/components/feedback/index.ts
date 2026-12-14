@@ -12,11 +12,7 @@ export { default as FeedbackAdminPanel } from './FeedbackAdminPanel'
 // New components
 export { default as MultiStepFeedbackForm } from './MultiStepFeedbackForm'
 export { default as ScreenshotAnnotation } from './ScreenshotAnnotation'
-export {
-  EmotionSelector,
-  SatisfactionRating,
-  FeedbackSatisfactionModal,
-} from './EmotionSelector'
+export { EmotionSelector, SatisfactionRating, FeedbackSatisfactionModal } from './EmotionSelector'
 export {
   default as FeedbackStatusTracker,
   FeedbackStatusBadge,

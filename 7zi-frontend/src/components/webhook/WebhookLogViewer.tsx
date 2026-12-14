@@ -3,19 +3,19 @@
  * 7zi-frontend v1.12.2
  */
 
-'use client';
+'use client'
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react'
 import { WebhookLogLevel } from '@/lib/webhook'
-import { useWebhookLogs } from '@/hooks/useWebhooks';
+import { useWebhookLogs } from '@/hooks/useWebhooks'
 
 // ==================== 类型定义 ====================
 
 interface WebhookLogViewerProps {
-  subscriptionId?: string;
-  deliveryId?: string;
-  level?: WebhookLogLevel;
-  limit?: number;
+  subscriptionId?: string
+  deliveryId?: string
+  level?: WebhookLogLevel
+  limit?: number
 }
 
 // ==================== 组件 ====================
@@ -26,27 +26,27 @@ export function WebhookLogViewer({
   level,
   limit = 100,
 }: WebhookLogViewerProps) {
-  const { logs, isLoading, loadLogs } = useWebhookLogs(subscriptionId, deliveryId, level, limit);
+  const { logs, isLoading, loadLogs } = useWebhookLogs(subscriptionId, deliveryId, level, limit)
 
-  const [filterLevel, setFilterLevel] = useState<WebhookLogLevel | 'all'>('all');
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [filterLevel, setFilterLevel] = useState<WebhookLogLevel | 'all'>('all')
+  const [autoRefresh, setAutoRefresh] = useState(false)
 
   // 自动刷新
   useEffect(() => {
-    if (!autoRefresh) return;
+    if (!autoRefresh) return
 
     const interval = setInterval(() => {
-      loadLogs();
-    }, 5000);
+      loadLogs()
+    }, 5000)
 
-    return () => clearInterval(interval);
-  }, [autoRefresh, loadLogs]);
+    return () => clearInterval(interval)
+  }, [autoRefresh, loadLogs])
 
   // 过滤日志
-  const filteredLogs = logs.filter((log) => {
-    if (filterLevel === 'all') return true;
-    return log.level === filterLevel;
-  });
+  const filteredLogs = logs.filter(log => {
+    if (filterLevel === 'all') return true
+    return log.level === filterLevel
+  })
 
   // 日志级别颜色
   const getLevelColor = (level: WebhookLogLevel): string => {
@@ -55,9 +55,9 @@ export function WebhookLogViewer({
       info: 'bg-blue-100 text-blue-800',
       warn: 'bg-yellow-100 text-yellow-800',
       error: 'bg-red-100 text-red-800',
-    };
-    return colors[level];
-  };
+    }
+    return colors[level]
+  }
 
   // 日志级别标签
   const getLevelLabel = (level: WebhookLogLevel): string => {
@@ -66,13 +66,13 @@ export function WebhookLogViewer({
       info: '信息',
       warn: '警告',
       error: '错误',
-    };
-    return labels[level];
-  };
+    }
+    return labels[level]
+  }
 
   // 格式化时间
   const formatTime = (timestamp: string): string => {
-    const date = new Date(timestamp);
+    const date = new Date(timestamp)
     return date.toLocaleString('zh-CN', {
       year: 'numeric',
       month: '2-digit',
@@ -80,26 +80,26 @@ export function WebhookLogViewer({
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
-    });
-  };
+    })
+  }
 
   // 格式化上下文
   const formatContext = (context?: Record<string, unknown>): string => {
-    if (!context) return '';
-    return JSON.stringify(context, null, 2);
-  };
+    if (!context) return ''
+    return JSON.stringify(context, null, 2)
+  }
 
   return (
     <div className="webhook-log-viewer">
       {/* 标题和操作栏 */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 flex items-center justify-between">
         <h3 className="text-lg font-semibold">Webhook 日志</h3>
         <div className="flex items-center space-x-3">
           {/* 级别过滤 */}
           <select
             value={filterLevel}
-            onChange={(e) => setFilterLevel(e.target.value as WebhookLogLevel | 'all')}
-            className="px-3 py-1 text-sm border border-gray-300 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            onChange={e => setFilterLevel(e.target.value as WebhookLogLevel | 'all')}
+            className="rounded-md border border-gray-300 px-3 py-1 text-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
           >
             <option value="all">全部级别</option>
             <option value="debug">调试</option>
@@ -113,7 +113,7 @@ export function WebhookLogViewer({
             <input
               type="checkbox"
               checked={autoRefresh}
-              onChange={(e) => setAutoRefresh(e.target.checked)}
+              onChange={e => setAutoRefresh(e.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
             <span>自动刷新</span>
@@ -123,7 +123,7 @@ export function WebhookLogViewer({
           <button
             onClick={loadLogs}
             disabled={isLoading}
-            className="px-3 py-1 text-sm text-blue-600 hover:text-blue-800 border border-blue-300 rounded-md disabled:opacity-50"
+            className="rounded-md border border-blue-300 px-3 py-1 text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50"
           >
             {isLoading ? '刷新中...' : '刷新'}
           </button>
@@ -132,21 +132,16 @@ export function WebhookLogViewer({
 
       {/* 日志列表 */}
       {filteredLogs.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
-          {isLoading ? '加载中...' : '暂无日志'}
-        </div>
+        <div className="py-8 text-center text-gray-500">{isLoading ? '加载中...' : '暂无日志'}</div>
       ) : (
         <div className="space-y-2">
-          {filteredLogs.map((log) => (
-            <div
-              key={log.id}
-              className="border border-gray-200 rounded-md p-3 hover:bg-gray-50"
-            >
-              <div className="flex items-start justify-between mb-2">
+          {filteredLogs.map(log => (
+            <div key={log.id} className="rounded-md border border-gray-200 p-3 hover:bg-gray-50">
+              <div className="mb-2 flex items-start justify-between">
                 <div className="flex items-center space-x-2">
                   {/* 级别徽章 */}
                   <span
-                    className={`px-2 py-0.5 text-xs font-medium rounded-full ${getLevelColor(
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${getLevelColor(
                       log.level
                     )}`}
                   >
@@ -154,9 +149,7 @@ export function WebhookLogViewer({
                   </span>
 
                   {/* 时间 */}
-                  <span className="text-xs text-gray-500">
-                    {formatTime(log.timestamp)}
-                  </span>
+                  <span className="text-xs text-gray-500">{formatTime(log.timestamp)}</span>
 
                   {/* 订阅 ID */}
                   {Boolean(log.context?.subscriptionId) && (
@@ -175,15 +168,15 @@ export function WebhookLogViewer({
               </div>
 
               {/* 消息 */}
-              <p className="text-sm text-gray-900 mb-2">{log.message}</p>
+              <p className="mb-2 text-sm text-gray-900">{log.message}</p>
 
               {/* 上下文 */}
               {log.context && Object.keys(log.context).length > 0 && (
                 <details className="mt-2">
-                  <summary className="text-xs text-blue-600 cursor-pointer hover:text-blue-800">
+                  <summary className="cursor-pointer text-xs text-blue-600 hover:text-blue-800">
                     查看详情
                   </summary>
-                  <pre className="mt-2 p-2 bg-gray-100 rounded text-xs overflow-x-auto">
+                  <pre className="mt-2 overflow-x-auto rounded bg-gray-100 p-2 text-xs">
                     {formatContext(log.context)}
                   </pre>
                 </details>
@@ -195,16 +188,16 @@ export function WebhookLogViewer({
 
       {/* 统计信息 */}
       {filteredLogs.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-gray-200">
+        <div className="mt-4 border-t border-gray-200 pt-4">
           <div className="flex items-center justify-between text-sm text-gray-500">
             <span>共 {filteredLogs.length} 条日志</span>
             <span>
-              错误: {filteredLogs.filter((l) => l.level === 'error').length} | 警告:{' '}
-              {filteredLogs.filter((l) => l.level === 'warn').length}
+              错误: {filteredLogs.filter(l => l.level === 'error').length} | 警告:{' '}
+              {filteredLogs.filter(l => l.level === 'warn').length}
             </span>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }

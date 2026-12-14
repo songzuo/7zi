@@ -37,14 +37,7 @@ export function BottomNav({ className = '' }: BottomNavProps) {
 
       {/* 底部导航栏 */}
       <nav
-        className={`
-          fixed bottom-0 left-0 right-0 z-50
-          border-t border-gray-200 bg-white
-          px-2 py-2
-          md:hidden
-          dark:border-gray-700 dark:bg-gray-900
-          ${className}
-        `}
+        className={`fixed right-0 bottom-0 left-0 z-50 border-t border-gray-200 bg-white px-2 py-2 md:hidden dark:border-gray-700 dark:bg-gray-900 ${className} `}
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           paddingLeft: 'env(safe-area-inset-left, 0px)',
@@ -61,34 +54,23 @@ export function BottomNav({ className = '' }: BottomNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`
-                  group flex flex-col items-center justify-center
-                  min-h-[48px] min-w-[48px]
-                  rounded-xl transition-all duration-200
-                  ${active
+                className={`group flex min-h-[48px] min-w-[48px] flex-col items-center justify-center rounded-xl transition-all duration-200 ${
+                  active
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
-                  }
-                `}
+                } `}
                 aria-current={active ? 'page' : undefined}
               >
                 <div
-                  className={`
-                    relative flex items-center justify-center
-                    rounded-full p-2
-                    transition-all duration-200
-                    ${active
+                  className={`relative flex items-center justify-center rounded-full p-2 transition-all duration-200 ${
+                    active
                       ? 'bg-blue-100 dark:bg-blue-900/30'
                       : 'hover:bg-gray-100 dark:hover:bg-gray-800'
-                    }
-                  `}
+                  } `}
                   style={{ minWidth: '44px', minHeight: '44px' }}
                 >
                   <Icon
-                    className={`
-                      h-6 w-6 transition-transform duration-200
-                      ${active ? 'scale-110' : 'group-hover:scale-105'}
-                    `}
+                    className={`h-6 w-6 transition-transform duration-200 ${active ? 'scale-110' : 'group-hover:scale-105'} `}
                     aria-hidden="true"
                   />
 
@@ -102,10 +84,7 @@ export function BottomNav({ className = '' }: BottomNavProps) {
                 </div>
 
                 <span
-                  className={`
-                    mt-1 text-xs font-medium
-                    ${active ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}
-                  `}
+                  className={`mt-1 text-xs font-medium ${active ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'} `}
                 >
                   {item.label}
                 </span>

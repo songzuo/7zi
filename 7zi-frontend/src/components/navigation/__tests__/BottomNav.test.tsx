@@ -77,7 +77,9 @@ describe('BottomNav', () => {
   it('当前页面之外的项不带 aria-current', () => {
     navMock.pathname = '/feedback'
     render(<BottomNav />)
-    const current = screen.getAllByRole('link').filter(l => l.getAttribute('aria-current') === 'page')
+    const current = screen
+      .getAllByRole('link')
+      .filter(l => l.getAttribute('aria-current') === 'page')
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveAttribute('href', '/feedback')
   })

@@ -14,7 +14,20 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Camera, Upload, Download, Undo, Redo, Trash2, Square, PenTool, Type, X, Plus, Minus } from 'lucide-react'
+import {
+  Camera,
+  Upload,
+  Download,
+  Undo,
+  Redo,
+  Trash2,
+  Square,
+  PenTool,
+  Type,
+  X,
+  Plus,
+  Minus,
+} from 'lucide-react'
 
 type AnnotationType = 'rect' | 'pen' | 'text'
 
@@ -186,31 +199,28 @@ export default function ScreenshotAnnotation({
   }, [])
 
   // Handle file upload
-  const handleFileUpload = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files
-      if (!files || files.length === 0) return
+  const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
 
-      const file = files[0]
+    const file = files[0]
 
-      // Check file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        alert('文件大小不能超过 5MB')
-        return
-      }
+    // Check file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('文件大小不能超过 5MB')
+      return
+    }
 
-      const reader = new FileReader()
-      reader.onload = event => {
-        const url = event.target?.result as string
-        setSelectedImage(url)
-        setAnnotations([])
-        setHistory([])
-        setHistoryIndex(-1)
-      }
-      reader.readAsDataURL(file)
-    },
-    []
-  )
+    const reader = new FileReader()
+    reader.onload = event => {
+      const url = event.target?.result as string
+      setSelectedImage(url)
+      setAnnotations([])
+      setHistory([])
+      setHistoryIndex(-1)
+    }
+    reader.readAsDataURL(file)
+  }, [])
 
   // Handle screenshot capture
   const handleCaptureScreenshot = useCallback(async () => {
@@ -463,43 +473,36 @@ export default function ScreenshotAnnotation({
 
         {/* Line width / Font size */}
         <div className="flex items-center space-x-1 border-r border-gray-200 pr-2">
-          {currentTool === 'text' ? (
-            FONT_SIZES.map(size => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => setCurrentFontSize(size)}
-                className={`rounded px-2 py-1 text-xs ${
-                  currentFontSize === size ? 'bg-blue-500 text-white' : 'bg-gray-100'
-                }`}
-              >
-                {size}
-              </button>
-            ))
-          ) : (
-            LINE_WIDTHS.map(width => (
-              <button
-                key={width}
-                type="button"
-                onClick={() => setCurrentLineWidth(width)}
-                className={`rounded px-2 py-1 text-xs ${
-                  currentLineWidth === width ? 'bg-blue-500 text-white' : 'bg-gray-100'
-                }`}
-              >
-                {width}
-              </button>
-            ))
-          )}
+          {currentTool === 'text'
+            ? FONT_SIZES.map(size => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setCurrentFontSize(size)}
+                  className={`rounded px-2 py-1 text-xs ${
+                    currentFontSize === size ? 'bg-blue-500 text-white' : 'bg-gray-100'
+                  }`}
+                >
+                  {size}
+                </button>
+              ))
+            : LINE_WIDTHS.map(width => (
+                <button
+                  key={width}
+                  type="button"
+                  onClick={() => setCurrentLineWidth(width)}
+                  className={`rounded px-2 py-1 text-xs ${
+                    currentLineWidth === width ? 'bg-blue-500 text-white' : 'bg-gray-100'
+                  }`}
+                >
+                  {width}
+                </button>
+              ))}
         </div>
 
         {/* Undo/Redo */}
         <div className="flex items-center space-x-1 border-r border-gray-200 pr-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={undo}
-            disabled={historyIndex <= 0}
-          >
+          <Button variant="outline" size="sm" onClick={undo} disabled={historyIndex <= 0}>
             <Undo className="h-4 w-4" />
           </Button>
           <Button
@@ -525,7 +528,12 @@ export default function ScreenshotAnnotation({
 
         {/* Clear and Export */}
         <div className="flex items-center space-x-1">
-          <Button variant="outline" size="sm" onClick={clearAnnotations} disabled={annotations.length === 0}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearAnnotations}
+            disabled={annotations.length === 0}
+          >
             <Trash2 className="h-4 w-4" />
           </Button>
           <Button
@@ -623,7 +631,7 @@ export default function ScreenshotAnnotation({
           <h4 className="mb-2 text-sm font-medium text-gray-700">已上传的图片</h4>
           <div className="grid grid-cols-4 gap-2">
             {images.map((url, index) => (
-              <div key={index} className="relative group">
+              <div key={index} className="group relative">
                 <img
                   src={url}
                   alt={`Uploaded ${index + 1}`}

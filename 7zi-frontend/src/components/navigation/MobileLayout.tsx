@@ -68,17 +68,14 @@ export function MobileLayout({ children }: MobileLayoutProps) {
     <div className="mobile-layout">
       {/* 顶部导航栏 - 移动端 */}
       <header
-        className="fixed left-0 right-0 top-0 z-40 bg-white dark:bg-gray-900"
+        className="fixed top-0 right-0 left-0 z-40 bg-white dark:bg-gray-900"
         style={{
           paddingTop: 'env(safe-area-inset-top)',
         }}
       >
         <div className="flex h-16 items-center justify-between border-b border-gray-200 px-4 dark:border-gray-700">
           {/* 汉堡菜单按钮 */}
-          <HamburgerMenu
-            isOpen={isSidebarOpen}
-            onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
-          />
+          <HamburgerMenu isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen(!isSidebarOpen)} />
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
@@ -92,10 +89,7 @@ export function MobileLayout({ children }: MobileLayoutProps) {
 
       {/* 侧边菜单遮罩 */}
       <div
-        className={`
-          fixed inset-0 z-40 bg-black/50 transition-opacity duration-300
-          ${isSidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}
-        `}
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 ${isSidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0'} `}
         onClick={() => setIsSidebarOpen(false)}
         aria-hidden="true"
       />
@@ -103,12 +97,7 @@ export function MobileLayout({ children }: MobileLayoutProps) {
       {/* 侧边菜单 */}
       <aside
         id="mobile-menu"
-        className={`
-          fixed left-0 top-0 z-50 h-full w-72
-          transform bg-white pt-20 transition-transform duration-300
-          dark:bg-gray-900
-          ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-        `}
+        className={`fixed top-0 left-0 z-50 h-full w-72 transform bg-white pt-20 transition-transform duration-300 dark:bg-gray-900 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} `}
         style={{
           paddingTop: 'env(safe-area-inset-top)',
         }}
@@ -133,20 +122,18 @@ export function MobileLayout({ children }: MobileLayoutProps) {
           <ul className="space-y-1">
             {sidebarItems.map(item => {
               const Icon = item.icon
-              const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))
+              const isActive =
+                pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))
 
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`
-                      flex items-center gap-3 rounded-lg px-4 py-3
-                      transition-colors duration-200
-                      ${isActive
+                    className={`flex items-center gap-3 rounded-lg px-4 py-3 transition-colors duration-200 ${
+                      isActive
                         ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400'
                         : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
-                      }
-                    `}
+                    } `}
                     aria-current={isActive ? 'page' : undefined}
                   >
                     {Icon && <Icon className="h-5 w-5" aria-hidden="true" />}
@@ -159,7 +146,7 @@ export function MobileLayout({ children }: MobileLayoutProps) {
         </nav>
 
         {/* 底部信息 */}
-        <div className="absolute bottom-0 left-0 right-0 border-t border-gray-200 p-4 dark:border-gray-700">
+        <div className="absolute right-0 bottom-0 left-0 border-t border-gray-200 p-4 dark:border-gray-700">
           <div className="flex items-center justify-between">
             <button className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
               <Globe className="h-4 w-4" />
@@ -172,9 +159,7 @@ export function MobileLayout({ children }: MobileLayoutProps) {
 
       {/* 主内容区域 */}
       <main className="min-h-screen pt-16">
-        <div className="pb-20">
-          {children}
-        </div>
+        <div className="pb-20">{children}</div>
       </main>
 
       {/* 底部导航栏 */}

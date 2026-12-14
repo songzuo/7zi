@@ -89,7 +89,9 @@ describe('useWorkflowTemplate', () => {
       })
 
       await waitFor(() => {
-        expect(result.current.filteredTemplates.every(t => t.category === 'customer-service')).toBe(true)
+        expect(result.current.filteredTemplates.every(t => t.category === 'customer-service')).toBe(
+          true
+        )
       })
     })
 
@@ -139,12 +141,14 @@ describe('useWorkflowTemplate', () => {
       })
 
       await waitFor(() => {
-        expect(result.current.filteredTemplates.every(
-          t =>
-            t.name.toLowerCase().includes('ai') ||
-            t.description.toLowerCase().includes('ai') ||
-            t.tags.some(tag => tag.toLowerCase().includes('ai'))
-        )).toBe(true)
+        expect(
+          result.current.filteredTemplates.every(
+            t =>
+              t.name.toLowerCase().includes('ai') ||
+              t.description.toLowerCase().includes('ai') ||
+              t.tags.some(tag => tag.toLowerCase().includes('ai'))
+          )
+        ).toBe(true)
       })
     })
 
@@ -291,14 +295,7 @@ describe('useWorkflowTemplate', () => {
         expect(result.current.loading).toBe(false)
       })
 
-      const template = result.current.saveAsTemplate(
-        '新模板',
-        '描述',
-        'custom',
-        [],
-        [],
-        []
-      )
+      const template = result.current.saveAsTemplate('新模板', '描述', 'custom', [], [], [])
 
       await waitFor(() => {
         const found = result.current.getTemplateById(template!.id)
@@ -315,14 +312,7 @@ describe('useWorkflowTemplate', () => {
         expect(result.current.loading).toBe(false)
       })
 
-      const template = result.current.saveAsTemplate(
-        '待删除',
-        '描述',
-        'custom',
-        [],
-        [],
-        []
-      )
+      const template = result.current.saveAsTemplate('待删除', '描述', 'custom', [], [], [])
 
       await waitFor(() => {
         expect(result.current.getTemplateById(template!.id)).toBeDefined()

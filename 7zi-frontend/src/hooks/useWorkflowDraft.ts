@@ -1,8 +1,8 @@
 /**
  * useWorkflowDraft - 工作流草稿管理 Hook
- * 
+ *
  * 提供草稿的自动保存、恢复和状态管理功能
- * 
+ *
  * @package 7zi-frontend
  */
 
@@ -78,7 +78,7 @@ type DraftInput = Parameters<typeof draftStorage.saveDraft>[1]
 
 /**
  * useWorkflowDraft Hook
- * 
+ *
  * @example
  * ```tsx
  * const {
@@ -134,71 +134,74 @@ export function useWorkflowDraft(options: UseWorkflowDraftOptions): UseWorkflowD
   /**
    * 保存草稿
    */
-  const saveDraft = useCallback(async (data: DraftInput) => {
-    if (!workflowId) return
+  const saveDraft = useCallback(
+    async (data: DraftInput) => {
+      if (!workflowId) return
 
-    // 更新待保存数据
-    pendingDataRef.current = data
-    setHasUnsavedChanges(true)
+      // 更新待保存数据
+      pendingDataRef.current = data
+      setHasUnsavedChanges(true)
 
-    if (!autoSaveEnabled) {
-      // 如果不启用自动保存，直接保存
-      setIsSaving(true)
-      try {
-        const savedDraft = await draftStorage.saveDraft(workflowId, data)
-        if (isMountedRef.current) {
-          setDraft(savedDraft)
-          setLastSavedAt(savedDraft.autoSavedAt || null)
-          setHasUnsavedChanges(false)
-          onDraftSaved?.(savedDraft)
+      if (!autoSaveEnabled) {
+        // 如果不启用自动保存，直接保存
+        setIsSaving(true)
+        try {
+          const savedDraft = await draftStorage.saveDraft(workflowId, data)
+          if (isMountedRef.current) {
+            setDraft(savedDraft)
+            setLastSavedAt(savedDraft.autoSavedAt || null)
+            setHasUnsavedChanges(false)
+            onDraftSaved?.(savedDraft)
+          }
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error('保存草稿失败')
+          if (isMountedRef.current) {
+            setError(error)
+            onError?.(error)
+          }
+        } finally {
+          if (isMountedRef.current) {
+            setIsSaving(false)
+          }
         }
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error('保存草稿失败')
-        if (isMountedRef.current) {
-          setError(error)
-          onError?.(error)
-        }
-      } finally {
-        if (isMountedRef.current) {
-          setIsSaving(false)
-        }
+        return
       }
-      return
-    }
 
-    // 清除之前的定时器
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    // 设置新的自动保存定时器
-    saveTimeoutRef.current = setTimeout(async () => {
-      const dataToSave = pendingDataRef.current
-      if (!dataToSave) return
-
-      setIsSaving(true)
-      try {
-        const savedDraft = await draftStorage.saveDraft(workflowId, dataToSave)
-        if (isMountedRef.current) {
-          setDraft(savedDraft)
-          setLastSavedAt(savedDraft.autoSavedAt || null)
-          setHasUnsavedChanges(false)
-          pendingDataRef.current = null
-          onDraftSaved?.(savedDraft)
-        }
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error('保存草稿失败')
-        if (isMountedRef.current) {
-          setError(error)
-          onError?.(error)
-        }
-      } finally {
-        if (isMountedRef.current) {
-          setIsSaving(false)
-        }
+      // 清除之前的定时器
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current)
       }
-    }, autoSaveDelay)
-  }, [workflowId, autoSaveEnabled, autoSaveDelay, onDraftSaved, onError])
+
+      // 设置新的自动保存定时器
+      saveTimeoutRef.current = setTimeout(async () => {
+        const dataToSave = pendingDataRef.current
+        if (!dataToSave) return
+
+        setIsSaving(true)
+        try {
+          const savedDraft = await draftStorage.saveDraft(workflowId, dataToSave)
+          if (isMountedRef.current) {
+            setDraft(savedDraft)
+            setLastSavedAt(savedDraft.autoSavedAt || null)
+            setHasUnsavedChanges(false)
+            pendingDataRef.current = null
+            onDraftSaved?.(savedDraft)
+          }
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error('保存草稿失败')
+          if (isMountedRef.current) {
+            setError(error)
+            onError?.(error)
+          }
+        } finally {
+          if (isMountedRef.current) {
+            setIsSaving(false)
+          }
+        }
+      }, autoSaveDelay)
+    },
+    [workflowId, autoSaveEnabled, autoSaveDelay, onDraftSaved, onError]
+  )
 
   /**
    * 手动触发保存
@@ -319,30 +322,36 @@ export function useWorkflowDraft(options: UseWorkflowDraftOptions): UseWorkflowD
   }, [workflowId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 组合返回对象
-  const state = useMemo<UseWorkflowDraftState>(() => ({
-    draft,
-    isLoading,
-    isSaving,
-    hasUnsavedChanges,
-    error,
-    lastSavedAt,
-  }), [draft, isLoading, isSaving, hasUnsavedChanges, error, lastSavedAt])
+  const state = useMemo<UseWorkflowDraftState>(
+    () => ({
+      draft,
+      isLoading,
+      isSaving,
+      hasUnsavedChanges,
+      error,
+      lastSavedAt,
+    }),
+    [draft, isLoading, isSaving, hasUnsavedChanges, error, lastSavedAt]
+  )
 
-  const actions = useMemo<UseWorkflowDraftActions>(() => ({
-    saveDraft,
-    loadDraft,
-    deleteDraft,
-    markDirty,
-    clearError,
-    triggerSave,
-  }), [saveDraft, loadDraft, deleteDraft, markDirty, clearError, triggerSave])
+  const actions = useMemo<UseWorkflowDraftActions>(
+    () => ({
+      saveDraft,
+      loadDraft,
+      deleteDraft,
+      markDirty,
+      clearError,
+      triggerSave,
+    }),
+    [saveDraft, loadDraft, deleteDraft, markDirty, clearError, triggerSave]
+  )
 
   return { ...state, ...actions }
 }
 
 /**
  * 列出所有草稿的 Hook
- * 
+ *
  * @example
  * ```tsx
  * const { drafts, isLoading, refresh } = useDraftList()

@@ -16,7 +16,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { CursorPosition, CursorState, CollabUser } from '@/features/collab/types'
 import { CollaborationCursorSync } from '@/lib/collab/cursor-sync'
-import { CollaborationStateManager, type CollabSessionState, type Change } from '@/lib/collab/state-manager'
+import {
+  CollaborationStateManager,
+  type CollabSessionState,
+  type Change,
+} from '@/lib/collab/state-manager'
 import { ConflictResolver } from '@/lib/collab/conflict-resolver'
 import { CollabClient } from '@/lib/collab/CollabClient'
 
@@ -44,7 +48,10 @@ export interface UseCollaborationReturn {
   applyChange: (change: Omit<Change, 'id' | 'timestamp'>) => Promise<void>
 
   // Conflict resolution
-  resolveConflict: (conflictId: string, resolution: 'accept_local' | 'accept_remote' | 'merge') => boolean
+  resolveConflict: (
+    conflictId: string,
+    resolution: 'accept_local' | 'accept_remote' | 'merge'
+  ) => boolean
 
   // Session state
   sessionState: CollabSessionState | null
@@ -137,21 +144,21 @@ export function useCollaboration(
     })
 
     // Set up cursor sync with collab client
-    cursorSyncRef.current.startTracking((position) => {
+    cursorSyncRef.current.startTracking(position => {
       return collabClientRef.current?.sendCursorMove(position) ?? false
     })
 
     // Subscribe to cursor sync events
-    const unsubscribeCursorAdded = cursorSyncRef.current.on('cursor:added', (event) => {
-      setCursors((prev) => new Map(prev).set(event.userId, event.cursor!))
+    const unsubscribeCursorAdded = cursorSyncRef.current.on('cursor:added', event => {
+      setCursors(prev => new Map(prev).set(event.userId, event.cursor!))
     })
 
-    const unsubscribeCursorUpdated = cursorSyncRef.current.on('cursor:updated', (event) => {
-      setCursors((prev) => new Map(prev).set(event.userId, event.cursor!))
+    const unsubscribeCursorUpdated = cursorSyncRef.current.on('cursor:updated', event => {
+      setCursors(prev => new Map(prev).set(event.userId, event.cursor!))
     })
 
-    const unsubscribeCursorRemoved = cursorSyncRef.current.on('cursor:removed', (event) => {
-      setCursors((prev) => {
+    const unsubscribeCursorRemoved = cursorSyncRef.current.on('cursor:removed', event => {
+      setCursors(prev => {
         const next = new Map(prev)
         next.delete(event.userId)
         return next
@@ -211,28 +218,28 @@ export function useCollaboration(
       stateManagerRef.current?.setConnectionState(false)
     })
 
-    const unsubscribeCursorMoved = collabClientRef.current.on('cursor:moved', (event) => {
+    const unsubscribeCursorMoved = collabClientRef.current.on('cursor:moved', event => {
       const payload = event.payload as { userId: string; position: CursorPosition }
       cursorSyncRef.current?.handleRemoteCursor(payload.userId, payload.position)
     })
 
-    const unsubscribeUserJoinedCollab = collabClientRef.current.on('user:joined', (event) => {
+    const unsubscribeUserJoinedCollab = collabClientRef.current.on('user:joined', event => {
       const payload = event.payload as { user: CollabUser }
       stateManagerRef.current?.addUser(payload.user)
     })
 
-    const unsubscribeUserLeftCollab = collabClientRef.current.on('user:left', (event) => {
+    const unsubscribeUserLeftCollab = collabClientRef.current.on('user:left', event => {
       const payload = event.payload as { userId: string }
       stateManagerRef.current?.removeUser(payload.userId)
       cursorSyncRef.current?.removeRemoteCursor(payload.userId)
     })
 
-    const unsubscribeLockAcquiredCollab = collabClientRef.current.on('lock:acquired', (event) => {
+    const unsubscribeLockAcquiredCollab = collabClientRef.current.on('lock:acquired', event => {
       const payload = event.payload as { nodeId: string; userId: string; userName: string }
       stateManagerRef.current?.acquireLock(payload.nodeId)
     })
 
-    const unsubscribeLockReleasedCollab = collabClientRef.current.on('lock:released', (event) => {
+    const unsubscribeLockReleasedCollab = collabClientRef.current.on('lock:released', event => {
       const payload = event.payload as { nodeId: string }
       stateManagerRef.current?.releaseLock(payload.nodeId)
     })
@@ -265,16 +272,22 @@ export function useCollaboration(
       conflictResolverRef.current?.destroy()
       collabClientRef.current?.destroy()
     }
-  }, [workflowId, currentUser, wsUrl, autoConnect, cursorThrottle, lockTimeout, conflictStrategy, debug])
+  }, [
+    workflowId,
+    currentUser,
+    wsUrl,
+    autoConnect,
+    cursorThrottle,
+    lockTimeout,
+    conflictStrategy,
+    debug,
+  ])
 
   // Update cursor
-  const updateCursor = useCallback(
-    (position: CursorPosition) => {
-      setLocalCursor(position)
-      cursorSyncRef.current?.updateLocalCursor(position)
-    },
-    []
-  )
+  const updateCursor = useCallback((position: CursorPosition) => {
+    setLocalCursor(position)
+    cursorSyncRef.current?.updateLocalCursor(position)
+  }, [])
 
   // Lock node
   const lockNode = useCallback(
@@ -295,19 +308,22 @@ export function useCollaboration(
   }, [])
 
   // Apply change
-  const applyChange = useCallback(async (change: Omit<Change, 'id' | 'timestamp'>): Promise<void> => {
-    const changeId = stateManagerRef.current?.queueChange(change)
-    if (changeId) {
-      // Send to server
-      if (change.type === 'update') {
-        collabClientRef.current?.updateNode(change.nodeId, change.data || {})
-      } else if (change.type === 'delete') {
-        collabClientRef.current?.deleteNode(change.nodeId)
+  const applyChange = useCallback(
+    async (change: Omit<Change, 'id' | 'timestamp'>): Promise<void> => {
+      const changeId = stateManagerRef.current?.queueChange(change)
+      if (changeId) {
+        // Send to server
+        if (change.type === 'update') {
+          collabClientRef.current?.updateNode(change.nodeId, change.data || {})
+        } else if (change.type === 'delete') {
+          collabClientRef.current?.deleteNode(change.nodeId)
+        }
+        // Apply locally
+        stateManagerRef.current?.applyChange(changeId)
       }
-      // Apply locally
-      stateManagerRef.current?.applyChange(changeId)
-    }
-  }, [])
+    },
+    []
+  )
 
   // Resolve conflict
   const resolveConflict = useCallback(
@@ -368,7 +384,11 @@ export function useCollaborationCursor(
   updateCursor: (position: CursorPosition) => void
   isConnected: boolean
 } {
-  const { cursors, localCursor, updateCursor, isConnected } = useCollaboration(workflowId, currentUser, options)
+  const { cursors, localCursor, updateCursor, isConnected } = useCollaboration(
+    workflowId,
+    currentUser,
+    options
+  )
 
   return {
     cursors,
@@ -391,7 +411,11 @@ export function useCollaborationLocks(
   unlockNode: (nodeId: string) => Promise<void>
   isConnected: boolean
 } {
-  const { lockedNodes, lockNode, unlockNode, isConnected } = useCollaboration(workflowId, currentUser, options)
+  const { lockedNodes, lockNode, unlockNode, isConnected } = useCollaboration(
+    workflowId,
+    currentUser,
+    options
+  )
 
   return {
     lockedNodes,

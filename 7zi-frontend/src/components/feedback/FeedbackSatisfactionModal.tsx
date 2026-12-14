@@ -10,11 +10,7 @@ import { Send, Loader2 } from 'lucide-react'
 interface FeedbackSatisfactionModalProps {
   isOpen: boolean
   feedbackId: string
-  onSubmit: (satisfaction: {
-    rating: number
-    emotion: string
-    comment: string
-  }) => Promise<void>
+  onSubmit: (satisfaction: { rating: number; emotion: string; comment: string }) => Promise<void>
   onClose: () => void
 }
 
@@ -26,7 +22,9 @@ export default function FeedbackSatisfactionModal({
 }: FeedbackSatisfactionModalProps) {
   const { t } = useTranslation('feedback')
   const [rating, setRating] = useState(0)
-  const [emotion, setEmotion] = useState<'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'>('neutral')
+  const [emotion, setEmotion] = useState<
+    'very-dissatisfied' | 'dissatisfied' | 'neutral' | 'satisfied' | 'very-satisfied'
+  >('neutral')
   const [comment, setComment] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -56,40 +54,24 @@ export default function FeedbackSatisfactionModal({
   }
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={t('feedback.satisfaction.title')}
-      size="md"
-    >
+    <Modal isOpen={isOpen} onClose={onClose} title={t('feedback.satisfaction.title')} size="md">
       {submitted ? (
         <div className="py-8 text-center">
           <div className="mb-4 text-5xl">🎉</div>
           <h3 className="mb-2 text-lg font-medium text-gray-900">
             {t('feedback.satisfaction.thankYou')}
           </h3>
-          <p className="text-sm text-gray-600">
-            {t('feedback.satisfaction.submitted')}
-          </p>
+          <p className="text-sm text-gray-600">{t('feedback.satisfaction.submitted')}</p>
         </div>
       ) : (
         <div className="space-y-6">
-          <p className="text-sm text-gray-600">
-            {t('feedback.satisfaction.prompt')}
-          </p>
+          <p className="text-sm text-gray-600">{t('feedback.satisfaction.prompt')}</p>
 
           {/* Rating */}
-          <SatisfactionRating
-            value={rating}
-            onChange={setRating}
-          />
+          <SatisfactionRating value={rating} onChange={setRating} />
 
           {/* Emotion */}
-          <EmotionSelector
-            value={emotion}
-            onChange={setEmotion}
-            size="sm"
-          />
+          <EmotionSelector value={emotion} onChange={setEmotion} size="sm" />
 
           {/* Comment */}
           <div>

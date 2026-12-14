@@ -1,72 +1,75 @@
-'use client';
+'use client'
 
 /**
  * Keyboard Shortcuts Settings Panel Component
  */
 
-import React, { useState, useEffect } from 'react';
-import { shortcutRegistry, ShortcutCategory, Shortcut } from '@/lib/keyboard/shortcut-registry';
-import { getCategories, getDefaultShortcuts, getPlatformKey } from '@/lib/keyboard/defaults';
+import React, { useState, useEffect } from 'react'
+import { shortcutRegistry, ShortcutCategory, Shortcut } from '@/lib/keyboard/shortcut-registry'
+import { getCategories, getDefaultShortcuts, getPlatformKey } from '@/lib/keyboard/defaults'
 
 interface ShortcutSettingsProps {
-  isOpen?: boolean;
-  onClose?: () => void;
+  isOpen?: boolean
+  onClose?: () => void
 }
 
 export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSettingsProps) {
-  const [selectedCategory, setSelectedCategory] = useState<ShortcutCategory>('navigation');
-  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
-  const [_isEditing, setIsEditing] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<ShortcutCategory>('navigation')
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([])
+  const [_isEditing, setIsEditing] = useState<string | null>(null)
 
   useEffect(() => {
-    setShortcuts(shortcutRegistry.getAll());
-  }, []);
+    setShortcuts(shortcutRegistry.getAll())
+  }, [])
 
-  const categories = getCategories();
-  const filteredShortcuts = shortcuts.filter(s => s.category === selectedCategory);
+  const categories = getCategories()
+  const filteredShortcuts = shortcuts.filter(s => s.category === selectedCategory)
 
   const handleCategoryChange = (category: ShortcutCategory) => {
-    setSelectedCategory(category);
-  };
+    setSelectedCategory(category)
+  }
 
   const handleToggleShortcut = (key: string, enabled: boolean) => {
     if (enabled) {
-      shortcutRegistry.enable(key);
+      shortcutRegistry.enable(key)
     } else {
-      shortcutRegistry.disable(key);
+      shortcutRegistry.disable(key)
     }
-    setShortcuts(shortcutRegistry.getAll());
-  };
+    setShortcuts(shortcutRegistry.getAll())
+  }
 
   const handleEditShortcut = (key: string) => {
-    setIsEditing(key);
-  };
+    setIsEditing(key)
+  }
 
   const handleResetDefaults = () => {
-    const defaults = getDefaultShortcuts();
-    shortcutRegistry.clear();
-    defaults.forEach(shortcut => shortcutRegistry.register(shortcut));
-    setShortcuts(shortcutRegistry.getAll());
-  };
+    const defaults = getDefaultShortcuts()
+    shortcutRegistry.clear()
+    defaults.forEach(shortcut => shortcutRegistry.register(shortcut))
+    setShortcuts(shortcutRegistry.getAll())
+  }
 
-  if (!isOpen) return null;
+  if (!isOpen) return null
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+      <div className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-800">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Keyboard Shortcuts
-          </h2>
+        <div className="flex items-center justify-between border-b border-gray-200 p-6 dark:border-gray-700">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Keyboard Shortcuts</h2>
           {onClose && (
             <button
               onClick={onClose}
               className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
               aria-label="Close"
             >
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           )}
@@ -74,20 +77,20 @@ export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSe
 
         <div className="flex h-[calc(90vh-140px)]">
           {/* Sidebar - Categories */}
-          <div className="w-48 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 overflow-y-auto">
+          <div className="w-48 overflow-y-auto border-r border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900">
             <div className="p-4">
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+              <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
                 Categories
               </h3>
               <div className="space-y-1">
-                {categories.map((category) => (
+                {categories.map(category => (
                   <button
                     key={category}
                     onClick={() => handleCategoryChange(category)}
-                    className={`w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    className={`w-full rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
                       selectedCategory === category
                         ? 'bg-blue-500 text-white'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'
+                        : 'text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-800'
                     }`}
                   >
                     {category.charAt(0).toUpperCase() + category.slice(1)}
@@ -109,14 +112,14 @@ export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSe
             </div>
 
             <div className="space-y-4">
-              {filteredShortcuts.map((shortcut) => (
+              {filteredShortcuts.map(shortcut => (
                 <div
                   key={shortcut.key}
-                  className="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900 rounded-lg"
+                  className="flex items-center justify-between rounded-lg bg-gray-50 p-4 dark:bg-gray-900"
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm px-3 py-1 bg-white dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-600">
+                      <span className="rounded border border-gray-300 bg-white px-3 py-1 font-mono text-sm dark:border-gray-600 dark:bg-gray-800">
                         {getPlatformKey(shortcut.key)}
                       </span>
                       <h4 className="font-medium text-gray-900 dark:text-white">
@@ -131,12 +134,10 @@ export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSe
                       <input
                         type="checkbox"
                         checked={shortcut.enabled !== false}
-                        onChange={(e) => handleToggleShortcut(shortcut.key, e.target.checked)}
-                        className="w-4 h-4 text-blue-500 rounded border-gray-300 focus:ring-blue-500"
+                        onChange={e => handleToggleShortcut(shortcut.key, e.target.checked)}
+                        className="h-4 w-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500"
                       />
-                      <span className="text-sm text-gray-700 dark:text-gray-300">
-                        Enabled
-                      </span>
+                      <span className="text-sm text-gray-700 dark:text-gray-300">Enabled</span>
                     </label>
 
                     {/* Edit Button */}
@@ -151,10 +152,8 @@ export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSe
               ))}
 
               {filteredShortcuts.length === 0 && (
-                <div className="text-center py-12">
-                  <p className="text-gray-500 dark:text-gray-400">
-                    No shortcuts in this category
-                  </p>
+                <div className="py-12 text-center">
+                  <p className="text-gray-500 dark:text-gray-400">No shortcuts in this category</p>
                 </div>
               )}
             </div>
@@ -162,6 +161,5 @@ export default function ShortcutSettings({ isOpen = false, onClose }: ShortcutSe
         </div>
       </div>
     </div>
-  );
+  )
 }
-

@@ -49,42 +49,48 @@ const mockAlarms = [
 
 // Mock the monitoring module - must be hoisted to top
 vi.mock('@/lib/monitoring', () => {
-  const mockGetAggregatedMetrics = vi.fn(() => Promise.resolve({
-    apiMetrics: {
-      totalRequests: 1250,
-      averageResponseTime: 450,
-      successRate: 0.98,
-      errorCount: 25,
-      errorRate: 0.02,
-    },
-    operationMetrics: {
-      totalOperations: 890,
-      averageDuration: 1200,
-      successRate: 0.97,
-    },
-    errorMetrics: {
-      totalErrors: 25,
-      errorsByType: {
-        network: 10,
-        timeout: 8,
-        server: 7,
+  const mockGetAggregatedMetrics = vi.fn(() =>
+    Promise.resolve({
+      apiMetrics: {
+        totalRequests: 1250,
+        averageResponseTime: 450,
+        successRate: 0.98,
+        errorCount: 25,
+        errorRate: 0.02,
       },
-    },
-    // Use dynamic timestamps so assertions pass
-    timeWindow: {
-      start: Date.now() - 300000,
-      end: Date.now(),
-    },
-  }))
-  const mockGetAlarms = vi.fn(() => Promise.resolve([{
-    id: 'alarm-1',
-    timestamp: Date.now() - 60000,
-    type: 'errorRate' as const,
-    currentValue: 0.15,
-    threshold: 0.1,
-    message: 'Error rate exceeds threshold',
-    severity: 'high' as const,
-  }]))
+      operationMetrics: {
+        totalOperations: 890,
+        averageDuration: 1200,
+        successRate: 0.97,
+      },
+      errorMetrics: {
+        totalErrors: 25,
+        errorsByType: {
+          network: 10,
+          timeout: 8,
+          server: 7,
+        },
+      },
+      // Use dynamic timestamps so assertions pass
+      timeWindow: {
+        start: Date.now() - 300000,
+        end: Date.now(),
+      },
+    })
+  )
+  const mockGetAlarms = vi.fn(() =>
+    Promise.resolve([
+      {
+        id: 'alarm-1',
+        timestamp: Date.now() - 60000,
+        type: 'errorRate' as const,
+        currentValue: 0.15,
+        threshold: 0.1,
+        message: 'Error rate exceeds threshold',
+        severity: 'high' as const,
+      },
+    ])
+  )
   const mockUpdateConfig = vi.fn()
 
   return {
@@ -175,7 +181,9 @@ describe('usePerformanceMonitor', () => {
     })
 
     await waitFor(() => {
-      expect(vi.mocked(monitor.getAggregatedMetrics).mock.calls.length).toBeGreaterThan(callCountBefore)
+      expect(vi.mocked(monitor.getAggregatedMetrics).mock.calls.length).toBeGreaterThan(
+        callCountBefore
+      )
     })
   })
 
@@ -189,7 +197,7 @@ describe('usePerformanceMonitor', () => {
 
     // Mock a slow refresh
     vi.mocked(monitor.getAggregatedMetrics).mockImplementationOnce(
-      () => new Promise((resolve) => setTimeout(() => resolve(mockAggregatedMetrics), 100))
+      () => new Promise(resolve => setTimeout(() => resolve(mockAggregatedMetrics), 100))
     )
 
     act(() => {
@@ -266,7 +274,9 @@ describe('usePerformanceMonitor', () => {
 
   it('cleans up interval on unmount', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const { result, unmount } = renderHook(() => usePerformanceMonitor({ autoRefresh: true, refreshInterval: 5000 }))
+    const { result, unmount } = renderHook(() =>
+      usePerformanceMonitor({ autoRefresh: true, refreshInterval: 5000 })
+    )
 
     // Wait for initial data
     await waitFor(() => {
@@ -309,10 +319,12 @@ describe('usePerformanceMonitor', () => {
     const { monitor } = await import('@/lib/monitoring')
     const customTimeRange = 60000
 
-    renderHook(() => usePerformanceMonitor({
-      autoRefresh: false,
-      initialTimeRange: customTimeRange,
-    }))
+    renderHook(() =>
+      usePerformanceMonitor({
+        autoRefresh: false,
+        initialTimeRange: customTimeRange,
+      })
+    )
 
     await waitFor(() => {
       expect(monitor.getAggregatedMetrics).toHaveBeenCalledWith(customTimeRange)
@@ -326,7 +338,7 @@ describe('usePerformanceMonitor', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { monitor } = await import('@/lib/monitoring')
     vi.mocked(monitor.getAggregatedMetrics).mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve(mockAggregatedMetrics), 1000))
+      () => new Promise(resolve => setTimeout(() => resolve(mockAggregatedMetrics), 1000))
     )
 
     const { unmount } = renderHook(() => usePerformanceMonitor({ autoRefresh: false }))
@@ -413,7 +425,9 @@ describe('usePerformanceMetrics', () => {
     })
 
     await waitFor(() => {
-      expect(vi.mocked(monitor.getAggregatedMetrics).mock.calls.length).toBeGreaterThan(callCountBefore)
+      expect(vi.mocked(monitor.getAggregatedMetrics).mock.calls.length).toBeGreaterThan(
+        callCountBefore
+      )
     })
   })
 })

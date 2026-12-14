@@ -278,10 +278,7 @@ export function useTouchGestures(
         // 恒等于 1，导致缩放比例永远是起始缩放，双指缩放完全失效。
         const initialDistance = initialPinchDistanceRef.current ?? currentDistance
         const ratio = initialDistance > 0 ? currentDistance / initialDistance : 1
-        const newScale = Math.min(
-          Math.max(ratio * touchStartRef.current.scale, minZoom),
-          maxZoom
-        )
+        const newScale = Math.min(Math.max(ratio * touchStartRef.current.scale, minZoom), maxZoom)
 
         setState(prev => ({
           ...prev,
@@ -419,26 +416,32 @@ export function useTouchGestures(
 
   // 挂载/卸载监听器。抽成独立函数以便在 ref 被赋值时同步调用，
   // 不依赖 React 提交顺序，也不依赖后续的状态更新是否被 flush。
-  const attachListeners = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return
-    element.addEventListener('touchstart', stableTouchStart, { passive: false })
-    element.addEventListener('touchmove', stableTouchMove, { passive: false })
-    element.addEventListener('touchend', stableTouchEnd)
-    element.addEventListener('touchcancel', stableTouchEnd)
-  }, [stableTouchStart, stableTouchMove, stableTouchEnd])
+  const attachListeners = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return
+      element.addEventListener('touchstart', stableTouchStart, { passive: false })
+      element.addEventListener('touchmove', stableTouchMove, { passive: false })
+      element.addEventListener('touchend', stableTouchEnd)
+      element.addEventListener('touchcancel', stableTouchEnd)
+    },
+    [stableTouchStart, stableTouchMove, stableTouchEnd]
+  )
 
-  const detachListeners = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return
-    element.removeEventListener('touchstart', stableTouchStart)
-    element.removeEventListener('touchmove', stableTouchMove)
-    element.removeEventListener('touchend', stableTouchEnd)
-    element.removeEventListener('touchcancel', stableTouchEnd)
+  const detachListeners = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return
+      element.removeEventListener('touchstart', stableTouchStart)
+      element.removeEventListener('touchmove', stableTouchMove)
+      element.removeEventListener('touchend', stableTouchEnd)
+      element.removeEventListener('touchcancel', stableTouchEnd)
 
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current)
-      longPressTimerRef.current = null
-    }
-  }, [stableTouchStart, stableTouchMove, stableTouchEnd])
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current)
+        longPressTimerRef.current = null
+      }
+    },
+    [stableTouchStart, stableTouchMove, stableTouchEnd]
+  )
 
   // 卸载时清理监听器
   useEffect(() => {
@@ -470,12 +473,15 @@ export function useTouchGestures(
   }, [attachListeners, detachListeners])
 
   // 程序化设置缩放比例（与 resetState 对称的公开能力）
-  const setScale = useCallback((scale: number) => {
-    setState(prev => ({
-      ...prev,
-      scale: Math.min(Math.max(scale, minZoom), maxZoom),
-    }))
-  }, [minZoom, maxZoom])
+  const setScale = useCallback(
+    (scale: number) => {
+      setState(prev => ({
+        ...prev,
+        scale: Math.min(Math.max(scale, minZoom), maxZoom),
+      }))
+    },
+    [minZoom, maxZoom]
+  )
 
   return {
     gestureState: state,
@@ -570,22 +576,25 @@ export function useSwipe(handlers: SwipeHandlers, threshold = 50) {
 
   // 立即挂载/卸载监听器：元素晚于 effect 就绪时也能正确响应。
   const boundElementRef = useRef<HTMLDivElement | null>(null)
-  const bindElement = useCallback((element: HTMLDivElement | null) => {
-    if (boundElementRef.current === element) return
+  const bindElement = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (boundElementRef.current === element) return
 
-    const previous = boundElementRef.current
-    if (previous) {
-      previous.removeEventListener('touchstart', stableTouchStart)
-      previous.removeEventListener('touchend', stableTouchEnd)
-    }
+      const previous = boundElementRef.current
+      if (previous) {
+        previous.removeEventListener('touchstart', stableTouchStart)
+        previous.removeEventListener('touchend', stableTouchEnd)
+      }
 
-    boundElementRef.current = element
+      boundElementRef.current = element
 
-    if (element) {
-      element.addEventListener('touchstart', stableTouchStart)
-      element.addEventListener('touchend', stableTouchEnd)
-    }
-  }, [stableTouchStart, stableTouchEnd])
+      if (element) {
+        element.addEventListener('touchstart', stableTouchStart)
+        element.addEventListener('touchend', stableTouchEnd)
+      }
+    },
+    [stableTouchStart, stableTouchEnd]
+  )
 
   useEffect(() => {
     return () => {
