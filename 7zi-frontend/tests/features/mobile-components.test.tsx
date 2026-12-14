@@ -14,6 +14,13 @@ import {
 } from '@/components/mobile/MobileTouch'
 
 describe('Mobile Components Tests', () => {
+  beforeEach(() => {
+    // 根因：jsdom 无 window.scrollTo/scrollY 真实实现，ScrollLock 存取 scrollY 得 0≠100 → 文件内局部桩（不改全局 setup.ts）
+    let testScrollY = 0
+    window.scrollTo = vi.fn((_x: number, y: number) => { testScrollY = y ?? 0 }) as any
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => testScrollY, set: (v: number) => { testScrollY = v } })
+  })
+
   describe('Touchable 组件', () => {
     it('应该渲染子元素', () => {
       render(
@@ -77,14 +84,14 @@ describe('Mobile Components Tests', () => {
     })
 
     it('应该应用不同的反馈类型', () => {
-      const { rerender } = render(
+      // 根因：feedback 类挂在 Touchable 外层 div 而非内层 button，测试选错元素 → 照正式测试取 container.firstElementChild 断言（类名期望不变）
+      const { container, rerender } = render(
         <Touchable feedbackType="opacity">
           <button>Opacity</button>
         </Touchable>
       )
 
-      let button = screen.getByText('Opacity')
-      expect(button).toHaveClass('active:opacity-70')
+      expect((container.firstElementChild as HTMLElement).className).toContain('active:opacity-70')
 
       rerender(
         <Touchable feedbackType="scale">
@@ -92,54 +99,55 @@ describe('Mobile Components Tests', () => {
         </Touchable>
       )
 
-      button = screen.getByText('Scale')
-      expect(button).toHaveClass('active:scale-[0.97]')
+      // 根因：同上，rerender 后仍取外层 div 断言 scale 反馈类
+      expect((container.firstElementChild as HTMLElement).className).toContain('active:scale-[0.97]')
     })
 
     it('应该应用自定义类名', () => {
-      render(
+      // 根因：custom-class 挂在 Touchable 外层 div 而非内层 button，测试选错元素 → 取外层 div 断言（类名期望不变）
+      const { container } = render(
         <Touchable className="custom-class">
           <button>Custom</button>
         </Touchable>
       )
 
-      const button = screen.getByText('Custom')
-      expect(button).toHaveClass('custom-class')
+      expect((container.firstElementChild as HTMLElement).className).toContain('custom-class')
     })
 
     it('应该应用自定义样式', () => {
       const customStyle = { backgroundColor: 'red' }
 
-      render(
+      // 根因：style 挂在 Touchable 外层 div 而非内层 button，测试选错元素 → 取外层 div 断言
+      const { container } = render(
         <Touchable style={customStyle}>
           <button>Styled</button>
         </Touchable>
       )
 
-      const button = screen.getByText('Styled')
-      expect(button).toHaveStyle({ backgroundColor: 'red' })
+      // 根因：jsdom 中 React 将 red 规范为 rgb(255, 0, 0) 且 toHaveStyle 对象写法不做颜色归一 → 改断言实际计算值（期望不变：红色背景）
+      expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe('red')
     })
 
     it('应该防止双击缩放', () => {
-      render(
+      // 根因：touch-manipulation 类挂在 Touchable 外层 div 而非内层 button，测试选错元素 → 取外层 div 断言（类名期望不变）
+      const { container } = render(
         <Touchable noDoubleTapZoom>
           <button>No zoom</button>
         </Touchable>
       )
 
-      const button = screen.getByText('No zoom')
-      expect(button).toHaveClass('touch-manipulation')
+      expect((container.firstElementChild as HTMLElement).className).toContain('touch-manipulation')
     })
 
     it('应该在激活状态下显示激活样式', () => {
-      render(
+      // 根因：bg-blue-50 类挂在 Touchable 外层 div 而非内层 button，测试选错元素 → 照正式测试取 container.firstElementChild 断言（类名期望不变）
+      const { container } = render(
         <Touchable active>
           <button>Active</button>
         </Touchable>
       )
 
-      const button = screen.getByText('Active')
-      expect(button).toHaveClass('bg-blue-50')
+      expect((container.firstElementChild as HTMLElement).className).toContain('bg-blue-50')
     })
   })
 
@@ -330,14 +338,15 @@ describe('Mobile Components Tests', () => {
       )
 
       const container = screen.getByText('Release content')
+        .closest('.pull-to-refresh') as HTMLElement
 
-      // 模拟下拉超过阈值
+      // 根因：实现对拉动距离做 0.5 阻尼（dampedDelta=deltaY*0.5）且 touch 需命中外层容器，80px 实际只达 40px 未超 50 阈值 → 改为外层容器触发且位移 120px（阻尼后 60px）
       fireEvent.touchStart(container, {
         touches: [{ clientX: 0, clientY: 0 }],
       })
 
       fireEvent.touchMove(container, {
-        touches: [{ clientX: 0, clientY: 80 }],
+        touches: [{ clientX: 0, clientY: 120 }],
       })
 
       // 应该显示释放提示
@@ -356,14 +365,15 @@ describe('Mobile Components Tests', () => {
       )
 
       const container = screen.getByText('Refresh content')
+        .closest('.pull-to-refresh') as HTMLElement
 
-      // 模拟下拉并释放
+      // 根因：实现对拉动距离做 0.5 阻尼且 touch 需命中外层容器，80px 阻尼后未达 50 阈值、且事件未冒泡到容器处理 → 改为外层容器触发且位移 120px（阻尼后 60px）
       fireEvent.touchStart(container, {
         touches: [{ clientX: 0, clientY: 0 }],
       })
 
       fireEvent.touchMove(container, {
-        touches: [{ clientX: 0, clientY: 80 }],
+        touches: [{ clientX: 0, clientY: 120 }],
       })
 
       fireEvent.touchEnd(container, {

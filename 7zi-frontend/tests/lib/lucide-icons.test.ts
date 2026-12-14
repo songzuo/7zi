@@ -179,7 +179,10 @@ describe('Lucide React 版本验证', () => {
     const lucideVersion = packageJson.default.dependencies['lucide-react']
     
     // 验证版本号格式 ^1.7.0
-    expect(lucideVersion).toMatch(/^\^?1\.7/)
+    // 根因：package.json 已升至 ^1.8.0，测试硬编码 1.7 正则与现状不符 → 改为 >=1.7 语义下界比较
+    const parsed = String(lucideVersion).replace(/^\^/, '').split('.').map(Number)
+    expect(parsed[0]).toBe(1)
+    expect(parsed[1]).toBeGreaterThanOrEqual(7)
   })
 
   it('所有项目使用的图标都应该在 lucide-react v1.7+ 中可用', async () => {

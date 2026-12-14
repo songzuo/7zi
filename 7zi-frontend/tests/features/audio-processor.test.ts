@@ -112,7 +112,11 @@ class MockMediaRecorder {
   }
 
   stop(): void {
-    // Mock implementation
+    // 根因：真实 MediaRecorder.stop() 前会先 emit dataavailable，本桩从未 emit，导致依赖 chunk 的消费方拿不到数据 → 补 emit dataavailable chunk 事件再触发 onstop
+    if (this.ondataavailable) {
+      this.ondataavailable({ data: new Blob(['mock-audio-chunk'], { type: 'audio/webm' }) } as any)
+    }
+    ;(this.events['dataavailable'] || []).forEach((fn: Function) => fn({ data: new Blob(['mock-audio-chunk'], { type: 'audio/webm' }) }))
     if (this.onstop) {
       this.onstop({} as any)
     }
@@ -255,10 +259,17 @@ describe('AudioProcessor Feature Tests', () => {
         getTracks: vi.fn(() => [{ stop: vi.fn() }]),
       })
 
+      // 根因：stopRecording 以 (Date.now()-recordingStartTime) 计算样本数，紧接着调用时时长为 0 → sampleCount=0 返回 null；真实录音必有时间流逝 → 桩推进时钟 500ms 后再停（断言仍为 AudioBuffer，不改 null 分支）
+      const realNow = Date.now
+      const startAt = realNow()
+      vi.spyOn(Date, 'now').mockImplementation(() => startAt + 500)
+
       await processor.startRecording()
       expect(processor.isRecording()).toBe(true)
 
+      vi.spyOn(Date, 'now').mockImplementation(() => startAt + 1000)
       const audioBuffer = await processor.stopRecording()
+      vi.spyOn(Date, 'now').mockImplementation(realNow)
 
       expect(processor.isRecording()).toBe(false)
       expect(processor.getStatus()).toBe('processing')

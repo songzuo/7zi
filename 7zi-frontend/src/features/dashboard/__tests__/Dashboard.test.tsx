@@ -123,10 +123,12 @@ describe('Dashboard Component', () => {
     render(<Dashboard />)
 
     await waitFor(() => {
-      expect(screen.getByText(/CPU 使用率/i)).toBeInTheDocument()
-      expect(screen.getByText(/内存使用率/i)).toBeInTheDocument()
-      expect(screen.getByText(/响应时间/i)).toBeInTheDocument()
-      expect(screen.getByText(/吞吐量/i)).toBeInTheDocument()
+      // 根因：页面多处渲染 CPU 使用率文案，getByText 单元素查询命中多个 → 改用 getAllByText 取首个
+      expect(screen.getAllByText(/CPU 使用率/i)[0]).toBeInTheDocument()
+      // 根因：内存使用率同理多处命中（标题与副标题 系统内存使用率），getByText 抛错 → 改用 getAllByText 取首个
+      expect(screen.getAllByText(/内存使用率/i)[0]).toBeInTheDocument()
+      expect(screen.getAllByText(/响应时间/i)[0]).toBeInTheDocument()
+      expect(screen.getAllByText(/吞吐量/i)[0]).toBeInTheDocument()
     })
   })
 
