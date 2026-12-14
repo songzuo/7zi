@@ -545,3 +545,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `.local-archive/` 已加入 `.gitignore`（`git check-ignore -v` 命中 L312），本地 patch 备份原样保留在外，不会误 `git add .` 入库；提交 `chore(ignore): 将 .local-archive/ 备份目录加入忽略（R243）`。
 - `botmem` 指针核验：当前 detached `57603e507f` 经 `ls-remote` 确认**不在远端任何分支**（远端 main 为 `6001509e`），仅为本地多机自动同步漂移（记录指针 `e8f0f30df5` 到它相距 65 提交，可快进但源头未经审查）。结论：不更新子模块指针，保留 `M botmem` 原状待人工确认那 65 个自动同步提交。
 - 旁路 r3 汇总：type-check 通过、lint 180s 超时无输出（工具链慢，非代码错误）；安全扫描总体低风险，无真实硬编码密钥，`cicd-pipeline.md:1054` 截断私钥模板建议改纯省略号（低优先级）；docs 手工增量滞后 R206–R242 与 INDEX 计数 1062/216/504 过期为已知文档卫生项，未在本轮改动。
+
+### R244 r3/r4 审计收口（2026-12-14 19:45，已 push）
+- 已处理：`docs/INDEX.md` 手工句计数 1062（2026-12-13）→ 1091（2026-12-14），与自动清单对齐，不再双口径；`gen-docs-index --check` 通过。提交 `docs(index): 同步 INDEX 手工计数 1062→1091 与自动清单对齐（R244）`。
+- 高优先安全项（需主人决策）：`.env.production` 等真实 env 曾在历史提交 `e47cb7c2a5`（2026-03-07）/`671639a62e`（2026-04-28）入库，2026-12-10 的 `eb4e0c1a17` 仅删除当前跟踪、历史仍可经 `git show` 恢复。其中出现过的密钥（DB/JWT/API key）应视为已泄露并轮换；`git filter-repo` 改写历史+强推为破坏性操作，未擅自执行。
+- 现场待核：`monitoring/alertmanager/alertmanager.yml:12` 的 `smtp_auth_password` 为 111 字符字面量形态而非 `${ALERTMANAGER_SMTP_PASSWORD}` 变量引用（未取明文判断）。若为真实 SMTP 密码须立即轮换并改变量引用。
+- r3/r4 其余结论：仓库 HEAD 与 origin 对齐，仅剩 `M botmem`（按 R243 核验不更新指针）；`tsc --noEmit` 通过、最近当日构建成功（17:14 BUILD_ID），lint 全量 90–180s 超时无输出（工具链慢，建议 `--cache` 或分目录）；文档链接零死链、版本口径一致；INDEX 顶层目录登记表未补全、`reports/` 216→228、`dispatch/` 漏列、README 增量滞后 R206–R242 为低优先文档卫生项，未在本轮展开。
