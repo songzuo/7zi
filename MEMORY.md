@@ -604,3 +604,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 实测复验（7zi-frontend，`--retry=0`）：validation-schemas-security 48/48、validation+pwa 242 passed、performance 428 passed、ai 193 passed，合计本轮相关范围 609 passed / 0 failed；子项目 `tsc --noEmit` exit 0。
 - 仍为存量未处理（不在本轮范围）：`src/lib` 其余失败文件（audio/auth/socket/storage/webhook/search/alerting/services/i18n 等）与 hooks 的 useDebounce/usePerformanceMonitoring/useWorkflowTemplate 4 例，均有先行同数记录、与本轮改动无因果。
 - 任务书留档：`DEV_TASKS_20261214_2140_R251.md`。
+
+### R252 并行在制品收口（2026-12-14 22:30，已 push fe909d6d55）
+- `806fd967a2` API/性能低风险类型收紧：`performance/queries` 路由 type 按 QueryType 白名单、minDuration/limit 数值校验；`rooms` 路由 page/limit 数值校验（limit≤100）、sortBy/sortOrder 枚举白名单；`batch-request` 的 `data?: any` 改 unknown。实测相关路由 24 passed。
+- `0e018bac20` 新增测试：`errors.test.ts`（40 例）与 `prototype-pollution-guard.test.ts`（34 例）；主管补最小类型修复（mockChild 参数签名、NODE_ENV 可写视图、Record<string,unknown> 泛型与 cfg 读取断言），74 passed，tsc exit 0。
+- `fe909d6d55` 文档修复：清除 `README.md` 页脚后重复/截断残片与 `docs/INDEX.md` 尾部截断行（两文件尾污染为并行 worker 改动残留，保留首个完整页脚与 R252 索引建议）；归档 R252 文档/优化/测试三份报告。`gen-docs-index --check` 通过。
+- 口径：R251 已归档至 90b8aaae65；子项目 tsc 保持 exit 0，根仓 tsc/lint 另行通过。
