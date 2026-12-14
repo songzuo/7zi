@@ -35,13 +35,15 @@ const validConfig = {
 }
 
 /** 取某个 schema 的第一条错误信息（用于断言具体失败原因） */
-function firstIssueMessage(error: { issues: Array<{ message: string }> }): string {
-  return error.issues[0]?.message ?? ''
+function firstIssueMessage(error: unknown): string {
+  const e = error as { issues?: Array<{ message?: string }> }
+  return e.issues?.[0]?.message ?? ''
 }
 
 /** 取某个 schema 的第一条错误字段路径（用于断言"是哪个字段没过"） */
-function firstIssuePath(error: { issues: Array<{ path: Array<string | number> }> }): string {
-  return (error.issues[0]?.path ?? []).join('.')
+function firstIssuePath(error: unknown): string {
+  const e = error as { issues?: Array<{ path?: Array<string | number> }> }
+  return (e.issues?.[0]?.path ?? []).join('.')
 }
 
 describe('R193B types: enum 取值契约', () => {
