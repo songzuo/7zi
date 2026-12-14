@@ -7,7 +7,16 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHmac } from 'crypto'
-import { WebhookPlugin, webhookManager, type WebhookEndpoint } from '../index'
+import {
+  WebhookPlugin,
+  webhookManager,
+  type WebhookEndpoint,
+  type CreateEndpointInput,
+  type UpdateEndpointInput,
+  type DeleteEndpointInput,
+  type GetEndpointInput,
+  type TriggerInput,
+} from '../index'
 
 function okResponse(body = 'ok', status = 200) {
   return { ok: true, status, text: async () => body }
@@ -28,7 +37,7 @@ describe('WebhookPlugin 端点管理', () => {
   })
 
   it('createEndpoint 返回启用的端点并更新统计', async () => {
-    const ep = await plugin.execute<never, WebhookEndpoint>('createEndpoint', {
+    const ep = await plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', {
       url: 'https://example.com/hook',
       events: ['order.created'],
       headers: { 'X-Custom': '1' },
@@ -44,7 +53,7 @@ describe('WebhookPlugin 端点管理', () => {
   })
 
   it('getEndpoint 取回已创建端点，未知 id 返回 undefined', async () => {
-    const ep = await plugin.execute<never, WebhookEndpoint>('createEndpoint', {
+    const ep = await plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', {
       url: 'https://a.com',
       events: ['e'],
     })
@@ -53,11 +62,11 @@ describe('WebhookPlugin 端点管理', () => {
   })
 
   it('updateEndpoint 部分更新：只改传入字段', async () => {
-    const ep = await plugin.execute<never, WebhookEndpoint>('createEndpoint', {
+    const ep = await plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', {
       url: 'https://a.com',
       events: ['e1'],
     })
-    const updated = await plugin.execute<never, WebhookEndpoint>('updateEndpoint', {
+    const updated = await plugin.execute<UpdateEndpointInput, WebhookEndpoint>('updateEndpoint', {
       id: ep.id,
       url: 'https://b.com',
       enabled: false,
@@ -73,7 +82,7 @@ describe('WebhookPlugin 端点管理', () => {
   })
 
   it('deleteEndpoint 成功后再次删除为 false 且统计归零', async () => {
-    const ep = await plugin.execute<never, WebhookEndpoint>('createEndpoint', {
+    const ep = await plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', {
       url: 'https://a.com',
       events: ['e'],
     })
@@ -105,7 +114,7 @@ describe('WebhookPlugin 事件分发（trigger）', () => {
   })
 
   async function makeEndpoint(events: string[], url = 'https://a.com') {
-    return plugin.execute<never, WebhookEndpoint>('createEndpoint', { url, events })
+    return plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', { url, events })
   }
 
   it('匹配事件的端点产生 pending 投递', async () => {
@@ -202,7 +211,7 @@ describe('WebhookPlugin 投递与签名', () => {
       enableSignature: opts?.enableSignature ?? true,
       ...(opts?.secretKey ? { secretKey: opts.secretKey } : {}),
     }
-    const ep = await plugin.execute<never, WebhookEndpoint>('createEndpoint', {
+    const ep = await plugin.execute<CreateEndpointInput, WebhookEndpoint>('createEndpoint', {
       url: 'https://example.com/hook',
       events: ['order.created'],
       headers: { 'X-Custom': 'yes' },
@@ -396,9 +405,10 @@ describe('WebhookPlugin 健康/指标/钩子/生命周期', () => {
   it('healthCheck 返回 healthy 且含队列/端点检查项', async () => {
     const health = await plugin.healthCheck()
     expect(health.status).toBe('healthy')
-    expect(health.checks.queue.status).toBe('healthy')
-    expect(health.checks.queue.message).toContain('Queue size: 0')
-    expect(health.checks.endpoints.message).toContain('Active endpoints: 0')
+    const checks = health.checks!
+    expect(checks.queue.status).toBe('healthy')
+    expect(checks.queue.message).toContain('Queue size: 0')
+    expect(checks.endpoints.message).toContain('Active endpoints: 0')
   })
 
   it('getMetrics 汇总 sent/failed 计数', async () => {
