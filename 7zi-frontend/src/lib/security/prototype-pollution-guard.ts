@@ -28,6 +28,16 @@ export function sanitizeObjectFromPrototypePollution<T extends Record<string, un
     return obj
   }
 
+  // 数组须逐元素清理并保留数组语义：直接 {...arr} 展开会把数组变成普通对象，
+  // Array.isArray 丢失，调用方（如 safeParseJSON 的顶层数组）被误伤。
+  if (Array.isArray(obj)) {
+    return obj.map((item) =>
+      item && typeof item === 'object'
+        ? sanitizeObjectFromPrototypePollution(item as Record<string, unknown>)
+        : item
+    ) as unknown as T
+  }
+
   const result = { ...obj }
 
   // 移除已知的污染键
@@ -42,16 +52,18 @@ export function sanitizeObjectFromPrototypePollution<T extends Record<string, un
   ]
 
   for (const key of maliciousKeys) {
-    if (key in result) {
+    // 只检查自有属性：`in` 会命中原型链（如 'constructor' in {} 恒为 true），
+    // 对干净对象误告警；删除非自有键也无意义。
+    if (Object.prototype.hasOwnProperty.call(result, key)) {
       logger.warn(`[Security] Removed malicious key: ${key}`)
       delete result[key]
     }
   }
 
-  // 递归清理嵌套对象
+  // 递归清理嵌套对象（数组逐元素清理，保留数组语义）
   for (const key in result) {
     const value = result[key]
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (value && typeof value === 'object') {
       ;(result as Record<string, unknown>)[key] = sanitizeObjectFromPrototypePollution(
         value as Record<string, unknown>
       )
@@ -116,7 +128,9 @@ export function isPolluted(obj: unknown): boolean {
   const maliciousKeys = ['__proto__', 'constructor', 'prototype']
 
   for (const key of maliciousKeys) {
-    if (key in (obj as Record<string, unknown>)) {
+    // 只检查自有属性：普通对象继承 Object.prototype.constructor，
+    // 用 `in` 会使 isPolluted({}) 恒为 true（与 safeAssign/safeMerge 的自有属性检查一致）。
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
       return true
     }
   }

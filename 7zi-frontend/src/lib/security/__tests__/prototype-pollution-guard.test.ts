@@ -9,8 +9,11 @@
  *  - 故意不调用 protectPrototype() 做真实冻结断言之外的副作用验证之外的真实污染：
  *    Object.prototype 在 jsdom/vm 中为每 fork 独立，冻结后无法恢复，故仅做「不抛错」冒烟，
  *    且该用例放在文件末尾，避免影响同文件其它用例对 Object.prototype 写入/mutation 的预期。
- *  - 涉及 constructor/prototype 的用例均以 JSON.parse 或显式赋值构造普通对象，
- *    并逐一核实本机语义（`'constructor' in {}` 为 true，故 isPolluted({}) 为 true 是实现现状，非 bug 回归）。
+ *  - 涉及 constructor/prototype 的用例均以 JSON.parse 或显式赋值构造普通对象。
+ *  - R253-T1 已修复两个既有缺陷（R252 报告 §6）：① sanitize 对数组逐元素清理并保留数组语义
+ *    （此前 {...arr} 展开把顶层数组「对象化」）；② isPolluted 改用自有属性检查
+ *    （此前 `in` 命中继承的 Object.prototype.constructor，使 isPolluted({}) 误报 true）。
+ *    相关「如实记录现状」用例已更新为正确期望，并补数组/空对象边界用例。
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 
@@ -98,14 +101,28 @@ describe('sanitizeObjectFromPrototypePollution', () => {
     expect(Object.prototype.hasOwnProperty.call(out.a, '__proto__')).toBe(false)
   })
 
-  it('数组值不递归（实现现状：保持原引用语义内的等值）', () => {
-    const arr = [{ __proto__: { x: 1 } }]
-    const input = { list: arr, n: 1 }
+  it('数组值逐元素清理：保留数组语义，元素污染键被清除', () => {
+    const input = JSON.parse('{"list":[{"__proto__":{"x":1},"v":1},2],"n":1}') as Record<string, unknown>
     const out = sanitizeObjectFromPrototypePollution(input)
     expect(out.n).toBe(1)
-    expect(out.list).toEqual(arr)
-    // 数组本身不被递归清理是实现已知取舍：元素对象引用保持（等值即可）
-    expect(out.list).toBe(arr)
+    expect(Array.isArray(out.list)).toBe(true)
+    const list = out.list as unknown[]
+    expect(list).toHaveLength(2)
+    expect((list[0] as Record<string, unknown>).v).toBe(1)
+    expect(Object.prototype.hasOwnProperty.call(list[0], '__proto__')).toBe(false)
+    expect(list[1]).toBe(2)
+    expect(({} as Record<string, unknown>).x).toBeUndefined()
+  })
+
+  it('顶层数组入参：Array.isArray 保留，元素污染键被清除', () => {
+    const arr = JSON.parse('[{"__proto__":1},2,{"constructor":"evil","ok":3}]') as unknown[]
+    const out = sanitizeObjectFromPrototypePollution(arr as never) as unknown[]
+    expect(Array.isArray(out)).toBe(true)
+    expect(out).toHaveLength(3)
+    expect(Object.prototype.hasOwnProperty.call(out[0], '__proto__')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(out[2], 'constructor')).toBe(false)
+    expect((out[2] as Record<string, unknown>).ok).toBe(3)
+    expect(out[1]).toBe(2)
   })
 
   it('异常输入：null / undefined / 非对象原样返回', () => {
@@ -194,13 +211,16 @@ describe('safeParseJSON', () => {
     expect(safeParseJSON<null>('null')).toBeNull()
   })
 
-  it('合法 JSON 数组：实现现状记录 —— 走 sanitize 的 {...arr} 展开后不再是数组（已知缺陷）', () => {
-    // safeParseJSON 对 typeof === 'object'（数组亦然）调用 sanitizeObjectFromPrototypePollution，
-    // 其内部 {...obj} 把数组展开成普通对象 {0:…,1:…}，Array.isArray 丢失。
-    // 此用例如实记录现状（TODO 修复方向：sanitize 对数组应原样返回或逐元素清理），不视为本任务回归。
-    const out = safeParseJSON<unknown>('[{"__proto__":1},2]')
-    expect(Array.isArray(out)).toBe(false)
-    expect(out).toEqual({ 0: { __proto__: 1 }, 1: 2 })
+  it('合法 JSON 顶层数组：保留数组语义，元素污染键被逐元素清理（R253-T1 修复）', () => {
+    const out = safeParseJSON<unknown[]>('[{"__proto__":{"p":1},"v":1},2,{"constructor":"evil","ok":3}]')
+    expect(Array.isArray(out)).toBe(true)
+    expect(out).toHaveLength(3)
+    expect((out?.[0] as Record<string, unknown>).v).toBe(1)
+    expect(Object.prototype.hasOwnProperty.call(out?.[0], '__proto__')).toBe(false)
+    expect(out?.[1]).toBe(2)
+    expect(Object.prototype.hasOwnProperty.call(out?.[2], 'constructor')).toBe(false)
+    expect((out?.[2] as Record<string, unknown>).ok).toBe(3)
+    expect(({} as Record<string, unknown>).p).toBeUndefined()
   })
 
   it('异常输入：非法 JSON 返回 null 并记录 error', () => {
@@ -230,11 +250,13 @@ describe('isPolluted', () => {
     expect(isPolluted({ prototype: 1 })).toBe(true)
   })
 
-  it('实现现状：普通字面量 {} 因 `in` 命中原型链而返回 true（记录行为，非期望理想语义）', () => {
-    // 'constructor' in {} === true（继承自 Object.prototype），实现用 `in` 而非 hasOwnProperty
+  it('干净普通对象返回 false（R253-T1 修复：自有属性检查，不再被继承的 constructor 误报）', () => {
+    // 背景对照：'constructor' in {} === true（继承自 Object.prototype），
+    // 旧实现用 `in` 故 isPolluted({}) 恒为 true 的误报即源于此。
     expect('constructor' in {}).toBe(true)
-    expect(isPolluted({})).toBe(true)
-    expect(isPolluted({ a: 1 })).toBe(true)
+    expect(isPolluted({})).toBe(false)
+    expect(isPolluted({ a: 1 })).toBe(false)
+    expect(isPolluted({ nested: { constructor: 1 } })).toBe(false) // 仅查自有顶层键，不递归
   })
 
   it('Object.create(null) 对象：无原型链，干净对象返回 false', () => {
