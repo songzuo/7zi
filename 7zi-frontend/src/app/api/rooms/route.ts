@@ -170,12 +170,20 @@ export async function GET(request: NextRequest) {
     const user = getCurrentUser(request)
     const { searchParams } = new URL(request.url)
 
+    const rawPage = Number.parseInt(searchParams.get('page') ?? '', 10)
+    const rawLimit = Number.parseInt(searchParams.get('limit') ?? '', 10)
+    const rawSortBy = searchParams.get('sortBy')
+    const rawSortOrder = searchParams.get('sortOrder')
+
     const queryParams: GetRoomsRequest = {
       search: searchParams.get('search') || undefined,
-      page: searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1,
-      limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 20,
-      sortBy: (searchParams.get('sortBy') as any) || 'createdAt',
-      sortOrder: (searchParams.get('sortOrder') as any) || 'desc',
+      page: Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1,
+      limit: Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20,
+      sortBy:
+        rawSortBy === 'name' || rawSortBy === 'createdAt' || rawSortBy === 'memberCount'
+          ? rawSortBy
+          : 'createdAt',
+      sortOrder: rawSortOrder === 'asc' || rawSortOrder === 'desc' ? rawSortOrder : 'desc',
     }
 
     // Generate cache key based on query params

@@ -19,7 +19,7 @@ interface BatchResponse {
   id: string
   status: number
   statusText: string
-  data?: any
+  data?: unknown
   error?: string
 }
 
@@ -75,7 +75,10 @@ export class BatchRequestManager {
       }
 
       this.pendingRequests.set(id, request)
-      this.pendingPromises.set(id, { resolve, reject })
+      this.pendingPromises.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      })
 
       // Trigger batch if max size reached
       if (this.pendingRequests.size >= this.options.maxBatchSize) {

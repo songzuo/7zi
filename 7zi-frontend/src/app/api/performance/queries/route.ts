@@ -5,7 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { QueryOptimizer, QueryOptimizerPresets } from '@/lib/db/query-optimizer'
+import { QueryOptimizer, QueryOptimizerPresets, type QueryType } from '@/lib/db/query-optimizer'
 
 // 全局实例
 let queryOptimizer: QueryOptimizer | null = null
@@ -30,14 +30,30 @@ export async function GET(request: NextRequest) {
     const optimizer = getQueryOptimizer()
     const searchParams = request.nextUrl.searchParams
 
+    const rawType = searchParams.get('type')
+    const queryType: QueryType | undefined =
+      rawType === 'SELECT' ||
+      rawType === 'INSERT' ||
+      rawType === 'UPDATE' ||
+      rawType === 'DELETE' ||
+      rawType === 'BATCH'
+        ? rawType
+        : undefined
+    const rawMinDuration = Number(searchParams.get('minDuration'))
+    const rawLimit = Number(searchParams.get('limit'))
+
     // 获取查询日志
     const logs = optimizer.getQueryLogs({
-      type: searchParams.get('type') as any,
+      type: queryType,
       isN1: searchParams.get('isN1') === 'true',
-      minDuration: searchParams.get('minDuration')
-        ? parseInt(searchParams.get('minDuration')!)
-        : undefined,
-      limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined,
+      minDuration:
+        searchParams.get('minDuration') !== null && Number.isFinite(rawMinDuration)
+          ? rawMinDuration
+          : undefined,
+      limit:
+        searchParams.get('limit') !== null && Number.isFinite(rawLimit) && rawLimit > 0
+          ? rawLimit
+          : undefined,
     })
 
     // 获取优化建议
