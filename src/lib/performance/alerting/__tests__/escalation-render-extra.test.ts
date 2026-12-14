@@ -227,13 +227,13 @@ describe('EscalationPolicyManager 补充分支', () => {
       })
 
       expect(
-        manager.startEscalation(makeAlert({ category: 'memory', source: 'trace' }))
+        manager.startEscalation(makeAlert({ category: 'memory' as never, source: 'trace' }))
       ).not.toBeNull()
       expect(
         manager.startEscalation(makeAlert({ id: 'b2', category: 'performance', source: 'metrics' }))
       ).not.toBeNull()
       expect(
-        manager.startEscalation(makeAlert({ id: 'b3', category: 'network', source: 'metrics' }))
+        manager.startEscalation(makeAlert({ id: 'b3', category: 'network' as never, source: 'metrics' }))
       ).toBeNull()
       expect(
         manager.startEscalation(makeAlert({ id: 'b4', category: 'performance', source: 'log' }))
@@ -246,13 +246,13 @@ describe('EscalationPolicyManager 补充分支', () => {
         name: 'status policy',
         active: true,
         priority: 100,
-        matchConditions: [{ status: ['active', 'triggered'] }],
+        matchConditions: [{ status: ['active', 'triggered' as never] }],
         steps: [{ id: 's1', name: 'n', delay: 0, action: 'notify' }],
         createdAt: NOW,
         updatedAt: NOW,
       })
 
-      expect(manager.startEscalation(makeAlert({ status: 'triggered' }))).not.toBeNull()
+      expect(manager.startEscalation(makeAlert({ status: 'triggered' as never }))).not.toBeNull()
       expect(manager.startEscalation(makeAlert({ id: 'c2', status: 'acknowledged' }))).toBeNull()
     })
 
