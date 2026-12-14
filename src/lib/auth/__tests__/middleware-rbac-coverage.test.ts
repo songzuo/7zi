@@ -149,7 +149,7 @@ describe('withUserAuth', () => {
     const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
     expect(handler).toHaveBeenCalledTimes(1)
-    const ctx = handler.mock.calls[0][1]!
+    const ctx = handler.mock.calls[0]![1]!
     expect(ctx.userId).toBe('user-1')
     expect(ctx.requestId).toMatch(/^req_/)
     expect(ctx.permissionContext!.roles).toEqual([Role.MEMBER])
@@ -161,7 +161,7 @@ describe('withUserAuth', () => {
     const handler = okHandler()
     const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1]!.permissionContext).toBeUndefined()
+    expect(handler.mock.calls[0]![1]!.permissionContext).toBeUndefined()
   })
 
   it('500 INTERNAL_ERROR when permission repository throws a non-auth error', async () => {
@@ -324,13 +324,13 @@ describe('withOptionalAuth', () => {
     const handler = okHandler()
     const res = await withOptionalAuth(makeRequest(), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1]).toBeNull()
+    expect(handler.mock.calls[0]![1]).toBeNull()
   })
 
   it('handler receives null context for short token without calling authenticateToken', async () => {
     const handler = okHandler()
     await withOptionalAuth(makeRequest('Bearer abc'), handler)
-    expect(handler.mock.calls[0][1]).toBeNull()
+    expect(handler.mock.calls[0]![1]).toBeNull()
     expect(mockAuthenticateToken).not.toHaveBeenCalled()
   })
 
@@ -338,15 +338,15 @@ describe('withOptionalAuth', () => {
     mockAuthenticateToken.mockResolvedValue(null)
     const handler = okHandler()
     await withOptionalAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
-    expect(handler.mock.calls[0][1]).toBeNull()
+    expect(handler.mock.calls[0]![1]).toBeNull()
   })
 
   it('handler receives real context for valid token', async () => {
     const handler = okHandler()
     const res = await withOptionalAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1]!.userId).toBe('user-1')
-    expect(handler.mock.calls[0][1]!.permissionContext!.roles).toEqual([Role.MEMBER])
+    expect(handler.mock.calls[0]![1]!.userId).toBe('user-1')
+    expect(handler.mock.calls[0]![1]!.permissionContext!.roles).toEqual([Role.MEMBER])
   })
 
   it('handler receives null (never throws/401) when authenticateToken throws', async () => {
@@ -354,6 +354,6 @@ describe('withOptionalAuth', () => {
     const handler = okHandler()
     const res = await withOptionalAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1]).toBeNull()
+    expect(handler.mock.calls[0]![1]).toBeNull()
   })
 })
