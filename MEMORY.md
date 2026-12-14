@@ -784,3 +784,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   - `88d597f0b6` .gitignore 忽略分片运行产物（reports/type-check-shards/、.tsc-shards/）。
 - `@ts-nocheck` 残存继续下降：150 → 119（R267-D）→ 本轮 middleware 6 个后 **约 113**（以最终 grep 为准的原因：R271-B 摘 6，R268-C 已含 permissions 7）。
 - 协作教训（重申）：并行派单须按目录互斥；先备份 patch 再删文件（rooms 266 行版、R269-A/R271-A/R271-B 均有 /tmp 备份）；提交信息须以 diff 为准逐项核。
+
+### R272/R273 收口（2026-12-15 08:00）
+- R272-A realtime 13（4c0a1b9df5，2 例失败经核为既存漂移）、R272-B app/api 13（bb001e618d，workflow 38 败经 HEAD 工作树实证既存）、R272-C lib/__tests__+lib/agents 13（e4e593aabe，本批 645/645）。
+- R273-C 0 错区 plugins 真修复（PluginLoader/Manager/Sandbox/CachePlugin）+ api/prefetch（55bba641e7）；R273-B websocket 类型真修复 StoredCursor/StoredSelection + compression logger 补导入 + rate-limit 测试改 NextResponse（1a0769d12f，1659/1659）；R273-A monitoring 35 摘标记 + 4 文件真修 14→0（d5598df5b9，t1020 既存 1 错未动）。
+- **教训：子代理报告的"0 错误"不可裸信**——R273-A 报告称 tsc 0 错，实测分片 14 错；C 区 42 文件中 23 个摘标记后有 5–289 错。入库存流程不变：逐区分片实测 + vitest + HEAD 基线对比。
+- 待真修复清单见 reports/r273-deferred-ts-nocheck.md；@ts-nocheck 残存 32（undo-redo 3 + RoomCard + 小量区 23 + 从未触碰 components 5）。
