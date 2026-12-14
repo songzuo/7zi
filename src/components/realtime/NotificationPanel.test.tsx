@@ -1,33 +1,44 @@
-// @ts-nocheck
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
-  state: null as any,
+  state: null as UseRealtimeNotificationsReturn | null,
   markAsRead: vi.fn(), markAllAsRead: vi.fn(), clearNotification: vi.fn(),
   clearAll: vi.fn(), reconnect: vi.fn(),
 }))
 vi.mock('lucide-react', () => {
-  const mk = (n) => ({ className = '' }) => React.createElement('span', { 'data-icon': n, className })
+  const mk = (n: string) => ({ className = '' }: { className?: string }) => React.createElement('span', { 'data-icon': n, className })
   return { Bell: mk('Bell'), X: mk('X'), Check: mk('Check'), Filter: mk('Filter'), Trash2: mk('Trash2'), Clock: mk('Clock'), AlertTriangle: mk('AlertTriangle'), Info: mk('Info'), CheckCircle: mk('CheckCircle'), XCircle: mk('XCircle') }
 })
 vi.mock('@/lib/realtime/useRealtimeNotifications', () => ({
   useRealtimeNotifications: () => h.state,
 }))
 import { NotificationPanel } from './NotificationPanel'
+import type { RealtimeNotification } from '@/lib/realtime/types'
+import type { UseRealtimeNotificationsReturn } from '@/lib/realtime/useRealtimeNotifications'
+
+// lib.dom has no `webkitAudioContext`; production useRealtimeNotifications.ts:81
+// reads it as fallback. Declare test-side only (production code untouched).
+declare global { interface Window { webkitAudioContext?: typeof AudioContext } }
 
 const now = Date.now()
-function notif(over = {}) {
+function notif(over: Partial<RealtimeNotification> = {}): RealtimeNotification {
   return { id: 'n1', type: 'task_assigned', title: 'Task assigned', message: 'You were assigned',
-    timestamp: new Date(now).toISOString(), priority: 'high', category: 'info', read: false, ...over }
+    timestamp: new Date(now).toISOString(), priority: 'high', category: 'info', read: false, ...over } satisfies RealtimeNotification
 }
-function setState(over = {}) {
-  h.state = { notifications: [notif()], unreadCount: 1, loading: false, isConnected: true,
+function setState(over: Partial<UseRealtimeNotificationsReturn> = {}) {
+  const { error, ...rest } = over
+  h.state = { notifications: [notif()], unreadCount: 1, loading: false, error: error ?? null, isConnected: true,
     markAsRead: h.markAsRead, markAllAsRead: h.markAllAsRead, clearNotification: h.clearNotification,
-    clearAll: h.clearAll, reconnect: h.reconnect, ...over }
+    clearAll: h.clearAll, reconnect: h.reconnect, filterNotifications: () => [], connectionState: 'connected', ...rest }
 }
 beforeEach(() => { vi.clearAllMocks(); setState() })
+function mustClosest(): Element {
+  const el = screen.getByText('Task assigned').closest('div[class*="border-b"]')
+  if (!el) throw new Error('notification item root not found')
+  return el
+}
 
 describe('NotificationPanel', () => {
   it('renders nothing without userId', () => {
@@ -78,6 +89,7 @@ describe('NotificationPanel', () => {
   it('hover reveals mark-as-read and clear for single item', () => {
     const { container } = render(<NotificationPanel userId="u1" />)
     const item = screen.getByText('Task assigned').closest('div[class*="border-b"]')
+    if (!item) throw new Error('notification item root not found')
     fireEvent.mouseEnter(item)
     fireEvent.click(screen.getByTitle('Mark as read'))
     fireEvent.click(screen.getByTitle('Clear'))
@@ -88,7 +100,7 @@ describe('NotificationPanel', () => {
   it('read item has no mark-as-read on hover', () => {
     setState({ notifications: [notif({ read: true })], unreadCount: 0 })
     render(<NotificationPanel userId="u1" />)
-    fireEvent.mouseEnter(screen.getByText('Task assigned').closest('div[class*="border-b"]'))
+    fireEvent.mouseEnter(mustClosest())
     expect(screen.queryByTitle('Mark as read')).toBeNull()
     expect(screen.getByTitle('Clear')).toBeTruthy()
   })

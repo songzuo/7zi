@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * useWebSocket Hook Tests
  * 测试 WebSocket Hook 功能
@@ -76,7 +75,13 @@ class MockWebSocket {
 declare global {
   var WebSocket: typeof WebSocket
 }
-globalThis.WebSocket = MockWebSocket as typeof WebSocket
+// MockWebSocket (class above) intentionally implements only the subset used by
+// useWebSocket/useEnhancedWebSocket, so it cannot structurally satisfy the full
+// lib.dom WebSocket constructor type — cast via unknown in this single helper.
+function installMockWebSocket(): void {
+  globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket
+}
+installMockWebSocket()
 
 describe('useWebSocket', () => {
   let originalWebSocket: typeof global.WebSocket

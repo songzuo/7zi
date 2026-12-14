@@ -1,4 +1,3 @@
-// @ts-nocheck - T557 新增：read-status 存储覆盖（正常/边界/异常）
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { readStatusStore } from '../read-status'
 import ReadStatusStore from '../read-status'

@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * 实时通信域边界回归测试（增强版 WebSocket Hook + MessageStore）
  *

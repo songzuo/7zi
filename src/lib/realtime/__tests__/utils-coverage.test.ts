@@ -1,4 +1,3 @@
-// @ts-nocheck - T557 新增：utils 工具函数覆盖（正常/边界/异常）
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   generateMessageId,

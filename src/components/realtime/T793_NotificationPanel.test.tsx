@@ -1,22 +1,29 @@
-// @ts-nocheck
 // T793 新增：补时间派生(秒/分/时/天/日期)、优先级徽章全档、图标分支、位置样式、hover样式、部分action链接、showAll切换、hook参数等未覆盖
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-const h = vi.hoisted(() => ({ state: null, markAsRead: vi.fn(), markAllAsRead: vi.fn(), clearNotification: vi.fn(), clearAll: vi.fn(), reconnect: vi.fn(), hook: vi.fn() }))
+const h = vi.hoisted(() => ({ state: null as UseRealtimeNotificationsReturn | null, markAsRead: vi.fn(), markAllAsRead: vi.fn(), clearNotification: vi.fn(), clearAll: vi.fn(), reconnect: vi.fn(), hook: vi.fn() }))
 vi.mock('lucide-react', () => {
-  const mk = n => ({ className = '' }) => React.createElement('span', { 'data-icon': n, className })
+  const mk = (n: string) => ({ className = '' }: { className?: string }) => React.createElement('span', { 'data-icon': n, className })
   return { Bell: mk('Bell'), X: mk('X'), Check: mk('Check'), Filter: mk('Filter'), Trash2: mk('Trash2'), Clock: mk('Clock'), AlertTriangle: mk('AlertTriangle'), Info: mk('Info'), CheckCircle: mk('CheckCircle'), XCircle: mk('XCircle') }
 })
-vi.mock('@/lib/realtime/useRealtimeNotifications', () => ({ useRealtimeNotifications: (uid, opts) => { h.hook(uid, opts); return h.state } }))
+vi.mock('@/lib/realtime/useRealtimeNotifications', () => ({ useRealtimeNotifications: (uid: string | null, opts?: { autoConnect?: boolean; enableSound?: boolean; maxNotifications?: number }) => { h.hook(uid, opts); return h.state } }))
 import { NotificationPanel } from './NotificationPanel'
+import type { RealtimeNotification } from '@/lib/realtime/types'
+import type { UseRealtimeNotificationsReturn } from '@/lib/realtime/useRealtimeNotifications'
+import type { NotificationPanelProps } from './NotificationPanel'
 
 const now = Date.now()
-const notif = (over = {}) => ({ id: 'n1', type: 'task_assigned', title: 'Title1', message: 'Msg1', timestamp: new Date(now).toISOString(), priority: 'normal', category: 'info', read: false, ...over })
-const setState = (over = {}) => { h.state = { notifications: [notif()], unreadCount: 1, loading: false, isConnected: true, markAsRead: h.markAsRead, markAllAsRead: h.markAllAsRead, clearNotification: h.clearNotification, clearAll: h.clearAll, reconnect: h.reconnect, ...over } }
+const notif = (over: Partial<RealtimeNotification> = {}): RealtimeNotification => ({ id: 'n1', type: 'task_assigned', title: 'Title1', message: 'Msg1', timestamp: new Date(now).toISOString(), priority: 'normal', category: 'info', read: false, ...over })
+const setState = (over: Partial<UseRealtimeNotificationsReturn> = {}) => { const { error, ...rest } = over; h.state = { notifications: [notif()], unreadCount: 1, loading: false, error: error ?? null, isConnected: true, markAsRead: h.markAsRead, markAllAsRead: h.markAllAsRead, clearNotification: h.clearNotification, clearAll: h.clearAll, reconnect: h.reconnect, filterNotifications: () => [], connectionState: 'connected', ...rest } }
 beforeEach(() => { vi.clearAllMocks(); setState() })
-const itemRoot = title => screen.getByText(title).closest('div[class*="border-b"]')
+// Single concentrated cast: PriorityBadge/NotificationIcon fallback tests feed
+// runtime-invalid priority/type strings ('weird'/'system') that the TS unions
+// forbid statically; constructing them otherwise would weaken the assertions.
+const rawNotif = (over: Record<string, unknown>): RealtimeNotification =>
+  notif(over as unknown as Partial<RealtimeNotification>)
+const itemRoot = (title: string): Element => { const el = screen.getByText(title).closest('div[class*="border-b"]'); if (!el) throw new Error(`item root for ${title} not found`); return el }
 
 describe('T793 NotificationPanel time derivation', () => {
   it('seconds <60 => just now (30s ago)', () => {
@@ -44,12 +51,12 @@ describe('T793 NotificationPanel time derivation', () => {
 
 describe('T793 NotificationPanel badges/icons/styles', () => {
   it('priority badges render exact text for low/normal/high/urgent', () => {
-    setState({ notifications: ['low','normal','high','urgent'].map((p,i) => notif({ id:'p'+i, title:'T-'+p, priority:p })), unreadCount: 4 })
+    setState({ notifications: ['low','normal','high','urgent'].map((p,i) => notif({ id:'p'+i, title:'T-'+p, priority: p as RealtimeNotification['priority'] })), unreadCount: 4 })
     render(<NotificationPanel userId="u1" />)
     for (const p of ['low','normal','high','urgent']) expect(screen.getByText(p)).toBeTruthy()
   })
   it('unknown priority falls back without crash, text preserved', () => {
-    setState({ notifications: [notif({ priority: 'weird' })] })
+    setState({ notifications: [rawNotif({ priority: 'weird' })] })
     render(<NotificationPanel userId="u1" />); expect(screen.getByText('weird')).toBeTruthy()
   })
   it('category info/default renders Info icon', () => {
@@ -59,40 +66,40 @@ describe('T793 NotificationPanel badges/icons/styles', () => {
   it('category error renders AlertTriangle red branch', () => {
     setState({ notifications: [notif({ category: 'error' })] })
     render(<NotificationPanel userId="u1" />)
-    const icon = document.querySelector('[data-icon="AlertTriangle"]'); expect(icon).toBeTruthy(); expect(icon.className).toContain('text-red-500')
+    const icon = document.querySelector('[data-icon="AlertTriangle"]'); expect(icon).toBeTruthy(); expect(icon?.className).toContain('text-red-500')
   })
   it('type task_assigned + category warning renders red AlertTriangle (first branch)', () => {
     setState({ notifications: [notif({ type: 'task_assigned', category: 'warning' })] })
     render(<NotificationPanel userId="u1" />)
-    expect(document.querySelector('[data-icon="AlertTriangle"]').className).toContain('text-red-500')
+    expect(document.querySelector('[data-icon="AlertTriangle"]')?.className).toContain('text-red-500')
   })
   it('category warning (other type) renders yellow AlertTriangle', () => {
-    setState({ notifications: [notif({ type: 'system', category: 'warning' })] })
+    setState({ notifications: [rawNotif({ type: 'system', category: 'warning' })] })
     render(<NotificationPanel userId="u1" />)
-    expect(document.querySelector('[data-icon="AlertTriangle"]').className).toContain('text-yellow-500')
+    expect(document.querySelector('[data-icon="AlertTriangle"]')?.className).toContain('text-yellow-500')
   })
   it('category success renders green CheckCircle', () => {
     setState({ notifications: [notif({ category: 'success' })] })
     render(<NotificationPanel userId="u1" />)
-    const icon = document.querySelector('[data-icon="CheckCircle"]'); expect(icon).toBeTruthy(); expect(icon.className).toContain('text-green-500')
+    const icon = document.querySelector('[data-icon="CheckCircle"]'); expect(icon).toBeTruthy(); expect(icon?.className).toContain('text-green-500')
   })
   it('read item opacity-60, unread font-semibold style classes', () => {
     setState({ notifications: [notif({ id:'a', title:'UnreadTitle', read:false }), notif({ id:'b', title:'ReadTitle', read:true })], unreadCount: 1 })
     render(<NotificationPanel userId="u1" />)
-    expect(itemRoot('UnreadTitle').className).toContain('opacity-100')
-    expect(itemRoot('ReadTitle').className).toContain('opacity-60')
+    expect((itemRoot('UnreadTitle') as HTMLElement).className).toContain('opacity-100')
+    expect((itemRoot('ReadTitle') as HTMLElement).className).toContain('opacity-60')
     expect(screen.getByText('UnreadTitle').className).toContain('font-semibold')
   })
   it('hover adds shadow-md to item root', () => {
     render(<NotificationPanel userId="u1" />)
     const root = itemRoot('Title1'); fireEvent.mouseEnter(root)
-    expect(root.className).toContain('shadow-md')
+    expect((root as HTMLElement).className).toContain('shadow-md')
   })
   it('position variants map to tailwind classes: bottom-left / top-left / bottom-right', () => {
-    const cases = [['bottom-left','bottom-4 left-4'],['top-left','top-4 left-4'],['bottom-right','bottom-4 right-4'],['top-right','top-4 right-4']]
+    const cases: Array<[NonNullable<NotificationPanelProps['position']>, string]> = [['bottom-left','bottom-4 left-4'],['top-left','top-4 left-4'],['bottom-right','bottom-4 right-4'],['top-right','top-4 right-4']]
     for (const [pos, cls] of cases) {
       const { container, unmount } = render(<NotificationPanel userId="u1" position={pos} />)
-      expect(container.firstChild.className).toContain(cls); unmount()
+      expect((container.firstChild as HTMLElement | null)?.className).toContain(cls); unmount()
     }
   })
 })
@@ -104,7 +111,7 @@ describe('T793 NotificationPanel interactions & hook params', () => {
   })
   it('enableSound default false passed to hook', () => {
     render(<NotificationPanel userId="u1" />)
-    expect(h.hook.mock.calls.at(-1)[1].enableSound).toBe(false)
+    expect(h.hook.mock.calls.at(-1)?.[1]?.enableSound).toBe(false)
   })
   it('unread-only unchecked shows all; toggling on then off restores read items', () => {
     setState({ notifications: [notif({ title:'U1' }), notif({ id:'n2', title:'R1', read:true })], unreadCount: 1 })

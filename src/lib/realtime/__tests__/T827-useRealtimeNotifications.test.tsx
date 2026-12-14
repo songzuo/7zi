@@ -1,4 +1,3 @@
-// @ts-nocheck - loosely-typed payloads/malformed cases exercised against stubs
 /**
  * T827 — useRealtimeNotifications hook tests.
  * Stubs ONLY useEnhancedWebSocket (controllable handler registry + connection
@@ -19,6 +18,14 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+
+// lib.dom has no `webkitAudioContext`; production useRealtimeNotifications.ts:81
+// reads window.webkitAudioContext as fallback. Declare it test-side only.
+declare global {
+  interface Window {
+    webkitAudioContext?: typeof AudioContext
+  }
+}
 
 const h = vi.hoisted(() => ({
   isConnected: true as boolean,

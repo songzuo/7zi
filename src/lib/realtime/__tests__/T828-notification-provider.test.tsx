@@ -77,7 +77,7 @@ const h = vi.hoisted(() => {
 
 // ---------------------------------------------------------------- mocks
 vi.mock('../useEnhancedWebSocket', () => {
-  const ReactMod = require('react')
+  const ReactMod = React
   return {
     useEnhancedWebSocket: (config: any) => {
       h.ws.config = config

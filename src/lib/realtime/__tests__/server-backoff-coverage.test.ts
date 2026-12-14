@@ -1,4 +1,3 @@
-// @ts-nocheck - T557 新增：server 单例 + 退避计算 + hook 定时器行为覆盖
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import NotificationServer, { notificationServer } from '../server'

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T811 — notification-hooks tests.
  * Hooks under test: useNotificationPreferences, useNotificationHistory,
@@ -16,6 +15,14 @@ import {
 
 const PREF_KEY = 'notification-preferences'
 const HIST_KEY = 'notification-history'
+
+/** Parse stored JSON; throws if absent — tests only call after a write, so a
+ *  missing key is a real failure, not a nullable. */
+function readStored<T>(key: string): T {
+  const raw = localStorage.getItem(key)
+  if (raw === null) throw new Error(`expected localStorage key ${key} to be set`)
+  return JSON.parse(raw) as T
+}
 
 function note(overrides = {}) {
   const n = {
@@ -98,7 +105,7 @@ describe('useNotificationPreferences', () => {
     const { result } = renderHook(() => useNotificationPreferences())
     act(() => result.current.updatePreference('maxBatchSize', 9))
     expect(setSpy).toHaveBeenCalledWith(PREF_KEY, expect.any(String))
-    const saved = JSON.parse(localStorage.getItem(PREF_KEY))
+    const saved = readStored<ReturnType<typeof useNotificationPreferences>['preferences']>(PREF_KEY)
     expect(saved.maxBatchSize).toBe(9)
     expect(saved.soundVolume).toBe(0.5) // untouched fields persisted too
   })
@@ -115,7 +122,7 @@ describe('useNotificationPreferences', () => {
   it('updateCategoryPreference persists to localStorage', () => {
     const { result } = renderHook(() => useNotificationPreferences())
     act(() => result.current.updateCategoryPreference('info', { browser: true, enabled: false }))
-    const saved = JSON.parse(localStorage.getItem(PREF_KEY))
+    const saved = readStored<ReturnType<typeof useNotificationPreferences>['preferences']>(PREF_KEY)
     expect(saved.categoryPreferences.info).toEqual({ enabled: false, sound: false, browser: true })
   })
 
@@ -131,7 +138,7 @@ describe('useNotificationPreferences', () => {
   it('updatePrioritySetting persists to localStorage', () => {
     const { result } = renderHook(() => useNotificationPreferences())
     act(() => result.current.updatePrioritySetting('urgent', { enabled: false }))
-    const saved = JSON.parse(localStorage.getItem(PREF_KEY))
+    const saved = readStored<ReturnType<typeof useNotificationPreferences>['preferences']>(PREF_KEY)
     expect(saved.prioritySettings.urgent.enabled).toBe(false)
     expect(saved.prioritySettings.urgent.sound).toBe(true)
   })
@@ -285,7 +292,7 @@ describe('useNotificationHistory', () => {
   it('addToHistory persists to localStorage (HISTORY key)', () => {
     const { result } = renderHook(() => useNotificationHistory())
     act(() => result.current.addToHistory(note({ id: 'p1' })))
-    const saved = JSON.parse(localStorage.getItem(HIST_KEY))
+    const saved = readStored<Array<{ notification: { id: string }; read: boolean }>>(HIST_KEY)
     expect(saved).toHaveLength(1)
     expect(saved[0].notification.id).toBe('p1')
   })
@@ -298,7 +305,7 @@ describe('useNotificationHistory', () => {
     expect(result.current.history).toHaveLength(100)
     expect(result.current.history[0].notification.id).toBe('n104') // newest kept
     expect(result.current.history[99].notification.id).toBe('n5') // oldest dropped
-    expect(JSON.parse(localStorage.getItem(HIST_KEY))).toHaveLength(100)
+    expect(readStored<unknown[]>(HIST_KEY)).toHaveLength(100)
   })
 
   it('truncates to custom maxSize', () => {
@@ -341,7 +348,7 @@ describe('useNotificationHistory', () => {
     act(() => result.current.markAllAsRead())
     expect(result.current.history.every(i => i.read)).toBe(true)
     expect(result.current.stats.unread).toBe(0)
-    const saved = JSON.parse(localStorage.getItem(HIST_KEY))
+    const saved = readStored<Array<{ notification: { id: string }; read: boolean }>>(HIST_KEY)
     expect(saved.every((i: any) => i.read)).toBe(true)
   })
 

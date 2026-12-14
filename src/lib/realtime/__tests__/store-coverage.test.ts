@@ -1,4 +1,3 @@
-// @ts-nocheck - T557 新增：store 状态管理覆盖（正常/边界/异常）
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useRealtimeNotificationStore, createNotificationFromMessage } from '../store'
 

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -17,7 +16,7 @@ function setState(over = {}) {
     clearUpdates: h.clearUpdates, subscribeToTask: h.subscribeToTask,
     subscribeToProject: h.subscribeToProject, subscribeToUser: h.subscribeToUser, ...over }
 }
-function upd(type, data, over = {}) {
+function upd(type: string, data: Record<string, unknown>, over: Record<string, unknown> = {}) {
   return { type, data, timestamp: ts, taskId: 't-42', ...over }
 }
 beforeEach(() => { vi.clearAllMocks()

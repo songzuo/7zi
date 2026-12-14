@@ -1,4 +1,3 @@
-// @ts-nocheck - payload shapes are exercised loosely against the stubbed socket
 /**
  * T806 — useTaskRealtime hook tests.
  * Stubs ONLY @/lib/realtime/useEnhancedWebSocket and @/lib/logger.
@@ -118,7 +117,7 @@ describe('initial state & passthrough', () => {
 
   it('exposes all four action functions', () => {
     const { result } = render()
-    for (const k of ['clearUpdates', 'subscribeToTask', 'subscribeToProject', 'subscribeToUser']) {
+    for (const k of ['clearUpdates', 'subscribeToTask', 'subscribeToProject', 'subscribeToUser'] as const) {
       expect(typeof result.current[k]).toBe('function')
     }
   })
