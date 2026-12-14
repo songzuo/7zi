@@ -17,7 +17,7 @@ import {
   createRateLimitingGateway,
   quickSetup,
 } from '../index'
-import { createManagementApi, mountManagementApi } from '../api/management'
+import { createManagementApi, mountManagementApi, type ManagementApiConfig } from '../api/management'
 import { MemoryAdapter } from '../storage/memory-adapter'
 import { MultiLayerMiddleware } from '../middleware/multi-layer'
 
@@ -192,7 +192,7 @@ function fakeReq(over: Record<string, unknown> = {}) {
   } as never
 }
 
-function makeApi(over: Partial<ConstructorParameters<typeof createManagementApi>[0]> = {}) {
+function makeApi(over: Partial<ManagementApiConfig> = {}) {
   const storage = new MemoryAdapter()
   const api = createManagementApi({
     storage,
@@ -311,7 +311,7 @@ describe('management API：handler 行为', () => {
     const gets: string[] = []
     const posts: string[] = []
     mountManagementApi(
-      { get: p => gets.push(p), post: p => posts.push(p) } as never,
+      { get: (p: string) => gets.push(p), post: (p: string) => posts.push(p) } as never,
       { storage: new MemoryAdapter(), middleware: new MultiLayerMiddleware(new MemoryAdapter()) }
     )
     expect(gets).toContain('/api/rate-limit/health')
