@@ -107,7 +107,7 @@ describe('T845 订阅幂等与并发', () => {
   it('期末取消仅标记 cancel_at_period_end=1 且状态仍 active', async () => {
     await service.createOrUpdateSubscription(T, 'plan_starter')
     await service.cancelSubscription(T, false)
-    const sub = await service.getSubscription(T)!
+    const sub = (await service.getSubscription(T))!
     expect(sub.status).toBe(SubscriptionStatus.ACTIVE)
     expect(sub.cancelAtPeriodEnd).toBe(true)
     const row = fake.raw('SELECT cancel_at_period_end FROM subscriptions')[0]
@@ -154,7 +154,7 @@ describe('T845 发票金额与支付状态机', () => {
     const inv = await service.generateInvoice(T)
     const pay = await service.processPayment(inv.id, PaymentMethod.ALIPAY)
     expect(pay.amount).toBe(inv.amount)
-    const after = await service.getInvoice(inv.id)!
+    const after = (await service.getInvoice(inv.id))!
     expect(after.status).toBe(InvoiceStatus.PAID)
     expect(after.paidAt).toBeInstanceOf(Date)
     expect(fake.raw('SELECT COUNT(*) c FROM payments WHERE invoice_id=?', [inv.id])[0].c).toBe(1)
