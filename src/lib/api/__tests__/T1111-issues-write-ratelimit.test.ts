@@ -232,7 +232,7 @@ describe('callGitHubIssuesApi 限流响应', () => {
     if (result.ok) throw new Error('unreachable')
     expect(result.error.status).toBe(429)
     const body = await bodyOf(result.error)
-    expect(String(body.error?.message ?? '')).toContain('2023-11-14T22:13:20.000Z')
+    expect(String((body.error as { message?: string } | undefined)?.message ?? '')).toContain('2023-11-14T22:13:20.000Z')
   })
 
   it('回归：非法 reset 头（HTTP-date）应返回 429，而不是 500', async () => {
@@ -250,8 +250,8 @@ describe('callGitHubIssuesApi 限流响应', () => {
     if (result.ok) throw new Error('unreachable')
     expect(result.error.status).toBe(429)
     const body = await bodyOf(result.error)
-    expect(String(body.error?.message ?? '')).not.toContain('Invalid time value')
-    expect(String(body.error?.message ?? '')).toContain('速率限制')
+    expect(String((body.error as { message?: string } | undefined)?.message ?? '')).not.toContain('Invalid time value')
+    expect(String((body.error as { message?: string } | undefined)?.message ?? '')).toContain('速率限制')
   })
 
   it('回归：非法 reset 头（123abc）应返回 429，而不是 500', async () => {
@@ -341,7 +341,7 @@ describe('callGitHubIssuesApi 限流响应', () => {
     if (result.ok) throw new Error('unreachable')
     expect(result.error.status).toBe(429)
     const body = await bodyOf(result.error)
-    expect(String(body.error?.message ?? '')).toContain('请稍后重试')
+    expect(String((body.error as { message?: string } | undefined)?.message ?? '')).toContain('请稍后重试')
   })
 })
 
