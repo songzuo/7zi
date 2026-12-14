@@ -1065,7 +1065,7 @@ describe('T870 AlertManager — 通知动作分发', () => {
       makeRule({ actions: [{ type: 'email', config: { recipients: ['ops@example.com'] } }] })
     );
     await manager.evaluate([makeEntry({ level: 'error' })]);
-    const emailLogs = consoleLogSpy.mock.calls.filter((c) =>
+    const emailLogs = consoleLogSpy.mock.calls.filter((c: unknown[]) =>
       String(c[0]).includes('Sending email alert')
     );
     expect(emailLogs).toHaveLength(1);
@@ -1084,10 +1084,10 @@ describe('T870 AlertManager — 通知动作分发', () => {
     );
     const alerts = await manager.evaluate([makeEntry({ level: 'error' })]);
     expect(alerts).toHaveLength(1);
-    const texts = consoleLogSpy.mock.calls.map((c) => String(c[0]));
-    expect(texts.some((t) => t.includes('Triggering PagerDuty alert'))).toBe(true);
-    expect(texts.some((t) => t.includes('Sending SMS alert'))).toBe(true);
-    expect(texts.some((t) => t.startsWith('ALERT:'))).toBe(true);
+    const texts = consoleLogSpy.mock.calls.map((c: unknown[]) => String(c[0]));
+    expect(texts.some((t: string) => t.includes('Triggering PagerDuty alert'))).toBe(true);
+    expect(texts.some((t: string) => t.includes('Sending SMS alert'))).toBe(true);
+    expect(texts.some((t: string) => t.startsWith('ALERT:'))).toBe(true);
   });
 
   it('多个动作按顺序全部执行，单个动作失败不影响后续动作', async () => {
@@ -1103,7 +1103,7 @@ describe('T870 AlertManager — 通知动作分发', () => {
     const alerts = await manager.evaluate([makeEntry({ level: 'error' })]);
     expect(alerts).toHaveLength(1);
     expect(consoleErrorSpy).toHaveBeenCalled();
-    expect(consoleLogSpy.mock.calls.some((c) => String(c[0]).startsWith('ALERT:'))).toBe(true);
+    expect(consoleLogSpy.mock.calls.some((c: unknown[]) => String(c[0]).startsWith('ALERT:'))).toBe(true);
   });
 });
 
