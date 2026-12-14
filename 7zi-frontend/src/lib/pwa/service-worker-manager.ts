@@ -82,7 +82,7 @@ export class ServiceWorkerManager {
         })
 
         // Listen for messages
-        navigator.serviceWorker.addEventListener('message', (event) => {
+        navigator.serviceWorker.addEventListener('message', event => {
           this.handleMessage(event.data)
         })
       }
@@ -263,9 +263,12 @@ export class ServiceWorkerManager {
   private startUpdateCheck(): void {
     if (this.updateCheckTimer !== null) return
     // Check for updates every hour
-    this.updateCheckTimer = setInterval(() => {
-      void this.checkForUpdates()
-    }, 60 * 60 * 1000)
+    this.updateCheckTimer = setInterval(
+      () => {
+        void this.checkForUpdates()
+      },
+      60 * 60 * 1000
+    )
   }
 }
 

@@ -53,8 +53,7 @@ type NativePushSubscription = globalThis.PushSubscription
  * 将原生 PushSubscription 转换为可 JSON 序列化的结构
  */
 function toSerializableSubscription(subscription: NativePushSubscription): PushSubscription {
-  const raw =
-    typeof subscription.toJSON === 'function' ? subscription.toJSON() : undefined
+  const raw = typeof subscription.toJSON === 'function' ? subscription.toJSON() : undefined
   if (raw && typeof raw === 'object' && 'endpoint' in (raw as object)) {
     return raw as unknown as PushSubscription
   }

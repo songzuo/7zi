@@ -10,22 +10,22 @@ import {
   ChannelType,
   ChannelConfig,
   createChannel,
-} from './channels';
+} from './channels'
 
 /**
  * 渠道注册项
  */
 export interface ChannelRegistryItem {
   /** 渠道名称/标识符 */
-  name: string;
+  name: string
   /** 渠道类型 */
-  type: ChannelType;
+  type: ChannelType
   /** 渠道配置 */
-  config: ChannelConfig;
+  config: ChannelConfig
   /** 渠道实例 */
-  channel: NotificationChannel;
+  channel: NotificationChannel
   /** 是否启用 */
-  enabled: boolean;
+  enabled: boolean
 }
 
 /**
@@ -33,25 +33,25 @@ export interface ChannelRegistryItem {
  */
 export interface MultiChannelAlertResult {
   /** 是否全部成功 */
-  allSuccess: boolean;
+  allSuccess: boolean
   /** 成功数量 */
-  successCount: number;
+  successCount: number
   /** 失败数量 */
-  failureCount: number;
+  failureCount: number
   /** 各渠道结果 */
   results: Array<{
-    name: string;
-    type: ChannelType;
-    result: SendResult;
-  }>;
+    name: string
+    type: ChannelType
+    result: SendResult
+  }>
 }
 
 /**
  * 多渠道告警服务
  */
 export class MultiChannelAlertService {
-  private channels: Map<string, ChannelRegistryItem> = new Map();
-  private defaultChannels: string[] = [];
+  private channels: Map<string, ChannelRegistryItem> = new Map()
+  private defaultChannels: string[] = []
 
   /**
    * 注册渠道
@@ -67,11 +67,11 @@ export class MultiChannelAlertService {
     config: ChannelConfig,
     enabled: boolean = true
   ): boolean {
-    const channel = createChannel(type, config);
-    
+    const channel = createChannel(type, config)
+
     if (!channel) {
-      console.error(`Failed to create channel: ${name} (${type})`);
-      return false;
+      console.error(`Failed to create channel: ${name} (${type})`)
+      return false
     }
 
     const item: ChannelRegistryItem = {
@@ -80,10 +80,10 @@ export class MultiChannelAlertService {
       config,
       channel,
       enabled,
-    };
+    }
 
-    this.channels.set(name, item);
-    return true;
+    this.channels.set(name, item)
+    return true
   }
 
   /**
@@ -91,7 +91,7 @@ export class MultiChannelAlertService {
    * @param name 渠道名称
    */
   removeChannel(name: string): boolean {
-    return this.channels.delete(name);
+    return this.channels.delete(name)
   }
 
   /**
@@ -99,14 +99,14 @@ export class MultiChannelAlertService {
    * @param name 渠道名称
    */
   getChannel(name: string): NotificationChannel | undefined {
-    return this.channels.get(name)?.channel;
+    return this.channels.get(name)?.channel
   }
 
   /**
    * 获取所有渠道名称
    */
   getChannelNames(): string[] {
-    return Array.from(this.channels.keys());
+    return Array.from(this.channels.keys())
   }
 
   /**
@@ -115,15 +115,15 @@ export class MultiChannelAlertService {
    */
   setDefaultChannels(names: string[]): void {
     // 验证所有渠道都存在
-    const validNames = names.filter(name => this.channels.has(name));
-    this.defaultChannels = validNames;
+    const validNames = names.filter(name => this.channels.has(name))
+    this.defaultChannels = validNames
   }
 
   /**
    * 获取默认渠道
    */
   getDefaultChannels(): string[] {
-    return [...this.defaultChannels];
+    return [...this.defaultChannels]
   }
 
   /**
@@ -132,11 +132,11 @@ export class MultiChannelAlertService {
    * @param enabled 是否启用
    */
   setChannelEnabled(name: string, enabled: boolean): boolean {
-    const item = this.channels.get(name);
-    if (!item) return false;
-    
-    item.enabled = enabled;
-    return true;
+    const item = this.channels.get(name)
+    if (!item) return false
+
+    item.enabled = enabled
+    return true
   }
 
   /**
@@ -144,7 +144,7 @@ export class MultiChannelAlertService {
    * @param name 渠道名称
    */
   isChannelEnabled(name: string): boolean {
-    return this.channels.get(name)?.enabled ?? false;
+    return this.channels.get(name)?.enabled ?? false
   }
 
   /**
@@ -157,22 +157,22 @@ export class MultiChannelAlertService {
     payload: NotificationPayload,
     channelNames?: string[]
   ): Promise<MultiChannelAlertResult> {
-    const targetChannels = channelNames || this.defaultChannels;
-    
+    const targetChannels = channelNames || this.defaultChannels
+
     if (targetChannels.length === 0) {
       return {
         allSuccess: false,
         successCount: 0,
         failureCount: 0,
         results: [],
-      };
+      }
     }
 
     // 并行发送所有渠道
     const results = await Promise.all(
-      targetChannels.map(async (name) => {
-        const item = this.channels.get(name);
-        
+      targetChannels.map(async name => {
+        const item = this.channels.get(name)
+
         if (!item) {
           return {
             name,
@@ -182,7 +182,7 @@ export class MultiChannelAlertService {
               error: `Channel not found: ${name}`,
               channelType: 'webhook',
             } as SendResult,
-          };
+          }
         }
 
         if (!item.enabled) {
@@ -194,16 +194,16 @@ export class MultiChannelAlertService {
               error: `Channel disabled: ${name}`,
               channelType: item.type,
             } as SendResult,
-          };
+          }
         }
 
         try {
-          const sendResult = await item.channel.send(payload);
+          const sendResult = await item.channel.send(payload)
           return {
             name,
             type: item.type,
             result: sendResult,
-          };
+          }
         } catch (error) {
           return {
             name,
@@ -213,20 +213,20 @@ export class MultiChannelAlertService {
               error: error instanceof Error ? error.message : 'Unknown error',
               channelType: item.type,
             } as SendResult,
-          };
+          }
         }
       })
-    );
+    )
 
-    const successCount = results.filter(r => r.result.success).length;
-    const failureCount = results.filter(r => !r.result.success).length;
+    const successCount = results.filter(r => r.result.success).length
+    const failureCount = results.filter(r => !r.result.success).length
 
     return {
       allSuccess: failureCount === 0,
       successCount,
       failureCount,
       results,
-    };
+    }
   }
 
   /**
@@ -236,9 +236,9 @@ export class MultiChannelAlertService {
   async alertAll(payload: NotificationPayload): Promise<MultiChannelAlertResult> {
     const enabledChannels = Array.from(this.channels.entries())
       .filter(([_, item]) => item.enabled)
-      .map(([name]) => name);
+      .map(([name]) => name)
 
-    return this.alert(payload, enabledChannels);
+    return this.alert(payload, enabledChannels)
   }
 
   /**
@@ -246,16 +246,15 @@ export class MultiChannelAlertService {
    * @param channelName 渠道名称
    * @param payload 通知负载
    */
-  async alertTo(
-    channelName: string,
-    payload: NotificationPayload
-  ): Promise<SendResult> {
-    const result = await this.alert(payload, [channelName]);
-    return result.results[0]?.result || {
-      success: false,
-      error: 'Channel not found',
-      channelType: 'webhook',
-    };
+  async alertTo(channelName: string, payload: NotificationPayload): Promise<SendResult> {
+    const result = await this.alert(payload, [channelName])
+    return (
+      result.results[0]?.result || {
+        success: false,
+        error: 'Channel not found',
+        channelType: 'webhook',
+      }
+    )
   }
 
   /**
@@ -264,31 +263,29 @@ export class MultiChannelAlertService {
    */
   async alertBatch(
     alerts: Array<{
-      payload: NotificationPayload;
-      channels?: string[];
+      payload: NotificationPayload
+      channels?: string[]
     }>
   ): Promise<MultiChannelAlertResult[]> {
-    return Promise.all(
-      alerts.map(alert => this.alert(alert.payload, alert.channels))
-    );
+    return Promise.all(alerts.map(alert => this.alert(alert.payload, alert.channels)))
   }
 
   /**
    * 获取服务状态
    */
   getStatus(): {
-    totalChannels: number;
-    enabledChannels: number;
-    disabledChannels: number;
-    defaultChannels: string[];
+    totalChannels: number
+    enabledChannels: number
+    disabledChannels: number
+    defaultChannels: string[]
     channels: Array<{
-      name: string;
-      type: ChannelType;
-      enabled: boolean;
-    }>;
+      name: string
+      type: ChannelType
+      enabled: boolean
+    }>
   } {
-    const channelList = Array.from(this.channels.values());
-    const enabledCount = channelList.filter(c => c.enabled).length;
+    const channelList = Array.from(this.channels.values())
+    const enabledCount = channelList.filter(c => c.enabled).length
 
     return {
       totalChannels: this.channels.size,
@@ -300,30 +297,30 @@ export class MultiChannelAlertService {
         type: c.type,
         enabled: c.enabled,
       })),
-    };
+    }
   }
 
   /**
    * 清空所有渠道
    */
   clear(): void {
-    this.channels.clear();
-    this.defaultChannels = [];
+    this.channels.clear()
+    this.defaultChannels = []
   }
 }
 
 /**
  * 创建默认的多渠道告警服务实例
  */
-let defaultService: MultiChannelAlertService | null = null;
+let defaultService: MultiChannelAlertService | null = null
 
 export function getAlertService(): MultiChannelAlertService {
   if (!defaultService) {
-    defaultService = new MultiChannelAlertService();
+    defaultService = new MultiChannelAlertService()
   }
-  return defaultService;
+  return defaultService
 }
 
 export function createAlertService(): MultiChannelAlertService {
-  return new MultiChannelAlertService();
+  return new MultiChannelAlertService()
 }

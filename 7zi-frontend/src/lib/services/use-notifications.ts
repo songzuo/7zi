@@ -9,11 +9,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useDepsVersion } from '@/lib/hooks/useDepsVersion'
-import type {
-  Notification,
-  NotificationType,
-  NotificationPriority,
-} from './notification-types'
+import type { Notification, NotificationType, NotificationPriority } from './notification-types'
 import {
   clientNotificationManager,
   type NotificationEvent,
@@ -114,7 +110,11 @@ export function useNotificationGroups(filters?: {
 
     // 监听新通知
     const handleNotification: NotificationEventListener = async (event, _data) => {
-      if (event === 'notification:received' || event === 'group:created' || event === 'group:updated') {
+      if (
+        event === 'notification:received' ||
+        event === 'group:created' ||
+        event === 'group:updated'
+      ) {
         await loadGroups()
       }
     }
@@ -162,7 +162,11 @@ export function useUnreadCount(userId?: string) {
 
     // 监听通知变化
     const handleNotification: NotificationEventListener = async (event, _data) => {
-      if (event === 'notification:received' || event === 'notification:read' || event === 'stats:changed') {
+      if (
+        event === 'notification:received' ||
+        event === 'notification:read' ||
+        event === 'stats:changed'
+      ) {
         await loadCount()
       }
     }

@@ -24,7 +24,7 @@ describe('PWA Utilities', () => {
       // Mock matchMedia
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
-        value: vi.fn().mockImplementation((query) => ({
+        value: vi.fn().mockImplementation(query => ({
           matches: query === '(display-mode: standalone)',
           media: query,
           onchange: null,
@@ -42,7 +42,7 @@ describe('PWA Utilities', () => {
     it('should return false when not in standalone mode', () => {
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
-        value: vi.fn().mockImplementation((query) => ({
+        value: vi.fn().mockImplementation(query => ({
           matches: false,
           media: query,
           onchange: null,

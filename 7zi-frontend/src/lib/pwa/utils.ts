@@ -22,9 +22,7 @@ export function isPWAInstalled(): boolean {
  */
 export function isMobile(): boolean {
   if (typeof navigator === 'undefined') return false
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent
-  )
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
 }
 
 /**
@@ -177,7 +175,6 @@ export const safeStorage = {
     }
   },
 }
-
 
 // Service Worker message type (re-exported from service-worker-manager for convenience)
 export interface SWMessage {

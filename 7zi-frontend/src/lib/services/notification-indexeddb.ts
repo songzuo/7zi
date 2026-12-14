@@ -142,7 +142,10 @@ export class NotificationIndexedDBStorage {
 
       logger.debug('[NotificationIndexedDB] 通知已保存:', { id: notification.id })
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 保存通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 保存通知失败:',
+        error instanceof Error ? error : undefined
+      )
       throw error
     }
   }
@@ -166,7 +169,10 @@ export class NotificationIndexedDBStorage {
 
       logger.debug('[NotificationIndexedDB] 批量保存通知:', { count: notifications.length })
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 批量保存通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 批量保存通知失败:',
+        error instanceof Error ? error : undefined
+      )
       throw error
     }
   }
@@ -180,7 +186,10 @@ export class NotificationIndexedDBStorage {
       const notification = await db.get('notifications', id)
       return notification ?? null
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 获取通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 获取通知失败:',
+        error instanceof Error ? error : undefined
+      )
       return null
     }
   }
@@ -256,7 +265,10 @@ export class NotificationIndexedDBStorage {
 
       return notifications
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 获取通知列表失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 获取通知列表失败:',
+        error instanceof Error ? error : undefined
+      )
       return []
     }
   }
@@ -279,7 +291,10 @@ export class NotificationIndexedDBStorage {
       const now = Date.now()
       return notifications.filter(n => !n.read && (!n.expiresAt || n.expiresAt > now)).length
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 获取未读数量失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 获取未读数量失败:',
+        error instanceof Error ? error : undefined
+      )
       return 0
     }
   }
@@ -301,7 +316,10 @@ export class NotificationIndexedDBStorage {
 
       return false
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 标记已读失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 标记已读失败:',
+        error instanceof Error ? error : undefined
+      )
       return false
     }
   }
@@ -336,7 +354,10 @@ export class NotificationIndexedDBStorage {
       logger.debug('[NotificationIndexedDB] 批量标记已读:', { count })
       return count
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 批量标记已读失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 批量标记已读失败:',
+        error instanceof Error ? error : undefined
+      )
       return 0
     }
   }
@@ -351,7 +372,10 @@ export class NotificationIndexedDBStorage {
       logger.debug('[NotificationIndexedDB] 通知已删除:', { id })
       return true
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 删除通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 删除通知失败:',
+        error instanceof Error ? error : undefined
+      )
       return false
     }
   }
@@ -373,7 +397,10 @@ export class NotificationIndexedDBStorage {
       logger.debug('[NotificationIndexedDB] 批量删除通知:', { count: ids.length })
       return ids.length
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 批量删除通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 批量删除通知失败:',
+        error instanceof Error ? error : undefined
+      )
       return 0
     }
   }
@@ -387,9 +414,7 @@ export class NotificationIndexedDBStorage {
       const notifications = await db.getAll('notifications')
       const now = Date.now()
 
-      const expiredIds = notifications
-        .filter(n => n.expiresAt && n.expiresAt < now)
-        .map(n => n.id)
+      const expiredIds = notifications.filter(n => n.expiresAt && n.expiresAt < now).map(n => n.id)
 
       if (expiredIds.length > 0) {
         await this.deleteNotifications(expiredIds)
@@ -398,7 +423,10 @@ export class NotificationIndexedDBStorage {
 
       return expiredIds.length
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 清理过期通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 清理过期通知失败:',
+        error instanceof Error ? error : undefined
+      )
       return 0
     }
   }
@@ -425,7 +453,10 @@ export class NotificationIndexedDBStorage {
 
       logger.debug('[NotificationIndexedDB] 强制清理旧通知:', { count: idsToDelete.length })
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 强制清理失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 强制清理失败:',
+        error instanceof Error ? error : undefined
+      )
     }
   }
 
@@ -473,7 +504,10 @@ export class NotificationIndexedDBStorage {
       logger.info('[NotificationIndexedDB] 已清空所有通知:', { count: notifications.length })
       return notifications.length
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 清空所有通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 清空所有通知失败:',
+        error instanceof Error ? error : undefined
+      )
       return 0
     }
   }
@@ -528,7 +562,10 @@ export class NotificationIndexedDBStorage {
         byPriority,
       }
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 获取统计信息失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 获取统计信息失败:',
+        error instanceof Error ? error : undefined
+      )
       return {
         total: 0,
         unread: 0,
@@ -593,7 +630,10 @@ export class NotificationIndexedDBStorage {
 
       logger.debug('[NotificationIndexedDB] 用户偏好已保存:', { userId })
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 保存用户偏好失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 保存用户偏好失败:',
+        error instanceof Error ? error : undefined
+      )
       throw error
     }
   }
@@ -632,7 +672,10 @@ export class NotificationIndexedDBStorage {
         timezone: pref.timezone,
       }
     } catch (error) {
-      logger.error('[NotificationIndexedDB] 获取用户偏好失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationIndexedDB] 获取用户偏好失败:',
+        error instanceof Error ? error : undefined
+      )
       return null
     }
   }

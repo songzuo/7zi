@@ -187,7 +187,10 @@ export class NotificationManager {
         existingGroup.message = `${existingGroup.notifications[0].message} (${existingGroup.count} notifications)`
       }
 
-      logger.debug('[NotificationManager] Added to existing group:', { groupId, count: existingGroup.count })
+      logger.debug('[NotificationManager] Added to existing group:', {
+        groupId,
+        count: existingGroup.count,
+      })
     } else {
       // Create new group
       const group: NotificationGroup = {
@@ -253,7 +256,10 @@ export class NotificationManager {
     )
 
     // Remove oldest notifications
-    const toRemove = sortedNotifications.slice(0, this.notifications.size - this.config.maxHistorySize)
+    const toRemove = sortedNotifications.slice(
+      0,
+      this.notifications.size - this.config.maxHistorySize
+    )
 
     for (const notification of toRemove) {
       this.notifications.delete(notification.id)
@@ -585,7 +591,10 @@ export class NotificationManager {
         return currentMinutes >= startMinutes || currentMinutes < endMinutes
       }
     } catch (error) {
-      logger.error('[NotificationManager] Failed to check quiet hours:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[NotificationManager] Failed to check quiet hours:',
+        error instanceof Error ? error : undefined
+      )
       return false
     }
   }

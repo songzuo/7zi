@@ -112,7 +112,9 @@ describe('EmailService', () => {
         })
       )
 
-      expect(logger.info).toHaveBeenCalledWith('[EmailService] Email sent successfully', { messageId: 'msg-123' })
+      expect(logger.info).toHaveBeenCalledWith('[EmailService] Email sent successfully', {
+        messageId: 'msg-123',
+      })
     })
 
     it('should handle single recipient', async () => {

@@ -90,10 +90,7 @@ export class ClientNotificationManager {
   private stats: NotificationStats | null = null
   private wsConnected = false
 
-  constructor(config?: {
-    grouping?: Partial<GroupingConfig>
-    maxHistorySize?: number
-  }) {
+  constructor(config?: { grouping?: Partial<GroupingConfig>; maxHistorySize?: number }) {
     this.config = {
       grouping: {
         enabled: true,
@@ -124,7 +121,10 @@ export class ClientNotificationManager {
 
       logger.info('[ClientNotificationManager] 初始化完成')
     } catch (error) {
-      logger.error('[ClientNotificationManager] 初始化失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[ClientNotificationManager] 初始化失败:',
+        error instanceof Error ? error : undefined
+      )
     }
   }
 
@@ -151,7 +151,10 @@ export class ClientNotificationManager {
         const notification = data as Notification
         this.handleIncomingNotification(notification)
       } catch (error) {
-        logger.error('[ClientNotificationManager] 处理通知失败:', error instanceof Error ? error : undefined)
+        logger.error(
+          '[ClientNotificationManager] 处理通知失败:',
+          error instanceof Error ? error : undefined
+        )
       }
     })
   }
@@ -170,9 +173,15 @@ export class ClientNotificationManager {
       // 更新统计
       await this.updateStats()
 
-      logger.debug('[ClientNotificationManager] 收到通知:', { id: notification.id, type: notification.type })
+      logger.debug('[ClientNotificationManager] 收到通知:', {
+        id: notification.id,
+        type: notification.type,
+      })
     } catch (error) {
-      logger.error('[ClientNotificationManager] 处理通知失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[ClientNotificationManager] 处理通知失败:',
+        error instanceof Error ? error : undefined
+      )
     }
   }
 
@@ -437,9 +446,16 @@ export class ClientNotificationManager {
         return false
       }
 
-      return this.checkQuietHours(preferences.quietHoursStart, preferences.quietHoursEnd, preferences.timezone)
+      return this.checkQuietHours(
+        preferences.quietHoursStart,
+        preferences.quietHoursEnd,
+        preferences.timezone
+      )
     } catch (error) {
-      logger.error('[ClientNotificationManager] 检查免打扰时段失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[ClientNotificationManager] 检查免打扰时段失败:',
+        error instanceof Error ? error : undefined
+      )
       return false
     }
   }
@@ -484,7 +500,10 @@ export class ClientNotificationManager {
         return currentMinutes >= startMinutes || currentMinutes < endMinutes
       }
     } catch (error) {
-      logger.error('[ClientNotificationManager] 检查免打扰时段失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[ClientNotificationManager] 检查免打扰时段失败:',
+        error instanceof Error ? error : undefined
+      )
       return false
     }
   }
@@ -534,7 +553,10 @@ export class ClientNotificationManager {
         try {
           listener(event, data)
         } catch (error) {
-          logger.error('[ClientNotificationManager] 事件监听器错误:', error instanceof Error ? error : undefined)
+          logger.error(
+            '[ClientNotificationManager] 事件监听器错误:',
+            error instanceof Error ? error : undefined
+          )
         }
       }
     }
@@ -577,10 +599,7 @@ export class ClientNotificationManager {
   /**
    * 更新配置
    */
-  updateConfig(config: {
-    grouping?: Partial<GroupingConfig>
-    maxHistorySize?: number
-  }): void {
+  updateConfig(config: { grouping?: Partial<GroupingConfig>; maxHistorySize?: number }): void {
     if (config.grouping) {
       this.config.grouping = { ...this.config.grouping, ...config.grouping }
     }

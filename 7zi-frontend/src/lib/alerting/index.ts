@@ -4,19 +4,16 @@
  */
 
 // 渠道相关
-export * from './channels';
+export * from './channels'
 
 // 多渠道服务
 export {
   MultiChannelAlertService,
   getAlertService,
   createAlertService,
-} from './MultiChannelAlertService';
+} from './MultiChannelAlertService'
 
-export type {
-  ChannelRegistryItem,
-  MultiChannelAlertResult,
-} from './MultiChannelAlertService';
+export type { ChannelRegistryItem, MultiChannelAlertResult } from './MultiChannelAlertService'
 
 // 导出所有类型，方便使用
 export type {
@@ -29,4 +26,4 @@ export type {
   SlackChannelConfig,
   DiscordChannelConfig,
   WebhookChannelConfig,
-} from './channels/NotificationChannel';
+} from './channels/NotificationChannel'

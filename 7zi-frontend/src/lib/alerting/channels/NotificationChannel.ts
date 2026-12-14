@@ -3,22 +3,22 @@
  * 所有通知渠道必须实现此接口
  */
 
-export type ChannelType = 'email' | 'slack' | 'discord' | 'webhook';
+export type ChannelType = 'email' | 'slack' | 'discord' | 'webhook'
 
 /**
  * 通知负载
  */
 export interface NotificationPayload {
   /** 标题 */
-  title: string;
+  title: string
   /** 内容 */
-  message: string;
+  message: string
   /** 严重级别 */
-  severity?: 'info' | 'warning' | 'error' | 'critical';
+  severity?: 'info' | 'warning' | 'error' | 'critical'
   /** 额外数据 */
-  data?: Record<string, any>;
+  data?: Record<string, any>
   /** 时间戳 */
-  timestamp?: Date;
+  timestamp?: Date
 }
 
 /**
@@ -26,13 +26,13 @@ export interface NotificationPayload {
  */
 export interface SendResult {
   /** 是否成功 */
-  success: boolean;
+  success: boolean
   /** 错误信息（失败时） */
-  error?: string;
+  error?: string
   /** 响应数据（成功时） */
-  data?: unknown;
+  data?: unknown
   /** 渠道类型 */
-  channelType: ChannelType;
+  channelType: ChannelType
 }
 
 /**
@@ -42,88 +42,88 @@ export type ChannelConfig =
   | EmailChannelConfig
   | SlackChannelConfig
   | DiscordChannelConfig
-  | WebhookChannelConfig;
+  | WebhookChannelConfig
 
 /**
  * Email 渠道配置
  */
 export interface EmailChannelConfig {
-  type: 'email';
-  to: string | string[];
-  subject?: string;
-  from?: string;
+  type: 'email'
+  to: string | string[]
+  subject?: string
+  from?: string
 }
 
 /**
  * Slack 渠道配置
  */
 export interface SlackChannelConfig {
-  type: 'slack';
+  type: 'slack'
   /** Incoming Webhook URL */
-  webhookUrl: string;
+  webhookUrl: string
   /** 目标频道（可选） */
-  channel?: string;
+  channel?: string
   /** 发送者用户名 */
-  username?: string;
+  username?: string
   /** 图标 URL */
-  iconUrl?: string;
+  iconUrl?: string
   /** 图标 emoji */
-  iconEmoji?: string;
+  iconEmoji?: string
 }
 
 /**
  * Discord 渠道配置
  */
 export interface DiscordChannelConfig {
-  type: 'discord';
+  type: 'discord'
   /** Webhook URL */
-  webhookUrl: string;
+  webhookUrl: string
   /** 发送者用户名 */
-  username?: string;
+  username?: string
   /** 头像 URL */
-  avatarUrl?: string;
+  avatarUrl?: string
 }
 
 /**
  * Webhook 渠道配置
  */
 export interface WebhookChannelConfig {
-  type: 'webhook';
+  type: 'webhook'
   /** Webhook URL */
-  url: string;
+  url: string
   /** HTTP 方法 */
-  method?: 'POST' | 'PUT' | 'PATCH';
+  method?: 'POST' | 'PUT' | 'PATCH'
   /** 自定义 Headers */
-  headers?: Record<string, string>;
+  headers?: Record<string, string>
   /** 消息模板（JSON 字符串，支持占位符） */
-  bodyTemplate?: string;
+  bodyTemplate?: string
   /** 重试次数 */
-  retries?: number;
+  retries?: number
 }
 
 /**
  * 渠道配置输入（允许字段缺失，用于配置校验场景）
  */
-export type ChannelConfigInput = ChannelConfig | Partial<ChannelConfig>;
+export type ChannelConfigInput = ChannelConfig | Partial<ChannelConfig>
 
 /**
  * 通知渠道接口
  */
 export interface NotificationChannel {
   /** 渠道类型 */
-  readonly type: ChannelType;
+  readonly type: ChannelType
 
   /**
    * 发送通知
    * @param payload 通知负载
    * @returns 发送结果
    */
-  send(payload: NotificationPayload): Promise<SendResult>;
+  send(payload: NotificationPayload): Promise<SendResult>
 
   /**
    * 验证配置
    * @param config 渠道配置
    * @returns 是否有效
    */
-  validateConfig(config: ChannelConfigInput): boolean;
+  validateConfig(config: ChannelConfigInput): boolean
 }

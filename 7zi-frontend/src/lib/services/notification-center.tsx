@@ -153,30 +153,18 @@ export function NotificationCenter({ userId }: { userId?: string }) {
       <div className="notification-header">
         <h2>通知中心</h2>
         <div className="notification-stats">
-          <span className="unread-badge">
-            {unreadCount} 条未读
-          </span>
-          {quietHoursActive && (
-            <span className="quiet-hours-badge">
-              🌙 免打扰中
-            </span>
-          )}
+          <span className="unread-badge">{unreadCount} 条未读</span>
+          {quietHoursActive && <span className="quiet-hours-badge">🌙 免打扰中</span>}
         </div>
       </div>
 
       {/* 工具栏 */}
       <div className="notification-toolbar">
         <div className="view-toggle">
-          <button
-            className={view === 'list' ? 'active' : ''}
-            onClick={() => setView('list')}
-          >
+          <button className={view === 'list' ? 'active' : ''} onClick={() => setView('list')}>
             列表视图
           </button>
-          <button
-            className={view === 'groups' ? 'active' : ''}
-            onClick={() => setView('groups')}
-          >
+          <button className={view === 'groups' ? 'active' : ''} onClick={() => setView('groups')}>
             分组视图
           </button>
         </div>
@@ -184,7 +172,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
         <div className="filters">
           <select
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value as NotificationType | 'all')}
+            onChange={e => setFilterType(e.target.value as NotificationType | 'all')}
           >
             <option value="all">全部类型</option>
             <option value="info">信息</option>
@@ -200,7 +188,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
 
           <select
             value={filterRead}
-            onChange={(e) => {
+            onChange={e => {
               const raw = e.target.value
               // value 必须是 string，这里把 'unread' / 'read' 映射回状态枚举
               setFilterRead(raw === 'unread' ? 'unread' : raw === 'read' ? 'read' : 'all')
@@ -219,78 +207,54 @@ export function NotificationCenter({ userId }: { userId?: string }) {
           <button onClick={() => markAllAsRead(userId)} disabled={unreadCount === 0}>
             ✅ 全部已读
           </button>
-          <button onClick={cleanupExpired}>
-            🧹 清理过期
-          </button>
+          <button onClick={cleanupExpired}>🧹 清理过期</button>
         </div>
       </div>
 
       {/* 错误提示 */}
-      {error && (
-        <div className="notification-error">
-          {error.message}
-        </div>
-      )}
+      {error && <div className="notification-error">{error.message}</div>}
 
       {/* 加载状态 */}
-      {loading && (
-        <div className="notification-loading">
-          加载中...
-        </div>
-      )}
+      {loading && <div className="notification-loading">加载中...</div>}
 
       {/* 通知列表 */}
       {view === 'list' && !loading && (
         <div className="notification-list">
           {filteredNotifications.length === 0 ? (
-            <div className="empty-state">
-              暂无通知
-            </div>
+            <div className="empty-state">暂无通知</div>
           ) : (
-            filteredNotifications.map((notification) => (
+            filteredNotifications.map(notification => (
               <div
                 key={notification.id}
                 className={`notification-item ${notification.read ? 'read' : 'unread'}`}
               >
-                <div className="notification-icon">
-                  {TYPE_ICONS[notification.type]}
-                </div>
+                <div className="notification-icon">{TYPE_ICONS[notification.type]}</div>
                 <div className="notification-content">
                   <div className="notification-header">
-                    <h3 className="notification-title">
-                      {notification.title}
-                    </h3>
-                    <span className={`notification-priority ${PRIORITY_COLORS[notification.priority]}`}>
+                    <h3 className="notification-title">{notification.title}</h3>
+                    <span
+                      className={`notification-priority ${PRIORITY_COLORS[notification.priority]}`}
+                    >
                       {notification.priority}
                     </span>
                   </div>
-                  <p className="notification-message">
-                    {notification.message}
-                  </p>
+                  <p className="notification-message">{notification.message}</p>
                   <div className="notification-meta">
                     <span className="notification-time">
                       {new Date(notification.createdAt).toLocaleString()}
                     </span>
                     {notification.taskId && (
-                      <span className="notification-task">
-                        任务: {notification.taskId}
-                      </span>
+                      <span className="notification-task">任务: {notification.taskId}</span>
                     )}
                   </div>
                 </div>
                 <div className="notification-actions">
                   {!notification.read && (
-                    <button
-                      onClick={() => markAsRead(notification.id)}
-                      title="标记为已读"
-                    >
+                    <button onClick={() => markAsRead(notification.id)} title="标记为已读">
                       ✅
                     </button>
                   )}
-                  <button
-                    onClick={() => deleteNotification(notification.id)}
-                    title="删除"
-                  >
+                  <button onClick={() => deleteNotification(notification.id)} title="删除">
                     🗑️
                   </button>
                 </div>
@@ -304,31 +268,21 @@ export function NotificationCenter({ userId }: { userId?: string }) {
       {view === 'groups' && !loading && (
         <div className="notification-groups">
           {filteredGroups.length === 0 ? (
-            <div className="empty-state">
-              暂无分组
-            </div>
+            <div className="empty-state">暂无分组</div>
           ) : (
-            filteredGroups.map((group) => (
+            filteredGroups.map(group => (
               <div
                 key={group.id}
                 className={`notification-group ${group.count > 1 ? 'grouped' : ''}`}
               >
                 <div className="group-header">
-                  <div className="group-icon">
-                    {TYPE_ICONS[group.type]}
-                  </div>
+                  <div className="group-icon">{TYPE_ICONS[group.type]}</div>
                   <div className="group-content">
                     <h3 className="group-title">
                       {group.title}
-                      {group.count > 1 && (
-                        <span className="group-count">
-                          ({group.count})
-                        </span>
-                      )}
+                      {group.count > 1 && <span className="group-count">({group.count})</span>}
                     </h3>
-                    <p className="group-message">
-                      {group.message}
-                    </p>
+                    <p className="group-message">{group.message}</p>
                   </div>
                   <span className={`group-priority ${PRIORITY_COLORS[group.priority]}`}>
                     {group.priority}
@@ -337,35 +291,25 @@ export function NotificationCenter({ userId }: { userId?: string }) {
 
                 {group.count > 1 && (
                   <div className="group-notifications">
-                    {group.notifications.map((notification) => (
+                    {group.notifications.map(notification => (
                       <div
                         key={notification.id}
                         className={`group-notification-item ${notification.read ? 'read' : 'unread'}`}
                       >
-                        <div className="notification-icon">
-                          {TYPE_ICONS[notification.type]}
-                        </div>
+                        <div className="notification-icon">{TYPE_ICONS[notification.type]}</div>
                         <div className="notification-content">
-                          <p className="notification-message">
-                            {notification.message}
-                          </p>
+                          <p className="notification-message">{notification.message}</p>
                           <span className="notification-time">
                             {new Date(notification.createdAt).toLocaleString()}
                           </span>
                         </div>
                         <div className="notification-actions">
                           {!notification.read && (
-                            <button
-                              onClick={() => markAsRead(notification.id)}
-                              title="标记为已读"
-                            >
+                            <button onClick={() => markAsRead(notification.id)} title="标记为已读">
                               ✅
                             </button>
                           )}
-                          <button
-                            onClick={() => deleteNotification(notification.id)}
-                            title="删除"
-                          >
+                          <button onClick={() => deleteNotification(notification.id)} title="删除">
                             🗑️
                           </button>
                         </div>
@@ -406,7 +350,9 @@ export function NotificationCenter({ userId }: { userId?: string }) {
             <h4>按类型</h4>
             {Object.entries(stats.byType).map(([type, count]) => (
               <div key={type} className="stat-row">
-                <span>{TYPE_ICONS[type as NotificationType]} {type}</span>
+                <span>
+                  {TYPE_ICONS[type as NotificationType]} {type}
+                </span>
                 <span>{count}</span>
               </div>
             ))}
@@ -435,9 +381,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               <input
                 type="checkbox"
                 checked={preferences.emailEnabled}
-                onChange={(e) =>
-                  savePreferences({ emailEnabled: e.target.checked })
-                }
+                onChange={e => savePreferences({ emailEnabled: e.target.checked })}
               />
               启用邮件通知
             </label>
@@ -446,7 +390,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               邮件阈值
               <select
                 value={preferences.emailThreshold}
-                onChange={(e) =>
+                onChange={e =>
                   savePreferences({
                     emailThreshold: e.target.value as NotificationPriority,
                   })
@@ -463,9 +407,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               <input
                 type="checkbox"
                 checked={preferences.pushEnabled}
-                onChange={(e) =>
-                  savePreferences({ pushEnabled: e.target.checked })
-                }
+                onChange={e => savePreferences({ pushEnabled: e.target.checked })}
               />
               启用推送通知
             </label>
@@ -474,7 +416,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               推送阈值
               <select
                 value={preferences.pushThreshold}
-                onChange={(e) =>
+                onChange={e =>
                   savePreferences({
                     pushThreshold: e.target.value as NotificationPriority,
                   })
@@ -492,9 +434,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               <input
                 type="time"
                 value={preferences.quietHoursStart || ''}
-                onChange={(e) =>
-                  savePreferences({ quietHoursStart: e.target.value })
-                }
+                onChange={e => savePreferences({ quietHoursStart: e.target.value })}
               />
             </label>
 
@@ -503,9 +443,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               <input
                 type="time"
                 value={preferences.quietHoursEnd || ''}
-                onChange={(e) =>
-                  savePreferences({ quietHoursEnd: e.target.value })
-                }
+                onChange={e => savePreferences({ quietHoursEnd: e.target.value })}
               />
             </label>
 
@@ -514,9 +452,7 @@ export function NotificationCenter({ userId }: { userId?: string }) {
               <input
                 type="text"
                 value={preferences.timezone}
-                onChange={(e) =>
-                  savePreferences({ timezone: e.target.value })
-                }
+                onChange={e => savePreferences({ timezone: e.target.value })}
               />
             </label>
           </div>
@@ -536,9 +472,7 @@ export function NotificationBadge({ userId }: { userId?: string }) {
   return (
     <div className="notification-badge">
       <span className="badge-icon">🔔</span>
-      {!loading && unreadCount > 0 && (
-        <span className="badge-count">{unreadCount}</span>
-      )}
+      {!loading && unreadCount > 0 && <span className="badge-count">{unreadCount}</span>}
     </div>
   )
 }
@@ -570,30 +504,25 @@ export function NotificationPopup({ userId }: { userId?: string }) {
         aria-label="打开通知面板"
       >
         🔔
-        {unreadCount > 0 && (
-          <span className="popup-badge">{unreadCount}</span>
-        )}
+        {unreadCount > 0 && <span className="popup-badge">{unreadCount}</span>}
       </button>
 
       {isOpen && (
         <div className="popup-content">
           <div className="popup-header">
             <h3>通知</h3>
-            <button onClick={() => setIsOpen(false)} aria-label="关闭通知面板">✕</button>
+            <button onClick={() => setIsOpen(false)} aria-label="关闭通知面板">
+              ✕
+            </button>
           </div>
 
           <div className="popup-notifications">
             {notifications.length === 0 ? (
               <div className="empty-state">暂无新通知</div>
             ) : (
-              notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className="popup-notification-item"
-                >
-                  <div className="notification-icon">
-                    {TYPE_ICONS[notification.type]}
-                  </div>
+              notifications.map(notification => (
+                <div key={notification.id} className="popup-notification-item">
+                  <div className="notification-icon">{TYPE_ICONS[notification.type]}</div>
                   <div className="notification-content">
                     <h4>{notification.title}</h4>
                     <p>{notification.message}</p>
@@ -602,16 +531,10 @@ export function NotificationPopup({ userId }: { userId?: string }) {
                     </span>
                   </div>
                   <div className="notification-actions">
-                    <button
-                      onClick={() => markAsRead(notification.id)}
-                      title="标记为已读"
-                    >
+                    <button onClick={() => markAsRead(notification.id)} title="标记为已读">
                       ✅
                     </button>
-                    <button
-                      onClick={() => deleteNotification(notification.id)}
-                      title="删除"
-                    >
+                    <button onClick={() => deleteNotification(notification.id)} title="删除">
                       🗑️
                     </button>
                   </div>
