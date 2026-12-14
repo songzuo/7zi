@@ -1,152 +1,140 @@
 /**
  * Robots.txt 测试套件
  * 测试 robots.txt 生成和配置
+ *
+ * 以子项目实现 `src/app/robots.ts` 当前行为为准（与根仓实现已漂移）：
+ * - rules: 单条 userAgent '*', allow '/', disallow 14 项（见下）
+ * - sitemap: `${baseUrl}/sitemap.xml`（未对尾斜杠做归一化）
+ * - 无 host、无 crawlDelay、无 Googlebot 专属规则
  */
 
 import { describe, it, expect, beforeAll } from 'vitest'
+import { MetadataRoute } from 'next'
 
 describe('SEO - Robots.txt 验证', () => {
-  let robots: any
+  let robots: MetadataRoute.Robots
 
   beforeAll(async () => {
-    try {
-      // 动态导入生成的 robots 配置
-      const robotsModule = await import('@/app/robots')
-      robots = robotsModule.default()
-    } catch (error) {
-      // 如果文件不存在，标记测试为待实现
-      console.warn('robots 未找到，测试标记为待实现')
-    }
+    const robotsModule = await import('@/app/robots')
+    robots = robotsModule.default()
   })
+
+  const EXPECTED_DISALLOW = [
+    '/api/',
+    '/api/v1/',
+    '/api/v2/',
+    '/admin/',
+    '/dashboard/',
+    '/settings/',
+    '/_next/',
+    '/_test-',
+    '/_demo-',
+    '/node_modules/',
+    '/.git/',
+    '/performance/',
+    '/analytics/',
+    '/health-dashboard/',
+  ]
 
   describe('基本配置', () => {
     it('应包含 user-agent 规则', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
+      expect(robots).toBeDefined()
       expect(robots.rules).toBeDefined()
       expect(Array.isArray(robots.rules)).toBe(true)
       expect(robots.rules.length).toBeGreaterThan(0)
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule).toBeDefined()
+      expect(defaultRule.userAgent).toBe('*')
     })
 
     it('应允许所有搜索引擎爬取主要区域', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const defaultRule = robots.rules.find((rule: any) => rule.userAgent === '*')
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
       expect(defaultRule).toBeDefined()
       expect(defaultRule.allow).toContain('/')
+      expect(defaultRule.allow).toBe('/')
     })
 
     it('应禁止爬取 API 路由', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const defaultRule = robots.rules.find((rule: any) => rule.userAgent === '*')
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule).toBeDefined()
       expect(defaultRule.disallow).toContain('/api/')
+      expect(defaultRule.disallow).toContain('/api/v1/')
+      expect(defaultRule.disallow).toContain('/api/v2/')
     })
 
     it('应禁止爬取管理后台', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const defaultRule = robots.rules.find((rule: any) => rule.userAgent === '*')
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule).toBeDefined()
       expect(defaultRule.disallow).toContain('/admin/')
+      expect(defaultRule.disallow).toContain('/dashboard/')
+      expect(defaultRule.disallow).toContain('/settings/')
+    })
+  })
+
+  describe('disallow 清单完整性', () => {
+    it('disallow 应与实现逐项一致', () => {
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule.disallow).toEqual(EXPECTED_DISALLOW)
     })
   })
 
   describe('Sitemap 引用', () => {
     it('应包含 sitemap URL', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
+      expect(robots).toBeDefined()
       expect(robots.sitemap).toBeDefined()
-      expect(robots.sitemap).toContain('sitemap.xml')
-      expect(robots.sitemap).toMatch(/^https?:\/\//)
+      expect(robots.sitemap!).toContain('sitemap.xml')
+      expect(robots.sitemap!).toMatch(/^https?:\/\//)
     })
 
     it('sitemap URL 应使用正确的域名', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      // 使用与 sitemap.ts 和 robots.ts 一致的默认域名
+      expect(robots).toBeDefined()
+      // 子项目实现未做尾斜杠归一化，逐字与实现一致
       const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://7zi.com'
-      expect(robots.sitemap).toContain(baseUrl)
+      expect(robots.sitemap).toBe(`${baseUrl}/sitemap.xml`)
     })
   })
 
   describe('自定义规则', () => {
     it('应支持特定搜索引擎的自定义规则（如有）', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      // 检查是否有 Googlebot 特定规则
-      const googleBotRule = robots.rules.find((rule: any) =>
-        rule.userAgent?.toLowerCase().includes('googlebot')
+      expect(robots).toBeDefined()
+      // 检查是否有 Googlebot 特定规则；当前实现仅一条 '*' 规则
+      const googleBotRule = (robots.rules as any[]).find((rule: any) =>
+        String(rule.userAgent).toLowerCase().includes('googlebot')
       )
-
-      if (googleBotRule) {
-        expect(googleBotRule.allow).toBeDefined()
-        expect(googleBotRule.disallow).toBeDefined()
-      }
+      expect(googleBotRule).toBeUndefined()
+      expect((robots.rules as any[]).length).toBe(1)
     })
 
     it('Crawl-delay 应合理配置（如有）', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const crawlDelay = robots.crawlDelay
-
-      if (crawlDelay) {
-        expect(typeof crawlDelay).toBe('number')
-        expect(crawlDelay).toBeGreaterThan(0)
-        expect(crawlDelay).toBeLessThan(10) // 不应太长
-      }
+      expect(robots).toBeDefined()
+      // 当前实现不设置 crawlDelay，应明确为 undefined 而非静默跳过
+      expect((robots as any).crawlDelay).toBeUndefined()
     })
   })
 
   describe('安全性检查', () => {
     it('不应允许敏感目录', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const defaultRule = robots.rules.find((rule: any) => rule.userAgent === '*')
-
-      // 确保没有明确允许敏感目录
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule).toBeDefined()
       const sensitivePaths = ['/api/', '/admin/', '/.git/', '/node_modules/']
-
       sensitivePaths.forEach(path => {
         expect(defaultRule.allow).not.toContain(path)
       })
+      expect(defaultRule.allow).toBe('/')
     })
 
     it('应禁止爬取隐藏文件和目录', () => {
-      if (!robots) {
-        it.todo('实现 robots.ts')
-        return
-      }
-
-      const defaultRule = robots.rules.find((rule: any) => rule.userAgent === '*')
+      expect(robots).toBeDefined()
+      const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
+      expect(defaultRule).toBeDefined()
       expect(defaultRule.disallow).toContain('/.git/')
       expect(defaultRule.disallow).toContain('/node_modules/')
+      expect(defaultRule.disallow).toContain('/_next/')
     })
   })
 })
