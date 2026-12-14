@@ -21,7 +21,7 @@
  * 因此用 `noIoredis` 开关令 vi.mock 工厂抛出以模拟加载失败。
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 
 // ---------------------------------------------------------------------------
 // hoisted mocks
@@ -64,22 +64,26 @@ const h = vi.hoisted(() => {
   return { state, logger }
 })
 
+// vitest 4 里 `ReturnType<typeof vi.fn>` 是 `Mock<Procedure | Constructable>`，其调用签名
+// 参差不齐（TS2348 not callable）；统一用 Mock<(...args: any[]) => any> 表达「可调用的假客户端方法」。
+type FnMock = Mock<(...args: any[]) => any>
+
 interface FakeClient {
-  on: ReturnType<typeof vi.fn>
-  get: ReturnType<typeof vi.fn>
-  set: ReturnType<typeof vi.fn>
-  del: ReturnType<typeof vi.fn>
-  exists: ReturnType<typeof vi.fn>
-  expire: ReturnType<typeof vi.fn>
-  ttl: ReturnType<typeof vi.fn>
-  keys: ReturnType<typeof vi.fn>
-  mget: ReturnType<typeof vi.fn>
-  mset: ReturnType<typeof vi.fn>
-  incr: ReturnType<typeof vi.fn>
-  decr: ReturnType<typeof vi.fn>
-  ping: ReturnType<typeof vi.fn>
-  quit: ReturnType<typeof vi.fn>
-  disconnect: ReturnType<typeof vi.fn>
+  on: FnMock
+  get: FnMock
+  set: FnMock
+  del: FnMock
+  exists: FnMock
+  expire: FnMock
+  ttl: FnMock
+  keys: FnMock
+  mget: FnMock
+  mset: FnMock
+  incr: FnMock
+  decr: FnMock
+  ping: FnMock
+  quit: FnMock
+  disconnect: FnMock
   handlers: Record<string, Handler>
   store: Map<string, FakeStoreEntry>
   prefix: string
@@ -566,7 +570,7 @@ describe('mget/mset', () => {
     const c = await connectedClient()
     await c.mset({ a: 1, b: 'two' })
     const res = await c.mget(['a', 'missing', 'b'])
-    expect(res).toEqual(new Map([['a', 1], ['b', 'two']]))
+    expect(res).toEqual(new Map<string, string | number>([['a', 1], ['b', 'two']]))
   })
 
   it('mget empty keys → empty Map, client.mget NOT called', async () => {
