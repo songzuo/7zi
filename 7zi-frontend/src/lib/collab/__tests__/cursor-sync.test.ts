@@ -91,7 +91,7 @@ describe('CollaborationCursorSync', () => {
       cursorSync.updateLocalCursor({ x: 102, y: 202 })
 
       // Wait for throttle
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       // Only one call should be made due to throttling
       expect(sendFn).toHaveBeenCalledTimes(1)

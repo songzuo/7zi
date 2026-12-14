@@ -479,22 +479,25 @@ export function getRuleTemplates(): AutomationRule[] {
  * 根据 ID 获取模板
  */
 export function getRuleTemplateById(id: string): AutomationRule | undefined {
-  return DEFAULT_RULE_TEMPLATES.find((template) => template.id === id)
+  return DEFAULT_RULE_TEMPLATES.find(template => template.id === id)
 }
 
 /**
  * 根据类型获取模板
  */
 export function getRuleTemplatesByType(triggerType: string): AutomationRule[] {
-  return DEFAULT_RULE_TEMPLATES.filter((template) =>
-    template.triggers.some((trigger) => trigger.type === triggerType)
+  return DEFAULT_RULE_TEMPLATES.filter(template =>
+    template.triggers.some(trigger => trigger.type === triggerType)
   )
 }
 
 /**
  * 从模板创建规则
  */
-export function createRuleFromTemplate(template: AutomationRule, overrides?: Partial<AutomationRule>): AutomationRule {
+export function createRuleFromTemplate(
+  template: AutomationRule,
+  overrides?: Partial<AutomationRule>
+): AutomationRule {
   const newRule: AutomationRule = {
     ...template,
     id: generateSecureId('rule'),

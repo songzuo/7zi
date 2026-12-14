@@ -80,7 +80,12 @@ export {
 // ============================================================================
 // Storage
 // ============================================================================
-export { AutomationDB, AutomationStorageAdapter, automationDB, automationStorage } from './automation-storage'
+export {
+  AutomationDB,
+  AutomationStorageAdapter,
+  automationDB,
+  automationStorage,
+} from './automation-storage'
 
 // REMOVED: None of the above hooks are currently used in the application.
 // They are kept for backward compatibility and potential future use.

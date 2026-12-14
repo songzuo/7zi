@@ -126,7 +126,7 @@ export class GlobalErrorHandler {
     const window = globalThis.window
 
     // 1. 捕获 JavaScript 错误
-    window.addEventListener('error', (event) => {
+    window.addEventListener('error', event => {
       this.handleError({
         type: 'JavaScriptError',
         message: event.message,
@@ -146,7 +146,7 @@ export class GlobalErrorHandler {
 
     // 2. 捕获未处理的 Promise 拒绝
     if (this.config.captureUnhandledRejections) {
-      window.addEventListener('unhandledrejection', (event) => {
+      window.addEventListener('unhandledrejection', event => {
         this.handleError({
           type: 'UnhandledPromiseRejection',
           message: event.reason?.message || String(event.reason),
@@ -161,26 +161,30 @@ export class GlobalErrorHandler {
 
     // 3. 捕获资源加载错误
     if (this.config.captureResourceErrors) {
-      window.addEventListener('error', (event) => {
-        if (event.target !== window && event.target instanceof HTMLElement) {
-          const target = event.target as HTMLElement & { src?: string; href?: string }
-          const resourceUrl = target.src || target.href
+      window.addEventListener(
+        'error',
+        event => {
+          if (event.target !== window && event.target instanceof HTMLElement) {
+            const target = event.target as HTMLElement & { src?: string; href?: string }
+            const resourceUrl = target.src || target.href
 
-          if (resourceUrl) {
-            this.handleError({
-              type: 'ResourceLoadError',
-              message: `Failed to load resource: ${resourceUrl}`,
-              severity: 'low',
-              category: 'resource',
-              context: {
-                tagName: target.tagName,
-                src: target.src,
-                href: target.href,
-              },
-            })
+            if (resourceUrl) {
+              this.handleError({
+                type: 'ResourceLoadError',
+                message: `Failed to load resource: ${resourceUrl}`,
+                severity: 'low',
+                category: 'resource',
+                context: {
+                  tagName: target.tagName,
+                  src: target.src,
+                  href: target.href,
+                },
+              })
+            }
           }
-        }
-      }, true)
+        },
+        true
+      )
     }
 
     // 4. 捕获网络错误（通过覆盖 fetch）
@@ -251,8 +255,10 @@ export class GlobalErrorHandler {
       url: string | URL,
       ...rest: unknown[]
     ) {
-      (this as XMLHttpRequest & { _url?: string })._url = url.toString()
-      return originalXHROpen.apply(this, [method, url, ...rest] as Parameters<typeof originalXHROpen>)
+      ;(this as XMLHttpRequest & { _url?: string })._url = url.toString()
+      return originalXHROpen.apply(this, [method, url, ...rest] as Parameters<
+        typeof originalXHROpen
+      >)
     }
 
     XMLHttpRequest.prototype.send = function (...args: unknown[]) {
@@ -327,17 +333,11 @@ export class GlobalErrorHandler {
 
     // 添加到错误日志历史
     if (this.config.enableLogHistory) {
-      addErrorLog(
-        type,
-        message,
-        severity,
-        category,
-        {
-          ...context,
-          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-          url: typeof location !== 'undefined' ? location.href : undefined,
-        }
-      )
+      addErrorLog(type, message, severity, category, {
+        ...context,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+        url: typeof location !== 'undefined' ? location.href : undefined,
+      })
     }
 
     // 上报错误
@@ -387,7 +387,9 @@ export const globalErrorHandler = new GlobalErrorHandler()
 /**
  * 初始化全局错误处理（便捷函数）
  */
-export function initGlobalErrorHandler(config?: Partial<GlobalErrorHandlerConfig>): GlobalErrorHandler {
+export function initGlobalErrorHandler(
+  config?: Partial<GlobalErrorHandlerConfig>
+): GlobalErrorHandler {
   if (config) {
     Object.assign(globalErrorHandler['config'], config)
   }

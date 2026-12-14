@@ -105,23 +105,16 @@ export class ErrorReportingService {
    */
   private setupGlobalErrorHandlers(): void {
     // JavaScript 错误
-    window.addEventListener('error', (event) => {
-      this.reportError(
-        'JavaScriptError',
-        event.message,
-        event.error?.stack,
-        'javascript',
-        'high',
-        {
-          filename: event.filename,
-          lineno: event.lineno,
-          colno: event.colno,
-        }
-      )
+    window.addEventListener('error', event => {
+      this.reportError('JavaScriptError', event.message, event.error?.stack, 'javascript', 'high', {
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+      })
     })
 
     // Promise 错误
-    window.addEventListener('unhandledrejection', (event) => {
+    window.addEventListener('unhandledrejection', event => {
       this.reportError(
         'UnhandledPromiseRejection',
         event.reason?.message || String(event.reason),
@@ -133,23 +126,27 @@ export class ErrorReportingService {
     })
 
     // 资源加载错误
-    window.addEventListener('error', (event) => {
-      if (event.target !== window && event.target instanceof HTMLElement) {
-        const target = event.target as any
-        this.reportError(
-          'ResourceLoadError',
-          `Failed to load: ${target.src || target.href}`,
-          undefined,
-          'resource',
-          'low',
-          {
-            tagName: target.tagName,
-            src: target.src,
-            href: target.href,
-          }
-        )
-      }
-    }, true)
+    window.addEventListener(
+      'error',
+      event => {
+        if (event.target !== window && event.target instanceof HTMLElement) {
+          const target = event.target as any
+          this.reportError(
+            'ResourceLoadError',
+            `Failed to load: ${target.src || target.href}`,
+            undefined,
+            'resource',
+            'low',
+            {
+              tagName: target.tagName,
+              src: target.src,
+              href: target.href,
+            }
+          )
+        }
+      },
+      true
+    )
   }
 
   /**
@@ -204,18 +201,8 @@ export class ErrorReportingService {
   /**
    * 报告 JavaScript 错误
    */
-  async reportJavaScriptError(
-    error: Error,
-    context: Record<string, any> = {}
-  ): Promise<void> {
-    return this.reportError(
-      error.name,
-      error.message,
-      error.stack,
-      'javascript',
-      'high',
-      context
-    )
+  async reportJavaScriptError(error: Error, context: Record<string, any> = {}): Promise<void> {
+    return this.reportError(error.name, error.message, error.stack, 'javascript', 'high', context)
   }
 
   /**
@@ -269,12 +256,7 @@ export class ErrorReportingService {
     try {
       // 发送到监控系统
       for (const report of reports) {
-        await monitor.trackError(
-          report.type,
-          report.message,
-          report.stack,
-          report.context
-        )
+        await monitor.trackError(report.type, report.message, report.stack, report.context)
       }
 
       // 发送到自定义端点（如果配置）

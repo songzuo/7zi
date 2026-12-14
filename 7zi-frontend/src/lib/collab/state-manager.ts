@@ -134,7 +134,8 @@ export class CollaborationStateManager {
   private lockExpirationTimer: NodeJS.Timeout | null = null
 
   // Event listeners
-  private eventListeners: Map<StateManagerEventType, Set<(event: StateManagerEvent) => void>> = new Map()
+  private eventListeners: Map<StateManagerEventType, Set<(event: StateManagerEvent) => void>> =
+    new Map()
 
   // Options
   private options: Required<StateManagerOptions>
@@ -262,7 +263,10 @@ export class CollaborationStateManager {
           payload: { nodeId, reason: 'locked_by_other', existingLock },
           timestamp: Date.now(),
         })
-        this.log('warn', 'Lock denied: node locked by another user', { nodeId, lockedBy: existingLock.userId })
+        this.log('warn', 'Lock denied: node locked by another user', {
+          nodeId,
+          lockedBy: existingLock.userId,
+        })
         return false
       }
       // Lock expired, can acquire
@@ -302,7 +306,11 @@ export class CollaborationStateManager {
 
     // Check ownership
     if (userId && lock.userId !== userId) {
-      this.log('warn', 'Lock release denied: not owner', { nodeId, lockUserId: lock.userId, requestUserId: userId })
+      this.log('warn', 'Lock release denied: not owner', {
+        nodeId,
+        lockUserId: lock.userId,
+        requestUserId: userId,
+      })
       return false
     }
 
@@ -399,7 +407,7 @@ export class CollaborationStateManager {
    * Apply a change
    */
   applyChange(changeId: string): boolean {
-    const index = this.changeQueue.findIndex((c) => c.id === changeId)
+    const index = this.changeQueue.findIndex(c => c.id === changeId)
     if (index === -1) {
       this.log('warn', 'Change not found in queue', { changeId })
       return false
@@ -432,7 +440,7 @@ export class CollaborationStateManager {
   private detectConflicts(newChange: Change): void {
     // Find concurrent changes for the same node
     const concurrentChanges = this.changeQueue.filter(
-      (c) =>
+      c =>
         c.nodeId === newChange.nodeId &&
         c.userId !== newChange.userId &&
         Math.abs(c.timestamp - newChange.timestamp) < 1000 // Within 1 second
@@ -443,7 +451,7 @@ export class CollaborationStateManager {
     }
 
     // Check for version mismatch
-    const versionConflict = concurrentChanges.find((c) => c.version !== newChange.version)
+    const versionConflict = concurrentChanges.find(c => c.version !== newChange.version)
 
     // Create conflict
     const conflict: Conflict = {
@@ -463,13 +471,20 @@ export class CollaborationStateManager {
       timestamp: Date.now(),
     })
 
-    this.log('warn', 'Conflict detected', { conflictId: conflict.id, nodeId: conflict.nodeId, type: conflict.type })
+    this.log('warn', 'Conflict detected', {
+      conflictId: conflict.id,
+      nodeId: conflict.nodeId,
+      type: conflict.type,
+    })
   }
 
   /**
    * Resolve a conflict
    */
-  resolveConflict(conflictId: string, resolution: 'accept_local' | 'accept_remote' | 'merge'): boolean {
+  resolveConflict(
+    conflictId: string,
+    resolution: 'accept_local' | 'accept_remote' | 'merge'
+  ): boolean {
     const conflict = this.conflicts.get(conflictId)
     if (!conflict) {
       this.log('warn', 'Conflict not found', { conflictId })
@@ -492,7 +507,7 @@ export class CollaborationStateManager {
    * Get all conflicts
    */
   getConflicts(): Conflict[] {
-    return Array.from(this.conflicts.values()).filter((c) => !c.resolved)
+    return Array.from(this.conflicts.values()).filter(c => !c.resolved)
   }
 
   /**
@@ -518,7 +533,7 @@ export class CollaborationStateManager {
         }
       })
 
-      expiredLocks.forEach((nodeId) => {
+      expiredLocks.forEach(nodeId => {
         const lock = this.lockedNodes.get(nodeId)!
         this.lockedNodes.delete(nodeId)
 
@@ -553,7 +568,7 @@ export class CollaborationStateManager {
       onlineUsers: new Map(this.onlineUsers),
       lockedNodes: new Map(this.lockedNodes),
       changeQueue: [...this.changeQueue],
-      conflicts: Array.from(this.conflicts.values()).filter((c) => !c.resolved),
+      conflicts: Array.from(this.conflicts.values()).filter(c => !c.resolved),
       isConnected: this.isConnected,
     }
   }
@@ -578,11 +593,14 @@ export class CollaborationStateManager {
   private emit(event: StateManagerEvent): void {
     const listeners = this.eventListeners.get(event.type)
     if (listeners) {
-      listeners.forEach((handler) => {
+      listeners.forEach(handler => {
         try {
           handler(event)
         } catch (err) {
-          this.log('error', 'Error in state manager event handler', { type: event.type, error: err })
+          this.log('error', 'Error in state manager event handler', {
+            type: event.type,
+            error: err,
+          })
         }
       })
     }
@@ -604,7 +622,11 @@ export class CollaborationStateManager {
   /**
    * Debug logging
    */
-  private log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void {
+  private log(
+    level: 'info' | 'warn' | 'error',
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
     if (this.options.debug || level === 'error') {
       logger[level](`[StateManager] ${message}`, data as Error | undefined)
     }

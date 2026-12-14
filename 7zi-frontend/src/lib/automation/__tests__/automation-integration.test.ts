@@ -12,7 +12,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { AutomationEngine, RuleValidator, type AutomationRule, type ExecutionResult } from '../automation-engine'
+import {
+  AutomationEngine,
+  RuleValidator,
+  type AutomationRule,
+  type ExecutionResult,
+} from '../automation-engine'
 
 describe('AutomationEngine Integration Tests', () => {
   let engine: AutomationEngine
@@ -100,7 +105,7 @@ describe('AutomationEngine Integration Tests', () => {
       await engine.triggerEvent('workflow_completed', { workflowId: 'wf_123' })
 
       // Wait for execution
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await new Promise(resolve => setTimeout(resolve, 200))
 
       const retrieved1 = engine.getRule('rule_1')
       const retrieved2 = engine.getRule('rule_2')
@@ -208,7 +213,7 @@ describe('AutomationEngine Integration Tests', () => {
       await engine.triggerEvent('custom_event', { data: 'test' })
 
       // Wait for execution
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await new Promise(resolve => setTimeout(resolve, 200))
 
       const retrieved1 = engine.getRule('rule_1')
       const retrieved2 = engine.getRule('rule_2')
@@ -383,7 +388,8 @@ describe('AutomationEngine Integration Tests', () => {
     it('should evaluate complex boolean expressions', async () => {
       const rule = createTestRule('rule_1', 'Complex Boolean Rule')
       rule.triggers = [{ type: 'manual', config: {} }]
-      rule.condition = 'ctx.triggerData?.value > 10 && ctx.triggerData?.value < 20 && ctx.triggerData?.enabled === true'
+      rule.condition =
+        'ctx.triggerData?.value > 10 && ctx.triggerData?.value < 20 && ctx.triggerData?.enabled === true'
       rule.actions = [
         {
           type: 'send_notification',
@@ -418,7 +424,8 @@ describe('AutomationEngine Integration Tests', () => {
     it('should evaluate nested object conditions', async () => {
       const rule = createTestRule('rule_1', 'Nested Object Rule')
       rule.triggers = [{ type: 'manual', config: {} }]
-      rule.condition = 'ctx.triggerData?.user?.role === "admin" && ctx.triggerData?.user?.permissions?.includes("write")'
+      rule.condition =
+        'ctx.triggerData?.user?.role === "admin" && ctx.triggerData?.user?.permissions?.includes("write")'
       rule.actions = [
         {
           type: 'send_notification',
@@ -452,7 +459,8 @@ describe('AutomationEngine Integration Tests', () => {
     it('should evaluate array conditions', async () => {
       const rule = createTestRule('rule_1', 'Array Condition Rule')
       rule.triggers = [{ type: 'manual', config: {} }]
-      rule.condition = 'ctx.triggerData?.items?.length > 0 && ctx.triggerData?.items?.every(i => i.valid === true)'
+      rule.condition =
+        'ctx.triggerData?.items?.length > 0 && ctx.triggerData?.items?.every(i => i.valid === true)'
       rule.actions = [
         {
           type: 'send_notification',
@@ -486,7 +494,8 @@ describe('AutomationEngine Integration Tests', () => {
     it('should evaluate mathematical expressions', async () => {
       const rule = createTestRule('rule_1', 'Math Expression Rule')
       rule.triggers = [{ type: 'manual', config: {} }]
-      rule.condition = '(ctx.triggerData?.a + ctx.triggerData?.b) * ctx.triggerData?.multiplier > 100'
+      rule.condition =
+        '(ctx.triggerData?.a + ctx.triggerData?.b) * ctx.triggerData?.multiplier > 100'
       rule.actions = [
         {
           type: 'send_notification',
@@ -516,7 +525,8 @@ describe('AutomationEngine Integration Tests', () => {
     it('should evaluate string conditions', async () => {
       const rule = createTestRule('rule_1', 'String Condition Rule')
       rule.triggers = [{ type: 'manual', config: {} }]
-      rule.condition = 'ctx.triggerData?.status === "active" && ctx.triggerData?.type?.startsWith("user_")'
+      rule.condition =
+        'ctx.triggerData?.status === "active" && ctx.triggerData?.type?.startsWith("user_")'
       rule.actions = [
         {
           type: 'send_notification',
@@ -646,7 +656,7 @@ describe('AutomationEngine Integration Tests', () => {
       // Both rules should execute on same event
       await engine.triggerEvent('workflow_completed', { status: 'success' })
 
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await new Promise(resolve => setTimeout(resolve, 200))
 
       const retrieved1 = engine.getRule('rule_1')
       const retrieved2 = engine.getRule('rule_2')
@@ -760,7 +770,7 @@ describe('AutomationEngine Integration Tests', () => {
       // Trigger event_a
       await engine.triggerEvent('event_a', {})
 
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await new Promise(resolve => setTimeout(resolve, 200))
 
       const retrieved1 = engine.getRule('rule_1')
       const retrieved2 = engine.getRule('rule_2')
@@ -829,7 +839,7 @@ describe('AutomationEngine Integration Tests', () => {
 
       const endTime = Date.now()
 
-      expect(results.every((r) => r.success)).toBe(true)
+      expect(results.every(r => r.success)).toBe(true)
       expect(endTime - startTime).toBeLessThan(500) // Should complete in < 500ms
     })
 
@@ -866,11 +876,11 @@ describe('AutomationEngine Integration Tests', () => {
 
       // Execute all rules
       const executeStart = Date.now()
-      const promises = rules.map((rule) => engine.triggerRule(rule.id))
+      const promises = rules.map(rule => engine.triggerRule(rule.id))
       const results = await Promise.all(promises)
       const executeEnd = Date.now()
 
-      expect(results.every((r) => r.success)).toBe(true)
+      expect(results.every(r => r.success)).toBe(true)
       expect(executeEnd - executeStart).toBeLessThan(2000) // Should execute in < 2s
     })
 

@@ -36,7 +36,7 @@ export class AutomationDB {
         resolve(this.db)
       }
 
-      request.onupgradeneeded = (event) => {
+      request.onupgradeneeded = event => {
         const db = (event.target as IDBOpenDBRequest).result
 
         // 创建规则存储
@@ -98,7 +98,7 @@ export class AutomationDB {
         return
       }
 
-      rules.forEach((rule) => {
+      rules.forEach(rule => {
         const request = store.put(rule)
 
         request.onsuccess = () => {
@@ -265,7 +265,7 @@ export class AutomationDB {
         reject(new Error('Failed to cleanup executions'))
       }
 
-      request.onsuccess = (event) => {
+      request.onsuccess = event => {
         const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result
         if (cursor) {
           const execution = cursor.value as ExecutionResult

@@ -10,7 +10,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { AutomationEngine, RuleValidator, type AutomationRule, type ExecutionResult } from '../automation-engine'
+import {
+  AutomationEngine,
+  RuleValidator,
+  type AutomationRule,
+  type ExecutionResult,
+} from '../automation-engine'
 
 describe('AutomationEngine', () => {
   let engine: AutomationEngine
@@ -110,7 +115,7 @@ describe('AutomationEngine', () => {
       const errors = RuleValidator.validateRule(rule)
 
       expect(errors.length).toBeGreaterThan(0)
-      expect(errors.some((e) => e.code === 'REQUIRED_FIELD')).toBe(true)
+      expect(errors.some(e => e.code === 'REQUIRED_FIELD')).toBe(true)
     })
 
     it('should validate triggers', () => {
@@ -129,7 +134,7 @@ describe('AutomationEngine', () => {
 
       const errors = RuleValidator.validateRule(rule)
 
-      expect(errors.some((e) => e.code === 'REQUIRED_FIELD')).toBe(true)
+      expect(errors.some(e => e.code === 'REQUIRED_FIELD')).toBe(true)
     })
 
     it('should validate actions', () => {
@@ -148,7 +153,7 @@ describe('AutomationEngine', () => {
 
       const errors = RuleValidator.validateRule(rule)
 
-      expect(errors.some((e) => e.code === 'REQUIRED_FIELD')).toBe(true)
+      expect(errors.some(e => e.code === 'REQUIRED_FIELD')).toBe(true)
     })
 
     it('should validate cron expression', () => {
@@ -310,7 +315,7 @@ describe('AutomationEngine', () => {
       await engine.triggerEvent('workflow_completed', { workflowId: 'wf_123' })
 
       // Wait for execution
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       const retrieved = engine.getRule('test_rule_1')
       expect(retrieved?.metadata.executionCount).toBeGreaterThan(0)
@@ -336,7 +341,7 @@ describe('AutomationEngine', () => {
       // Trigger event with matching filter
       await engine.triggerEvent('workflow_completed', { workflowId: 'wf_123' })
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       let retrieved = engine.getRule('test_rule_1')
       const count1 = retrieved?.metadata.executionCount || 0
@@ -344,7 +349,7 @@ describe('AutomationEngine', () => {
       // Trigger event with non-matching filter
       await engine.triggerEvent('workflow_completed', { workflowId: 'wf_456' })
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       retrieved = engine.getRule('test_rule_1')
       const count2 = retrieved?.metadata.executionCount || 0
@@ -385,7 +390,7 @@ describe('AutomationEngine', () => {
       // Trigger event
       await engine.triggerEvent('workflow_completed', { workflowId: 'wf_123' })
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       const retrieved1 = engine.getRule('test_rule_1')
       const retrieved2 = engine.getRule('test_rule_2')
@@ -414,7 +419,7 @@ describe('AutomationEngine', () => {
       await engine.registerRule(rule)
 
       // Wait for first execution
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise(resolve => setTimeout(resolve, 150))
 
       const retrieved = engine.getRule('test_rule_1')
       expect(retrieved?.metadata.executionCount).toBeGreaterThan(0)
@@ -438,7 +443,7 @@ describe('AutomationEngine', () => {
       await engine.registerRule(rule)
 
       // Wait for execution (simplified cron implementation)
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
 
       const retrieved = engine.getRule('test_rule_1')
       // Note: Simplified cron implementation may not execute immediately
@@ -465,7 +470,7 @@ describe('AutomationEngine', () => {
       await engine.registerRule(rule)
 
       // Wait for execution
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise(resolve => setTimeout(resolve, 150))
 
       const retrieved = engine.getRule('test_rule_1')
       expect(retrieved?.metadata.executionCount).toBeGreaterThan(0)
@@ -491,7 +496,7 @@ describe('AutomationEngine', () => {
       await engine.registerRule(rule)
 
       // Wait for evaluation
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise(resolve => setTimeout(resolve, 150))
 
       const retrieved = engine.getRule('test_rule_1')
       // Note: Condition evaluation depends on context
@@ -516,7 +521,7 @@ describe('AutomationEngine', () => {
       await engine.registerRule(rule)
 
       // Wait for evaluation
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise(resolve => setTimeout(resolve, 150))
 
       const retrieved = engine.getRule('test_rule_1')
       expect(retrieved).toBeDefined()
@@ -974,7 +979,7 @@ describe('AutomationEngine', () => {
 
       expect(result.success).toBe(true)
       expect(result.actionResults.length).toBe(3)
-      expect(result.actionResults.every((ar) => ar.success)).toBe(true)
+      expect(result.actionResults.every(ar => ar.success)).toBe(true)
     })
 
     it('should handle mixed action types', async () => {
@@ -1117,9 +1122,7 @@ describe('AutomationEngine 未装配依赖时明确失败（R202）', () => {
   it('未注入 executeWorkflow 时工作流动作失败且不返回模拟执行回执', async () => {
     const rule = createTestRule('bare_wf')
     rule.triggers = [{ type: 'manual', config: {} }]
-    rule.actions = [
-      { type: 'execute_workflow', config: { workflow: { workflowId: 'wf_123' } } },
-    ]
+    rule.actions = [{ type: 'execute_workflow', config: { workflow: { workflowId: 'wf_123' } } }]
     rule.status = 'active'
     await bareEngine.registerRule(rule)
 
@@ -1152,9 +1155,7 @@ describe('AutomationEngine 未装配依赖时明确失败（R202）', () => {
   it('未注册的自定义处理器明确失败', async () => {
     const rule = createTestRule('bare_custom')
     rule.triggers = [{ type: 'manual', config: {} }]
-    rule.actions = [
-      { type: 'custom', config: { custom: { handler: 'not-registered' } } },
-    ]
+    rule.actions = [{ type: 'custom', config: { custom: { handler: 'not-registered' } } }]
     rule.status = 'active'
     await bareEngine.registerRule(rule)
 

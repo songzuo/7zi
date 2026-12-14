@@ -191,12 +191,11 @@ export async function withRetry<T>(
       // 注意：一旦调用方提供了自定义 `shouldRetry`，它就**独占**判定权 ——
       // 否则它返回 false 时会被下面的默认规则（'Error' 在 DEFAULT_RETRYABLE_ERRORS 里）
       // 覆盖掉，导致"自定义不可重试"完全失效。
-      const canRetry = attempt < maxAttempts && (
-        shouldRetry
+      const canRetry =
+        attempt < maxAttempts &&
+        (shouldRetry
           ? shouldRetry(lastError, attempt)
-          : (isRetryableError(lastError, retryableErrors) ||
-             isRetryableNetworkError(lastError))
-      )
+          : isRetryableError(lastError, retryableErrors) || isRetryableNetworkError(lastError))
 
       if (!canRetry) {
         const totalTime = Date.now() - startTime
@@ -260,10 +259,7 @@ export async function withRetry<T>(
 /**
  * 同步版本的重试操作
  */
-export function withRetrySync<T>(
-  operation: () => T,
-  options: RetryOptions = {}
-): RetryResult<T> {
+export function withRetrySync<T>(operation: () => T, options: RetryOptions = {}): RetryResult<T> {
   const startTime = Date.now()
 
   const {
@@ -300,11 +296,11 @@ export function withRetrySync<T>(
       lastError = error instanceof Error ? error : new Error(String(error))
 
       // 同 withRetry：自定义 shouldRetry 独占判定权
-      const canRetry = attempt < maxAttempts && (
-        shouldRetry
+      const canRetry =
+        attempt < maxAttempts &&
+        (shouldRetry
           ? shouldRetry(lastError, attempt)
-          : isRetryableError(lastError, retryableErrors)
-      )
+          : isRetryableError(lastError, retryableErrors))
 
       if (!canRetry) {
         const totalTime = Date.now() - startTime
@@ -435,10 +431,7 @@ function sleepSync(ms: number): void {
  * 原始实现直接 `await operation()`，若操作永不 resolve，
  * `signal.abort()` 无法中断 Promise，导致调用方永久挂起。
  */
-function runAbortable<T>(
-  operation: () => Promise<T>,
-  signal?: AbortSignal
-): Promise<T> {
+function runAbortable<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return operation()
 
   // 已经中止 → 立刻拒绝
@@ -454,11 +447,11 @@ function runAbortable<T>(
     signal.addEventListener('abort', onAbort, { once: true })
 
     operation().then(
-      (value) => {
+      value => {
         signal.removeEventListener('abort', onAbort)
         resolve(value)
       },
-      (error) => {
+      error => {
         signal.removeEventListener('abort', onAbort)
         reject(error)
       }
@@ -496,7 +489,10 @@ export function retry<T extends (...args: unknown[]) => Promise<unknown>>(
       const result = await withRetry(() => originalMethod.apply(this, args), options)
 
       if (!result.success) {
-        throw result.error ?? new Error(`${String(propertyKey)} failed after ${result.attempts} attempt(s)`)
+        throw (
+          result.error ??
+          new Error(`${String(propertyKey)} failed after ${result.attempts} attempt(s)`)
+        )
       }
 
       return result.data as Awaited<ReturnType<T>>
@@ -592,10 +588,18 @@ export function createRetryState<T>(
   }
 
   return {
-    get isRetrying() { return isRetrying },
-    get attempt() { return attempt },
-    get error() { return error },
-    get data() { return data },
+    get isRetrying() {
+      return isRetrying
+    },
+    get attempt() {
+      return attempt
+    },
+    get error() {
+      return error
+    },
+    get data() {
+      return data
+    },
     execute,
     retry,
   }

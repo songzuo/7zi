@@ -156,7 +156,10 @@ export class ErrorLogHistoryService {
       this.initialized = true
       logger.info('Error log history initialized', { count: this.logs.length })
     } catch (error) {
-      logger.error('Failed to initialize error log history', error instanceof Error ? error : undefined)
+      logger.error(
+        'Failed to initialize error log history',
+        error instanceof Error ? error : undefined
+      )
       this.logs = []
       this.initialized = true
     }
@@ -407,7 +410,9 @@ export const errorLogHistory = new ErrorLogHistoryService()
 /**
  * 初始化错误日志历史服务
  */
-export function initErrorLogHistory(config?: Partial<ErrorLogHistoryConfig>): ErrorLogHistoryService {
+export function initErrorLogHistory(
+  config?: Partial<ErrorLogHistoryConfig>
+): ErrorLogHistoryService {
   if (config) {
     errorLogHistory['config'] = { ...errorLogHistory['config'], ...config }
   }

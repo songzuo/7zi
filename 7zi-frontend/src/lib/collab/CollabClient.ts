@@ -206,7 +206,8 @@ export class CollabClient {
   }> = []
 
   // Event listeners
-  private eventListeners: Map<CollabClientEventType, Set<(event: CollabClientEvent) => void>> = new Map()
+  private eventListeners: Map<CollabClientEventType, Set<(event: CollabClientEvent) => void>> =
+    new Map()
 
   // Lock renewal timer
   private lockRenewalTimer: NodeJS.Timeout | null = null
@@ -243,7 +244,10 @@ export class CollabClient {
       this.startLockRenewal()
     }
 
-    this.log('info', 'CollabClient initialized', { roomId: options.roomId, userId: options.user.id })
+    this.log('info', 'CollabClient initialized', {
+      roomId: options.roomId,
+      userId: options.user.id,
+    })
   }
 
   /**
@@ -257,7 +261,7 @@ export class CollabClient {
     })
 
     // Listen to connection state changes
-    this.wsManager.onStateChange((state) => {
+    this.wsManager.onStateChange(state => {
       const stateMap: Record<ConnectionState, CollabConnectionInfo['state']> = {
         [ConnectionState.DISCONNECTED]: 'disconnected',
         [ConnectionState.CONNECTING]: 'connecting',
@@ -268,7 +272,8 @@ export class CollabClient {
 
       this.connectionInfo = {
         state: stateMap[state as ConnectionState] as CollabConnectionInfo['state'],
-        connectedAt: state === ConnectionState.CONNECTED ? Date.now() : this.connectionInfo.connectedAt,
+        connectedAt:
+          state === ConnectionState.CONNECTED ? Date.now() : this.connectionInfo.connectedAt,
         reconnectAttempts:
           state === ConnectionState.RECONNECTING
             ? this.connectionInfo.reconnectAttempts + 1
@@ -320,7 +325,9 @@ export class CollabClient {
 
     const msg = message
     const timestamp =
-      typeof msg.timestamp === 'number' && Number.isFinite(msg.timestamp) ? msg.timestamp : Date.now()
+      typeof msg.timestamp === 'number' && Number.isFinite(msg.timestamp)
+        ? msg.timestamp
+        : Date.now()
 
     this.log('info', 'Received message', { type: msg.type })
 
@@ -452,13 +459,13 @@ export class CollabClient {
         }
         // Initialize document from server state
         this.document.clear()
-        syncPayload.nodes.forEach((node) => this.document.set(node.id, node))
+        syncPayload.nodes.forEach(node => this.document.set(node.id, node))
         this.remoteUsers.clear()
         syncPayload.users
-          .filter((u) => u.id !== this.user.id)
-          .forEach((u) => this.remoteUsers.set(u.id, u))
+          .filter(u => u.id !== this.user.id)
+          .forEach(u => this.remoteUsers.set(u.id, u))
         this.locks.clear()
-        syncPayload.locks.forEach((lock) => this.locks.set(lock.nodeId, lock))
+        syncPayload.locks.forEach(lock => this.locks.set(lock.nodeId, lock))
         this.emit({ type: 'sync:complete', timestamp: Date.now() })
         break
       }
@@ -748,7 +755,7 @@ export class CollabClient {
     const operations = [...this.pendingOperations]
     this.pendingOperations = []
 
-    operations.forEach((op) => {
+    operations.forEach(op => {
       switch (op.type) {
         case 'update':
           this.updateNode(op.nodeId!, op.data!)
@@ -799,7 +806,7 @@ export class CollabClient {
   private emit(event: CollabClientEvent): void {
     const listeners = this.eventListeners.get(event.type)
     if (listeners) {
-      listeners.forEach((handler) => {
+      listeners.forEach(handler => {
         try {
           handler(event)
         } catch (err) {
@@ -900,7 +907,11 @@ export class CollabClient {
   /**
    * Debug logging
    */
-  private log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void {
+  private log(
+    level: 'info' | 'warn' | 'error',
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
     if (this.options.debug || level === 'error') {
       const errorData = data ? new Error(JSON.stringify(data)) : undefined
       logger[level](`[CollabClient] ${message}`, errorData)

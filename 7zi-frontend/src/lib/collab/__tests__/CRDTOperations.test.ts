@@ -191,7 +191,13 @@ describe('CRDTOperations', () => {
     })
 
     it('should detect edit-delete conflict', () => {
-      const updateOp = CRDTOperations.createUpdateOperation('elem1', 'field1', 'value', 'client1', 1000)
+      const updateOp = CRDTOperations.createUpdateOperation(
+        'elem1',
+        'field1',
+        'value',
+        'client1',
+        1000
+      )
       const deleteOp = CRDTOperations.createDeleteOperation('elem1', 'client2', 2000)
 
       const conflict = CRDTOperations.detectConflict(updateOp, deleteOp)
@@ -202,7 +208,12 @@ describe('CRDTOperations', () => {
     })
 
     it('should detect move-delete conflict', () => {
-      const moveOp = CRDTOperations.createMoveOperation('elem1', { x: 100, y: 200 }, 'client1', 1000)
+      const moveOp = CRDTOperations.createMoveOperation(
+        'elem1',
+        { x: 100, y: 200 },
+        'client1',
+        1000
+      )
       const deleteOp = CRDTOperations.createDeleteOperation('elem1', 'client2', 2000)
 
       const conflict = CRDTOperations.detectConflict(moveOp, deleteOp)
@@ -213,8 +224,18 @@ describe('CRDTOperations', () => {
     })
 
     it('should detect concurrent move conflict', () => {
-      const moveOp1 = CRDTOperations.createMoveOperation('elem1', { x: 100, y: 200 }, 'client1', 1000)
-      const moveOp2 = CRDTOperations.createMoveOperation('elem1', { x: 300, y: 400 }, 'client2', 2000)
+      const moveOp1 = CRDTOperations.createMoveOperation(
+        'elem1',
+        { x: 100, y: 200 },
+        'client1',
+        1000
+      )
+      const moveOp2 = CRDTOperations.createMoveOperation(
+        'elem1',
+        { x: 300, y: 400 },
+        'client2',
+        2000
+      )
 
       const conflict = CRDTOperations.detectConflict(moveOp1, moveOp2)
 
@@ -227,7 +248,11 @@ describe('CRDTOperations', () => {
   describe('Document Operations', () => {
     it('should apply add operation', () => {
       const doc = new Map<string, { id: string; data: string }>()
-      const op = CRDTOperations.createAddOperation('elem1', { id: 'elem1', data: 'test' }, 'client1')
+      const op = CRDTOperations.createAddOperation(
+        'elem1',
+        { id: 'elem1', data: 'test' },
+        'client1'
+      )
 
       const newDoc = CRDTOperations.applyOperation(doc, op)
 
@@ -259,7 +284,10 @@ describe('CRDTOperations', () => {
     })
 
     it('should apply move operation', () => {
-      const doc = new Map<string, { id: string; position?: { x: number; y: number }; updatedAt?: number }>()
+      const doc = new Map<
+        string,
+        { id: string; position?: { x: number; y: number }; updatedAt?: number }
+      >()
       doc.set('elem1', { id: 'elem1', position: { x: 0, y: 0 } })
 
       const op = CRDTOperations.createMoveOperation('elem1', { x: 100, y: 200 }, 'client1', 1000)

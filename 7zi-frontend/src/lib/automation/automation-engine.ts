@@ -22,7 +22,12 @@ export type TriggerType = 'event' | 'schedule' | 'condition' | 'manual'
 /**
  * 动作类型
  */
-export type ActionType = 'execute_workflow' | 'send_notification' | 'call_api' | 'transform_data' | 'custom'
+export type ActionType =
+  | 'execute_workflow'
+  | 'send_notification'
+  | 'call_api'
+  | 'transform_data'
+  | 'custom'
 
 /**
  * 规则状态
@@ -239,7 +244,12 @@ export interface AutomationEngineDependencies {
     version?: string
     input: Record<string, unknown>
     executionContext: ExecutionContext
-  }) => Promise<{ executionId: string; success: boolean; outputs?: Record<string, unknown>; error?: string }>
+  }) => Promise<{
+    executionId: string
+    success: boolean
+    outputs?: Record<string, unknown>
+    error?: string
+  }>
   /** 发送通知并返回通知服务回执。 */
   sendNotification?: (request: {
     channels: NonNullable<ActionConfig['config']['notification']>['channels']
@@ -353,7 +363,10 @@ export class RuleValidator {
           })
         } else if (typeof trigger.config.schedule.value === 'string') {
           const scheduleType = trigger.config.schedule.scheduleType
-          if (scheduleType === 'cron' && !this.isValidCron(trigger.config.schedule.value as string)) {
+          if (
+            scheduleType === 'cron' &&
+            !this.isValidCron(trigger.config.schedule.value as string)
+          ) {
             errors.push({
               path: `${path}.config.schedule.value`,
               message: '无效的 cron 表达式',
@@ -371,7 +384,10 @@ export class RuleValidator {
             code: 'REQUIRED_FIELD',
           })
         } else {
-          const error = this.validateCondition(trigger.config.condition.expression, `${path}.config.condition.expression`)
+          const error = this.validateCondition(
+            trigger.config.condition.expression,
+            `${path}.config.condition.expression`
+          )
           if (error) {
             errors.push(error)
           }
@@ -413,7 +429,10 @@ export class RuleValidator {
         break
 
       case 'send_notification':
-        if (!action.config.notification?.channels || action.config.notification.channels.length === 0) {
+        if (
+          !action.config.notification?.channels ||
+          action.config.notification.channels.length === 0
+        ) {
           errors.push({
             path: `${path}.config.notification.channels`,
             message: '至少需要一个通知渠道',
@@ -480,11 +499,9 @@ export class RuleValidator {
       // Sanitize first to remove dangerous keywords
       const sanitized = this.sanitizeExpression(expression)
       // Use vm.compileFunction for safe syntax validation (no execution)
-      vm.compileFunction(
-        `return ${sanitized}`,
-        ['ctx'],
-        { parsingContext: vm.createContext({ ctx: undefined }) }
-      )
+      vm.compileFunction(`return ${sanitized}`, ['ctx'], {
+        parsingContext: vm.createContext({ ctx: undefined }),
+      })
       return null
     } catch (error) {
       return {
@@ -503,7 +520,7 @@ export class RuleValidator {
     const dangerous = ['import', 'require', 'eval', 'Function', 'process', 'global', 'window']
     let sanitized = expression
 
-    dangerous.forEach((keyword) => {
+    dangerous.forEach(keyword => {
       const regex = new RegExp(`\\b${keyword}\\b`, 'gi')
       sanitized = sanitized.replace(regex, '')
     })
@@ -525,33 +542,35 @@ export class RuleValidator {
     // 原实现各字段的正则互不统一（分钟字段甚至不支持 `*/N`），
     // 导致 `*/5 * * * *` 这类最常见的调度被误判为无效。
     // 这里用纯字符串解析实现，避免正则分支遗漏。
-    const field = (min: number, max: number) => (value: string): boolean => {
-      if (value.length === 0) return false
-      return value.split(',').every((item) => {
-        const segments = item.split('/')
-        if (segments.length > 2) return false
-        const rangePart = segments[0]
-        const stepPart = segments[1]
+    const field =
+      (min: number, max: number) =>
+      (value: string): boolean => {
+        if (value.length === 0) return false
+        return value.split(',').every(item => {
+          const segments = item.split('/')
+          if (segments.length > 2) return false
+          const rangePart = segments[0]
+          const stepPart = segments[1]
 
-        if (stepPart !== undefined) {
-          if (!/^[0-9]+$/.test(stepPart)) return false
-          const step = Number(stepPart)
-          if (!Number.isInteger(step) || step <= 0) return false
-        }
+          if (stepPart !== undefined) {
+            if (!/^[0-9]+$/.test(stepPart)) return false
+            const step = Number(stepPart)
+            if (!Number.isInteger(step) || step <= 0) return false
+          }
 
-        if (rangePart === '*') return true
+          if (rangePart === '*') return true
 
-        const bounds = rangePart.split('-')
-        if (bounds.length > 2) return false
-        for (const bound of bounds) {
-          if (!/^[0-9]+$/.test(bound)) return false
-          const n = Number(bound)
-          if (!Number.isInteger(n) || n < min || n > max) return false
-        }
-        if (bounds.length === 2 && Number(bounds[1]) < Number(bounds[0])) return false
-        return true
-      })
-    }
+          const bounds = rangePart.split('-')
+          if (bounds.length > 2) return false
+          for (const bound of bounds) {
+            if (!/^[0-9]+$/.test(bound)) return false
+            const n = Number(bound)
+            if (!Number.isInteger(n) || n < min || n > max) return false
+          }
+          if (bounds.length === 2 && Number(bounds[1]) < Number(bounds[0])) return false
+          return true
+        })
+      }
 
     const validators = [
       field(0, 59), // 分钟
@@ -710,7 +729,10 @@ export class AutomationEngine {
   /**
    * 设置事件监听器
    */
-  private setupEventListener(ruleId: string, config: NonNullable<TriggerConfig['config']['event']>): void {
+  private setupEventListener(
+    ruleId: string,
+    config: NonNullable<TriggerConfig['config']['event']>
+  ): void {
     const eventType = config.eventType
     if (!this.eventListeners.has(eventType)) {
       this.eventListeners.set(eventType, new Set())
@@ -722,7 +744,7 @@ export class AutomationEngine {
    * 清理事件监听器
    */
   private cleanupEventListeners(ruleId: string): void {
-    this.eventListeners.forEach((listeners) => {
+    this.eventListeners.forEach(listeners => {
       listeners.delete(ruleId)
     })
   }
@@ -730,7 +752,10 @@ export class AutomationEngine {
   /**
    * 设置调度器
    */
-  private setupSchedule(ruleId: string, config: NonNullable<TriggerConfig['config']['schedule']>): void {
+  private setupSchedule(
+    ruleId: string,
+    config: NonNullable<TriggerConfig['config']['schedule']>
+  ): void {
     const { scheduleType, value, timezone = 'UTC' } = config
 
     const execute = async () => {
@@ -796,7 +821,10 @@ export class AutomationEngine {
   /**
    * 设置条件评估器
    */
-  private setupConditionEvaluator(ruleId: string, config: NonNullable<TriggerConfig['config']['condition']>): void {
+  private setupConditionEvaluator(
+    ruleId: string,
+    config: NonNullable<TriggerConfig['config']['condition']>
+  ): void {
     const interval = config.evaluateInterval || 60000 // 默认 1 分钟
     const { expression } = config
 
@@ -832,12 +860,14 @@ export class AutomationEngine {
     const listeners = this.eventListeners.get(eventType)
     if (!listeners || listeners.size === 0) return
 
-    const promises = Array.from(listeners).map(async (ruleId) => {
+    const promises = Array.from(listeners).map(async ruleId => {
       const rule = this.rules.get(ruleId)
       if (!rule || rule.status !== 'active') return
 
       // 检查事件过滤器
-      const trigger = rule.triggers.find((t) => t.type === 'event' && t.config.event?.eventType === eventType)
+      const trigger = rule.triggers.find(
+        t => t.type === 'event' && t.config.event?.eventType === eventType
+      )
       if (trigger?.config.event?.filters) {
         const matches = this.matchFilters(eventData, trigger.config.event.filters)
         if (!matches) return
@@ -878,7 +908,7 @@ export class AutomationEngine {
       throw new Error(`规则未激活: ${ruleId}`)
     }
 
-    const manualTrigger = rule.triggers.find((t) => t.type === 'manual')
+    const manualTrigger = rule.triggers.find(t => t.type === 'manual')
     if (!manualTrigger) {
       throw new Error(`规则不支持手动触发: ${ruleId}`)
     }
@@ -928,7 +958,10 @@ export class AutomationEngine {
 
     // 评估规则条件
     if (rule.condition) {
-      const conditionMet = await this.evaluateCondition(rule.condition, { triggerData, variables: rule.metadata })
+      const conditionMet = await this.evaluateCondition(rule.condition, {
+        triggerData,
+        variables: rule.metadata,
+      })
       if (!conditionMet) {
         return {
           success: true,
@@ -977,7 +1010,7 @@ export class AutomationEngine {
           const retryDelay = action.retryDelay || 1000
 
           for (let i = 0; i < retryCount; i++) {
-            await new Promise((resolve) => setTimeout(resolve, retryDelay))
+            await new Promise(resolve => setTimeout(resolve, retryDelay))
             const retryResult = await this.executeAction(action, context)
 
             actionResults[actionResults.length - 1] = {
@@ -1014,7 +1047,10 @@ export class AutomationEngine {
   /**
    * 执行动作
    */
-  private async executeAction(action: ActionConfig, context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async executeAction(
+    action: ActionConfig,
+    context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     try {
       switch (action.type) {
         case 'execute_workflow':
@@ -1049,7 +1085,10 @@ export class AutomationEngine {
   /**
    * 执行工作流动作
    */
-  private async executeWorkflowAction(action: ActionConfig, context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async executeWorkflowAction(
+    action: ActionConfig,
+    context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const workflowConfig = action.config.workflow
     if (!workflowConfig) {
       return { success: false, error: '工作流配置缺失' }
@@ -1090,7 +1129,10 @@ export class AutomationEngine {
   /**
    * 发送通知动作
    */
-  private async sendNotificationAction(action: ActionConfig, context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async sendNotificationAction(
+    action: ActionConfig,
+    context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const notificationConfig = action.config.notification
     if (!notificationConfig) {
       return { success: false, error: '通知配置缺失' }
@@ -1132,7 +1174,10 @@ export class AutomationEngine {
   /**
    * 调用 API 动作
    */
-  private async callApiAction(action: ActionConfig, _context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async callApiAction(
+    action: ActionConfig,
+    _context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const apiConfig = action.config.api
     if (!apiConfig) {
       return { success: false, error: 'API 配置缺失' }
@@ -1171,7 +1216,10 @@ export class AutomationEngine {
   /**
    * 数据转换动作
    */
-  private async transformDataAction(action: ActionConfig, context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async transformDataAction(
+    action: ActionConfig,
+    context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const transformConfig = action.config.transform
     if (!transformConfig) {
       return { success: false, error: '转换配置缺失' }
@@ -1188,12 +1236,19 @@ export class AutomationEngine {
           ${transformConfig.transform}
         })(sourceData, context)
       `
-      const transformed = vm.runInNewContext(wrappedTransform, { sourceData, context }, { timeout: 1000 })
+      const transformed = vm.runInNewContext(
+        wrappedTransform,
+        { sourceData, context },
+        { timeout: 1000 }
+      )
 
       // 设置目标数据（简化实现）
       this.setDataPath(transformConfig.target, transformed)
 
-      return { success: true, data: { source: transformConfig.source, target: transformConfig.target } }
+      return {
+        success: true,
+        data: { source: transformConfig.source, target: transformConfig.target },
+      }
     } catch (error) {
       return {
         success: false,
@@ -1205,7 +1260,10 @@ export class AutomationEngine {
   /**
    * 执行自定义动作
    */
-  private async executeCustomAction(action: ActionConfig, context: ExecutionContext): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  private async executeCustomAction(
+    action: ActionConfig,
+    context: ExecutionContext
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const customConfig = action.config.custom
     if (!customConfig) {
       return { success: false, error: '自定义配置缺失' }
@@ -1260,7 +1318,10 @@ export class AutomationEngine {
   /**
    * 评估条件
    */
-  private async evaluateCondition(expression: string, context?: { triggerData?: unknown; variables?: Record<string, unknown> }): Promise<boolean> {
+  private async evaluateCondition(
+    expression: string,
+    context?: { triggerData?: unknown; variables?: Record<string, unknown> }
+  ): Promise<boolean> {
     try {
       // Use Node.js vm module for safe sandboxed evaluation
       // This replaces unsafe new Function() which can access the global scope

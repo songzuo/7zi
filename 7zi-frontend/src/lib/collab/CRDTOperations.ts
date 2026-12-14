@@ -40,11 +40,7 @@ export interface ORSetElement<T> {
 /**
  * Operation types for CRDT documents
  */
-export type CRDTOperationType =
-  | 'add'
-  | 'update'
-  | 'delete'
-  | 'move'
+export type CRDTOperationType = 'add' | 'update' | 'delete' | 'move'
 
 /**
  * Base operation structure
@@ -244,7 +240,11 @@ export class CRDTOperations {
   /**
    * Create a new delete operation
    */
-  static createDeleteOperation(elementId: string, clientId: string, timestamp?: number): DeleteOperation {
+  static createDeleteOperation(
+    elementId: string,
+    clientId: string,
+    timestamp?: number
+  ): DeleteOperation {
     return {
       type: 'delete',
       elementId,
@@ -301,7 +301,10 @@ export class CRDTOperations {
     }
 
     // Edit vs Delete conflict
-    if ((op1.type === 'update' && op2.type === 'delete') || (op1.type === 'delete' && op2.type === 'update')) {
+    if (
+      (op1.type === 'update' && op2.type === 'delete') ||
+      (op1.type === 'delete' && op2.type === 'update')
+    ) {
       // Delete wins (data protection)
       return {
         hasConflict: true,
@@ -312,7 +315,10 @@ export class CRDTOperations {
     }
 
     // Move vs Delete conflict
-    if ((op1.type === 'move' && op2.type === 'delete') || (op1.type === 'delete' && op2.type === 'move')) {
+    if (
+      (op1.type === 'move' && op2.type === 'delete') ||
+      (op1.type === 'delete' && op2.type === 'move')
+    ) {
       // Delete wins
       return {
         hasConflict: true,
@@ -421,8 +427,8 @@ export class CRDTOperations {
         merged.set(key, remoteValue)
       } else {
         // Key in both - LWW merge based on updatedAt
-        const localTime = (localValue as Record<string, unknown>)['updatedAt'] as number || 0
-        const remoteTime = (remoteValue as Record<string, unknown>)['updatedAt'] as number || 0
+        const localTime = ((localValue as Record<string, unknown>)['updatedAt'] as number) || 0
+        const remoteTime = ((remoteValue as Record<string, unknown>)['updatedAt'] as number) || 0
 
         if (remoteTime > localTime) {
           merged.set(key, remoteValue)
@@ -468,5 +474,3 @@ export class CRDTOperations {
     return Object.values(vector).reduce((sum, val) => sum + val, 0)
   }
 }
-
-

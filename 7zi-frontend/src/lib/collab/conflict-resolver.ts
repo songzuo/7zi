@@ -166,7 +166,10 @@ export class ConflictResolver {
         success: conflict.changes.length === 1,
         strategy: 'operational-transform',
         resolvedChanges: conflict.changes,
-        message: conflict.changes.length === 1 ? 'Single change, no transformation needed' : 'No changes to resolve',
+        message:
+          conflict.changes.length === 1
+            ? 'Single change, no transformation needed'
+            : 'No changes to resolve',
       }
     }
 
@@ -213,7 +216,7 @@ export class ConflictResolver {
    * Returns a promise that resolves when user makes a decision
    */
   requestManualResolution(conflict: Conflict): Promise<ResolutionResult> {
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       const conflictId = conflict.id
 
       // Store the resolution callback
@@ -236,7 +239,10 @@ export class ConflictResolver {
   /**
    * Resolve manually with a specific decision
    */
-  resolveManually(conflictId: string, decision: 'accept_local' | 'accept_remote' | 'merge'): ResolutionResult | null {
+  resolveManually(
+    conflictId: string,
+    decision: 'accept_local' | 'accept_remote' | 'merge'
+  ): ResolutionResult | null {
     const resolveCallback = this.pendingResolutions.get(conflictId)
     if (!resolveCallback) {
       this.log('warn', 'No pending resolution found', { conflictId })
@@ -403,7 +409,8 @@ export class ConflictResolver {
           operation1Prime: operation1,
           operation2Prime: {
             ...operation2,
-            position: operation2.position - Math.min(deleteLen, operation2.position - operation1.position),
+            position:
+              operation2.position - Math.min(deleteLen, operation2.position - operation1.position),
           },
         }
       } else {
@@ -448,7 +455,7 @@ export class ConflictResolver {
    */
   destroy(): void {
     // Clear all timers
-    this.autoResolveTimers.forEach((timer) => clearTimeout(timer))
+    this.autoResolveTimers.forEach(timer => clearTimeout(timer))
     this.autoResolveTimers.clear()
     this.pendingResolutions.clear()
     this.log('info', 'ConflictResolver destroyed')
@@ -457,10 +464,13 @@ export class ConflictResolver {
   /**
    * Debug logging
    */
-  private log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void {
+  private log(
+    level: 'info' | 'warn' | 'error',
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
     if (this.options.debug || level === 'error') {
       logger[level](`[ConflictResolver] ${message}`, data as Error | undefined)
     }
   }
 }
-

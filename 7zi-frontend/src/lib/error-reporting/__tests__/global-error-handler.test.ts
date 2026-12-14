@@ -125,12 +125,9 @@ describe('GlobalErrorHandler', () => {
     it('should include custom severity and category', async () => {
       const { addErrorLog } = await import('../error-log-history')
 
-      globalErrorHandler.report(
-        'Test error',
-        {
-          key: 'value',
-        }
-      )
+      globalErrorHandler.report('Test error', {
+        key: 'value',
+      })
 
       expect(addErrorLog).toHaveBeenCalled()
     })

@@ -30,7 +30,11 @@ export interface CursorSyncOptions {
 /**
  * Cursor sync event types
  */
-export type CursorSyncEventType = 'cursor:moved' | 'cursor:added' | 'cursor:removed' | 'cursor:updated'
+export type CursorSyncEventType =
+  | 'cursor:moved'
+  | 'cursor:added'
+  | 'cursor:removed'
+  | 'cursor:updated'
 
 /**
  * Cursor sync event
@@ -74,7 +78,8 @@ export class CollaborationCursorSync {
   private cleanupTimers: Map<string, NodeJS.Timeout> = new Map()
 
   // Event listeners
-  private eventListeners: Map<CursorSyncEventType, Set<(event: CursorSyncEvent) => void>> = new Map()
+  private eventListeners: Map<CursorSyncEventType, Set<(event: CursorSyncEvent) => void>> =
+    new Map()
 
   // Is tracking
   private isTracking: boolean = false
@@ -315,7 +320,7 @@ export class CollaborationCursorSync {
   private emit(event: CursorSyncEvent): void {
     const listeners = this.eventListeners.get(event.type)
     if (listeners) {
-      listeners.forEach((handler) => {
+      listeners.forEach(handler => {
         try {
           handler(event)
         } catch (err) {
@@ -338,7 +343,11 @@ export class CollaborationCursorSync {
   /**
    * Debug logging
    */
-  private log(level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>): void {
+  private log(
+    level: 'info' | 'warn' | 'error',
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
     if (this.options.debug || level === 'error') {
       if (level === 'error' && data) {
         logger[level](`[CursorSync] ${message}`, data as unknown as Error)
@@ -348,4 +357,3 @@ export class CollaborationCursorSync {
     }
   }
 }
-

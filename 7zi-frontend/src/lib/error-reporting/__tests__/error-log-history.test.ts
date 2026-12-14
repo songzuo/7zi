@@ -48,9 +48,20 @@ describe('ErrorLogHistoryService', () => {
     })
 
     it('should load from localStorage if data exists', () => {
-      localStorageMock.getItem.mockReturnValue(JSON.stringify([
-        { id: 'log-1', timestamp: Date.now(), type: 'TestError', message: 'Test', severity: 'medium', category: 'test', context: {}, resolved: false }
-      ]))
+      localStorageMock.getItem.mockReturnValue(
+        JSON.stringify([
+          {
+            id: 'log-1',
+            timestamp: Date.now(),
+            type: 'TestError',
+            message: 'Test',
+            severity: 'medium',
+            category: 'test',
+            context: {},
+            resolved: false,
+          },
+        ])
+      )
 
       const service2 = new ErrorLogHistoryService({ persist: true })
       service2.init()
@@ -124,9 +135,27 @@ describe('ErrorLogHistoryService', () => {
 
   describe('query', () => {
     beforeEach(() => {
-      service.add({ type: 'ErrorA', message: 'Error A', severity: 'high', category: 'api', context: {} })
-      service.add({ type: 'ErrorB', message: 'Error B', severity: 'medium', category: 'ui', context: {} })
-      service.add({ type: 'ErrorC', message: 'Error C', severity: 'low', category: 'api', context: {} })
+      service.add({
+        type: 'ErrorA',
+        message: 'Error A',
+        severity: 'high',
+        category: 'api',
+        context: {},
+      })
+      service.add({
+        type: 'ErrorB',
+        message: 'Error B',
+        severity: 'medium',
+        category: 'ui',
+        context: {},
+      })
+      service.add({
+        type: 'ErrorC',
+        message: 'Error C',
+        severity: 'low',
+        category: 'api',
+        context: {},
+      })
     })
 
     it('should query by type', () => {
@@ -172,11 +201,35 @@ describe('ErrorLogHistoryService', () => {
 
   describe('getStats', () => {
     beforeEach(() => {
-      service.add({ type: 'ErrorA', message: 'Error A', severity: 'high', category: 'api', context: {} })
-      service.add({ type: 'ErrorB', message: 'Error B', severity: 'medium', category: 'ui', context: {} })
-      service.add({ type: 'ErrorC', message: 'Error C', severity: 'high', category: 'api', context: {} })
+      service.add({
+        type: 'ErrorA',
+        message: 'Error A',
+        severity: 'high',
+        category: 'api',
+        context: {},
+      })
+      service.add({
+        type: 'ErrorB',
+        message: 'Error B',
+        severity: 'medium',
+        category: 'ui',
+        context: {},
+      })
+      service.add({
+        type: 'ErrorC',
+        message: 'Error C',
+        severity: 'high',
+        category: 'api',
+        context: {},
+      })
 
-      const entry = service.add({ type: 'ErrorD', message: 'Error D', severity: 'low', category: 'api', context: {} })
+      const entry = service.add({
+        type: 'ErrorD',
+        message: 'Error D',
+        severity: 'low',
+        category: 'api',
+        context: {},
+      })
       service.markResolved(entry.id)
     })
 
@@ -212,8 +265,20 @@ describe('ErrorLogHistoryService', () => {
 
   describe('getUnresolved', () => {
     it('should return only unresolved errors', () => {
-      const entry1 = service.add({ type: 'Error1', message: 'Error 1', severity: 'medium', category: 'test', context: {} })
-      service.add({ type: 'Error2', message: 'Error 2', severity: 'medium', category: 'test', context: {} })
+      const entry1 = service.add({
+        type: 'Error1',
+        message: 'Error 1',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
+      service.add({
+        type: 'Error2',
+        message: 'Error 2',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
       service.markResolved(entry1.id)
 
       const unresolved = service.getUnresolved()
@@ -248,7 +313,13 @@ describe('ErrorLogHistoryService', () => {
 
   describe('clear', () => {
     it('should clear all logs', () => {
-      service.add({ type: 'TestError', message: 'Error', severity: 'medium', category: 'test', context: {} })
+      service.add({
+        type: 'TestError',
+        message: 'Error',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
 
       service.clear()
 
@@ -258,7 +329,13 @@ describe('ErrorLogHistoryService', () => {
 
   describe('export/import', () => {
     it('should export logs as JSON', () => {
-      service.add({ type: 'TestError', message: 'Error', severity: 'medium', category: 'test', context: {} })
+      service.add({
+        type: 'TestError',
+        message: 'Error',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
 
       const exported = service.export()
 
@@ -267,7 +344,16 @@ describe('ErrorLogHistoryService', () => {
 
     it('should import logs from JSON', () => {
       const data = JSON.stringify([
-        { id: 'log-1', timestamp: Date.now(), type: 'ImportedError', message: 'Imported', severity: 'high', category: 'import', context: {}, resolved: false }
+        {
+          id: 'log-1',
+          timestamp: Date.now(),
+          type: 'ImportedError',
+          message: 'Imported',
+          severity: 'high',
+          category: 'import',
+          context: {},
+          resolved: false,
+        },
       ])
 
       service.import(data)
@@ -279,9 +365,27 @@ describe('ErrorLogHistoryService', () => {
 
   describe('markResolvedBatch', () => {
     it('should mark multiple errors as resolved', () => {
-      const entry1 = service.add({ type: 'Error1', message: 'Error 1', severity: 'medium', category: 'test', context: {} })
-      const entry2 = service.add({ type: 'Error2', message: 'Error 2', severity: 'medium', category: 'test', context: {} })
-      const entry3 = service.add({ type: 'Error3', message: 'Error 3', severity: 'medium', category: 'test', context: {} })
+      const entry1 = service.add({
+        type: 'Error1',
+        message: 'Error 1',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
+      const entry2 = service.add({
+        type: 'Error2',
+        message: 'Error 2',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
+      const entry3 = service.add({
+        type: 'Error3',
+        message: 'Error 3',
+        severity: 'medium',
+        category: 'test',
+        context: {},
+      })
 
       const count = service.markResolvedBatch([entry1.id, entry2.id, entry3.id], 'batch-user')
 

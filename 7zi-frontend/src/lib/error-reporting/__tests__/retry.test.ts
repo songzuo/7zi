@@ -12,7 +12,14 @@
  * 凡是断言「退避时长」的用例，一律关闭 jitter 以保证确定性。
  */
 
-import { withRetry, withRetrySync, createRetryableFunction, retry, isRetryableError, DEFAULT_RETRYABLE_ERRORS } from '../retry'
+import {
+  withRetry,
+  withRetrySync,
+  createRetryableFunction,
+  retry,
+  isRetryableError,
+  DEFAULT_RETRYABLE_ERRORS,
+} from '../retry'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Mock logger
@@ -51,7 +58,8 @@ describe('Retry Utility', () => {
     })
 
     it('should retry on failure and succeed', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Error 1'))
         .mockRejectedValueOnce(new Error('Error 2'))
         .mockResolvedValue('success')
@@ -77,7 +85,8 @@ describe('Retry Utility', () => {
     })
 
     it('should use exponential backoff', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Error 1'))
         .mockRejectedValueOnce(new Error('Error 2'))
         .mockResolvedValue('success')
@@ -100,7 +109,8 @@ describe('Retry Utility', () => {
     })
 
     it('should cap delay at maxDelay', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Error 1'))
         .mockRejectedValueOnce(new Error('Error 2'))
         .mockResolvedValue('success')
@@ -120,7 +130,8 @@ describe('Retry Utility', () => {
     })
 
     it('should add jitter to delay', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Error'))
         .mockResolvedValue('success')
 
@@ -140,7 +151,8 @@ describe('Retry Utility', () => {
     })
 
     it('should call onRetry callback', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Error'))
         .mockResolvedValue('success')
 
@@ -171,7 +183,8 @@ describe('Retry Utility', () => {
     })
 
     it('should respect custom shouldRetry', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('Retryable error'))
         .mockRejectedValueOnce(new Error('Non-retryable error'))
 
@@ -215,7 +228,8 @@ describe('Retry Utility', () => {
     })
 
     it('should handle network errors correctly', async () => {
-      const operation = vi.fn()
+      const operation = vi
+        .fn()
         .mockRejectedValueOnce(new Error('ECONNRESET'))
         .mockResolvedValue('success')
 
@@ -238,9 +252,14 @@ describe('Retry Utility', () => {
     })
 
     it('should retry on failure and succeed', () => {
-      const operation = vi.fn()
-        .mockImplementationOnce(() => { throw new Error('Error 1') })
-        .mockImplementationOnce(() => { throw new Error('Error 2') })
+      const operation = vi
+        .fn()
+        .mockImplementationOnce(() => {
+          throw new Error('Error 1')
+        })
+        .mockImplementationOnce(() => {
+          throw new Error('Error 2')
+        })
         .mockReturnValue('success')
 
       const result = withRetrySync(operation, { maxAttempts: 3, initialDelay: 10 })
@@ -251,7 +270,9 @@ describe('Retry Utility', () => {
     })
 
     it('should fail after max attempts', () => {
-      const operation = vi.fn().mockImplementation(() => { throw new Error('Always fails') })
+      const operation = vi.fn().mockImplementation(() => {
+        throw new Error('Always fails')
+      })
 
       const result = withRetrySync(operation, { maxAttempts: 3, initialDelay: 10 })
 
@@ -261,7 +282,9 @@ describe('Retry Utility', () => {
     })
 
     it('should let custom shouldRetry override the default retryable rules', () => {
-      const operation = vi.fn().mockImplementation(() => { throw new Error('validation failed') })
+      const operation = vi.fn().mockImplementation(() => {
+        throw new Error('validation failed')
+      })
 
       const result = withRetrySync(operation, {
         maxAttempts: 3,
@@ -276,9 +299,7 @@ describe('Retry Utility', () => {
 
   describe('createRetryableFunction', () => {
     it('should create a function that retries', async () => {
-      const fn = vi.fn()
-        .mockRejectedValueOnce(new Error('Error'))
-        .mockResolvedValue('success')
+      const fn = vi.fn().mockRejectedValueOnce(new Error('Error')).mockResolvedValue('success')
 
       const retryableFn = createRetryableFunction(fn, { maxAttempts: 2, initialDelay: 10 })
       const result = await retryableFn()
@@ -340,7 +361,9 @@ describe('Retry Utility', () => {
       // 「默认重试一切」策略）；要收窄范围需传自定义列表或提供 shouldRetry。
       expect(isRetryableError(new Error('validation failed'), ['TypeError'])).toBe(false)
       expect(isRetryableError(new ReferenceError('reference'), ['Error'])).toBe(false)
-      expect(isRetryableError(new Error('validation failed'), ['TypeError', 'FetchError'])).toBe(false)
+      expect(isRetryableError(new Error('validation failed'), ['TypeError', 'FetchError'])).toBe(
+        false
+      )
     })
   })
 })

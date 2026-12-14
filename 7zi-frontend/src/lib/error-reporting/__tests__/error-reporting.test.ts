@@ -88,7 +88,7 @@ describe('ErrorReportingService', () => {
     it('should build the report with correct fields', async () => {
       let captured: any = null
       const s = new ErrorReportingService({
-        beforeSend: (r) => {
+        beforeSend: r => {
           captured = r
           return r
         },
@@ -113,7 +113,7 @@ describe('ErrorReportingService', () => {
 
     it('should default category to other and severity to medium', async () => {
       let captured: any = null
-      const s = new ErrorReportingService({ beforeSend: (r) => (captured = r) })
+      const s = new ErrorReportingService({ beforeSend: r => (captured = r) })
       await s.reportError('TypeC', 'msg')
       expect(captured.category).toBe('other')
       expect(captured.severity).toBe('medium')
@@ -177,7 +177,7 @@ describe('ErrorReportingService', () => {
       let captured: any = null
       const s = new ErrorReportingService({
         endpoint: 'https://example.test/err',
-        beforeSend: (r) => {
+        beforeSend: r => {
           captured = r
           return { ...r, message: 'sanitized', severity: 'low' }
         },
@@ -199,7 +199,7 @@ describe('ErrorReportingService', () => {
   describe('typed report helpers', () => {
     it('reportJavaScriptError should use error name/message/stack', async () => {
       let captured: any = null
-      const s = new ErrorReportingService({ beforeSend: (r) => (captured = r) })
+      const s = new ErrorReportingService({ beforeSend: r => (captured = r) })
       const err = new TypeError('bad thing')
       await s.reportJavaScriptError(err, { page: 'home' })
 
@@ -213,7 +213,7 @@ describe('ErrorReportingService', () => {
 
     it('reportAPIError should classify severity by status code', async () => {
       const seen: any[] = []
-      const s = new ErrorReportingService({ beforeSend: (r) => (seen.push(r), r) })
+      const s = new ErrorReportingService({ beforeSend: r => (seen.push(r), r) })
 
       await s.reportAPIError('/api/a', 500, 'server exploded')
       await s.reportAPIError('/api/b', 404, 'missing')
@@ -229,21 +229,26 @@ describe('ErrorReportingService', () => {
 
     it('reportAPIError should merge extra context', async () => {
       let captured: any = null
-      const s = new ErrorReportingService({ beforeSend: (r) => (captured = r) })
+      const s = new ErrorReportingService({ beforeSend: r => (captured = r) })
       await s.reportAPIError('/api/x', 503, 'nope', { userId: 'u1' })
       expect(captured.context).toEqual({ endpoint: '/api/x', statusCode: 503, userId: 'u1' })
     })
 
     it('reportPerformanceError should describe threshold breach', async () => {
       let captured: any = null
-      const s = new ErrorReportingService({ beforeSend: (r) => (captured = r) })
+      const s = new ErrorReportingService({ beforeSend: r => (captured = r) })
       await s.reportPerformanceError('LCP', 5000, 2500, { route: '/' })
 
       expect(captured.type).toBe('PerformanceError')
       expect(captured.message).toBe('LCP exceeded threshold: 5000 > 2500')
       expect(captured.category).toBe('performance')
       expect(captured.severity).toBe('medium')
-      expect(captured.context).toEqual({ metricName: 'LCP', currentValue: 5000, threshold: 2500, route: '/' })
+      expect(captured.context).toEqual({
+        metricName: 'LCP',
+        currentValue: 5000,
+        threshold: 2500,
+        route: '/',
+      })
     })
   })
 
@@ -432,16 +437,17 @@ describe('ErrorReportingService', () => {
 
     beforeEach(() => {
       handlers = {}
-      addEventListenerSpy = vi
-        .spyOn(window, 'addEventListener')
-        .mockImplementation(((type: string, cb: any) => {
-          if (type === 'error' || type === 'unhandledrejection') {
-            handlers[type] = handlers[type] ?? cb
-            if (type === 'error') {
-              handlers[`${type}:capture`] = cb
-            }
+      addEventListenerSpy = vi.spyOn(window, 'addEventListener').mockImplementation(((
+        type: string,
+        cb: any
+      ) => {
+        if (type === 'error' || type === 'unhandledrejection') {
+          handlers[type] = handlers[type] ?? cb
+          if (type === 'error') {
+            handlers[`${type}:capture`] = cb
           }
-        }) as any)
+        }
+      }) as any)
     })
 
     afterEach(() => {
@@ -534,12 +540,11 @@ describe('ErrorReportingService', () => {
       })
       await Promise.resolve()
 
-      expect(trackErrorMock).toHaveBeenCalledWith(
-        'JavaScriptError',
-        'uncaught boom',
-        err.stack,
-        { filename: 'app.js', lineno: 12, colno: 5 }
-      )
+      expect(trackErrorMock).toHaveBeenCalledWith('JavaScriptError', 'uncaught boom', err.stack, {
+        filename: 'app.js',
+        lineno: 12,
+        colno: 5,
+      })
       s.stop()
     })
   })
@@ -554,12 +559,9 @@ describe('ErrorReportingService', () => {
 
     it('reportError should handle a string error', async () => {
       await reportError('something went wrong', { page: 'x' })
-      expect(trackErrorMock).toHaveBeenCalledWith(
-        'Error',
-        'something went wrong',
-        undefined,
-        { page: 'x' }
-      )
+      expect(trackErrorMock).toHaveBeenCalledWith('Error', 'something went wrong', undefined, {
+        page: 'x',
+      })
     })
 
     it('reportError should handle an Error instance', async () => {
@@ -570,12 +572,11 @@ describe('ErrorReportingService', () => {
 
     it('reportAPIError convenience function should forward to the singleton', async () => {
       await reportAPIError('/api/conv', 404, 'not found', { a: 1 })
-      expect(trackErrorMock).toHaveBeenCalledWith(
-        'APIError',
-        'not found (404)',
-        undefined,
-        { endpoint: '/api/conv', statusCode: 404, a: 1 }
-      )
+      expect(trackErrorMock).toHaveBeenCalledWith('APIError', 'not found (404)', undefined, {
+        endpoint: '/api/conv',
+        statusCode: 404,
+        a: 1,
+      })
     })
   })
 })

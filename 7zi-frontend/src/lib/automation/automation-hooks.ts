@@ -70,7 +70,11 @@ export function useAutomationRule(ruleId: string) {
       if (!rule) return
 
       try {
-        const updatedRule = { ...rule, ...updates, metadata: { ...rule.metadata, updatedAt: new Date().toISOString() } }
+        const updatedRule = {
+          ...rule,
+          ...updates,
+          metadata: { ...rule.metadata, updatedAt: new Date().toISOString() },
+        }
         await automationEngine.registerRule(updatedRule)
         setRule(updatedRule)
       } catch (err) {
@@ -124,14 +128,17 @@ export function useAutomationRule(ruleId: string) {
 export function useRuleTemplates() {
   const [templates] = useState<AutomationRule[]>(DEFAULT_RULE_TEMPLATES)
 
-  const createFromTemplate = useCallback((templateId: string, overrides?: Partial<AutomationRule>) => {
-    const template = templates.find((t) => t.id === templateId)
-    if (!template) {
-      throw new Error(`Template not found: ${templateId}`)
-    }
+  const createFromTemplate = useCallback(
+    (templateId: string, overrides?: Partial<AutomationRule>) => {
+      const template = templates.find(t => t.id === templateId)
+      if (!template) {
+        throw new Error(`Template not found: ${templateId}`)
+      }
 
-    return createRuleFromTemplate(template, overrides)
-  }, [templates])
+      return createRuleFromTemplate(template, overrides)
+    },
+    [templates]
+  )
 
   return {
     templates,
@@ -157,7 +164,7 @@ export function useRuleExecution() {
 
     try {
       const result = await automationEngine.triggerRule(ruleId, triggerData)
-      setResults((prev) => [result, ...prev])
+      setResults(prev => [result, ...prev])
       return result
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Failed to execute rule')
@@ -263,8 +270,8 @@ export function useGlobalStats() {
   useEffect(() => {
     const rules = automationEngine.getAllRules()
     const totalRules = rules.length
-    const activeRules = rules.filter((r) => r.status === 'active').length
-    const pausedRules = rules.filter((r) => r.status === 'paused').length
+    const activeRules = rules.filter(r => r.status === 'active').length
+    const pausedRules = rules.filter(r => r.status === 'paused').length
 
     let totalExecutions = 0
     let successfulExecutions = 0
