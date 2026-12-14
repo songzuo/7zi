@@ -8,7 +8,13 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { Edge, Node } from 'reactflow'
-import type { WorkflowNodeData, WorkflowEdgeData, ValidationError, ExecutionState, WorkflowVariable } from '../types'
+import type {
+  WorkflowNodeData,
+  WorkflowEdgeData,
+  ValidationError,
+  ExecutionState,
+  WorkflowVariable,
+} from '../types'
 import { executionStateStorage } from '@/lib/storage/execution-state-storage'
 import logger from '@/lib/logger'
 
@@ -308,14 +314,18 @@ export const useWorkflowStore = create<WorkflowState>()(
                 completed: Object.values(savedState.nodeStates).filter(
                   n => n.status === 'completed' || n.status === 'success'
                 ).length,
-                failed: Object.values(savedState.nodeStates).filter(n => n.status === 'failed').length,
+                failed: Object.values(savedState.nodeStates).filter(n => n.status === 'failed')
+                  .length,
               },
               inputs: {},
               outputs: {},
-              variables: Object.entries(savedState.variables).reduce((acc, [name, value]) => {
-                acc[name] = { name, value, type: typeof value }
-                return acc
-              }, {} as Record<string, WorkflowVariable>),
+              variables: Object.entries(savedState.variables).reduce(
+                (acc, [name, value]) => {
+                  acc[name] = { name, value, type: typeof value }
+                  return acc
+                },
+                {} as Record<string, WorkflowVariable>
+              ),
             },
             nodeStates: savedState.nodeStates,
           }
@@ -328,7 +338,10 @@ export const useWorkflowStore = create<WorkflowState>()(
           logger.debug('[WorkflowStore] 执行状态已恢复', { executionId: savedState.executionId })
           return true
         } catch (error) {
-          logger.error('[WorkflowStore] 恢复执行状态失败', error instanceof Error ? error : undefined)
+          logger.error(
+            '[WorkflowStore] 恢复执行状态失败',
+            error instanceof Error ? error : undefined
+          )
           return false
         }
       },
@@ -346,7 +359,10 @@ export const useWorkflowStore = create<WorkflowState>()(
           })
           logger.debug('[WorkflowStore] 执行状态已清除')
         } catch (error) {
-          logger.error('[WorkflowStore] 清除执行状态失败', error instanceof Error ? error : undefined)
+          logger.error(
+            '[WorkflowStore] 清除执行状态失败',
+            error instanceof Error ? error : undefined
+          )
         }
       },
 

@@ -39,31 +39,29 @@ export function horizontalLayout(
     if (visited.has(nodeId)) return levels[nodeId] || 0
     visited.add(nodeId)
 
-    const incomingEdges = edges.filter((e) => e.target === nodeId)
+    const incomingEdges = edges.filter(e => e.target === nodeId)
     if (incomingEdges.length === 0) {
       levels[nodeId] = 0
       return 0
     }
 
-    const maxParentLevel = Math.max(
-      ...incomingEdges.map((e) => calculateLevel(e.source))
-    )
+    const maxParentLevel = Math.max(...incomingEdges.map(e => calculateLevel(e.source)))
     levels[nodeId] = maxParentLevel + 1
     return levels[nodeId]
   }
 
-  nodes.forEach((node) => calculateLevel(node.id))
+  nodes.forEach(node => calculateLevel(node.id))
 
   // 按层级分组
   const nodesByLevel: Record<number, Node<WorkflowNodeData>[]> = {}
   Object.entries(levels).forEach(([nodeId, level]) => {
     if (!nodesByLevel[level]) nodesByLevel[level] = []
-    const node = nodes.find((n) => n.id === nodeId)
+    const node = nodes.find(n => n.id === nodeId)
     if (node) nodesByLevel[level].push(node)
   })
 
   // 更新节点位置
-  const layoutedNodes = nodes.map((node) => {
+  const layoutedNodes = nodes.map(node => {
     const level = levels[node.id] || 0
     const levelNodes = nodesByLevel[level] || []
     const indexInLevel = levelNodes.indexOf(node)
@@ -95,31 +93,29 @@ export function verticalLayout(
     if (visited.has(nodeId)) return levels[nodeId] || 0
     visited.add(nodeId)
 
-    const incomingEdges = edges.filter((e) => e.target === nodeId)
+    const incomingEdges = edges.filter(e => e.target === nodeId)
     if (incomingEdges.length === 0) {
       levels[nodeId] = 0
       return 0
     }
 
-    const maxParentLevel = Math.max(
-      ...incomingEdges.map((e) => calculateLevel(e.source))
-    )
+    const maxParentLevel = Math.max(...incomingEdges.map(e => calculateLevel(e.source)))
     levels[nodeId] = maxParentLevel + 1
     return levels[nodeId]
   }
 
-  nodes.forEach((node) => calculateLevel(node.id))
+  nodes.forEach(node => calculateLevel(node.id))
 
   // 按层级分组
   const nodesByLevel: Record<number, Node<WorkflowNodeData>[]> = {}
   Object.entries(levels).forEach(([nodeId, level]) => {
     if (!nodesByLevel[level]) nodesByLevel[level] = []
-    const node = nodes.find((n) => n.id === nodeId)
+    const node = nodes.find(n => n.id === nodeId)
     if (node) nodesByLevel[level].push(node)
   })
 
   // 更新节点位置
-  const layoutedNodes = nodes.map((node) => {
+  const layoutedNodes = nodes.map(node => {
     const level = levels[node.id] || 0
     const levelNodes = nodesByLevel[level] || []
     const indexInLevel = levelNodes.indexOf(node)
@@ -164,8 +160,8 @@ export function forceLayout(
   // 迭代计算
   for (let iter = 0; iter < iterations; iter++) {
     // 计算斥力
-    nodes.forEach((node1) => {
-      nodes.forEach((node2) => {
+    nodes.forEach(node1 => {
+      nodes.forEach(node2 => {
         if (node1.id === node2.id) return
 
         const p1 = positions[node1.id]
@@ -183,7 +179,7 @@ export function forceLayout(
     })
 
     // 计算引力（边）
-    edges.forEach((edge) => {
+    edges.forEach(edge => {
       const p1 = positions[edge.source]
       const p2 = positions[edge.target]
       if (!p1 || !p2) return
@@ -201,7 +197,7 @@ export function forceLayout(
     })
 
     // 应用速度并添加阻尼
-    nodes.forEach((node) => {
+    nodes.forEach(node => {
       const p = positions[node.id]
       p.x += p.vx
       p.y += p.vy
@@ -215,7 +211,7 @@ export function forceLayout(
   }
 
   // 应用位置
-  const layoutedNodes = nodes.map((node) => ({
+  const layoutedNodes = nodes.map(node => ({
     ...node,
     position: {
       x: positions[node.id].x,
@@ -242,36 +238,32 @@ export function treeLayout(
     visited.add(nodeId)
     levels[nodeId] = level
 
-    const outgoingEdges = edges.filter((e) => e.source === nodeId)
-    outgoingEdges.forEach((edge) => {
+    const outgoingEdges = edges.filter(e => e.source === nodeId)
+    outgoingEdges.forEach(edge => {
       calculateLevel(edge.target, level + 1)
     })
   }
 
   // 找到根节点（没有入边的节点）
-  const rootNodes = nodes.filter(
-    (node) => !edges.some((e) => e.target === node.id)
-  )
+  const rootNodes = nodes.filter(node => !edges.some(e => e.target === node.id))
 
-  rootNodes.forEach((root) => calculateLevel(root.id))
+  rootNodes.forEach(root => calculateLevel(root.id))
 
   // 按层级分组
   const nodesByLevel: Record<number, Node<WorkflowNodeData>[]> = {}
   Object.entries(levels).forEach(([nodeId, level]) => {
     if (!nodesByLevel[level]) nodesByLevel[level] = []
-    const node = nodes.find((n) => n.id === nodeId)
+    const node = nodes.find(n => n.id === nodeId)
     if (node) nodesByLevel[level].push(node)
   })
 
   // 计算每层的宽度
-  const _maxNodesPerLevel = Math.max(
-    ...Object.values(nodesByLevel).map((arr) => arr.length)
-  )
+  const _maxNodesPerLevel = Math.max(...Object.values(nodesByLevel).map(arr => arr.length))
   const levelWidth = 300
   const nodeSpacing = 200
 
   // 更新节点位置
-  const layoutedNodes = nodes.map((node) => {
+  const layoutedNodes = nodes.map(node => {
     const level = levels[node.id] ?? 0
     const levelNodes = nodesByLevel[level] || []
     const indexInLevel = levelNodes.indexOf(node)
@@ -301,10 +293,7 @@ interface AutoLayoutPanelProps {
   disabled?: boolean
 }
 
-export const AutoLayoutPanel: React.FC<AutoLayoutPanelProps> = ({
-  onLayout,
-  disabled = false,
-}) => {
+export const AutoLayoutPanel: React.FC<AutoLayoutPanelProps> = ({ onLayout, disabled = false }) => {
   const [selectedLayout, setSelectedLayout] = useState<LayoutType>('horizontal')
 
   const layoutOptions: Array<{
@@ -347,7 +336,7 @@ export const AutoLayoutPanel: React.FC<AutoLayoutPanelProps> = ({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        {layoutOptions.map((option) => (
+        {layoutOptions.map(option => (
           <button
             key={option.type}
             onClick={() => {
@@ -365,9 +354,7 @@ export const AutoLayoutPanel: React.FC<AutoLayoutPanelProps> = ({
             <span className="text-sm font-medium text-gray-900 dark:text-white">
               {option.label}
             </span>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {option.description}
-            </span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{option.description}</span>
           </button>
         ))}
       </div>

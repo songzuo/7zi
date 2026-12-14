@@ -10,7 +10,18 @@ import React, { useState, useCallback } from 'react'
 import type { Node } from 'reactflow'
 import type { WorkflowNodeData, ValidationError } from '../types'
 import { RichTextEditor } from '@/components/editor'
-import { ChevronDown, ChevronRight, Plus, Trash2, Copy, CheckCircle2, AlertCircle, AlertTriangle, Settings, Info } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  Trash2,
+  Copy,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  Settings,
+  Info,
+} from 'lucide-react'
 
 interface NodePropertiesProps {
   node: Node<WorkflowNodeData>
@@ -55,12 +66,12 @@ const NODE_TYPE_COLORS: Record<string, string> = {
   notification: 'text-violet-600 bg-violet-100 dark:text-violet-400 dark:bg-violet-900/30',
 }
 
-export function NodeProperties({ 
-  node, 
-  onChange, 
+export function NodeProperties({
+  node,
+  onChange,
   onDelete,
   onDuplicate,
-  validationErrors = [] 
+  validationErrors = [],
 }: NodePropertiesProps) {
   const { data } = node
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['basic']))
@@ -83,18 +94,24 @@ export function NodeProperties({
     })
   }, [])
 
-  const handleChange = useCallback((field: string, value: unknown) => {
-    onChange?.({ [field]: value })
-  }, [onChange])
+  const handleChange = useCallback(
+    (field: string, value: unknown) => {
+      onChange?.({ [field]: value })
+    },
+    [onChange]
+  )
 
-  const handleConfigChange = useCallback((field: string, value: unknown) => {
-    onChange?.({
-      config: {
-        ...data.config,
-        [field]: value,
-      },
-    })
-  }, [data.config, onChange])
+  const handleConfigChange = useCallback(
+    (field: string, value: unknown) => {
+      onChange?.({
+        config: {
+          ...data.config,
+          [field]: value,
+        },
+      })
+    },
+    [data.config, onChange]
+  )
 
   // 复制节点配置
   const handleCopyConfig = useCallback(() => {
@@ -111,27 +128,37 @@ export function NodeProperties({
     handleConfigChange('parameters', [...params, { key: '', value: '' }])
   }, [data.config.parameters, handleConfigChange])
 
-  const handleParameterChange = useCallback((index: number, field: 'key' | 'value', value: string) => {
-    const params = (data.config.parameters || []) as KeyValue[]
-    const newParams = [...params]
-    newParams[index] = { ...newParams[index], [field]: value }
-    handleConfigChange('parameters', newParams)
-  }, [data.config.parameters, handleConfigChange])
+  const handleParameterChange = useCallback(
+    (index: number, field: 'key' | 'value', value: string) => {
+      const params = (data.config.parameters || []) as KeyValue[]
+      const newParams = [...params]
+      newParams[index] = { ...newParams[index], [field]: value }
+      handleConfigChange('parameters', newParams)
+    },
+    [data.config.parameters, handleConfigChange]
+  )
 
-  const handleRemoveParameter = useCallback((index: number) => {
-    const params = (data.config.parameters || []) as KeyValue[]
-    const newParams = params.filter((_, i) => i !== index)
-    handleConfigChange('parameters', newParams)
-  }, [data.config.parameters, handleConfigChange])
+  const handleRemoveParameter = useCallback(
+    (index: number) => {
+      const params = (data.config.parameters || []) as KeyValue[]
+      const newParams = params.filter((_, i) => i !== index)
+      handleConfigChange('parameters', newParams)
+    },
+    [data.config.parameters, handleConfigChange]
+  )
 
-  const nodeTypeColor = NODE_TYPE_COLORS[data.type] || 'text-gray-600 bg-gray-100 dark:text-gray-400 dark:bg-gray-900/30'
+  const nodeTypeColor =
+    NODE_TYPE_COLORS[data.type] ||
+    'text-gray-600 bg-gray-100 dark:text-gray-400 dark:bg-gray-900/30'
 
   return (
     <div className="flex h-full flex-col">
       {/* 头部区域 - 节点类型和快捷操作 */}
       <div className="border-b border-gray-200 p-4 dark:border-gray-700">
         <div className="mb-3 flex items-center justify-between">
-          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${nodeTypeColor}`}>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${nodeTypeColor}`}
+          >
             {NODE_TYPE_LABELS[data.type] || data.type}
           </span>
           <div className="flex items-center gap-1">
@@ -141,7 +168,11 @@ export function NodeProperties({
               className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200"
               title="复制节点配置"
             >
-              {copied ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+              {copied ? (
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
             </button>
             {/* 复制节点按钮 */}
             {onDuplicate && (
@@ -167,9 +198,7 @@ export function NodeProperties({
         </div>
 
         {/* 验证状态 */}
-        {(hasErrors || hasWarnings) && (
-          <ValidationStatus errors={nodeErrors} />
-        )}
+        {(hasErrors || hasWarnings) && <ValidationStatus errors={nodeErrors} />}
 
         {/* 节点名称 */}
         <div className="mt-3">
@@ -304,12 +333,14 @@ export function NodeProperties({
                   <input
                     type="number"
                     value={data.config.retryConfig?.maxRetries || 0}
-                    onChange={e => handleConfigChange('retryConfig', {
-                      ...data.config.retryConfig,
-                      maxRetries: Number(e.target.value),
-                      retryDelay: data.config.retryConfig?.retryDelay || 1000,
-                      backoffStrategy: data.config.retryConfig?.backoffStrategy || 'fixed'
-                    })}
+                    onChange={e =>
+                      handleConfigChange('retryConfig', {
+                        ...data.config.retryConfig,
+                        maxRetries: Number(e.target.value),
+                        retryDelay: data.config.retryConfig?.retryDelay || 1000,
+                        backoffStrategy: data.config.retryConfig?.backoffStrategy || 'fixed',
+                      })
+                    }
                     min={0}
                     max={5}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-indigo-500 dark:focus:ring-indigo-800"
@@ -350,9 +381,21 @@ export function NodeProperties({
                   <div className="text-xs text-blue-800 dark:text-blue-300">
                     <p className="font-medium">示例表达式：</p>
                     <ul className="mt-1 space-y-1">
-                      <li><code className="rounded bg-blue-100 px-1 dark:bg-blue-800">inputs.status === 'success'</code></li>
-                      <li><code className="rounded bg-blue-100 px-1 dark:bg-blue-800">inputs.count &gt; 10</code></li>
-                      <li><code className="rounded bg-blue-100 px-1 dark:bg-blue-800">inputs.items.includes('target')</code></li>
+                      <li>
+                        <code className="rounded bg-blue-100 px-1 dark:bg-blue-800">
+                          inputs.status === 'success'
+                        </code>
+                      </li>
+                      <li>
+                        <code className="rounded bg-blue-100 px-1 dark:bg-blue-800">
+                          inputs.count &gt; 10
+                        </code>
+                      </li>
+                      <li>
+                        <code className="rounded bg-blue-100 px-1 dark:bg-blue-800">
+                          inputs.items.includes('target')
+                        </code>
+                      </li>
                     </ul>
                   </div>
                 </div>
@@ -752,24 +795,25 @@ export function NodeProperties({
               )}
 
               {/* 收件人配置 */}
-              {(data.config.notificationType === 'email' || data.config.notificationType === 'sms') && (
+              {(data.config.notificationType === 'email' ||
+                data.config.notificationType === 'sms') && (
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
                     收件人 <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     value={(data.config.notificationRecipients || []).join('\n')}
-                    onChange={e => handleConfigChange(
-                      'notificationRecipients',
-                      e.target.value.split('\n').filter(r => r.trim())
-                    )}
+                    onChange={e =>
+                      handleConfigChange(
+                        'notificationRecipients',
+                        e.target.value.split('\n').filter(r => r.trim())
+                      )
+                    }
                     rows={4}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder:text-gray-500 dark:focus:border-indigo-500 dark:focus:ring-indigo-800"
                     placeholder="每行一个邮箱或手机号&#10;user@example.com&#10;+8613800138000"
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    每行一个收件人
-                  </p>
+                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">每行一个收件人</p>
                 </div>
               )}
             </div>
@@ -809,9 +853,7 @@ function ValidationStatus({ errors }: { errors: ValidationError[] }) {
           </li>
         ))}
         {errors.length > 3 && (
-          <li className="text-red-600 dark:text-red-500">
-            还有 {errors.length - 3} 个问题...
-          </li>
+          <li className="text-red-600 dark:text-red-500">还有 {errors.length - 3} 个问题...</li>
         )}
       </ul>
     </div>
@@ -819,14 +861,20 @@ function ValidationStatus({ errors }: { errors: ValidationError[] }) {
 }
 
 // 开关组件
-function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+function ToggleSwitch({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
+      className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none ${
         checked ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-600'
       }`}
     >

@@ -47,27 +47,30 @@ export function WorkflowVersionHistoryPage({
   const [pageSize] = useState(10)
 
   // Fetch version history
-  const fetchHistory = useCallback(async (pageNum: number = page) => {
-    try {
-      setLoading(true)
-      setError(null)
+  const fetchHistory = useCallback(
+    async (pageNum: number = page) => {
+      try {
+        setLoading(true)
+        setError(null)
 
-      const response = await fetch(
-        `/api/workflows/${workflowId}/versions?page=${pageNum}&pageSize=${pageSize}`
-      )
+        const response = await fetch(
+          `/api/workflows/${workflowId}/versions?page=${pageNum}&pageSize=${pageSize}`
+        )
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch version history')
+        if (!response.ok) {
+          throw new Error('Failed to fetch version history')
+        }
+
+        const result: WorkflowVersionHistoryResponse = await response.json()
+        setData(result)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'An error occurred')
+      } finally {
+        setLoading(false)
       }
-
-      const result: WorkflowVersionHistoryResponse = await response.json()
-      setData(result)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
-    } finally {
-      setLoading(false)
-    }
-  }, [workflowId, pageSize, page])
+    },
+    [workflowId, pageSize, page]
+  )
 
   // Rollback to a specific version
   const handleRollback = async (versionId: string, version: string) => {
@@ -127,7 +130,9 @@ export function WorkflowVersionHistoryPage({
     }
 
     return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${className}`}>
+      <span
+        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${className}`}
+      >
         {label}
       </span>
     )
@@ -147,20 +152,16 @@ export function WorkflowVersionHistoryPage({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            工作流版本历史
-          </h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">工作流版本历史</h1>
           {workflowName && (
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              {workflowName}
-            </p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{workflowName}</p>
           )}
         </div>
       </div>
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
           <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
         </div>
       )}
@@ -168,38 +169,38 @@ export function WorkflowVersionHistoryPage({
       {/* Loading State */}
       {loading && !data && (
         <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400"></div>
+          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600 dark:border-blue-400"></div>
         </div>
       )}
 
       {/* Version List */}
       {data && data.versions.length > 0 && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50 dark:bg-gray-700/50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     版本
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     变更类型
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     描述
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     创建者
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     创建时间
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     操作
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                 {data.versions.map((version, index) => (
                   <tr
                     key={version.id}
@@ -211,12 +212,12 @@ export function WorkflowVersionHistoryPage({
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <GitBranch className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+                        <GitBranch className="mr-2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                         <span className="text-sm font-medium text-gray-900 dark:text-white">
                           {version.version}
                         </span>
                         {index === 0 && (
-                          <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                          <span className="ml-2 inline-flex items-center rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-200">
                             当前
                           </span>
                         )}
@@ -227,16 +228,16 @@ export function WorkflowVersionHistoryPage({
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-start">
-                        <FileText className="h-4 w-4 text-gray-400 dark:text-gray-500 mt-0.5 mr-2 flex-shrink-0" />
+                        <FileText className="mt-0.5 mr-2 h-4 w-4 flex-shrink-0 text-gray-400 dark:text-gray-500" />
                         <div className="text-sm text-gray-900 dark:text-white">
                           <div className="font-medium">{version.name}</div>
                           {version.description && (
-                            <div className="text-gray-500 dark:text-gray-400 mt-0.5">
+                            <div className="mt-0.5 text-gray-500 dark:text-gray-400">
                               {version.description}
                             </div>
                           )}
                           {version.metadata?.sourceVersion && (
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                               从版本 {version.metadata.sourceVersion} 回滚
                             </div>
                           )}
@@ -245,7 +246,7 @@ export function WorkflowVersionHistoryPage({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <User className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+                        <User className="mr-2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                         <span className="text-sm text-gray-900 dark:text-white">
                           {version.createdBy}
                         </span>
@@ -253,7 +254,7 @@ export function WorkflowVersionHistoryPage({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <Clock className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+                        <Clock className="mr-2 h-4 w-4 text-gray-400 dark:text-gray-500" />
                         <div className="text-sm text-gray-900 dark:text-white">
                           <div className="flex flex-col">
                             <span>
@@ -273,14 +274,14 @@ export function WorkflowVersionHistoryPage({
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <td className="px-6 py-4 text-right text-sm font-medium whitespace-nowrap">
                       {index !== 0 && (
                         <button
                           onClick={() => handleRollback(version.id, version.version)}
                           disabled={rollingBack === version.id}
-                          className="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          className="inline-flex items-center rounded-md border border-transparent bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3 w-3 mr-1.5" />
+                          <RotateCcw className="mr-1.5 h-3 w-3" />
                           {rollingBack === version.id ? '回滚中...' : '回滚'}
                         </button>
                       )}
@@ -293,29 +294,29 @@ export function WorkflowVersionHistoryPage({
 
           {/* Pagination */}
           {data.total > pageSize && (
-            <div className="bg-gray-50 dark:bg-gray-700/50 px-6 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-6 py-3 dark:border-gray-700 dark:bg-gray-700/50">
               <div className="text-sm text-gray-700 dark:text-gray-300">
                 共 <span className="font-medium">{data.total}</span> 个版本
               </div>
               <div className="flex items-center space-x-2">
                 <button
-                  onClick={() => setPage((p) => p - 1)}
+                  onClick={() => setPage(p => p - 1)}
                   disabled={page === 1}
-                  className="inline-flex items-center px-3 py-1 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="inline-flex items-center rounded border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
                 >
-                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  <ChevronLeft className="mr-1 h-4 w-4" />
                   上一页
                 </button>
                 <span className="text-sm text-gray-700 dark:text-gray-300">
                   第 {page} 页 / 共 {Math.ceil(data.total / pageSize)} 页
                 </span>
                 <button
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => setPage(p => p + 1)}
                   disabled={page * pageSize >= data.total}
-                  className="inline-flex items-center px-3 py-1 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="inline-flex items-center rounded border border-gray-300 bg-white px-3 py-1 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
                 >
                   下一页
-                  <ChevronRight className="h-4 w-4 ml-1" />
+                  <ChevronRight className="ml-1 h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -325,14 +326,10 @@ export function WorkflowVersionHistoryPage({
 
       {/* Empty State */}
       {data && data.versions.length === 0 && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
-          <GitBranch className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-            暂无版本历史
-          </h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            该工作流还没有版本历史记录
-          </p>
+        <div className="rounded-lg border border-gray-200 bg-white p-12 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
+          <GitBranch className="mx-auto mb-4 h-12 w-12 text-gray-400 dark:text-gray-500" />
+          <h3 className="mb-2 text-lg font-medium text-gray-900 dark:text-white">暂无版本历史</h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400">该工作流还没有版本历史记录</p>
         </div>
       )}
     </div>

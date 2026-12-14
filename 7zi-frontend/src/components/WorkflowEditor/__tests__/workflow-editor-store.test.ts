@@ -7,10 +7,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import type { Edge, Node } from 'reactflow'
-import {
-  useWorkflowEditorStore,
-  useUndoRedo,
-} from '../stores/workflow-editor-store'
+import { useWorkflowEditorStore, useUndoRedo } from '../stores/workflow-editor-store'
 import type { WorkflowNodeData, WorkflowEdgeData } from '../types'
 
 describe('WorkflowEditorStore', () => {

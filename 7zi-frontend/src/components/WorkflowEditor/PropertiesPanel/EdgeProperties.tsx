@@ -133,7 +133,7 @@ export function EdgeProperties({ edge, onChange }: EdgePropertiesProps) {
                 type="text"
                 value={data?.conditionConfig?.expression || ''}
                 onChange={e => handleConditionChange('expression', e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono text-gray-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-indigo-500 dark:focus:ring-indigo-800"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-indigo-500 dark:focus:ring-indigo-800"
                 placeholder="例如: result === true"
               />
             </div>
@@ -164,7 +164,7 @@ export function EdgeProperties({ edge, onChange }: EdgePropertiesProps) {
                   onClick={() => handleChange('strokeColor', color)}
                   className={`h-8 w-8 rounded-lg border-2 transition-all ${
                     data?.strokeColor === color
-                      ? 'border-indigo-500 scale-110'
+                      ? 'scale-110 border-indigo-500'
                       : 'border-transparent hover:border-gray-300'
                   }`}
                   style={{ backgroundColor: color }}
@@ -192,9 +192,7 @@ export function EdgeProperties({ edge, onChange }: EdgePropertiesProps) {
 
       {/* 删除按钮 */}
       <div className="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700">
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          按 Delete 键删除选中的连接线
-        </p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">按 Delete 键删除选中的连接线</p>
       </div>
     </div>
   )
@@ -224,7 +222,9 @@ function Section({
         <span>{title}</span>
         {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </button>
-      {expanded && <div className="mt-2 rounded-lg bg-gray-50 p-3 dark:bg-gray-700/50">{children}</div>}
+      {expanded && (
+        <div className="mt-2 rounded-lg bg-gray-50 p-3 dark:bg-gray-700/50">{children}</div>
+      )}
     </div>
   )
 }

@@ -9,7 +9,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useClipboard } from '../hooks/useClipboard'
-import { applyLayout, horizontalLayout, verticalLayout, treeLayout, forceLayout } from '../AutoLayout'
+import {
+  applyLayout,
+  horizontalLayout,
+  verticalLayout,
+  treeLayout,
+  forceLayout,
+} from '../AutoLayout'
 import type { Node, Edge } from 'reactflow'
 import type { WorkflowNodeData } from '../types'
 
@@ -267,8 +273,8 @@ describe('AutoLayout', () => {
     expect(result.edges).toHaveLength(2)
 
     // Start 应该在最左边
-    const startNode = result.nodes.find((n) => n.id === 'start')
-    const agentNode = result.nodes.find((n) => n.id === 'agent')
+    const startNode = result.nodes.find(n => n.id === 'start')
+    const agentNode = result.nodes.find(n => n.id === 'agent')
     expect(startNode?.position.x).toBeLessThan(agentNode?.position.x ?? Infinity)
   })
 
@@ -279,8 +285,8 @@ describe('AutoLayout', () => {
     expect(result.edges).toHaveLength(2)
 
     // Start 应该在最上边
-    const startNode = result.nodes.find((n) => n.id === 'start')
-    const agentNode = result.nodes.find((n) => n.id === 'agent')
+    const startNode = result.nodes.find(n => n.id === 'start')
+    const agentNode = result.nodes.find(n => n.id === 'agent')
     expect(startNode?.position.y).toBeLessThan(agentNode?.position.y ?? Infinity)
   })
 
@@ -298,7 +304,7 @@ describe('AutoLayout', () => {
     expect(result.edges).toHaveLength(2)
 
     // 节点应该有位置
-    result.nodes.forEach((node) => {
+    result.nodes.forEach(node => {
       expect(node.position.x).toBeDefined()
       expect(node.position.y).toBeDefined()
     })

@@ -425,15 +425,19 @@ export function listTemplates(): WorkflowTemplate[] {
 /**
  * 根据类别筛选模板
  */
-export function listTemplatesByCategory(category: WorkflowTemplate['category']): WorkflowTemplate[] {
-  return PRESET_TEMPLATES.filter((template) => template.category === category)
+export function listTemplatesByCategory(
+  category: WorkflowTemplate['category']
+): WorkflowTemplate[] {
+  return PRESET_TEMPLATES.filter(template => template.category === category)
 }
 
 /**
  * 根据难度筛选模板
  */
-export function listTemplatesByDifficulty(difficulty: WorkflowTemplate['difficulty']): WorkflowTemplate[] {
-  return PRESET_TEMPLATES.filter((template) => template.difficulty === difficulty)
+export function listTemplatesByDifficulty(
+  difficulty: WorkflowTemplate['difficulty']
+): WorkflowTemplate[] {
+  return PRESET_TEMPLATES.filter(template => template.difficulty === difficulty)
 }
 
 /**
@@ -441,8 +445,8 @@ export function listTemplatesByDifficulty(difficulty: WorkflowTemplate['difficul
  */
 export function searchTemplatesByTag(tag: string): WorkflowTemplate[] {
   const lowerTag = tag.toLowerCase()
-  return PRESET_TEMPLATES.filter((template) =>
-    template.tags.some((t) => t.toLowerCase().includes(lowerTag))
+  return PRESET_TEMPLATES.filter(template =>
+    template.tags.some(t => t.toLowerCase().includes(lowerTag))
   )
 }
 
@@ -450,7 +454,7 @@ export function searchTemplatesByTag(tag: string): WorkflowTemplate[] {
  * 获取指定模板
  */
 export function getTemplate(id: string): WorkflowTemplate | undefined {
-  return PRESET_TEMPLATES.find((template) => template.id === id)
+  return PRESET_TEMPLATES.find(template => template.id === id)
 }
 
 /**
@@ -470,12 +474,12 @@ export function createFromTemplate(
   const workflowId = generateSecureId('workflow')
 
   // 深度复制节点和边，确保每个节点有唯一 ID
-  const nodes: WorkflowNodeData[] = template.workflow.nodes.map((node) => ({
+  const nodes: WorkflowNodeData[] = template.workflow.nodes.map(node => ({
     ...node,
     id: `${workflowId}-${node.id}`,
   }))
 
-  const edges = template.workflow.edges.map((edge) => ({
+  const edges = template.workflow.edges.map(edge => ({
     ...edge,
     id: `${workflowId}-${edge.id}`,
     source: `${workflowId}-${edge.source}`,

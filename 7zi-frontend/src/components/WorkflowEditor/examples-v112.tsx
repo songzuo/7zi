@@ -8,16 +8,8 @@
  */
 
 import React, { useState } from 'react'
-import {
-  TemplateSelectorDialog,
-  useWorkflowTemplates,
-  type WorkflowDefinition,
-} from './index'
-import {
-  listTemplates,
-  getTemplate,
-  createFromTemplate,
-} from './templates'
+import { TemplateSelectorDialog, useWorkflowTemplates, type WorkflowDefinition } from './index'
+import { listTemplates, getTemplate, createFromTemplate } from './templates'
 
 // ============================================
 // 示例 1: 基础模板选择器
@@ -64,14 +56,8 @@ export function BasicTemplateSelectorExample(): React.ReactElement {
 // ============================================
 
 export function HookTemplateSelectorExample(): React.ReactElement {
-  const {
-    templates,
-    selectedTemplate,
-    createdWorkflow,
-    createWorkflow,
-    isCreating,
-    createError,
-  } = useWorkflowTemplates()
+  const { templates, selectedTemplate, createdWorkflow, createWorkflow, isCreating, createError } =
+    useWorkflowTemplates()
 
   const [workflowName, setWorkflowName] = useState('')
 
@@ -99,8 +85,14 @@ export function HookTemplateSelectorExample(): React.ReactElement {
       {/* 模板列表 */}
       <div style={{ marginBottom: '20px' }}>
         <h3>选择模板</h3>
-        <div style={{ display: 'grid', gap: '10px', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-          {templates.map((template) => (
+        <div
+          style={{
+            display: 'grid',
+            gap: '10px',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+          }}
+        >
+          {templates.map(template => (
             <div
               key={template.id}
               style={{
@@ -127,7 +119,7 @@ export function HookTemplateSelectorExample(): React.ReactElement {
           <input
             type="text"
             value={workflowName}
-            onChange={(e) => setWorkflowName(e.target.value)}
+            onChange={e => setWorkflowName(e.target.value)}
             placeholder="输入工作流名称"
             style={{ padding: '8px', width: '300px' }}
           />
@@ -155,14 +147,19 @@ export function HookTemplateSelectorExample(): React.ReactElement {
 
       {/* 错误提示 */}
       {createError && (
-        <div style={{ marginTop: '20px', color: '#dc3545' }}>
-          错误: {createError}
-        </div>
+        <div style={{ marginTop: '20px', color: '#dc3545' }}>错误: {createError}</div>
       )}
 
       {/* 创建成功 */}
       {createdWorkflow && (
-        <div style={{ marginTop: '20px', padding: '10px', backgroundColor: '#d4edda', borderRadius: '4px' }}>
+        <div
+          style={{
+            marginTop: '20px',
+            padding: '10px',
+            backgroundColor: '#d4edda',
+            borderRadius: '4px',
+          }}
+        >
           <h3>工作流创建成功!</h3>
           <p>名称: {createdWorkflow.name}</p>
           <p>节点数: {createdWorkflow.nodes.length}</p>
@@ -182,13 +179,13 @@ export function TemplateApiExample(): React.ReactElement {
   const [logs, setLogs] = useState<string[]>([])
 
   const addLog = (message: string) => {
-    setLogs((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${message}`])
+    setLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${message}`])
   }
 
   const handleListTemplates = () => {
     const templates = listTemplates()
     addLog(`找到 ${templates.length} 个模板`)
-    templates.forEach((t) => {
+    templates.forEach(t => {
       addLog(`  - ${t.icon} ${t.name} (${t.category}/${t.difficulty})`)
     })
   }
@@ -220,13 +217,26 @@ export function TemplateApiExample(): React.ReactElement {
       <div style={{ marginBottom: '20px' }}>
         <button
           onClick={handleListTemplates}
-          style={{ padding: '10px 20px', marginRight: '10px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '4px' }}
+          style={{
+            padding: '10px 20px',
+            marginRight: '10px',
+            backgroundColor: '#28a745',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
         >
           列出所有模板
         </button>
         <button
           onClick={handleCreateAiChatWorkflow}
-          style={{ padding: '10px 20px', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '4px' }}
+          style={{
+            padding: '10px 20px',
+            backgroundColor: '#007bff',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
         >
           创建 AI 对话工作流
         </button>
@@ -234,7 +244,14 @@ export function TemplateApiExample(): React.ReactElement {
 
       {/* 工作流信息 */}
       {workflow && (
-        <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '4px' }}>
+        <div
+          style={{
+            marginTop: '20px',
+            padding: '15px',
+            backgroundColor: '#f8f9fa',
+            borderRadius: '4px',
+          }}
+        >
           <h3>工作流信息</h3>
           <pre style={{ fontSize: '12px', overflow: 'auto' }}>
             {JSON.stringify(workflow, null, 2)}
@@ -245,7 +262,15 @@ export function TemplateApiExample(): React.ReactElement {
       {/* 日志 */}
       <div style={{ marginTop: '20px' }}>
         <h3>操作日志</h3>
-        <div style={{ backgroundColor: '#f8f9fa', padding: '10px', borderRadius: '4px', maxHeight: '300px', overflow: 'auto' }}>
+        <div
+          style={{
+            backgroundColor: '#f8f9fa',
+            padding: '10px',
+            borderRadius: '4px',
+            maxHeight: '300px',
+            overflow: 'auto',
+          }}
+        >
           {logs.length === 0 ? (
             <p style={{ color: '#666' }}>暂无日志</p>
           ) : (
@@ -298,13 +323,25 @@ export function WorkflowEditorIntegrationExample(): React.ReactElement {
       <div style={{ marginBottom: '20px', display: 'flex', gap: '10px' }}>
         <button
           onClick={handleNewBlankWorkflow}
-          style={{ padding: '8px 16px', backgroundColor: '#6c757d', color: 'white', border: 'none', borderRadius: '4px' }}
+          style={{
+            padding: '8px 16px',
+            backgroundColor: '#6c757d',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
         >
           新建空白工作流
         </button>
         <button
           onClick={() => setIsTemplateDialogOpen(true)}
-          style={{ padding: '8px 16px', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '4px' }}
+          style={{
+            padding: '8px 16px',
+            backgroundColor: '#007bff',
+            color: 'white',
+            border: 'none',
+            borderRadius: '4px',
+          }}
         >
           从模板创建
         </button>
@@ -315,13 +352,15 @@ export function WorkflowEditorIntegrationExample(): React.ReactElement {
         <div style={{ padding: '15px', backgroundColor: '#d4edda', borderRadius: '4px' }}>
           <h3>当前工作流: {currentWorkflow.name}</h3>
           <p>{currentWorkflow.description}</p>
-          <p>节点数: {currentWorkflow.nodes.length} | 边数: {currentWorkflow.edges.length}</p>
+          <p>
+            节点数: {currentWorkflow.nodes.length} | 边数: {currentWorkflow.edges.length}
+          </p>
 
           {/* 节点列表 */}
           <div style={{ marginTop: '10px' }}>
             <h4>节点:</h4>
             <ul>
-              {currentWorkflow.nodes.map((node) => (
+              {currentWorkflow.nodes.map(node => (
                 <li key={node.id}>
                   {node.type}: {node.label}
                 </li>
@@ -330,7 +369,14 @@ export function WorkflowEditorIntegrationExample(): React.ReactElement {
           </div>
         </div>
       ) : (
-        <div style={{ padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '4px', textAlign: 'center' }}>
+        <div
+          style={{
+            padding: '15px',
+            backgroundColor: '#f8f9fa',
+            borderRadius: '4px',
+            textAlign: 'center',
+          }}
+        >
           <p style={{ color: '#666' }}>暂无工作流，请创建或从模板加载</p>
         </div>
       )}

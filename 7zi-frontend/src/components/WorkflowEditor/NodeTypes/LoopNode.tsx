@@ -55,9 +55,7 @@ export function LoopNode({ data, selected }: NodeProps<WorkflowNodeData>) {
       <div className="flex items-center gap-2">
         <span className="text-xl">🔄</span>
         <div className="flex-1">
-          <div className="font-semibold text-gray-900 dark:text-white">
-            {data.label || 'Loop'}
-          </div>
+          <div className="font-semibold text-gray-900 dark:text-white">{data.label || 'Loop'}</div>
           <div className="text-xs text-gray-600 dark:text-gray-400">
             {loopTypeLabel[data.config.loopType as keyof typeof loopTypeLabel] || '循环'}
           </div>

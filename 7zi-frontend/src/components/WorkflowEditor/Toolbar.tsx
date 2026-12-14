@@ -107,11 +107,7 @@ export function Toolbar({
 
         {/* v1.9.1: 导出/导入 */}
         {workflow && (
-          <WorkflowExporter
-            workflow={workflow}
-            onExport={onExport}
-            onImport={onImport}
-          />
+          <WorkflowExporter workflow={workflow} onExport={onExport} onImport={onImport} />
         )}
 
         {/* 验证按钮 */}

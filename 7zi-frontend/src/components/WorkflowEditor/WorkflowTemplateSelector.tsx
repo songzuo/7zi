@@ -172,10 +172,10 @@ function getCategoryLabel(category: TemplateCategory): string {
   const labels: Record<TemplateCategory, string> = {
     'customer-service': '客服',
     'data-processing': '数据处理',
-    'automation': '自动化',
-    'approval': '审批',
-    'collaboration': '协作',
-    'custom': '自定义',
+    automation: '自动化',
+    approval: '审批',
+    collaboration: '协作',
+    custom: '自定义',
   }
   return labels[category]
 }
@@ -187,10 +187,10 @@ function getCategoryIcon(category: TemplateCategory): string {
   const icons: Record<TemplateCategory, string> = {
     'customer-service': '💬',
     'data-processing': '📊',
-    'automation': '⚡',
-    'approval': '✅',
-    'collaboration': '🤝',
-    'custom': '📝',
+    automation: '⚡',
+    approval: '✅',
+    collaboration: '🤝',
+    custom: '📝',
   }
   return icons[category]
 }
@@ -222,7 +222,7 @@ function TemplateCard({
       onClick={() => onSelect(template.id)}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => {
+      onKeyDown={e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect(template.id)
@@ -245,7 +245,7 @@ function TemplateCard({
         ) : (
           <span style={{ ...styles.tag, ...styles.tagCustom }}>自定义</span>
         )}
-        {template.tags.slice(0, 2).map((tag) => (
+        {template.tags.slice(0, 2).map(tag => (
           <span key={tag} style={{ ...styles.tag, ...styles.tagCategory }}>
             {tag}
           </span>
@@ -341,7 +341,7 @@ export function WorkflowTemplateSelector({
           placeholder="搜索模板..."
           style={styles.searchInput}
           value={localSearch}
-          onChange={(e) => handleSearch(e.target.value)}
+          onChange={e => handleSearch(e.target.value)}
         />
       </div>
 
@@ -415,20 +415,14 @@ export function WorkflowTemplateSelector({
       {/* 模板网格 */}
       {filteredTemplates.length > 0 ? (
         <div style={styles.grid}>
-          {filteredTemplates.map((template) => (
-            <TemplateCard
-              key={template.id}
-              template={template}
-              onSelect={onSelectTemplate}
-            />
+          {filteredTemplates.map(template => (
+            <TemplateCard key={template.id} template={template} onSelect={onSelectTemplate} />
           ))}
         </div>
       ) : (
         <div style={styles.empty}>
           <p>没有找到匹配的模板</p>
-          <p style={{ fontSize: '14px', marginTop: '8px' }}>
-            尝试调整筛选条件或搜索关键词
-          </p>
+          <p style={{ fontSize: '14px', marginTop: '8px' }}>尝试调整筛选条件或搜索关键词</p>
         </div>
       )}
     </div>
@@ -476,10 +470,10 @@ export function WorkflowTemplateSelectorDialog({
           maxHeight: '80vh',
           overflow: 'auto',
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={e => e.stopPropagation()}
       >
         <WorkflowTemplateSelector
-          onSelectTemplate={(templateId) => {
+          onSelectTemplate={templateId => {
             onSelectTemplate(templateId)
             onClose()
           }}

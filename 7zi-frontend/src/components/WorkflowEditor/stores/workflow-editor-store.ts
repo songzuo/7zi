@@ -183,9 +183,7 @@ export const useWorkflowEditorStore = create<WorkflowEditorState>()(
       updateNode: (id: string, data: Partial<WorkflowNodeData>) => {
         set(state => ({
           nodes: state.nodes.map((node: Node<WorkflowNodeData>) =>
-            node.id === id
-              ? { ...node, data: { ...node.data, ...data } }
-              : node
+            node.id === id ? { ...node, data: { ...node.data, ...data } } : node
           ),
           isDirty: true,
         }))
@@ -194,9 +192,7 @@ export const useWorkflowEditorStore = create<WorkflowEditorState>()(
       updateNodePosition: (id: string, position: { x: number; y: number }) => {
         set(state => ({
           nodes: state.nodes.map((node: Node<WorkflowNodeData>) =>
-            node.id === id
-              ? { ...node, position }
-              : node
+            node.id === id ? { ...node, position } : node
           ),
           isDirty: true,
         }))

@@ -79,7 +79,11 @@ export function StatusBar({
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-1">
           <span>📦</span>
-          <span className={showNodeCountWarning ? 'text-orange-600 dark:text-orange-400 font-medium' : ''}>
+          <span
+            className={
+              showNodeCountWarning ? 'font-medium text-orange-600 dark:text-orange-400' : ''
+            }
+          >
             节点: {nodesCount}
             {showNodeCountWarning && (
               <span title={`节点数量超过 ${NODE_COUNT_WARNING_THRESHOLD}，大型工作流可能影响性能`}>
@@ -100,7 +104,11 @@ export function StatusBar({
         </div>
         {getDraftStatusText() && (
           <div className="flex items-center gap-1">
-            <span className={draftStatus?.hasUnsavedChanges ? 'text-orange-600 dark:text-orange-400' : ''}>
+            <span
+              className={
+                draftStatus?.hasUnsavedChanges ? 'text-orange-600 dark:text-orange-400' : ''
+              }
+            >
               {getDraftStatusText()}
             </span>
           </div>

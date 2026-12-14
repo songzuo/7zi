@@ -27,7 +27,7 @@ describe('Workflow Template System', () => {
 
     it('should return templates with correct structure', () => {
       const templates = listTemplates()
-      templates.forEach((template) => {
+      templates.forEach(template => {
         expect(template).toHaveProperty('id')
         expect(template).toHaveProperty('name')
         expect(template).toHaveProperty('description')
@@ -110,14 +110,14 @@ describe('Workflow Template System', () => {
   describe('listTemplatesByCategory', () => {
     it('should filter templates by category', () => {
       const basicTemplates = listTemplatesByCategory('basic')
-      expect(basicTemplates.every((t) => t.category === 'basic')).toBe(true)
+      expect(basicTemplates.every(t => t.category === 'basic')).toBe(true)
     })
   })
 
   describe('listTemplatesByDifficulty', () => {
     it('should filter templates by difficulty', () => {
       const beginnerTemplates = listTemplatesByDifficulty('beginner')
-      expect(beginnerTemplates.every((t) => t.difficulty === 'beginner')).toBe(true)
+      expect(beginnerTemplates.every(t => t.difficulty === 'beginner')).toBe(true)
     })
   })
 
@@ -132,11 +132,11 @@ describe('Workflow Template System', () => {
     it('should pass all validations', () => {
       // templateValidation 使用自己的宽松结构（config: Record<string, unknown>），
       // 这里把模板节点 config 展开为普通对象以对齐该结构。
-      const templates = listTemplates().map((template) => ({
+      const templates = listTemplates().map(template => ({
         ...template,
         workflow: {
           ...template.workflow,
-          nodes: template.workflow.nodes.map((node) => ({
+          nodes: template.workflow.nodes.map(node => ({
             ...node,
             config: { ...node.config },
           })),
@@ -160,28 +160,28 @@ describe('Workflow Template System', () => {
     it('ai-chat template should have agent node', () => {
       const template = getTemplate('ai-chat')
       expect(template).toBeDefined()
-      const agentNodes = template?.workflow.nodes.filter((n) => n.type === 'agent')
+      const agentNodes = template?.workflow.nodes.filter(n => n.type === 'agent')
       expect(agentNodes).toHaveLength(1)
     })
 
     it('conditional template should have condition node', () => {
       const template = getTemplate('conditional')
       expect(template).toBeDefined()
-      const conditionNodes = template?.workflow.nodes.filter((n) => n.type === 'condition')
+      const conditionNodes = template?.workflow.nodes.filter(n => n.type === 'condition')
       expect(conditionNodes).toHaveLength(1)
     })
 
     it('loop template should have loop node', () => {
       const template = getTemplate('loop')
       expect(template).toBeDefined()
-      const loopNodes = template?.workflow.nodes.filter((n) => n.type === 'loop')
+      const loopNodes = template?.workflow.nodes.filter(n => n.type === 'loop')
       expect(loopNodes).toHaveLength(1)
     })
 
     it('data-processing template should have transform node', () => {
       const template = getTemplate('data-processing')
       expect(template).toBeDefined()
-      const transformNodes = template?.workflow.nodes.filter((n) => n.type === 'transform')
+      const transformNodes = template?.workflow.nodes.filter(n => n.type === 'transform')
       expect(transformNodes).toHaveLength(1)
     })
   })

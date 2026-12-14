@@ -9,25 +9,20 @@ import React from 'react'
 import type { NodeProps } from 'reactflow'
 import { NODE_COLORS } from '../constants'
 import type { WorkflowNodeData } from '../types'
-import { 
-  NodeWrapper, 
-  InputHandle, 
-  OutputHandle, 
-  NodeIcon, 
-  NodeTitle, 
-  NodeDescription 
+import {
+  NodeWrapper,
+  InputHandle,
+  OutputHandle,
+  NodeIcon,
+  NodeTitle,
+  NodeDescription,
 } from './NodeWrapper'
 
 export function AgentNode({ data, selected }: NodeProps<WorkflowNodeData>) {
   const colors = NODE_COLORS.agent
 
   return (
-    <NodeWrapper 
-      data={data} 
-      selected={selected} 
-      type="agent"
-      colors={colors}
-    >
+    <NodeWrapper data={data} selected={selected} type="agent" colors={colors}>
       {/* 输入句柄 */}
       <InputHandle />
 
@@ -40,19 +35,17 @@ export function AgentNode({ data, selected }: NodeProps<WorkflowNodeData>) {
         <div className="flex-1">
           <NodeTitle>{data.label || 'Agent'}</NodeTitle>
           {data.config.agentType && (
-            <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+            <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
               {data.config.agentType}
             </div>
           )}
-          {data.description && (
-            <NodeDescription>{data.description}</NodeDescription>
-          )}
+          {data.description && <NodeDescription>{data.description}</NodeDescription>}
         </div>
       </div>
 
       {/* 超时配置 */}
       {data.config.timeout && (
-        <div className="mt-2 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700/50 rounded px-2 py-1">
+        <div className="mt-2 flex items-center gap-1 rounded bg-gray-50 px-2 py-1 text-xs text-gray-500 dark:bg-gray-700/50 dark:text-gray-400">
           <span>⏱️</span>
           <span>{(data.config.timeout / 1000).toFixed(0)}s</span>
         </div>

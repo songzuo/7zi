@@ -81,7 +81,17 @@ function validateTemplateList(templates: WorkflowTemplate[]): boolean {
  * 验证模板结构
  */
 function validateTemplateStructure(template: WorkflowTemplate): boolean {
-  const requiredFields = ['id', 'name', 'description', 'category', 'icon', 'tags', 'difficulty', 'estimatedNodes', 'workflow']
+  const requiredFields = [
+    'id',
+    'name',
+    'description',
+    'category',
+    'icon',
+    'tags',
+    'difficulty',
+    'estimatedNodes',
+    'workflow',
+  ]
 
   for (const field of requiredFields) {
     if (!(field in template)) {
@@ -249,11 +259,11 @@ export function runTemplateValidation(templates: WorkflowTemplate[]): {
   if (testTemplate) {
     // 模拟创建工作流
     const workflow: TemplateWorkflow = {
-      nodes: testTemplate.workflow.nodes.map((node) => ({
+      nodes: testTemplate.workflow.nodes.map(node => ({
         ...node,
         id: `test-${node.id}`,
       })),
-      edges: testTemplate.workflow.edges.map((edge) => ({
+      edges: testTemplate.workflow.edges.map(edge => ({
         ...edge,
         id: `test-${edge.id}`,
         source: `test-${edge.source}`,
@@ -279,7 +289,7 @@ export function runTemplateValidation(templates: WorkflowTemplate[]): {
     }
   } else {
     console.log(`✗ 发现 ${errors.length} 个错误:`)
-    errors.forEach((error) => console.log(`  - ${error}`))
+    errors.forEach(error => console.log(`  - ${error}`))
     return {
       success: false,
       errors,

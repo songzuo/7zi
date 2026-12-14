@@ -22,14 +22,14 @@ interface PropertiesPanelProps {
   validationErrors?: ValidationError[]
 }
 
-export function PropertiesPanel({ 
-  node, 
-  edge, 
-  onNodeChange, 
+export function PropertiesPanel({
+  node,
+  edge,
+  onNodeChange,
   onEdgeChange,
   onNodeDelete,
   onNodeDuplicate,
-  validationErrors = []
+  validationErrors = [],
 }: PropertiesPanelProps) {
   if (edge) {
     return <EdgeProperties edge={edge} onChange={onEdgeChange} />
@@ -37,8 +37,8 @@ export function PropertiesPanel({
 
   if (node) {
     return (
-      <NodeProperties 
-        node={node} 
+      <NodeProperties
+        node={node}
         onChange={onNodeChange}
         onDelete={onNodeDelete}
         onDuplicate={onNodeDuplicate}
@@ -56,19 +56,27 @@ export function PropertiesPanel({
       </p>
       <div className="mt-6 space-y-2 text-left text-sm">
         <div className="flex items-center gap-2">
-          <span className="rounded bg-gray-100 px-2 py-1 text-xs font-mono dark:bg-gray-700">点击</span>
+          <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
+            点击
+          </span>
           <span>选择节点</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded bg-gray-100 px-2 py-1 text-xs font-mono dark:bg-gray-700">拖拽</span>
+          <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
+            拖拽
+          </span>
           <span>移动节点</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded bg-gray-100 px-2 py-1 text-xs font-mono dark:bg-gray-700">Ctrl+D</span>
+          <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
+            Ctrl+D
+          </span>
           <span>复制节点</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded bg-gray-100 px-2 py-1 text-xs font-mono dark:bg-gray-700">Delete</span>
+          <span className="rounded bg-gray-100 px-2 py-1 font-mono text-xs dark:bg-gray-700">
+            Delete
+          </span>
           <span>删除节点</span>
         </div>
       </div>

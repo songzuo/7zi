@@ -64,10 +64,7 @@ export {
   useUndoRedo,
   workflowEditorSelectors,
 } from './stores/workflow-editor-store'
-export type {
-  HistoryState,
-  WorkflowEditorState,
-} from './stores/workflow-editor-store'
+export type { HistoryState, WorkflowEditorState } from './stores/workflow-editor-store'
 
 // Hooks 导出
 export { useWorkflowValidation } from './hooks/useWorkflowValidation'

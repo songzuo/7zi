@@ -113,7 +113,15 @@ vi.mock('next/dynamic', () => ({
 
 // Mock 子组件
 vi.mock('../Toolbar', () => ({
-  Toolbar: ({ onSave, onRun, readOnly }: { onSave?: () => void; onRun?: () => void; readOnly?: boolean }) =>
+  Toolbar: ({
+    onSave,
+    onRun,
+    readOnly,
+  }: {
+    onSave?: () => void
+    onRun?: () => void
+    readOnly?: boolean
+  }) =>
     React.createElement(
       'div',
       { 'data-testid': 'toolbar' },

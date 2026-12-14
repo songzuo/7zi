@@ -20,20 +20,21 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react'
 
 // 动态导入 React Flow 核心组件
-import { ReactFlowProvider, ReactFlow, Background, Controls, MiniMap, Panel } from './reactflow-imports'
+import {
+  ReactFlowProvider,
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Panel,
+} from './reactflow-imports'
 
 // 静态导入 hooks 和工具函数 (Next.js 会正确代码分割)
 // 注意: useReactFlow 必须在 ReactFlowProvider 内部使用
 import { useReactFlow, addEdge, applyNodeChanges, applyEdgeChanges } from 'reactflow'
 
 // 静态导入类型和枚举值（类型会被编译时擦除，枚举值需要保留）
-import type {
-  Node,
-  Edge,
-  Connection,
-  NodeChange,
-  EdgeChange,
-} from 'reactflow'
+import type { Node, Edge, Connection, NodeChange, EdgeChange } from 'reactflow'
 import { BackgroundVariant } from 'reactflow'
 
 import 'reactflow/dist/style.css'
@@ -49,13 +50,16 @@ import { DraftListPanel } from './DraftListPanel'
 import { WorkflowTemplateSelectorDialog } from './WorkflowTemplateSelector'
 
 // 导入类型
-import type { NodeType, WorkflowNodeData, WorkflowEdgeData, WorkflowDefinition, WorkflowExport } from './types'
+import type {
+  NodeType,
+  WorkflowNodeData,
+  WorkflowEdgeData,
+  WorkflowDefinition,
+  WorkflowExport,
+} from './types'
 
 // 导入带撤销/重做的 store
-import {
-  useWorkflowEditorStore,
-  useUndoRedo,
-} from './stores/workflow-editor-store'
+import { useWorkflowEditorStore, useUndoRedo } from './stores/workflow-editor-store'
 
 // 导入节点类型
 import { nodeTypes } from './NodeTypes'
@@ -148,7 +152,7 @@ function WorkflowEditorInner({
     workflowId: workflowId || '',
     autoSaveDelay: 3000, // 3秒自动保存
     autoSaveEnabled: !readOnly,
-    onDraftLoaded: (loadedDraft) => {
+    onDraftLoaded: loadedDraft => {
       // 恢复草稿数据
       if (loadedDraft && loadedDraft.nodes.length > 0) {
         setNodes(loadedDraft.nodes as unknown as Node<WorkflowNodeData>[])
@@ -157,7 +161,7 @@ function WorkflowEditorInner({
         setEdges(loadedDraft.edges as unknown as Edge<WorkflowEdgeData>[])
       }
     },
-    onError: (error) => {
+    onError: error => {
       console.error('[WorkflowEditor] 草稿保存失败:', error)
     },
   })
@@ -189,41 +193,35 @@ function WorkflowEditorInner({
   }, [nodes, edges, workflowId, readOnly]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 当前工作流定义
-  const currentWorkflow: WorkflowDefinition = useMemo(() => ({
-    id: workflowId || `workflow-${Date.now()}`,
-    name: 'Untitled Workflow',
-    nodes: nodes.map(n => n.data),
-    edges: edges.map(e => ({
-      id: e.id,
-      source: e.source,
-      target: e.target,
-      conditionConfig: e.data?.conditionConfig,
-    })),
-  }), [workflowId, nodes, edges])
+  const currentWorkflow: WorkflowDefinition = useMemo(
+    () => ({
+      id: workflowId || `workflow-${Date.now()}`,
+      name: 'Untitled Workflow',
+      nodes: nodes.map(n => n.data),
+      edges: edges.map(e => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        conditionConfig: e.data?.conditionConfig,
+      })),
+    }),
+    [workflowId, nodes, edges]
+  )
 
   // 处理节点变化
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      setNodes(nds => applyNodeChanges(changes, nds))
-    },
-    []
-  )
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    setNodes(nds => applyNodeChanges(changes, nds))
+  }, [])
 
   // 处理边变化
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      setEdges(eds => applyEdgeChanges(changes, eds))
-    },
-    []
-  )
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    setEdges(eds => applyEdgeChanges(changes, eds))
+  }, [])
 
   // 处理连接
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      setEdges(eds => addEdge(connection, eds))
-    },
-    []
-  )
+  const onConnect = useCallback((connection: Connection) => {
+    setEdges(eds => addEdge(connection, eds))
+  }, [])
 
   // 处理节点选择
   const onNodeClick = useCallback(
@@ -306,41 +304,38 @@ function WorkflowEditorInner({
     event.dataTransfer.dropEffect = 'move'
   }, [])
 
-  const onDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault()
+  const onDrop = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
 
-      const nodeType = event.dataTransfer.getData('application/reactflow')
-      if (!nodeType) return
+    const nodeType = event.dataTransfer.getData('application/reactflow')
+    if (!nodeType) return
 
-      const reactFlowBounds = (event.target as HTMLElement)
-        .closest('.react-flow')
-        ?.getBoundingClientRect()
+    const reactFlowBounds = (event.target as HTMLElement)
+      .closest('.react-flow')
+      ?.getBoundingClientRect()
 
-      const position = reactFlowBounds
-        ? {
-            x: event.clientX - reactFlowBounds.left - 100,
-            y: event.clientY - reactFlowBounds.top - 40,
-          }
-        : { x: event.clientX - 200, y: event.clientY - 50 }
+    const position = reactFlowBounds
+      ? {
+          x: event.clientX - reactFlowBounds.left - 100,
+          y: event.clientY - reactFlowBounds.top - 40,
+        }
+      : { x: event.clientX - 200, y: event.clientY - 50 }
 
-      const template = NODE_TEMPLATES[nodeType as NodeType]
-      const newNode: Node<WorkflowNodeData> = {
+    const template = NODE_TEMPLATES[nodeType as NodeType]
+    const newNode: Node<WorkflowNodeData> = {
+      id: `${nodeType}-${Date.now()}`,
+      type: nodeType as NodeType,
+      position,
+      data: {
         id: `${nodeType}-${Date.now()}`,
         type: nodeType as NodeType,
-        position,
-        data: {
-          id: `${nodeType}-${Date.now()}`,
-          type: nodeType as NodeType,
-          label: template?.label || nodeType.charAt(0).toUpperCase() + nodeType.slice(1),
-          config: template?.defaultConfig || {},
-        },
-      }
+        label: template?.label || nodeType.charAt(0).toUpperCase() + nodeType.slice(1),
+        config: template?.defaultConfig || {},
+      },
+    }
 
-      setNodes(nds => nds.concat(newNode))
-    },
-    []
-  )
+    setNodes(nds => nds.concat(newNode))
+  }, [])
 
   // 保存工作流
   const handleSave = useCallback(() => {
@@ -389,7 +384,14 @@ function WorkflowEditorInner({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        data: edge.conditionConfig ? { id: edge.id, source: edge.source, target: edge.target, conditionConfig: edge.conditionConfig } : undefined,
+        data: edge.conditionConfig
+          ? {
+              id: edge.id,
+              source: edge.source,
+              target: edge.target,
+              conditionConfig: edge.conditionConfig,
+            }
+          : undefined,
       }))
 
       setNodes(newNodes)
@@ -539,7 +541,24 @@ function WorkflowEditorInner({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [hasFocus, readOnly, selectedNode, selectedEdge, canUndo, canRedo, undo, redo, handleSave, handleRun, zoomIn, zoomOut, fitView, handleCopyNode, handlePasteNode, handleDuplicateNode])
+  }, [
+    hasFocus,
+    readOnly,
+    selectedNode,
+    selectedEdge,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    handleSave,
+    handleRun,
+    zoomIn,
+    zoomOut,
+    fitView,
+    handleCopyNode,
+    handlePasteNode,
+    handleDuplicateNode,
+  ])
 
   // 节点颜色映射（用于 MiniMap）
   const nodeColor = useCallback((node: Node) => {
@@ -634,12 +653,7 @@ function WorkflowEditorInner({
           >
             <Background variant={BackgroundVariant.Dots} gap={CANVAS_CONFIG.GRID_SIZE} size={1} />
             <Controls showInteractive={false} />
-            <MiniMap
-              nodeColor={nodeColor}
-              nodeStrokeWidth={3}
-              zoomable
-              pannable
-            />
+            <MiniMap nodeColor={nodeColor} nodeStrokeWidth={3} zoomable pannable />
 
             {/* 验证错误面板 */}
             {validationErrors.length > 0 && (
@@ -660,9 +674,7 @@ function WorkflowEditorInner({
                     ↪️ Ctrl+Y
                   </span>
                 </div>
-                <div className="text-gray-400 dark:text-gray-500">
-                  v{EDITOR_VERSION}
-                </div>
+                <div className="text-gray-400 dark:text-gray-500">v{EDITOR_VERSION}</div>
               </div>
             </Panel>
           </ReactFlow>
@@ -754,7 +766,7 @@ function WorkflowEditorInner({
       <DraftListPanel
         isOpen={showDraftList}
         onClose={() => setShowDraftList(false)}
-        onLoadDraft={(draft) => {
+        onLoadDraft={draft => {
           // 加载草稿数据
           setNodes(draft.nodes as unknown as Node<WorkflowNodeData>[])
           setEdges(draft.edges as unknown as Edge<WorkflowEdgeData>[])

@@ -27,9 +27,7 @@ const PRESET_TEMPLATES = [
         { id: 'start', type: 'start', label: '开始', config: {} },
         { id: 'end', type: 'end', label: '结束', config: {} },
       ],
-      edges: [
-        { id: 'start-end', source: 'start', target: 'end' },
-      ],
+      edges: [{ id: 'start-end', source: 'start', target: 'end' }],
     },
   },
   {
@@ -149,7 +147,17 @@ function validateTemplateList(templates) {
 }
 
 function validateTemplateStructure(template) {
-  const requiredFields = ['id', 'name', 'description', 'category', 'icon', 'tags', 'difficulty', 'estimatedNodes', 'workflow']
+  const requiredFields = [
+    'id',
+    'name',
+    'description',
+    'category',
+    'icon',
+    'tags',
+    'difficulty',
+    'estimatedNodes',
+    'workflow',
+  ]
 
   for (const field of requiredFields) {
     if (!(field in template)) {
@@ -255,7 +263,9 @@ function runValidation() {
       }
     }
 
-    console.log(`    ✓ 节点: ${template.workflow.nodes.length} | 边: ${template.workflow.edges.length}`)
+    console.log(
+      `    ✓ 节点: ${template.workflow.nodes.length} | 边: ${template.workflow.edges.length}`
+    )
   }
 
   // 3. 统计信息
@@ -298,13 +308,13 @@ function runValidation() {
     console.log('  6. __tests__/templates.test.ts - 单元测试')
     console.log('  7. __tests__/templateValidation.ts - 验证脚本')
     console.log('\n模板列表:')
-    PRESET_TEMPLATES.forEach((t) => {
+    PRESET_TEMPLATES.forEach(t => {
       console.log(`  - ${t.icon} ${t.name} (${t.id})`)
     })
     process.exit(0)
   } else {
     console.log(`✗ 发现 ${errors.length} 个错误:`)
-    errors.forEach((error) => console.log(`  - ${error}`))
+    errors.forEach(error => console.log(`  - ${error}`))
     console.log('='.repeat(60))
     process.exit(1)
   }

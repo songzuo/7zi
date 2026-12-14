@@ -60,17 +60,13 @@ function NotificationNode({ data, selected }: NodeProps<WorkflowNodeData>) {
       }`}
     >
       {/* 输入连接点 */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!bg-violet-500 !border-violet-300"
-      />
+      <Handle type="target" position={Position.Top} className="!border-violet-300 !bg-violet-500" />
 
       {/* 输出连接点 */}
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!bg-violet-500 !border-violet-300"
+        className="!border-violet-300 !bg-violet-500"
       />
 
       {/* 节点头部 */}

@@ -19,11 +19,7 @@ interface WorkflowExporterProps {
 /**
  * 工作流导出/导入组件
  */
-export function WorkflowExporter({
-  workflow,
-  onImport,
-  onExport,
-}: WorkflowExporterProps) {
+export function WorkflowExporter({ workflow, onImport, onExport }: WorkflowExporterProps) {
   const [importError, setImportError] = useState<string | null>(null)
   const [importSuccess, setImportSuccess] = useState(false)
   const [exportSuccess, setExportSuccess] = useState(false)

@@ -73,11 +73,7 @@ export const conditionalEdgeType = memo((props: EdgeProps<WorkflowEdgeData>) => 
       {/* 流动动画点 */}
       {selected && (
         <circle r="4" fill="#6366F1">
-          <animateMotion
-            dur="2s"
-            repeatCount="indefinite"
-            path={edgePath}
-          />
+          <animateMotion dur="2s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}
       {label && (
@@ -150,25 +146,11 @@ export const animatedEdgeType = memo((props: EdgeProps<WorkflowEdgeData>) => {
       />
       {/* 流动粒子 */}
       <circle r="5" fill="#A5B4FC">
-        <animateMotion
-          dur="1.5s"
-          repeatCount="indefinite"
-          path={edgePath}
-        />
-        <animate
-          attributeName="r"
-          values="3;5;3"
-          dur="0.75s"
-          repeatCount="indefinite"
-        />
+        <animateMotion dur="1.5s" repeatCount="indefinite" path={edgePath} />
+        <animate attributeName="r" values="3;5;3" dur="0.75s" repeatCount="indefinite" />
       </circle>
       <circle r="3" fill="#C7D2FE">
-        <animateMotion
-          dur="1.5s"
-          repeatCount="indefinite"
-          path={edgePath}
-          begin="0.75s"
-        />
+        <animateMotion dur="1.5s" repeatCount="indefinite" path={edgePath} begin="0.75s" />
       </circle>
     </>
   )
@@ -179,7 +161,8 @@ animatedEdgeType.displayName = 'AnimatedEdge'
  * 增强边 - 带有悬停效果的默认边
  */
 export const enhancedEdgeType = memo((props: EdgeProps<WorkflowEdgeData>) => {
-  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, selected, data } = props
+  const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, selected, data } =
+    props
 
   const [edgePath] = getBezierPath({
     sourceX,
@@ -211,7 +194,7 @@ export const enhancedEdgeType = memo((props: EdgeProps<WorkflowEdgeData>) => {
         className={`transition-all duration-200 ${
           selected
             ? 'stroke-indigo-500 dark:stroke-indigo-400'
-            : 'stroke-gray-400 dark:stroke-gray-600 hover:stroke-gray-500'
+            : 'stroke-gray-400 hover:stroke-gray-500 dark:stroke-gray-600'
         }`}
         fill="none"
         strokeWidth={selected ? 3 : 2}
@@ -222,11 +205,7 @@ export const enhancedEdgeType = memo((props: EdgeProps<WorkflowEdgeData>) => {
       {/* 执行状态动画 */}
       {data?.executionStatus === 'running' && (
         <circle r="4" fill="#6366F1">
-          <animateMotion
-            dur="2s"
-            repeatCount="indefinite"
-            path={edgePath}
-          />
+          <animateMotion dur="2s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}
     </>

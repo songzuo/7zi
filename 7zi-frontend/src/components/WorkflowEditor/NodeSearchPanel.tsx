@@ -35,7 +35,7 @@ export const NodeSearchPanel: React.FC<NodeSearchPanelProps> = ({
 
     const query = searchQuery.toLowerCase()
     return nodes.filter(
-      (node) =>
+      node =>
         node.data.label.toLowerCase().includes(query) ||
         node.data.description?.toLowerCase().includes(query) ||
         node.data.type.toLowerCase().includes(query) ||
@@ -56,11 +56,11 @@ export const NodeSearchPanel: React.FC<NodeSearchPanelProps> = ({
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault()
-          setSelectedIndex((prev) => Math.min(prev + 1, filteredNodes.length - 1))
+          setSelectedIndex(prev => Math.min(prev + 1, filteredNodes.length - 1))
           break
         case 'ArrowUp':
           e.preventDefault()
-          setSelectedIndex((prev) => Math.max(prev - 1, 0))
+          setSelectedIndex(prev => Math.max(prev - 1, 0))
           break
         case 'Enter':
           e.preventDefault()
@@ -124,7 +124,7 @@ export const NodeSearchPanel: React.FC<NodeSearchPanelProps> = ({
             type="text"
             placeholder="搜索节点... (按 Enter 选择，Esc 关闭)"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={e => setSearchQuery(e.target.value)}
             autoFocus
             className="flex-1 bg-transparent text-gray-900 placeholder-gray-500 focus:outline-none dark:text-white"
           />

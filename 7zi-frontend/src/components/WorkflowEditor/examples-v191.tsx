@@ -5,7 +5,16 @@
  */
 
 import React, { useState, useEffect } from 'react'
-import { WorkflowEditor, ExpressionEditor, useCustomNodes, useWorkflowExport, useUndoRedo, type WorkflowDefinition, type WorkflowNodeData, type WorkflowExport } from '@/components/WorkflowEditor'
+import {
+  WorkflowEditor,
+  ExpressionEditor,
+  useCustomNodes,
+  useWorkflowExport,
+  useUndoRedo,
+  type WorkflowDefinition,
+  type WorkflowNodeData,
+  type WorkflowExport,
+} from '@/components/WorkflowEditor'
 import type { NodeProps, Node } from 'reactflow'
 
 // ============================================
@@ -112,12 +121,7 @@ export function ExportImportExample() {
     // 验证并应用导入的工作流
   }
 
-  return (
-    <WorkflowEditor
-      onExport={handleExport}
-      onImport={handleImport}
-    />
-  )
+  return <WorkflowEditor onExport={handleExport} onImport={handleImport} />
 }
 
 // ============================================
@@ -127,13 +131,7 @@ export function ExportImportExample() {
 export function UseExportHookExample() {
   const [workflow, setWorkflow] = useState<WorkflowDefinition | null>(null)
 
-  const {
-    exportToFile,
-    importWorkflow,
-    isExporting,
-    isImporting,
-    error,
-  } = useWorkflowExport({
+  const { exportToFile, importWorkflow, isExporting, isImporting, error } = useWorkflowExport({
     onExportSuccess: data => console.log('导出成功:', data),
     onImportSuccess: wf => setWorkflow(wf),
     onError: err => console.error('错误:', err),
@@ -162,12 +160,7 @@ export function UseExportHookExample() {
         {isExporting ? '导出中...' : '导出工作流'}
       </button>
 
-      <input
-        type="file"
-        accept=".json"
-        onChange={handleFileSelect}
-        disabled={isImporting}
-      />
+      <input type="file" accept=".json" onChange={handleFileSelect} disabled={isImporting} />
 
       {error && <p className="text-red-500">{error}</p>}
     </div>
@@ -182,9 +175,7 @@ export function UseExportHookExample() {
 function MyCustomNode({ data, selected }: NodeProps<WorkflowNodeData>) {
   return (
     <div
-      className={`rounded-lg border-2 p-4 ${
-        selected ? 'border-indigo-500' : 'border-gray-300'
-      }`}
+      className={`rounded-lg border-2 p-4 ${selected ? 'border-indigo-500' : 'border-gray-300'}`}
       style={{ backgroundColor: '#FEF3C7' }}
     >
       <div className="flex items-center gap-2">
@@ -218,9 +209,7 @@ export function CustomNodeExample() {
 
   return (
     <div>
-      <div className="mb-4">
-        已注册的自定义节点: {customNodeTypes.join(', ')}
-      </div>
+      <div className="mb-4">已注册的自定义节点: {customNodeTypes.join(', ')}</div>
       <WorkflowEditor />
     </div>
   )
@@ -233,14 +222,7 @@ export function CustomNodeExample() {
 export function ExpressionEditorExample() {
   const [expression, setExpression] = useState('return data.map(item => item.value * 2)')
 
-  const availableVariables = [
-    'data',
-    'index',
-    'count',
-    'result',
-    'input',
-    'output',
-  ]
+  const availableVariables = ['data', 'index', 'count', 'result', 'input', 'output']
 
   return (
     <div className="max-w-2xl space-y-4 p-4">

@@ -89,16 +89,16 @@ export function useTemplateFilter() {
     }
 
     if (difficulty !== 'all') {
-      result = result.filter((t) => t.difficulty === difficulty)
+      result = result.filter(t => t.difficulty === difficulty)
     }
 
     if (search.trim()) {
       const query = search.toLowerCase()
       result = result.filter(
-        (t) =>
+        t =>
           t.name.toLowerCase().includes(query) ||
           t.description.toLowerCase().includes(query) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(query))
+          t.tags.some(tag => tag.toLowerCase().includes(query))
       )
     }
 

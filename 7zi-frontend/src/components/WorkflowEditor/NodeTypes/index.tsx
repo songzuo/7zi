@@ -23,7 +23,16 @@ import { SubworkflowNode } from './SubworkflowNode'
 import { TransformNode } from './TransformNode'
 
 // v1.10.1 新增：节点包装组件
-export { NodeWrapper, InputHandle, OutputHandle, TopHandle, BottomHandle, NodeIcon, NodeTitle, NodeDescription } from './NodeWrapper'
+export {
+  NodeWrapper,
+  InputHandle,
+  OutputHandle,
+  TopHandle,
+  BottomHandle,
+  NodeIcon,
+  NodeTitle,
+  NodeDescription,
+} from './NodeWrapper'
 
 import type { WorkflowNodeData } from '../types'
 

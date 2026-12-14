@@ -24,19 +24,20 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react'
 
 // 动态导入 React Flow 核心组件
-import { ReactFlowProvider, ReactFlow, Background, Controls, MiniMap, Panel } from './reactflow-imports'
+import {
+  ReactFlowProvider,
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  Panel,
+} from './reactflow-imports'
 
 // 静态导入 hooks 和工具函数 (Next.js 会正确代码分割)
 import { useReactFlow, addEdge, applyNodeChanges, applyEdgeChanges } from 'reactflow'
 
 // 静态导入类型和枚举值（类型会被编译时擦除，枚举值需要保留）
-import type {
-  Node,
-  Edge,
-  Connection,
-  NodeChange,
-  EdgeChange,
-} from 'reactflow'
+import type { Node, Edge, Connection, NodeChange, EdgeChange } from 'reactflow'
 import { BackgroundVariant, SelectionMode } from 'reactflow'
 
 import 'reactflow/dist/style.css'
@@ -51,12 +52,7 @@ import { KeyboardShortcutsPanel } from './KeyboardShortcutsPanel'
 import { NodeSearchPanel } from './NodeSearchPanel'
 
 // 导入类型
-import type {
-  NodeType,
-  WorkflowNodeData,
-  WorkflowEdgeData,
-  WorkflowDefinition,
-} from './types'
+import type { NodeType, WorkflowNodeData, WorkflowEdgeData, WorkflowDefinition } from './types'
 
 // 导入 hooks
 import { useWorkflowValidation } from './hooks/useWorkflowValidation'
@@ -108,7 +104,15 @@ function WorkflowEditorV110Inner({
   maxHistorySize = 100,
   performanceMode: _performanceMode = false,
 }: WorkflowEditorV110Props) {
-  const { fitView, zoomIn, zoomOut, getNodes: _getNodes, getEdges: _getEdges, setNodes: _setNodes, setEdges: _setEdges } = useReactFlow()
+  const {
+    fitView,
+    zoomIn,
+    zoomOut,
+    getNodes: _getNodes,
+    getEdges: _getEdges,
+    setNodes: _setNodes,
+    setEdges: _setEdges,
+  } = useReactFlow()
 
   // 节点和边状态
   const [nodes, setLocalNodes] = useState<Node<WorkflowNodeData>[]>(initialNodes)
@@ -138,21 +142,17 @@ function WorkflowEditorV110Inner({
   const { validationErrors, validateWorkflow } = useWorkflowValidation({ nodes, edges })
 
   // 执行 hook
-  const {
-    executionState,
-    isExecuting,
-    startExecution,
-    stopExecution,
-    logs,
-  } = useWorkflowExecution({ workflowId, nodes, edges })
+  const { executionState, isExecuting, startExecution, stopExecution, logs } = useWorkflowExecution(
+    { workflowId, nodes, edges }
+  )
 
   // 当前工作流定义
   const currentWorkflow: WorkflowDefinition = useMemo(
     () => ({
       id: workflowId || `workflow-${Date.now()}`,
       name: 'Untitled Workflow',
-      nodes: nodes.map((n) => n.data),
-      edges: edges.map((e) => ({
+      nodes: nodes.map(n => n.data),
+      edges: edges.map(e => ({
         id: e.id,
         source: e.source,
         target: e.target,
@@ -167,14 +167,14 @@ function WorkflowEditorV110Inner({
   // ============================================
 
   const saveToHistory = useCallback(() => {
-    setHistory((prev) => ({
+    setHistory(prev => ({
       past: [...prev.past.slice(-maxHistorySize + 1), { nodes, edges }],
       future: [],
     }))
   }, [nodes, edges, maxHistorySize])
 
   const undo = useCallback(() => {
-    setHistory((prev) => {
+    setHistory(prev => {
       if (prev.past.length === 0) return prev
 
       const previous = prev.past[prev.past.length - 1]
@@ -191,7 +191,7 @@ function WorkflowEditorV110Inner({
   }, [nodes, edges])
 
   const redo = useCallback(() => {
-    setHistory((prev) => {
+    setHistory(prev => {
       if (prev.future.length === 0) return prev
 
       const next = prev.future[0]
@@ -217,22 +217,18 @@ function WorkflowEditorV110Inner({
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       // 保存历史（仅在移动或删除时）
-      if (
-        changes.some(
-          (c) => c.type === 'remove' || (c.type === 'position' && !('dragging' in c))
-        )
-      ) {
+      if (changes.some(c => c.type === 'remove' || (c.type === 'position' && !('dragging' in c)))) {
         saveToHistory()
       }
 
-      setLocalNodes((nds) => applyNodeChanges(changes, nds))
+      setLocalNodes(nds => applyNodeChanges(changes, nds))
 
       // 更新选择状态
-      const selectChanges = changes.filter((c) => c.type === 'select')
+      const selectChanges = changes.filter(c => c.type === 'select')
       if (selectChanges.length > 0) {
-        setSelectedNodeIds((prev) => {
+        setSelectedNodeIds(prev => {
           const newSet = new Set(prev)
-          selectChanges.forEach((change) => {
+          selectChanges.forEach(change => {
             if (change.type === 'select' && change.selected) {
               newSet.add(change.id)
             } else if (change.type === 'select') {
@@ -248,11 +244,11 @@ function WorkflowEditorV110Inner({
 
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
-      if (changes.some((c) => c.type === 'remove')) {
+      if (changes.some(c => c.type === 'remove')) {
         saveToHistory()
       }
 
-      setLocalEdges((eds) => applyEdgeChanges(changes, eds))
+      setLocalEdges(eds => applyEdgeChanges(changes, eds))
     },
     [saveToHistory]
   )
@@ -260,7 +256,7 @@ function WorkflowEditorV110Inner({
   const onConnect = useCallback(
     (connection: Connection) => {
       saveToHistory()
-      setLocalEdges((eds) => addEdge(connection, eds))
+      setLocalEdges(eds => addEdge(connection, eds))
     },
     [saveToHistory]
   )
@@ -291,9 +287,15 @@ function WorkflowEditorV110Inner({
   }, [])
 
   const onSelectionChange = useCallback(
-    ({ nodes: selectedNodes, edges: selectedEdges }: { nodes?: Node<WorkflowNodeData>[]; edges?: Edge<WorkflowEdgeData>[] }) => {
-      setSelectedNodeIds(selectedNodes?.map((n) => n.id) || [])
-      setSelectedEdgeIds(selectedEdges?.map((e) => e.id) || [])
+    ({
+      nodes: selectedNodes,
+      edges: selectedEdges,
+    }: {
+      nodes?: Node<WorkflowNodeData>[]
+      edges?: Edge<WorkflowEdgeData>[]
+    }) => {
+      setSelectedNodeIds(selectedNodes?.map(n => n.id) || [])
+      setSelectedEdgeIds(selectedEdges?.map(e => e.id) || [])
     },
     []
   )
@@ -340,7 +342,7 @@ function WorkflowEditorV110Inner({
         },
       }
 
-      setLocalNodes((nds) => nds.concat(newNode))
+      setLocalNodes(nds => nds.concat(newNode))
     },
     [saveToHistory]
   )
@@ -358,9 +360,9 @@ function WorkflowEditorV110Inner({
     if (!result) return
 
     saveToHistory()
-    setLocalNodes((nds) => [...nds, ...result.nodes])
-    setLocalEdges((eds) => [...eds, ...result.edges])
-    setSelectedNodeIds(result.nodes.map((n) => n.id))
+    setLocalNodes(nds => [...nds, ...result.nodes])
+    setLocalEdges(eds => [...eds, ...result.edges])
+    setSelectedNodeIds(result.nodes.map(n => n.id))
   }, [clipboard, saveToHistory])
 
   const handleDuplicate = useCallback(() => {
@@ -374,12 +376,12 @@ function WorkflowEditorV110Inner({
     saveToHistory()
 
     // 删除选中的节点
-    setLocalNodes((nds) => nds.filter((n) => !selectedNodeIds.includes(n.id)))
+    setLocalNodes(nds => nds.filter(n => !selectedNodeIds.includes(n.id)))
 
     // 删除相关边
-    setLocalEdges((eds) =>
+    setLocalEdges(eds =>
       eds.filter(
-        (e) =>
+        e =>
           !selectedNodeIds.includes(e.source) &&
           !selectedNodeIds.includes(e.target) &&
           !selectedEdgeIds.includes(e.id)
@@ -398,8 +400,8 @@ function WorkflowEditorV110Inner({
     const workflow: WorkflowDefinition = {
       id: workflowId || `workflow-${Date.now()}`,
       name: 'Untitled Workflow',
-      nodes: nodes.map((n) => n.data),
-      edges: edges.map((e) => ({
+      nodes: nodes.map(n => n.data),
+      edges: edges.map(e => ({
         id: e.id,
         source: e.source,
         target: e.target,
@@ -437,7 +439,7 @@ function WorkflowEditorV110Inner({
       setSelectedEdgeIds([])
 
       // 将节点移动到视图中心
-      const node = nodes.find((n) => n.id === nodeId)
+      const node = nodes.find(n => n.id === nodeId)
       if (node) {
         fitView({
           nodes: [node],
@@ -458,7 +460,7 @@ function WorkflowEditorV110Inner({
         data: nodeData,
       }))
 
-      const newEdges: Edge<WorkflowEdgeData>[] = workflow.edges.map((edge) => ({
+      const newEdges: Edge<WorkflowEdgeData>[] = workflow.edges.map(edge => ({
         id: edge.id,
         source: edge.source,
         target: edge.target,
@@ -520,10 +522,8 @@ function WorkflowEditorV110Inner({
         const result = clipboard.cutNodes(nodes, edges, selectedNodeIds)
         if (result) {
           saveToHistory()
-          setLocalNodes((nds) => nds.filter((n) => !result.nodesToDelete.includes(n.id)))
-          setLocalEdges((eds) =>
-            eds.filter((e) => !result.edgesToDelete.includes(e.id))
-          )
+          setLocalNodes(nds => nds.filter(n => !result.nodesToDelete.includes(n.id)))
+          setLocalEdges(eds => eds.filter(e => !result.edgesToDelete.includes(e.id)))
         }
         return
       }
@@ -624,7 +624,7 @@ function WorkflowEditorV110Inner({
       // Ctrl+A - 全选
       if ((event.ctrlKey || event.metaKey) && event.key === 'a') {
         event.preventDefault()
-        setSelectedNodeIds(nodes.map((n) => n.id))
+        setSelectedNodeIds(nodes.map(n => n.id))
         return
       }
     }
@@ -691,9 +691,8 @@ function WorkflowEditorV110Inner({
   // 渲染
   // ============================================
 
-  const selectedNode = selectedNodeIds.length === 1
-    ? nodes.find((n) => n.id === selectedNodeIds[0]) || null
-    : null
+  const selectedNode =
+    selectedNodeIds.length === 1 ? nodes.find(n => n.id === selectedNodeIds[0]) || null : null
 
   return (
     <div className="flex h-screen w-screen flex-col bg-gray-50 dark:bg-gray-900">
@@ -738,7 +737,7 @@ function WorkflowEditorV110Inner({
         {/* 中间画布 */}
         <div className="flex-1" onDrop={onDrop} onDragOver={onDragOver}>
           <ReactFlow
-            nodes={nodes.map((node) => ({
+            nodes={nodes.map(node => ({
               ...node,
               data: {
                 ...node.data,
@@ -746,7 +745,7 @@ function WorkflowEditorV110Inner({
               },
               selected: selectedNodeIds.includes(node.id),
             }))}
-            edges={edges.map((edge) => ({
+            edges={edges.map(edge => ({
               ...edge,
               animated: isExecuting,
             }))}
@@ -773,11 +772,7 @@ function WorkflowEditorV110Inner({
           >
             {/* 背景 */}
             {gridType === 'dots' && (
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={CANVAS_CONFIG.GRID_SIZE}
-                size={1}
-              />
+              <Background variant={BackgroundVariant.Dots} gap={CANVAS_CONFIG.GRID_SIZE} size={1} />
             )}
             {gridType === 'lines' && (
               <Background
@@ -791,14 +786,7 @@ function WorkflowEditorV110Inner({
             <Controls showInteractive={false} />
 
             {/* MiniMap */}
-            {showMiniMap && (
-              <MiniMap
-                nodeColor={nodeColor}
-                nodeStrokeWidth={3}
-                zoomable
-                pannable
-              />
-            )}
+            {showMiniMap && <MiniMap nodeColor={nodeColor} nodeStrokeWidth={3} zoomable pannable />}
 
             {/* 验证错误面板 */}
             {validationErrors.length > 0 && (
@@ -843,10 +831,10 @@ function WorkflowEditorV110Inner({
           <div className="w-80 border-l border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
             <PropertiesPanel
               node={selectedNode}
-              onNodeChange={(data) => {
+              onNodeChange={data => {
                 saveToHistory()
-                setLocalNodes((nds) =>
-                  nds.map((n) =>
+                setLocalNodes(nds =>
+                  nds.map(n =>
                     n.id === selectedNode.id
                       ? { ...n, data: { ...n.data, ...data } as WorkflowNodeData }
                       : n

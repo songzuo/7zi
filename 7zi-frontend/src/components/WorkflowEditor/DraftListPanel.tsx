@@ -1,8 +1,8 @@
 /**
  * DraftListPanel - 草稿列表面板
- * 
+ *
  * 显示所有工作流草稿，支持加载、删除等操作
- * 
+ *
  * @package 7zi-frontend
  */
 
@@ -16,7 +16,12 @@ interface DraftListPanelProps {
   currentWorkflowId?: string
 }
 
-export function DraftListPanel({ isOpen, onClose, onLoadDraft, currentWorkflowId }: DraftListPanelProps) {
+export function DraftListPanel({
+  isOpen,
+  onClose,
+  onLoadDraft,
+  currentWorkflowId,
+}: DraftListPanelProps) {
   const { drafts, isLoading, error, refresh, clearAll } = useDraftList()
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
@@ -72,9 +77,7 @@ export function DraftListPanel({ isOpen, onClose, onLoadDraft, currentWorkflowId
       <div className="flex h-[600px] w-[800px] flex-col rounded-lg bg-white shadow-xl dark:bg-gray-800">
         {/* 标题栏 */}
         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            工作流草稿
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">工作流草稿</h2>
           <div className="flex items-center gap-2">
             <button
               onClick={refresh}
@@ -116,7 +119,7 @@ export function DraftListPanel({ isOpen, onClose, onLoadDraft, currentWorkflowId
             </div>
           ) : (
             <div className="space-y-3">
-              {drafts.map((draft) => (
+              {drafts.map(draft => (
                 <div
                   key={draft.id}
                   className={`flex items-center justify-between rounded-lg border p-4 transition-colors ${
@@ -127,9 +130,7 @@ export function DraftListPanel({ isOpen, onClose, onLoadDraft, currentWorkflowId
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-medium text-gray-900 dark:text-white">
-                        {draft.name}
-                      </h3>
+                      <h3 className="font-medium text-gray-900 dark:text-white">{draft.name}</h3>
                       {draft.workflowId === currentWorkflowId && (
                         <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
                           当前

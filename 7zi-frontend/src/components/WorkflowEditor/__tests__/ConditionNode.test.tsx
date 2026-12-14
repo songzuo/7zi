@@ -200,14 +200,19 @@ describe('ConditionNode', () => {
         type: 'condition',
         label: 'Long Condition',
         config: {
-          condition: 'a === 1 && b === 2 && c === 3 && d === 4 && e === 5 && f === 6 && g === 7 && h === 8',
+          condition:
+            'a === 1 && b === 2 && c === 3 && d === 4 && e === 5 && f === 6 && g === 7 && h === 8',
         },
       } as WorkflowNodeData,
       selected: false,
     }
 
     renderWithProvider(node)
-    expect(screen.getByText('a === 1 && b === 2 && c === 3 && d === 4 && e === 5 && f === 6 && g === 7 && h === 8')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'a === 1 && b === 2 && c === 3 && d === 4 && e === 5 && f === 6 && g === 7 && h === 8'
+      )
+    ).toBeInTheDocument()
   })
 
   it('should render condition node with special characters in condition', () => {

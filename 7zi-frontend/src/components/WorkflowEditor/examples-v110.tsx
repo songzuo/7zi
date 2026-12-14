@@ -10,7 +10,11 @@
 
 import React, { useState } from 'react'
 import { WorkflowEditorV110 } from '@/components/WorkflowEditor'
-import type { WorkflowDefinition, WorkflowNodeData, WorkflowEdgeData } from '@/components/WorkflowEditor'
+import type {
+  WorkflowDefinition,
+  WorkflowNodeData,
+  WorkflowEdgeData,
+} from '@/components/WorkflowEditor'
 import type { NodeProps } from 'reactflow'
 
 // ============================================
@@ -29,11 +33,7 @@ export function BasicExample() {
   }
 
   return (
-    <WorkflowEditorV110
-      workflowId="example-workflow"
-      onSave={handleSave}
-      maxHistorySize={100}
-    />
+    <WorkflowEditorV110 workflowId="example-workflow" onSave={handleSave} maxHistorySize={100} />
   )
 }
 
@@ -42,7 +42,9 @@ export function BasicExample() {
 // ============================================
 
 export function AutoLayoutExample() {
-  const [layoutType, setLayoutType] = useState<'horizontal' | 'vertical' | 'tree' | 'force'>('horizontal')
+  const [layoutType, setLayoutType] = useState<'horizontal' | 'vertical' | 'tree' | 'force'>(
+    'horizontal'
+  )
 
   const handleAutoLayout = (type: typeof layoutType) => {
     setLayoutType(type)
@@ -89,10 +91,7 @@ export function AutoLayoutExample() {
         </div>
       </div>
       <div className="flex-1">
-        <WorkflowEditorV110
-          onAutoLayout={handleAutoLayout}
-          maxHistorySize={100}
-        />
+        <WorkflowEditorV110 onAutoLayout={handleAutoLayout} maxHistorySize={100} />
       </div>
     </div>
   )
@@ -123,13 +122,7 @@ export function ImportExportExample() {
     // 验证并加载工作流
   }
 
-  return (
-    <WorkflowEditorV110
-      onExport={handleExport}
-      onImport={handleImport}
-      maxHistorySize={100}
-    />
-  )
+  return <WorkflowEditorV110 onExport={handleExport} onImport={handleImport} maxHistorySize={100} />
 }
 
 // ============================================
@@ -147,7 +140,7 @@ export function PerformanceExample() {
           <input
             type="checkbox"
             checked={performanceMode}
-            onChange={(e) => setPerformanceMode(e.target.checked)}
+            onChange={e => setPerformanceMode(e.target.checked)}
           />
           <span>启用性能模式（适合 100+ 节点）</span>
         </label>
@@ -172,8 +165,8 @@ export function ReadOnlyExample() {
   // 从 API 加载工作流
   React.useEffect(() => {
     fetch('/api/workflows/some-id')
-      .then((res) => res.json())
-      .then((data) => setWorkflow(data))
+      .then(res => res.json())
+      .then(data => setWorkflow(data))
   }, [])
 
   if (!workflow) {
@@ -354,7 +347,7 @@ export function FullWorkflowApp() {
             <input
               type="checkbox"
               checked={isReadOnly}
-              onChange={(e) => setIsReadOnly(e.target.checked)}
+              onChange={e => setIsReadOnly(e.target.checked)}
             />
             <span>只读模式</span>
           </label>
@@ -422,28 +415,16 @@ export function LayoutAlgorithmExample() {
 
   return (
     <div className="flex gap-2 p-4">
-      <button
-        onClick={applyHorizontalLayout}
-        className="rounded bg-blue-500 px-4 py-2 text-white"
-      >
+      <button onClick={applyHorizontalLayout} className="rounded bg-blue-500 px-4 py-2 text-white">
         水平布局
       </button>
-      <button
-        onClick={applyVerticalLayout}
-        className="rounded bg-green-500 px-4 py-2 text-white"
-      >
+      <button onClick={applyVerticalLayout} className="rounded bg-green-500 px-4 py-2 text-white">
         垂直布局
       </button>
-      <button
-        onClick={applyTreeLayout}
-        className="rounded bg-purple-500 px-4 py-2 text-white"
-      >
+      <button onClick={applyTreeLayout} className="rounded bg-purple-500 px-4 py-2 text-white">
         树形布局
       </button>
-      <button
-        onClick={applyForceLayout}
-        className="rounded bg-orange-500 px-4 py-2 text-white"
-      >
+      <button onClick={applyForceLayout} className="rounded bg-orange-500 px-4 py-2 text-white">
         力导向布局
       </button>
     </div>
@@ -458,7 +439,7 @@ export function WorkflowChangeExample() {
   const [changeCount, setChangeCount] = useState(0)
 
   const handleSave = (workflow: WorkflowDefinition) => {
-    setChangeCount((prev) => prev + 1)
+    setChangeCount(prev => prev + 1)
     console.log('Workflow changed:', workflow)
   }
 

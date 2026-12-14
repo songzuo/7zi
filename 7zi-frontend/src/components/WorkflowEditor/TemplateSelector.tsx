@@ -223,7 +223,7 @@ function TemplateCard({
       onClick={() => onSelect(template.id)}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => {
+      onKeyDown={e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect(template.id)
@@ -251,7 +251,7 @@ function TemplateCard({
         >
           {getDifficultyLabel(template.difficulty)}
         </span>
-        {template.tags.slice(0, 2).map((tag) => (
+        {template.tags.slice(0, 2).map(tag => (
           <span key={tag} style={{ ...styles.tag, ...styles.tagFeature }}>
             {tag}
           </span>
@@ -260,7 +260,7 @@ function TemplateCard({
 
       {template.preview?.features && (
         <div style={styles.cardMeta}>
-          {template.preview.features.slice(0, 3).map((feature) => (
+          {template.preview.features.slice(0, 3).map(feature => (
             <span key={feature} style={{ ...styles.tag, ...styles.tagFeature }}>
               {feature}
             </span>
@@ -299,17 +299,17 @@ export function TemplateSelector({
 
     // 按难度筛选
     if (selectedDifficulty !== 'all') {
-      templates = templates.filter((t) => t.difficulty === selectedDifficulty)
+      templates = templates.filter(t => t.difficulty === selectedDifficulty)
     }
 
     // 按搜索词筛选
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase()
       templates = templates.filter(
-        (t) =>
+        t =>
           t.name.toLowerCase().includes(query) ||
           t.description.toLowerCase().includes(query) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(query))
+          t.tags.some(tag => tag.toLowerCase().includes(query))
       )
     }
 
@@ -343,7 +343,7 @@ export function TemplateSelector({
           placeholder="搜索模板..."
           style={styles.searchInput}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={e => setSearchQuery(e.target.value)}
         />
       </div>
 
@@ -448,20 +448,14 @@ export function TemplateSelector({
       {/* 模板网格 */}
       {filteredTemplates.length > 0 ? (
         <div style={styles.grid}>
-          {filteredTemplates.map((template) => (
-            <TemplateCard
-              key={template.id}
-              template={template}
-              onSelect={onSelectTemplate}
-            />
+          {filteredTemplates.map(template => (
+            <TemplateCard key={template.id} template={template} onSelect={onSelectTemplate} />
           ))}
         </div>
       ) : (
         <div style={styles.empty}>
           <p>没有找到匹配的模板</p>
-          <p style={{ fontSize: '14px', marginTop: '8px' }}>
-            尝试调整筛选条件或搜索关键词
-          </p>
+          <p style={{ fontSize: '14px', marginTop: '8px' }}>尝试调整筛选条件或搜索关键词</p>
         </div>
       )}
     </div>
@@ -509,10 +503,10 @@ export function TemplateSelectorDialog({
           maxHeight: '80vh',
           overflow: 'auto',
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={e => e.stopPropagation()}
       >
         <TemplateSelector
-          onSelectTemplate={(templateId) => {
+          onSelectTemplate={templateId => {
             onSelectTemplate(templateId)
             onClose()
           }}

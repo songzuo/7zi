@@ -278,7 +278,6 @@ const CHAT_BOT_WORKFLOW: {
   ],
 }
 
-
 /**
  * 示例 5: 工作流模板
  */

@@ -74,47 +74,51 @@ const ToolbarButton = React.memo<{
   label?: string
   title?: string
   className?: string
-}>(({ 
-  onClick, 
-  disabled = false, 
-  loading = false, 
-  active = false,
-  variant = 'default',
-  icon, 
-  label, 
-  title,
-  className = ''
-}) => {
-  const baseStyles = 'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
-  
-  const variantStyles = {
-    default: 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700',
-    primary: 'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600',
-    success: 'bg-green-600 text-white hover:bg-green-700 dark:bg-green-500 dark:hover:bg-green-600',
-    danger: 'bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600',
-    warning: 'bg-yellow-600 text-white hover:bg-yellow-700 dark:bg-yellow-500 dark:hover:bg-yellow-600',
+}>(
+  ({
+    onClick,
+    disabled = false,
+    loading = false,
+    active = false,
+    variant = 'default',
+    icon,
+    label,
+    title,
+    className = '',
+  }) => {
+    const baseStyles =
+      'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
+
+    const variantStyles = {
+      default: 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700',
+      primary:
+        'bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600',
+      success:
+        'bg-green-600 text-white hover:bg-green-700 dark:bg-green-500 dark:hover:bg-green-600',
+      danger: 'bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600',
+      warning:
+        'bg-yellow-600 text-white hover:bg-yellow-700 dark:bg-yellow-500 dark:hover:bg-yellow-600',
+    }
+
+    const disabledStyles = 'disabled:cursor-not-allowed disabled:opacity-50'
+    const activeStyles = active
+      ? 'ring-2 ring-indigo-300 ring-offset-2 dark:ring-offset-gray-800'
+      : ''
+    const loadingStyles = loading ? 'cursor-wait' : ''
+
+    return (
+      <button
+        onClick={onClick}
+        disabled={disabled || loading}
+        title={title}
+        className={`${baseStyles} ${variantStyles[variant]} ${disabledStyles} ${activeStyles} ${loadingStyles} ${className}`}
+      >
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
+        {label && <span className="hidden sm:inline">{label}</span>}
+      </button>
+    )
   }
-
-  const disabledStyles = 'disabled:cursor-not-allowed disabled:opacity-50'
-  const activeStyles = active ? 'ring-2 ring-indigo-300 ring-offset-2 dark:ring-offset-gray-800' : ''
-  const loadingStyles = loading ? 'cursor-wait' : ''
-
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled || loading}
-      title={title}
-      className={`${baseStyles} ${variantStyles[variant]} ${disabledStyles} ${activeStyles} ${loadingStyles} ${className}`}
-    >
-      {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        icon
-      )}
-      {label && <span className="hidden sm:inline">{label}</span>}
-    </button>
-  )
-})
+)
 
 ToolbarButton.displayName = 'ToolbarButton'
 
@@ -146,9 +150,7 @@ IconButton.displayName = 'IconButton'
 /**
  * 分隔线组件
  */
-const Divider = () => (
-  <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
-)
+const Divider = () => <div className="mx-2 h-6 w-px bg-gray-300 dark:bg-gray-600" />
 
 export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
   onSave,
@@ -203,12 +205,12 @@ export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.json'
-    input.onchange = (e) => {
+    input.onchange = e => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
 
       const reader = new FileReader()
-      reader.onload = (event) => {
+      reader.onload = event => {
         try {
           const data = JSON.parse(event.target?.result as string)
           if (data.workflow) {
@@ -254,7 +256,13 @@ export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
             disabled={isExecuting || hasErrors || readOnly}
             loading={isExecuting}
             variant={hasErrors ? 'danger' : isExecuting ? 'warning' : 'success'}
-            icon={isExecuting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+            icon={
+              isExecuting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Play className="h-4 w-4" />
+              )
+            }
             label={isExecuting ? '运行中...' : hasErrors ? '修复错误' : '运行'}
             title="运行 (Ctrl+Enter)"
           />
@@ -264,7 +272,9 @@ export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
             onClick={onValidate}
             disabled={readOnly}
             variant={hasErrors ? 'danger' : 'success'}
-            icon={hasErrors ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+            icon={
+              hasErrors ? <AlertCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />
+            }
             label={hasErrors ? '错误' : '验证'}
             title="验证工作流"
           />
@@ -322,7 +332,7 @@ export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
             {showLayoutPanel && (
               <div className="absolute top-full left-0 z-50 mt-2">
                 <AutoLayoutPanel
-                  onLayout={(type) => {
+                  onLayout={type => {
                     onAutoLayout?.(type)
                     setShowLayoutPanel(false)
                   }}
@@ -411,7 +421,7 @@ export const EnhancedToolbar: React.FC<EnhancedToolbarProps> = ({
             />
 
             {showMoreMenu && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-gray-900/10 dark:bg-gray-800 dark:ring-gray-700">
+              <div className="absolute top-full right-0 z-50 mt-2 w-48 rounded-lg bg-white py-1 shadow-lg ring-1 ring-gray-900/10 dark:bg-gray-800 dark:ring-gray-700">
                 <button
                   onClick={() => {
                     onToggleGrid?.()

@@ -67,7 +67,8 @@ export function TransformNode({ data, selected }: NodeProps<WorkflowNodeData>) {
         <div className="mt-2 flex items-center gap-1">
           <span className="text-xs text-gray-600 dark:text-gray-400">输出格式:</span>
           <span className="rounded bg-gray-200 px-2 py-0.5 text-xs font-medium dark:bg-gray-600">
-            {outputFormatLabel[data.config.outputFormat as keyof typeof outputFormatLabel] || 'JSON'}
+            {outputFormatLabel[data.config.outputFormat as keyof typeof outputFormatLabel] ||
+              'JSON'}
           </span>
         </div>
       )}

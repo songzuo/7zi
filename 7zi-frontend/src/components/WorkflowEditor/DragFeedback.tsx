@@ -19,11 +19,7 @@ interface DragFeedbackProps {
 /**
  * 拖拽反馈组件
  */
-export const DragFeedback: React.FC<DragFeedbackProps> = ({
-  isDragging,
-  nodeType,
-  position,
-}) => {
+export const DragFeedback: React.FC<DragFeedbackProps> = ({ isDragging, nodeType, position }) => {
   const { getNodes, getEdges } = useReactFlow()
   const [dropTargets, setDropTargets] = useState<string[]>([])
 
@@ -39,18 +35,18 @@ export const DragFeedback: React.FC<DragFeedbackProps> = ({
 
     // 找出所有可以作为连接目标的节点
     const targets = nodes
-      .filter((node) => {
+      .filter(node => {
         // 排除当前拖拽的节点
         if (node.type === nodeType) return false
 
         // 检查是否已经有连接
         const hasConnection = edges.some(
-          (edge) => edge.source === nodeType || edge.target === node.id
+          edge => edge.source === nodeType || edge.target === node.id
         )
 
         return !hasConnection
       })
-      .map((node) => node.id)
+      .map(node => node.id)
 
     setDropTargets(targets)
   }, [isDragging, nodeType, getNodes, getEdges])
@@ -78,8 +74,8 @@ export const DragFeedback: React.FC<DragFeedbackProps> = ({
       </div>
 
       {/* 放置目标高亮 */}
-      {dropTargets.map((targetId) => {
-        const targetNode = getNodes().find((n) => n.id === targetId)
+      {dropTargets.map(targetId => {
+        const targetNode = getNodes().find(n => n.id === targetId)
         if (!targetNode) return null
 
         return (
@@ -96,9 +92,7 @@ export const DragFeedback: React.FC<DragFeedbackProps> = ({
             }}
           >
             <div className="flex h-full items-center justify-center">
-              <span className="text-sm font-medium text-green-700 dark:text-green-300">
-                可放置
-              </span>
+              <span className="text-sm font-medium text-green-700 dark:text-green-300">可放置</span>
             </div>
           </div>
         )

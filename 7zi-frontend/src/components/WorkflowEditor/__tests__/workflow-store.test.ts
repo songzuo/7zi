@@ -60,7 +60,9 @@ interface WorkflowStore extends WorkflowState {
 describe('WorkflowStore', () => {
   // 简化的状态管理器用于测试
   let state: WorkflowStore
-  let setState: (update: Partial<WorkflowState> | ((state: WorkflowState) => Partial<WorkflowState>)) => void
+  let setState: (
+    update: Partial<WorkflowState> | ((state: WorkflowState) => Partial<WorkflowState>)
+  ) => void
   let getState: () => WorkflowStore
 
   const createStore = (): WorkflowStore => {
@@ -102,7 +104,9 @@ describe('WorkflowStore', () => {
 
     state = storeWithMethods
     getState = () => state
-    setState = (update: Partial<WorkflowState> | ((state: WorkflowState) => Partial<WorkflowState>)) => {
+    setState = (
+      update: Partial<WorkflowState> | ((state: WorkflowState) => Partial<WorkflowState>)
+    ) => {
       if (typeof update === 'function') {
         state = { ...state, ...update(state) }
       } else {

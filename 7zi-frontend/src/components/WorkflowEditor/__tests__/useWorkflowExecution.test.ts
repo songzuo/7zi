@@ -113,7 +113,8 @@ describe('useWorkflowExecution', () => {
     })
 
     it('未接真实节点执行器时拒绝模拟执行且不伪造完成状态（R202）', async () => {
-      const { useWorkflowExecution, WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE } = await import('../hooks/useWorkflowExecution')
+      const { useWorkflowExecution, WORKFLOW_EXECUTION_NOT_WIRED_MESSAGE } =
+        await import('../hooks/useWorkflowExecution')
 
       const { result } = renderHook(() =>
         useWorkflowExecution({

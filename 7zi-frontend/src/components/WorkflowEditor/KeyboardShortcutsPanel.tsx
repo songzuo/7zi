@@ -86,14 +86,14 @@ export const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({
   if (!isOpen) return null
 
   // 过滤快捷键
-  const filteredCategories = SHORTCUT_CATEGORIES.map((category) => ({
+  const filteredCategories = SHORTCUT_CATEGORIES.map(category => ({
     ...category,
     shortcuts: category.shortcuts.filter(
-      (shortcut) =>
+      shortcut =>
         shortcut.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         shortcut.key.toLowerCase().includes(searchQuery.toLowerCase())
     ),
-  })).filter((category) => category.shortcuts.length > 0)
+  })).filter(category => category.shortcuts.length > 0)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -102,9 +102,7 @@ export const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({
         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
           <div className="flex items-center gap-3">
             <Keyboard className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              键盘快捷键
-            </h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">键盘快捷键</h2>
           </div>
           <button
             onClick={onClose}
@@ -117,20 +115,20 @@ export const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({
         {/* 搜索框 */}
         <div className="border-b border-gray-200 px-6 py-3 dark:border-gray-700">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               placeholder="搜索快捷键..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pr-4 pl-10 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white"
             />
           </div>
         </div>
 
         {/* 快捷键列表 */}
         <div className="max-h-[60vh] overflow-y-auto p-6">
-          {filteredCategories.map((category) => (
+          {filteredCategories.map(category => (
             <div key={category.name} className="mb-6 last:mb-0">
               <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
                 {category.name}
@@ -142,14 +140,12 @@ export const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({
                     className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-2 dark:bg-gray-700/50"
                   >
                     <div className="flex items-center gap-2">
-                      {shortcut.icon && (
-                        <span className="text-base">{shortcut.icon}</span>
-                      )}
+                      {shortcut.icon && <span className="text-base">{shortcut.icon}</span>}
                       <span className="text-sm text-gray-700 dark:text-gray-300">
                         {shortcut.description}
                       </span>
                     </div>
-                    <kbd className="rounded bg-gray-200 px-2 py-1 text-xs font-mono text-gray-800 dark:bg-gray-600 dark:text-gray-200">
+                    <kbd className="rounded bg-gray-200 px-2 py-1 font-mono text-xs text-gray-800 dark:bg-gray-600 dark:text-gray-200">
                       {shortcut.key}
                     </kbd>
                   </div>
@@ -168,7 +164,11 @@ export const KeyboardShortcutsPanel: React.FC<KeyboardShortcutsPanelProps> = ({
         {/* 底部提示 */}
         <div className="border-t border-gray-200 px-6 py-3 dark:border-gray-700">
           <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-            按 <kbd className="rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-700">?</kbd> 显示此面板
+            按{' '}
+            <kbd className="rounded bg-gray-200 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-700">
+              ?
+            </kbd>{' '}
+            显示此面板
           </p>
         </div>
       </div>

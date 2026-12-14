@@ -176,14 +176,19 @@ describe('EndNode', () => {
         id: 'end-11',
         type: 'end',
         label: 'Long Description',
-        description: 'This is a very long description for the end node that should still be rendered properly',
+        description:
+          'This is a very long description for the end node that should still be rendered properly',
       } as WorkflowNodeData,
       selected: false,
     }
 
     renderWithProvider(node)
     expect(screen.getByText('Long Description')).toBeInTheDocument()
-    expect(screen.getByText('This is a very long description for the end node that should still be rendered properly')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'This is a very long description for the end node that should still be rendered properly'
+      )
+    ).toBeInTheDocument()
   })
 
   it('should render end node with special characters in description', () => {
@@ -199,7 +204,9 @@ describe('EndNode', () => {
 
     renderWithProvider(node)
     expect(screen.getByText('Special Chars')).toBeInTheDocument()
-    expect(screen.getByText('End point with <special> & "characters" and \'quotes\'')).toBeInTheDocument()
+    expect(
+      screen.getByText('End point with <special> & "characters" and \'quotes\'')
+    ).toBeInTheDocument()
   })
 
   it('should render end node with multilingual text', () => {

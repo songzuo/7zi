@@ -20,13 +20,22 @@ import type { WorkflowDefinition, WorkflowExport } from '../types'
 
 // Mock WorkflowExporter
 vi.mock('../WorkflowExporter', () => ({
-  WorkflowExporter: ({ workflow, onExport, onImport }: { workflow: WorkflowDefinition; onExport?: (data: WorkflowExport) => void; onImport?: (data: WorkflowDefinition) => void }) =>
+  WorkflowExporter: ({
+    workflow,
+    onExport,
+    onImport,
+  }: {
+    workflow: WorkflowDefinition
+    onExport?: (data: WorkflowExport) => void
+    onImport?: (data: WorkflowDefinition) => void
+  }) =>
     React.createElement(
       'div',
       { 'data-testid': 'workflow-exporter' },
       React.createElement('button', {
         'data-testid': 'export-btn',
-        onClick: () => onExport?.({ version: '1.9.1', exportedAt: new Date().toISOString(), workflow }),
+        onClick: () =>
+          onExport?.({ version: '1.9.1', exportedAt: new Date().toISOString(), workflow }),
       }),
       React.createElement('button', {
         'data-testid': 'import-btn',

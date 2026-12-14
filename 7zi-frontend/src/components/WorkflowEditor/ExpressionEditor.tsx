@@ -90,10 +90,7 @@ export function ExpressionEditor({
       const lastBraceIndex = beforeCursor.lastIndexOf('{{')
       if (lastBraceIndex !== -1) {
         const newValue =
-          beforeCursor.substring(0, lastBraceIndex + 2) +
-          variable +
-          '}}' +
-          afterCursor
+          beforeCursor.substring(0, lastBraceIndex + 2) + variable + '}}' + afterCursor
         onChange(newValue)
       }
 
@@ -105,23 +102,18 @@ export function ExpressionEditor({
   // 过滤变量
   const _filterVariables = useCallback(
     (searchTerm: string) => {
-      const filtered = variables.filter(v =>
-        v.toLowerCase().includes(searchTerm.toLowerCase())
-      )
+      const filtered = variables.filter(v => v.toLowerCase().includes(searchTerm.toLowerCase()))
       setFilteredVariables(filtered)
     },
     [variables]
   )
 
   // 键盘事件处理
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowAutocomplete(false)
-      }
-    },
-    []
-  )
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      setShowAutocomplete(false)
+    }
+  }, [])
 
   return (
     <div className="relative">
@@ -137,7 +129,7 @@ export function ExpressionEditor({
       >
         {/* 语法高亮层（预览） */}
         <div
-          className="pointer-events-none absolute inset-0 overflow-hidden p-3 font-mono text-sm whitespace-pre-wrap break-all"
+          className="pointer-events-none absolute inset-0 overflow-hidden p-3 font-mono text-sm break-all whitespace-pre-wrap"
           aria-hidden="true"
         >
           {highlightSyntax(value, language)}
@@ -161,15 +153,13 @@ export function ExpressionEditor({
         />
 
         {/* 语言标签 */}
-        <div className="absolute bottom-1 right-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+        <div className="absolute right-2 bottom-1 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-400">
           {language.toUpperCase()}
         </div>
       </div>
 
       {/* 错误提示 */}
-      {error && (
-        <p className="mt-1 text-sm text-red-500">{error}</p>
-      )}
+      {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
 
       {/* 自动完成下拉 */}
       {showAutocomplete && filteredVariables.length > 0 && (
@@ -181,15 +171,13 @@ export function ExpressionEditor({
           }}
         >
           <div className="p-2">
-            <div className="mb-1 text-xs text-gray-500 dark:text-gray-400">
-              可用变量
-            </div>
+            <div className="mb-1 text-xs text-gray-500 dark:text-gray-400">可用变量</div>
             {filteredVariables.map(variable => (
               <button
                 key={variable}
                 type="button"
                 onClick={() => selectVariable(variable)}
-                className="w-full rounded px-2 py-1.5 text-left text-sm font-mono hover:bg-gray-100 dark:hover:bg-gray-700"
+                className="w-full rounded px-2 py-1.5 text-left font-mono text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
               >
                 {variable}
               </button>
@@ -241,7 +229,9 @@ function highlightSyntax(code: string, _language: string): React.ReactNode {
     }
 
     // Keywords
-    const kwMatch = remaining.match(/^(return|if|else|for|while|function|const|let|var|true|false|null|undefined)\b/)
+    const kwMatch = remaining.match(
+      /^(return|if|else|for|while|function|const|let|var|true|false|null|undefined)\b/
+    )
     if (kwMatch) {
       segments.push({ type: 'keyword', value: kwMatch[0] })
       remaining = remaining.slice(kwMatch[0].length)
@@ -265,15 +255,12 @@ function highlightSyntax(code: string, _language: string): React.ReactNode {
   return (
     <>
       {segments.map((seg, i) => {
-        const escaped = seg.value
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
+        const escaped = seg.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
         switch (seg.type) {
           case 'variable':
             return (
-              <span key={i} className="text-purple-600 dark:text-purple-400 font-semibold">
+              <span key={i} className="font-semibold text-purple-600 dark:text-purple-400">
                 {escaped}
               </span>
             )
@@ -285,7 +272,7 @@ function highlightSyntax(code: string, _language: string): React.ReactNode {
             )
           case 'keyword':
             return (
-              <span key={i} className="text-blue-600 dark:text-blue-400 font-semibold">
+              <span key={i} className="font-semibold text-blue-600 dark:text-blue-400">
                 {escaped}
               </span>
             )

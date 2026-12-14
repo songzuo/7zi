@@ -100,13 +100,13 @@ export function NodePalette({ onNodeDragStart, disabled = false }: NodePalettePr
       {/* 搜索框 */}
       <div className="border-b border-gray-200 p-3 dark:border-gray-700">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={handleSearchChange}
             placeholder="搜索节点..."
-            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-indigo-400"
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-3 pl-9 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-indigo-400"
           />
         </div>
       </div>
@@ -133,9 +133,7 @@ export function NodePalette({ onNodeDragStart, disabled = false }: NodePalettePr
                   <ChevronRight className="h-4 w-4" />
                 )}
                 <span>{categoryLabel}</span>
-                <span className="ml-auto text-xs text-gray-400">
-                  {nodeTypes.length}
-                </span>
+                <span className="ml-auto text-xs text-gray-400">{nodeTypes.length}</span>
               </button>
 
               {/* 节点列表 */}
@@ -153,7 +151,7 @@ export function NodePalette({ onNodeDragStart, disabled = false }: NodePalettePr
                         }`}
                       >
                         <span className="text-xl">{template.icon}</span>
-                        <div className="flex-1 min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="truncate font-medium text-gray-900 dark:text-white">
                             {template.label}
                           </div>
@@ -171,13 +169,12 @@ export function NodePalette({ onNodeDragStart, disabled = false }: NodePalettePr
         })}
 
         {/* 无搜索结果 */}
-        {searchQuery.trim() &&
-          Object.values(filteredNodes).every(types => types.length === 0) && (
-            <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-              <p>未找到匹配的节点</p>
-              <p className="mt-1 text-xs">尝试其他关键词</p>
-            </div>
-          )}
+        {searchQuery.trim() && Object.values(filteredNodes).every(types => types.length === 0) && (
+          <div className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+            <p>未找到匹配的节点</p>
+            <p className="mt-1 text-xs">尝试其他关键词</p>
+          </div>
+        )}
       </div>
 
       {/* 使用提示 */}
