@@ -3,7 +3,6 @@
  * Tests for API error handling utilities
  */
 
-// @ts-nocheck - Complex API response type issues with async/await
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {

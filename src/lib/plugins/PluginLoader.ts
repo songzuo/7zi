@@ -8,14 +8,8 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import * as vm from 'vm';
 import { createRequire } from 'module';
-import {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  Plugin,
-  PluginMetadata,
-  
-  PluginLoadError,
-  PluginValidationError,
-} from './types';
+import type { Plugin, PluginMetadata } from './types';
+import { PluginLoadError, PluginValidationError } from './types';
 
 // 动态模块加载使用 createRequire（ESM 环境下等价的 require 实现）
 const dynamicRequire = createRequire(
@@ -160,7 +154,7 @@ export class PluginLoader implements IPluginLoader {
     }
 
     // Create plugin instance
-    const PluginClass = (pluginModule as { default?: typeof Plugin } & typeof Plugin).default || pluginModule;
+    const PluginClass = (pluginModule as { default?: (new () => Plugin) } & (new () => Plugin)).default || pluginModule;
 // @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     const plugin: Plugin = new PluginClass();
 
@@ -188,7 +182,7 @@ export class PluginLoader implements IPluginLoader {
 
     // Load module
     const pluginModule = dynamicRequire(modulePath);
-    const PluginClass = (pluginModule as { default?: typeof Plugin } & typeof Plugin).default || pluginModule;
+    const PluginClass = (pluginModule as { default?: (new () => Plugin) } & (new () => Plugin)).default || pluginModule;
     const plugin: Plugin = new PluginClass();
 
     // Load metadata from package.json

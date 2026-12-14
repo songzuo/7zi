@@ -260,8 +260,7 @@ export class PluginManager extends EventEmitter implements IPluginManager {
         output: result,
       });
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      return result;
+      return result as TOutput;
     } catch (error) {
       this.errors.set(pluginId, error as Error);
       this.emit('plugin:error', { pluginId, error });

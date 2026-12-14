@@ -201,14 +201,13 @@ export class PluginSandbox implements IPluginSandbox {
     try {
       new vm.Script(code);
     } catch (error: unknown) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-      const match = error.message.match(/:(\d+):(\d+)/);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const match = errorMessage.match(/:(\d+):(\d+)/);
       if (match) {
         errors.push({
           line: parseInt(match[1]),
           column: parseInt(match[2]),
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-          message: error.message,
+message: errorMessage,
         });
       }
     }

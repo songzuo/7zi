@@ -11,6 +11,7 @@ import {
   PluginHealthStatus,
   PluginMetrics,
   HookHandler,
+  HookRegistry,
 } from '../../types';
 
 export interface CachePluginConfig {
@@ -54,7 +55,7 @@ export interface CacheInvalidateInput {
   pattern: string;
 }
 
-export class CachePlugin implements Plugin {
+export class CachePlugin implements Plugin<CachePluginConfig> {
   metadata: PluginMetadata = {
     id: '@openclaw/plugin-cache',
     name: 'Cache Plugin',
@@ -69,11 +70,10 @@ export class CachePlugin implements Plugin {
     license: 'MIT',
   };
 
-  config: PluginConfig = {
+  config: PluginConfig<CachePluginConfig> = {
     id: this.metadata.id,
     enabled: true,
     priority: 90,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     config: {
       backend: 'memory',
       ttl: 3600,
@@ -81,7 +81,7 @@ export class CachePlugin implements Plugin {
       strategy: 'lru',
       compression: false,
       serialization: 'json',
-    } as CachePluginConfig,
+    },
   };
 
   private context?: PluginContext;
@@ -132,7 +132,6 @@ export class CachePlugin implements Plugin {
   /**
    * Register hooks
    */
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   registerHooks(registry: HookRegistry): void {
     registry.register('onCacheHit', this.handleCacheHit.bind(this) as HookHandler);
     registry.register('onCacheMiss', this.handleCacheMiss.bind(this) as HookHandler);
@@ -207,7 +206,6 @@ export class CachePlugin implements Plugin {
    * Set value in cache
    */
   private async set<T = unknown>(key: string, value: T, ttl?: number): Promise<{ success: boolean }> {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     const config = this.config.config as CachePluginConfig;
 
     // Check if we need to evict
@@ -313,7 +311,6 @@ export class CachePlugin implements Plugin {
    * Evict entries based on strategy
    */
   private evict(): void {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     const config = this.config.config as CachePluginConfig;
     const entries = Array.from(this.cache.entries());
 
