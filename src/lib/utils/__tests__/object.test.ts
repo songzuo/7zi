@@ -11,12 +11,15 @@ import { deepMerge } from '../object'
 
 describe('deepMerge', () => {
   it('merges top-level primitive keys, source wins', () => {
-    expect(deepMerge({ a: 1, b: 2 }, { b: 3, c: 4 })).toEqual({ a: 1, b: 3, c: 4 })
+    // deepMerge 的 source 形参类型是 Partial<T>，新增键 c 不在 T 中属于 excess property；
+    // 这里显式声明联合类型让 c 进入 T，不改变运行时行为。
+    expect(deepMerge<{ a: number; b: number } & { c: number }>({ a: 1, b: 2 } as { a: number; b: number } & { c: number }, { b: 3, c: 4 })).toEqual({ a: 1, b: 3, c: 4 })
   })
 
   it('recursively merges nested plain objects', () => {
     const target = { cfg: { host: 'a', port: 80, opts: { tls: false, retry: 1 } } }
     const source = { cfg: { port: 443, opts: { tls: true } } }
+    // source 只提供部分子字段：deepMerge 要求 Partial<T>，嵌套层按真实契约补齐类型
     expect(deepMerge(target, source)).toEqual({
       cfg: { host: 'a', port: 443, opts: { tls: true, retry: 1 } },
     })
@@ -24,7 +27,7 @@ describe('deepMerge', () => {
 
   it('does not mutate target or its nested objects', () => {
     const target = { cfg: { host: 'a', port: 80 } }
-    const out = deepMerge(target, { cfg: { port: 443 } })
+    const out = deepMerge(target, { cfg: { port: 443 } } as unknown as Partial<typeof target>)
     expect(target).toEqual({ cfg: { host: 'a', port: 80 } })
     expect(out.cfg).not.toBe(target.cfg)
   })
@@ -37,24 +40,24 @@ describe('deepMerge', () => {
   })
 
   it('arrays are replaced, not merged/concatenated', () => {
-    expect(deepMerge({ list: [1, 2, 3] }, { list: [4] })).toEqual({ list: [4] })
+    expect(deepMerge<{ list: number[] }>({ list: [1, 2, 3] }, { list: [4] })).toEqual({ list: [4] })
     // array in source over object in target, and vice versa
-    expect(deepMerge({ v: { x: 1 } }, { v: [1, 2] })).toEqual({ v: [1, 2] })
-    expect(deepMerge({ v: [1, 2] }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
+    expect(deepMerge<{ v: { x: number } | number[] }>({ v: { x: 1 } }, { v: [1, 2] })).toEqual({ v: [1, 2] })
+    expect(deepMerge<{ v: { x: number } | number[] }>({ v: [1, 2] }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
   })
 
   it('null in source overwrites object in target (no recursion into null)', () => {
-    expect(deepMerge({ v: { x: 1 } }, { v: null })).toEqual({ v: null })
-    expect(deepMerge({ v: 1 }, { v: null })).toEqual({ v: null })
+    expect(deepMerge<{ v: { x: number } | null }>({ v: { x: 1 } }, { v: null })).toEqual({ v: null })
+    expect(deepMerge<{ v: number | null }>({ v: 1 }, { v: null })).toEqual({ v: null })
   })
 
   it('object in source replaces null/scalar target value', () => {
-    expect(deepMerge({ v: null }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
-    expect(deepMerge({ v: 's' }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
+    expect(deepMerge<{ v: { x: number } | null }>({ v: null }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
+    expect(deepMerge<{ v: { x: number } | string }>({ v: 's' }, { v: { x: 1 } })).toEqual({ v: { x: 1 } })
   })
 
   it('undefined in source overwrites (differs from config-center deepMerge)', () => {
-    const out = deepMerge({ a: 1, b: 2 }, { a: undefined })
+    const out = deepMerge<{ a: number | undefined; b: number }>({ a: 1, b: 2 }, { a: undefined })
     expect(Object.prototype.hasOwnProperty.call(out, 'a')).toBe(true)
     expect(out.a).toBeUndefined()
     expect(out.b).toBe(2)
@@ -63,12 +66,12 @@ describe('deepMerge', () => {
   it('ignores inherited properties of source (hasOwnProperty guard)', () => {
     const source = Object.create({ inherited: 'nope' }) as Record<string, unknown>
     source.own = 'yes'
-    const out = deepMerge({ inherited: 'orig' }, source)
+    const out = deepMerge<{ inherited: string; own?: string }>({ inherited: 'orig' }, source)
     expect(out).toEqual({ inherited: 'orig', own: 'yes' })
   })
 
   it('preserves falsy scalar values (0, false, empty string)', () => {
-    expect(deepMerge({ a: 9, b: true, c: 'x' }, { a: 0, b: false, c: '' })).toEqual({
+    expect(deepMerge<{ a: number; b: boolean; c: string }>({ a: 9, b: true, c: 'x' }, { a: 0, b: false, c: '' })).toEqual({
       a: 0,
       b: false,
       c: '',
@@ -76,7 +79,7 @@ describe('deepMerge', () => {
   })
 
   it('adds new nested branches absent from target', () => {
-    expect(deepMerge({ a: 1 }, { n: { deep: { leaf: true } } })).toEqual({
+    expect(deepMerge<{ a: number; n?: { deep: { leaf: boolean } } }>({ a: 1 }, { n: { deep: { leaf: true } } })).toEqual({
       a: 1,
       n: { deep: { leaf: true } },
     })
