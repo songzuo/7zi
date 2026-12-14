@@ -425,3 +425,12 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   4. **throw-only handler 推断 never**：无 return 的 async handler 推断 `Promise<never>`，包装器原样透传后调用点报 "Expected 0 arguments" + "Property 'status' does not exist on type 'never'" → 显式标注 `(): Promise<NextResponse>`。
   5. **overload 首参为 `(...args: never[])`**：`withUnifiedErrorHandling` 的泛型重载 `T extends (...args: never[]) => Promise<NextResponse>` 会让零参 handler 推出零参 wrapper，调用 `handler(req)` 报 TS2554 → handler 必须声明一个 `NextRequest` 形参以命中第二段 overload。
 - **环境教训（重要）**：本机 7GB 内存 / 4 核，多个 worker 同时跑 `tsc -p tsconfig.test.json` 会 **OOM**（`Reached heap limit`）且输出文件为空 → 误读成 "total=0 全部通过"。可靠做法：① 用临时 tsconfig 只 include 目标文件做定向检查（继承主配置的 paths/types）；② 用 `setsid` 让 tsc 脱离会话独立跑，避免被工具超时 SIGTERM 杀掉；③ 任何 tsc 结果必须先看文件非空 + 退出码，再解读数字。
+
+### R227 收口（2026-12-14 16:36，测试类型债第三批 4 份，已 push e3fb9e2179）
+- 4 份清零隔离提交：`d5174362b2` t661-gateway-utils-management / `a2f0be609f` middleware-rbac-coverage / `89a4b98229` T912-translations / `e3fb9e2179` redis-adapter。复验：**107 例全绿**，定向 tsc 0 错误；生产源码 0 改动。
+- 新增四类根因（可复用）：
+  1. **`ConstructorParameters<typeof fn>[0]` 对普通函数是 never**：`createManagementApi` 是函数不是类，`ConstructorParameters` 取不到 → 改用真实导出类型 `Partial<ManagementApiConfig>`（或 `Parameters<typeof fn>[0]`）。
+  2. **mock 返回值形状错位（dict vs getter）**：测试的 `dict()` 返回「取配置的函数」而真实契约 `getTranslations` 要返回「可调用 + raw」的字典对象 → 改测试工厂返回 `TranslationDictLike = ((key:string)=>string) & {raw}`，`vi.fn(async () => dict(...))` 才匹配 `GetTranslationsFunction`。注意：implementation 里 `as TranslationDict` 的 cast 让运行时一直能跑，类型错只在门面。
+  3. **值被当类型用**：`let adapter: RedisAdapter` 其中 RedisAdapter 是导出的 class 值 → 这在 TS 里其实应可作类型，但测试文件里它被当作「值导入后用作类型」触发 TS2749（原文疑似导入方式为 `import { RedisAdapter }` 值导入却在类型位使用且与同名 interface 冲突）→ 正解 `InstanceType<typeof RedisAdapter>`；同理 `(err as StorageError)` → `(err as InstanceType<typeof StorageError>)`。
+  4. **handler context 可空性双签名**：同一 okHandler 同时喂给 `withUserAuth`（context 非空）与 `withOptionalAuth`（context 可为 null），mock 参数声明 `RBACUserContext | null` 可双吃；访问 `mock.calls[0][1]` 需 `!` 收窄，`permissionContext` 为可选字段再加一层 `!`。
+- 编排提醒：本轮别的 session 在并行改动 multi-agent（T1138 已自报全绿）与 worktree-audit 超时——工作区是移动靶；以 HEAD/origin 对齐 + 定向 tsc 文件计数为准，不被他人总数波动干扰。
