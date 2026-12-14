@@ -610,3 +610,11 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `0e018bac20` 新增测试：`errors.test.ts`（40 例）与 `prototype-pollution-guard.test.ts`（34 例）；主管补最小类型修复（mockChild 参数签名、NODE_ENV 可写视图、Record<string,unknown> 泛型与 cfg 读取断言），74 passed，tsc exit 0。
 - `fe909d6d55` 文档修复：清除 `README.md` 页脚后重复/截断残片与 `docs/INDEX.md` 尾部截断行（两文件尾污染为并行 worker 改动残留，保留首个完整页脚与 R252 索引建议）；归档 R252 文档/优化/测试三份报告。`gen-docs-index --check` 通过。
 - 口径：R251 已归档至 90b8aaae65；子项目 tsc 保持 exit 0，根仓 tsc/lint 另行通过。
+
+### R253 并行分片收口（2026-12-14 22:52，本地 5 提交待 push 时点）
+- `480dc15cca` 安全修复：原型污染守卫保留顶层/嵌套数组语义并逐元素清理危险键，`isPolluted` 改自有属性检查消除 `{}` 误报；测试 34→35 passed，子项目 tsc exit 0。
+- `fe177970e4` 权限三副本只读对账（两份报告并提）：实际生效版 A 与目录版 B 权限表零漂移（19 条/6 角色一致）；C 版缺 `project:read`/`team:read`，且开发者角色被放宽为 create/update；B/C 当前无生产流量，收敛须产品先确认开发者只读/可写，本轮未合并删除。
+- `397ac79d1f` 测试补强：anomaly filters 37 例、rate-limit config 30 例、keyboard defaults 30 例；记录限流尾斜杠失配、editing 类别无默认快捷键等现状疑点。
+- `47b68ae257` API 低风险收紧：feedback/notifications 查询参数由 `as any` 改枚举白名单，分页/数值参数加 finite 与上限校验，新增路由测试 86 行。
+- `3131b81345` 分诊报告：`src/lib`+`src/hooks` 去重后 20 例失败/16 文件（hooks 4 例与 R251 一致），按 P0/P1/P2 排序，未在本轮修复。
+- 主管复跑：相关 5 测试文件 150 passed；`7zi-frontend` `tsc --noEmit` exit 0；工作区干净，本地领先 `origin/main`（fetch 后无分叉）。
