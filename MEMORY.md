@@ -626,3 +626,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   - `186c3ef219` P0b+H1：highlighter 期望改 'hello worl...' 并锁定无匹配不减半语义、webhook beforeEach 清 localStorage 隔离、alerting mockClear 改 mockReset 与 retries:0、debounce 测试按「cancel 只阻止未派发」语义改断言（实现正确未动）。
 - 实测：涉及的 10 个测试文件 301 passed 中仅剩 2 例——webhook L16「应该处理超时」（P3，需作者确认 AbortError→timeout 与 retry 优先级，未动）。
 - 剩余存量（src/lib+hooks 口径）：20 例降至约 9 例：P2 桩类 3 项（STTRouter 浏览器桩、i18n client mock 链、getMetadata jsdom Blob）+ P3 待定性 3 项（workflowTemplate 加载错误上浮 H4、notification 分组键默认 L12、webhook 超时映射 L16）+ services 相关 2 例待复核；components/app/tests 目录的约 31 例仍未分片实测。
+
+### R255 并行审计收口（2026-12-15 00:00，已 push ab0e49c443）
+- `6e151a20a4` TODO 三处低风险修复：`WorkflowVersionHistoryPage` 的 rollbackBy 改取 useAuthStore 当前用户并附 Bearer token（原写死 user@example.com）；`sync-manager` 新增可选 `endpointPrefix`（默认 `/api/sync` 不变，前端仓仍无该路由、后端需另行落地）；websocket-service `.env.example` 的 demo-secret-key P0 经核实代码已修复（jwt-secret.js 生产未设置/过短退出），仅文档残留已更新占位值与生成命令。实测 offline 38 passed、前端 tsc/eslint exit 0。
+- `935198ab4c` 静态审计最低风险项：`performanceMeasure` 删除无条件 console.log（measure 仍入 Performance timeline），对应测试改断言（根仓 57 passed）。审计量化（2802 文件）：console.* 1618、空 catch 164/1957、`.then` 无 catch 粗筛 53；**敏感字面量过滤后非测试 10 处全为假阳性，无真实硬编码密钥**（枚举 API_KEY、mock 模板、randomBytes 运行时生成）。建议后续加 gitleaks 防回归；空 catch 补日志与 console 迁移未批量盲修。
+- `ab0e49c443` 归档三报告：`reports/r255-r254-verify.md`（R254 三提交文件集零交集、无错误迁就，303 用例 302 过、唯一失败 P3 webhook 超时；建议后续以 node env 补真实 SSR 例）、`reports/r255-todo-fixes.md`（TODO 27/FIXME 0/HACK 0）、`reports/r255-static-audit.md`。
