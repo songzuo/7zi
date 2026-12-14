@@ -96,7 +96,11 @@ describe('NotificationService', () => {
         mockHttpServer,
         expect.objectContaining({
           cors: expect.objectContaining({
-            origin: '*',
+            // 与中间件一致的环境白名单：测试环境默认仅 localhost 开发端口
+            origin: expect.arrayContaining([
+              'http://localhost:3000',
+              'http://localhost:3001',
+            ]),
             methods: ['GET', 'POST'],
           }),
           transports: ['websocket', 'polling'],

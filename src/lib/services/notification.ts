@@ -8,6 +8,25 @@ import { Server as SocketIOServer, Socket } from 'socket.io'
 import { logger } from '@/lib/logger'
 
 /**
+ * 解析 Socket.IO 允许的跨域来源，与 src/lib/middleware/cors.ts 一致：
+ * 优先 ALLOWED_ORIGINS（逗号分隔，忽略其中的 `*`，通配绝不经环境变量
+ * 重新放行）；未设置时非生产环境默认仅 localhost 开发端口，生产环境
+ * 返回空数组（fail-closed，不放行任何跨域来源）。
+ */
+function getAllowedOrigins(): string[] {
+  const fromEnv = process.env.ALLOWED_ORIGINS
+  if (fromEnv) {
+    return fromEnv
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0 && origin !== '*')
+  }
+  return process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:3000', 'http://localhost:3001']
+}
+
+/**
  * Notification types
  */
 export enum NotificationType {
@@ -97,7 +116,7 @@ export class NotificationService {
 
     this.io = new SocketIOServer(httpServer, {
       cors: {
-        origin: '*',
+        origin: getAllowedOrigins(),
         methods: ['GET', 'POST'],
       },
       transports: ['websocket', 'polling'],

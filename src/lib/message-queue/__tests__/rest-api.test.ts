@@ -277,7 +277,8 @@ describe('RestAPI', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.headers['access-control-allow-origin']).toBe('*');
+      // 无 Origin 头时不得授予通配 ACAO（白名单收窄后 fail-closed）
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
     });
 
     it('should answer GET /api/queues with a JSON payload', async () => {

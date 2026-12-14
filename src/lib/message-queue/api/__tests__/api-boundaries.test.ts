@@ -224,10 +224,12 @@ describe('API 层边界 (T530)', () => {
         end: vi.fn()
       } as unknown as http.ServerResponse;
 
+      // 无 Origin 头时不得授予通配 ACAO；白名单内 Origin 才回显
       const req = { ...createFakeRequest(), method: 'GET', url: '/api/queues' };
       await api.callHandleRequest(req as http.IncomingMessage, res);
 
-      expect(headers['Access-Control-Allow-Origin']).toBe('*');
+      expect(headers['Access-Control-Allow-Origin']).toBeUndefined();
+      expect(headers['Vary']).toBe('Origin');
       expect(headers['Access-Control-Allow-Methods']).toContain('POST');
     });
 

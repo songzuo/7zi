@@ -74,6 +74,38 @@ export class RestAPI {
     });
   }
 
+  /** 开发环境缺省白名单；生产环境无 ALLOWED_ORIGINS 时不放行任何跨域来源 */
+  protected static readonly DEV_ALLOWED_ORIGINS: readonly string[] = [
+    'http://localhost:3000',
+    'http://localhost:3001'
+  ];
+
+  /**
+   * 解析允许的跨域来源：优先 ALLOWED_ORIGINS（逗号分隔，忽略其中的 `*`，
+   * 通配绝不通过环境变量重新放行）；未设置时非生产环境默认仅 localhost，
+   * 生产环境返回空数组（fail-closed）。
+   */
+  protected getAllowedOrigins(): string[] {
+    const fromEnv = process.env.ALLOWED_ORIGINS;
+    if (fromEnv) {
+      return fromEnv
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0 && origin !== '*');
+    }
+    return process.env.NODE_ENV === 'production'
+      ? []
+      : [...RestAPI.DEV_ALLOWED_ORIGINS];
+  }
+
+  /** 判断请求 Origin 是否在白名单内（精确匹配） */
+  protected isOriginAllowed(origin: string | undefined): boolean {
+    if (!origin) {
+      return false;
+    }
+    return this.getAllowedOrigins().includes(origin);
+  }
+
   /**
    * 处理请求
    */
@@ -85,8 +117,13 @@ export class RestAPI {
     const path = parsedUrl.pathname || '';
     const method = req.method!;
 
-    // 设置 CORS 头
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    // 设置 CORS 头：只对白名单内的 Origin 回显，不再无条件返回通配来源。
+    // 无 Origin 头的非浏览器请求不授予任何 Access-Control-Allow-Origin。
+    const origin = req.headers?.origin;
+    res.setHeader('Vary', 'Origin');
+    if (this.isOriginAllowed(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin as string);
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 

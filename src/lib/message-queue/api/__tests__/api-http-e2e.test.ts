@@ -245,7 +245,7 @@ describe('RestAPI 端到端 HTTP 路由 (T535)', () => {
     expect(String(result.json.error)).toContain('Invalid JSON');
   });
 
-  it('应该在响应头中带上 CORS 与 JSON Content-Type', async () => {
+  it('应该在响应头中带上 JSON Content-Type，且不无授权放行通配来源', async () => {
     const headers = await new Promise<http.IncomingHttpHeaders>((resolve, reject) => {
       http.get(`${BASE}/api/queues`, (res) => {
         resolve(res.headers);
@@ -253,7 +253,25 @@ describe('RestAPI 端到端 HTTP 路由 (T535)', () => {
       }).on('error', reject);
     });
 
-    expect(headers['access-control-allow-origin']).toBe('*');
+    // 无 Origin 头的请求不得获得任何 Access-Control-Allow-Origin（不再无条件 `*`）
+    expect(headers['access-control-allow-origin']).toBeUndefined();
     expect(String(headers['content-type'])).toContain('application/json');
+  });
+
+  it('应该在 Origin 命中白名单时回显该来源，而不是通配符', async () => {
+    const headers = await new Promise<http.IncomingHttpHeaders>((resolve, reject) => {
+      http.get(
+        `${BASE}/api/queues`,
+        { headers: { Origin: 'http://localhost:3000' } },
+        (res) => {
+          resolve(res.headers);
+          res.resume();
+        }
+      ).on('error', reject);
+    });
+
+    expect(headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    expect(headers['access-control-allow-origin']).not.toBe('*');
+    expect(headers.vary).toContain('Origin');
   });
 });
