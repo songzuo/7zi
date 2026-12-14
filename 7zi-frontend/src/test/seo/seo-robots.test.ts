@@ -41,7 +41,8 @@ describe('SEO - Robots.txt 验证', () => {
       expect(robots).toBeDefined()
       expect(robots.rules).toBeDefined()
       expect(Array.isArray(robots.rules)).toBe(true)
-      expect(robots.rules.length).toBeGreaterThan(0)
+      // rules 类型为单条 | 数组 的联合，取长度前先收窄为数组（R262-D 复核修正：原写法 tsc 报 TS2339）
+      expect((robots.rules as unknown[]).length).toBeGreaterThan(0)
       const defaultRule = (robots.rules as any[]).find((rule: any) => rule.userAgent === '*')
       expect(defaultRule).toBeDefined()
       expect(defaultRule.userAgent).toBe('*')
