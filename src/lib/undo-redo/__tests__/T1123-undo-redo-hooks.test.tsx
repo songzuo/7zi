@@ -536,7 +536,7 @@ describe('useUndoRedoShortcuts', () => {
     expect(fake.spies.undo).toHaveBeenCalledTimes(1)
   })
 
-  it('Ctrl+Shift+Z 也会触发 undo —— 快捷键字符串里没写 shift 就不会排除 shift（真实怪癖）', () => {
+  it('Ctrl+Shift+Z 不再触发 undo —— 修饰键精确匹配（T1124 修复后语义：ctrl+z 要求 shift 未按下）', () => {
     renderHook(() => useUndoRedoShortcuts('ctrl+z'))
 
     act(() => {
@@ -545,7 +545,7 @@ describe('useUndoRedoShortcuts', () => {
 
     dispatchKey({ key: 'Z', ctrlKey: true, shiftKey: true })
 
-    expect(fake.spies.undo).toHaveBeenCalledTimes(1)
+    expect(fake.spies.undo).not.toHaveBeenCalled()
   })
 
   it('只有 Shift（无 ctrl/meta）时不匹配 ctrl+z', () => {
@@ -726,7 +726,7 @@ describe('useUndoRedoShortcuts', () => {
     expect(fake.spies.undo).toHaveBeenCalledTimes(1)
   })
 
-  it('undo 命中后直接 return，同一事件不会再检查 redo（真实怪癖：Ctrl+Shift+Z 只触发 undo）', () => {
+  it('undo 命中后直接 return，同一事件不会再检查 redo（T1124 修复后：Ctrl+Shift+Z 落到 redo 分支）', () => {
     renderHook(() => useUndoRedoShortcuts('ctrl+z', 'ctrl+shift+z'))
 
     act(() => {
@@ -735,8 +735,8 @@ describe('useUndoRedoShortcuts', () => {
 
     dispatchKey({ key: 'z', ctrlKey: true, shiftKey: true })
 
-    expect(fake.spies.undo).toHaveBeenCalledTimes(1)
-    expect(fake.spies.redo).not.toHaveBeenCalled()
+    expect(fake.spies.undo).not.toHaveBeenCalled()
+    expect(fake.spies.redo).toHaveBeenCalledTimes(1)
   })
 
   it('canUndo 为 false 时，同一事件仍会落到 redo 分支（canUndo 门禁只挡 undo）', () => {

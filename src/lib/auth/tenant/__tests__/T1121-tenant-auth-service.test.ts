@@ -336,8 +336,10 @@ describe('TenantAuthService.login', () => {
     expect(res.errorCode).toBe('USER_INACTIVE')
   })
 
-  it('用户非 ACTIVE → 不校验密码（状态检查在密码校验之前）', async () => {
-    // 真实行为：非 ACTIVE 直接返回，密码对错无所谓
+  it('用户非 ACTIVE + 密码错误 → INVALID_CREDENTIALS（状态判定在密码校验之后）', async () => {
+    // T1127 修复后语义：状态判定移到密码校验之后，
+    // 非 ACTIVE 账号用错误密码登录返回 INVALID_CREDENTIALS，
+    // 与「账号不存在」路径的错误码/文案完全一致 → 不可枚举已注册邮箱。
     mockGetUserByEmail.mockResolvedValue(makeUser({ status: UserStatus.PENDING }))
     mockVerifyPassword.mockReturnValue(false)
 
@@ -346,8 +348,24 @@ describe('TenantAuthService.login', () => {
       password: 'wrong-pw',
     }))
 
+    expect(res.errorCode).toBe('INVALID_CREDENTIALS')
+    expect(res.error).toBe('Invalid email or password')
+    expect(mockVerifyPassword).toHaveBeenCalledTimes(1)
+  })
+
+  it('用户非 ACTIVE + 密码正确 → USER_INACTIVE（账号确实存在且知道密码，不构成枚举）', async () => {
+    // T1127 修复后语义：密码正确但账号非 ACTIVE 仍保留 USER_INACTIVE
+    mockGetUserByEmail.mockResolvedValue(makeUser({ status: UserStatus.PENDING }))
+    mockVerifyPassword.mockReturnValue(true)
+
+    const res = expectFailure(await service.login({
+      email: 'alice@example.com',
+      password: 'secret-pw',
+    }))
+
     expect(res.errorCode).toBe('USER_INACTIVE')
-    expect(mockVerifyPassword).not.toHaveBeenCalled()
+    expect(res.error).toBe('Account is not active')
+    expect(mockVerifyPassword).toHaveBeenCalledTimes(1)
   })
 
   it('密码错误 → INVALID_CREDENTIALS，并记录 logger.info', async () => {

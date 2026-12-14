@@ -137,8 +137,10 @@ export async function requireMultimodalAuth(
   }
 
   const { payload } = result
-  const roles = Array.isArray(payload.roles) ? payload.roles : []
-  const primaryRole = payload.role || ''
+  const roles = Array.isArray(payload.roles)
+    ? payload.roles.filter((item): item is string => typeof item === 'string')
+    : []
+  const primaryRole = typeof payload.role === 'string' ? payload.role : ''
   const allRoles = [primaryRole, ...roles].filter(Boolean)
 
   // 只读角色优先判定：guest/viewer 明确被拒（即使 token 类型是 user）
@@ -146,10 +148,23 @@ export async function requireMultimodalAuth(
     (MULTIMODAL_READONLY_ROLES as readonly string[]).includes(role)
   )
 
-  const isAllowed =
-    !isReadOnly &&
-    (allRoles.some(role => (MULTIMODAL_ALLOWED_ROLES as readonly string[]).includes(role)) ||
-      (MULTIMODAL_ALLOWED_ROLES as readonly string[]).includes(payload.type))
+  /**
+   * token 是否「携带了角色信息」。
+   *
+   * 关键安全语义（T1126）：JWT 主体类型 `payload.type`（user/agent/api）与**角色**是两回事。
+   * 只要 token 带了角色（role 非空或 roles 非空数组），就**只能按角色判定**，
+   * 绝不允许用 payload.type 兜底放行 —— 否则 `role:'hacker'` + `type:'user'` 的 token
+   * 会被放行，从而绕过鉴权去烧 provider（百炼/火山）额度。
+   * 只有 token **完全没有角色信息**时，才允许用 payload.type 兜底（保持普通登录用户可用）。
+   */
+  const hasRoleInfo = allRoles.length > 0
+
+  const isAllowed = !isReadOnly &&
+    (hasRoleInfo
+      ? // 带角色 → 只按角色判定，不看 payload.type
+        allRoles.some(role => (MULTIMODAL_ALLOWED_ROLES as readonly string[]).includes(role))
+      : // 无任何角色信息 → 才允许用主体类型兜底
+        (MULTIMODAL_ALLOWED_ROLES as readonly string[]).includes(payload.type))
 
   if (!isAllowed) {
     logger.warn('Forbidden multimodal access attempt: insufficient role', {

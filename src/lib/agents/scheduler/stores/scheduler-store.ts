@@ -89,8 +89,16 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
 
   /**
    * Initialize scheduler
+   *
+   * 幂等：已有 scheduler 实例时直接返回，不重建。
+   * 原因：Dashboard 挂载时会调用 initialize()，AgentStatusPanel 挂载时也会调用；
+   * 若每次都 new AgentScheduler(...)，切到「Agent 状态」tab 时会重建 scheduler
+   * （丢失已有状态、重复注册事件监听/自动调度定时器）。
    */
   initialize: () => {
+    const { scheduler } = get()
+    if (scheduler) return
+
     try {
       set({ isLoading: true, error: null })
 

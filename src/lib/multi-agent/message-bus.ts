@@ -256,6 +256,10 @@ export class MessageBus extends EventEmitter {
   private retryDelay: number
   private processing: boolean = false
   private agentId: string // 当前 Agent 的唯一标识
+  /** B7：传输层重连间隔（毫秒），默认 5000 */
+  private reconnectInterval: number
+  /** B7：传输层最大重试次数，默认 3 */
+  private transportMaxRetries: number
 
   constructor(
     transportType: TransportType = TransportType.MEMORY,
@@ -266,6 +270,10 @@ export class MessageBus extends EventEmitter {
       retryDelay?: number
       bufferSize?: number
       agentId?: string // Agent ID，用于标识消息发送者
+      /** B7：WebSocket 重连间隔（毫秒），未配置时回落 5000 */
+      reconnectInterval?: number
+      /** B7：WebSocket 最大重试次数，未配置时回落 3 */
+      maxRetries?: number
     }
   ) {
     super()
@@ -274,14 +282,17 @@ export class MessageBus extends EventEmitter {
     this.maxRetryCount = options?.maxRetryCount || 3
     this.retryDelay = options?.retryDelay || 1000 // 1秒
     this.agentId = options?.agentId || this.generateId() // 使用传入的 ID 或生成新的
+    // B7：0 值不得被吞掉 → 用 ?? 而非 ||；未配置时回落 MessageBus 自身默认值
+    this.reconnectInterval = options?.reconnectInterval ?? 5000
+    this.transportMaxRetries = options?.maxRetries ?? 3
 
     // 初始化传输层
     if (transportType === TransportType.WEBSOCKET && options?.transportUrl) {
       this.transport = new WebSocketTransport(
         options.transportUrl,
         this,
-        options.retryDelay,
-        this.maxRetryCount
+        this.reconnectInterval,
+        this.transportMaxRetries
       )
       // 连接 WebSocket
       ;(this.transport as WebSocketTransport).connect().catch(error => {
@@ -312,6 +323,22 @@ export class MessageBus extends EventEmitter {
    */
   setAgentId(agentId: string): void {
     this.agentId = agentId
+  }
+
+  /**
+   * 获取传输层重连间隔（毫秒）—— B7 新增导出
+   * 未显式配置时回落 MessageBus 自身默认值 5000
+   */
+  getReconnectInterval(): number {
+    return this.reconnectInterval
+  }
+
+  /**
+   * 获取传输层最大重试次数 —— B7 新增导出
+   * 未显式配置时回落 MessageBus 自身默认值 3
+   */
+  getMaxRetries(): number {
+    return this.transportMaxRetries
   }
 
   /**
@@ -590,13 +617,21 @@ export class MessageBus extends EventEmitter {
     this.queue.clear()
 
     // 关闭传输层
-    await this.transport.close()
+    // B1 连带缺陷：transport.close() 抛错时，若不用 try/finally，
+    //             后续的 removeAllListeners()/订阅清理会被跳过 → 监听器残留泄漏。
+    try {
+      await this.transport.close()
+    } finally {
+      // 清理订阅
+      this.subscriptions.clear()
 
-    // 清理订阅
-    this.subscriptions.clear()
+      // 清理历史记录
+      this.messageHistory.clear()
 
-    // 清理历史记录
-    this.messageHistory.clear()
+      // B1：清空 bus 上的全部监听器（含 `message.to.<agentId>` 等），
+      //     否则反复创建/销毁系统会导致监听器单调增长（泄漏）
+      this.removeAllListeners()
+    }
   }
 
   /**

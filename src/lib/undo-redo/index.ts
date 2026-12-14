@@ -162,18 +162,27 @@ export function useUndoRedoShortcuts(
 
 /**
  * Parse and match a keyboard shortcut
+ *
+ * `shift` / `alt` 修饰键必须**精确匹配**：快捷键串里没写出来的修饰键，
+ * 在事件里被按下时一律失配。例如 `ctrl+z` 要求 `shiftKey === false` 且 `altKey === false`，
+ * 否则用户按 `Ctrl+Shift+Z`（重做）时会被撤销分支抢先命中。
+ *
+ * `ctrl` / `cmd` / `meta` 视为同一组修饰键（跨平台）：快捷键串声明了它们时，
+ * `ctrlKey` 或 `metaKey` 任一为真即可命中。
  */
 function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {
   const parts = shortcut.toLowerCase().split('+')
   const key = parts.pop()
   const modifiers = parts
 
-  // Check modifiers
-  if (modifiers.includes('ctrl') || modifiers.includes('cmd')) {
-    if (!event.ctrlKey && !event.metaKey) return false
-  }
-  if (modifiers.includes('shift') && !event.shiftKey) return false
-  if (modifiers.includes('alt') && !event.altKey) return false
+  // ctrl / cmd / meta 归为同一组：按下 ctrl 或 meta 任一即可
+  const wantsCtrl =
+    modifiers.includes('ctrl') || modifiers.includes('cmd') || modifiers.includes('meta')
+  if (wantsCtrl && !event.ctrlKey && !event.metaKey) return false
+
+  // shift / alt 精确匹配：没写就不能被按下
+  if (modifiers.includes('shift') !== event.shiftKey) return false
+  if (modifiers.includes('alt') !== event.altKey) return false
 
   // Check key
   if (key && event.key.toLowerCase() !== key) return false

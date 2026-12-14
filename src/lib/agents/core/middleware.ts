@@ -85,6 +85,11 @@ export function withAnyPermission(...permissions: string[]) {
     handler: (request: NextRequest, context: AgentContext) => Promise<NextResponse>
   ): Promise<NextResponse> => {
     return withAgentAuth(request, async (req, context) => {
+      // 无权限要求时直接放行
+      if (permissions.length === 0) {
+        return handler(req, context)
+      }
+
       const hasAny = permissions.some(p => hasPermission(context.permissions, p))
 
       if (!hasAny) {

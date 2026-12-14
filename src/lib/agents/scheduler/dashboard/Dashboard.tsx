@@ -221,13 +221,18 @@ export function Dashboard() {
   const [language, setLanguage] = useState<'zh' | 'en'>('zh')
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  const { isLoading, error, refresh, scheduleNextBatch, clearError, pendingTasks } =
+  const { isLoading, error, initialize, refresh, scheduleNextBatch, clearError, pendingTasks } =
     useSchedulerStore()
 
-  // Initialize store
+  // Initialize store on mount: 先 initialize() 建立 scheduler 实例，再 refresh() 拉取数据。
+  // 修复：此前只调 refresh()，而 store 的 refresh() 在 scheduler === null 时直接 return，
+  // 导致总览页恒为空（总任务数 0、Agent 0/0、置信度 0.0%），必须先手动切到「Agent 状态」tab
+  // 触发 AgentStatusPanel 的 initialize() 才能看到真实数据。
+  // store.initialize() 自身是幂等的（已有 scheduler 时直接返回），与 AgentStatusPanel 先后挂载都安全。
   React.useEffect(() => {
+    initialize()
     refresh()
-  }, [refresh])
+  }, [initialize, refresh])
 
   // Handle manual schedule
   const handleManualSchedule = useCallback(async () => {

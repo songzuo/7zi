@@ -51,16 +51,11 @@ export class TenantAuthService {
         }
       }
 
-      // 2. 验证用户状态
-      if (user.status !== UserStatus.ACTIVE) {
-        return {
-          success: false,
-          error: 'Account is not active',
-          errorCode: 'USER_INACTIVE',
-        }
-      }
-
-      // 3. 验证密码
+      // 2. 验证密码
+      // 注意：账号状态判定必须放在密码校验「之后」。
+      // 若先判状态，攻击者用任意密码登录一个已停用账号会拿到
+      // USER_INACTIVE（与「账号不存在 / 密码错」的 INVALID_CREDENTIALS 不同），
+      // 从而枚举出哪些邮箱已注册 —— 这与上面的 dummy-hash 时序防护自相矛盾。
       const isPasswordValid = verifyPassword(request.password, user.password)
       if (!isPasswordValid) {
         logger.info('Login failed: invalid password', { userId: user.id })
@@ -68,6 +63,16 @@ export class TenantAuthService {
           success: false,
           error: 'Invalid email or password',
           errorCode: 'INVALID_CREDENTIALS',
+        }
+      }
+
+      // 3. 验证用户状态（此时密码已正确，账号确实存在且使用者知道密码，
+      //    因此返回 USER_INACTIVE 不构成账号枚举）
+      if (user.status !== UserStatus.ACTIVE) {
+        return {
+          success: false,
+          error: 'Account is not active',
+          errorCode: 'USER_INACTIVE',
         }
       }
 
