@@ -16,13 +16,16 @@
  * ```
  */
 
-// 延迟导入具体实现以避免循环依赖
-const implementation = {
-  initWebVitals: null as any,
-  initCacheStrategy: null as any,
-  initLazyImages: null as any,
-  initResourceHints: null as any,
-}
+// 资源提示 / 懒加载的真实实现（子项目内模块）。
+// 注意：原实现引用的是根仓 `src/lib/performance-optimization.ts`
+// （路径 '../../src/lib/performance-optimization' 属于跨仓穿仓错误，
+// 子项目内不存在该路径），现改为子项目内等价实现
+// `src/lib/performance/resource-hints.ts`。
+import {
+  initLazyImages,
+  preloadCriticalResources,
+  preconnectToDomains,
+} from './resource-hints'
 
 let initialized = false
 let initPromise: Promise<void> | null = null
@@ -41,8 +44,6 @@ export function getPerformanceOptimizer() {
       stylesheets?: string[]
       scripts?: string[]
     }) => {
-      // 使用 root 项目的性能优化工具
-      const { preloadCriticalResources } = require('../../src/lib/performance-optimization')
       preloadCriticalResources(resources)
     },
   }
@@ -50,7 +51,7 @@ export function getPerformanceOptimizer() {
 
 /**
  * 初始化所有性能优化
- * 
+ *
  * 按以下顺序初始化：
  * 1. Web Vitals 监控 (LCP, CLS, INP, FCP, TTFB)
  * 2. Cache Storage 缓存策略 (PWA)
@@ -90,15 +91,13 @@ async function doInit() {
 
   // 3. 懒加载图片
   try {
-    const { lazyLoadImages } = await import('../../src/lib/performance-optimization')
-    lazyLoadImages()
+    initLazyImages()
   } catch (e) {
     // 懒加载图片失败不影响其他功能
   }
 
   // 4. 资源提示
   try {
-    const { preconnectToDomains } = await import('../../src/lib/performance-optimization')
     preconnectToDomains([
       'https://fonts.googleapis.com',
       'https://fonts.gstatic.com',
