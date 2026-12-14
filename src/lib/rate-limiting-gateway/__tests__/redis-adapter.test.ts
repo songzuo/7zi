@@ -218,7 +218,7 @@ describe('RedisAdapter - 构造与配置', () => {
 })
 
 describe('RedisAdapter - 命令转发', () => {
-  let adapter: RedisAdapter
+  let adapter: InstanceType<typeof RedisAdapter>
   let client: MockRedis
 
   beforeEach(() => {
@@ -290,7 +290,7 @@ describe('RedisAdapter - 命令转发', () => {
 })
 
 describe('RedisAdapter - 错误包装', () => {
-  let adapter: RedisAdapter
+  let adapter: InstanceType<typeof RedisAdapter>
   let client: MockRedis
 
   beforeEach(() => {
@@ -335,14 +335,14 @@ describe('RedisAdapter - 错误包装', () => {
       expect.unreachable('should throw')
     } catch (err) {
       expect(err).toBeInstanceOf(StorageError)
-      expect((err as StorageError).cause).toBeInstanceOf(Error)
-      expect((err as StorageError).message).toContain('GET')
+      expect((err as InstanceType<typeof StorageError>).cause).toBeInstanceOf(Error)
+      expect((err as InstanceType<typeof StorageError>).message).toContain('GET')
     }
   })
 })
 
 describe('RedisAdapter - pipeline', () => {
-  let adapter: RedisAdapter
+  let adapter: InstanceType<typeof RedisAdapter>
 
   beforeEach(() => {
     mockInstances.length = 0
@@ -359,7 +359,7 @@ describe('RedisAdapter - pipeline', () => {
 })
 
 describe('RedisAdapter - connect()', () => {
-  let adapter: RedisAdapter
+  let adapter: InstanceType<typeof RedisAdapter>
   let client: MockRedis
 
   beforeEach(() => {
@@ -412,7 +412,7 @@ describe('RedisAdapter - connect()', () => {
 })
 
 describe('RedisAdapter - 运维辅助方法', () => {
-  let adapter: RedisAdapter
+  let adapter: InstanceType<typeof RedisAdapter>
   let client: MockRedis
 
   beforeEach(() => {
