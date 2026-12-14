@@ -216,7 +216,7 @@ describe('T820 MemoryLogStorage — stats/delete/clear-equivalent/events', () =>
   it('emits log_stored to addEventListener listeners with count (16)', async () => {
     const s = new MemoryLogStorage(makeConfig());
     const events: LogEvent[] = [];
-    s.addEventListener((e) => events.push(e));
+    s.addEventListener((e) => { events.push(e); });
     await s.store([makeEntry(), makeEntry()]);
     expect(events).toHaveLength(1); expect(events[0]).toMatchObject({ type: 'log_stored', count: 2 });
   });
@@ -224,14 +224,14 @@ describe('T820 MemoryLogStorage — stats/delete/clear-equivalent/events', () =>
   it('query emits query_executed with hits to listeners (17)', async () => {
     const s = new MemoryLogStorage(makeConfig());
     await s.store([makeEntry()]);
-    const events: LogEvent[] = []; s.addEventListener((e) => events.push(e));
+    const events: LogEvent[] = []; s.addEventListener((e) => { events.push(e); });
     await s.query({ timeRange: WIDE });
     expect(events.some((e) => e.type === 'query_executed')).toBe(true);
   });
 
   it('Q3 LOCK: delete emits NO event; EventEmitter .on(log_stored) never fires (18)', async () => {
     const s = new MemoryLogStorage(makeConfig());
-    const events: LogEvent[] = []; s.addEventListener((e) => events.push(e));
+    const events: LogEvent[] = []; s.addEventListener((e) => { events.push(e); });
     const eeSpy = vi.fn(); s.on('log_stored', eeSpy);
     await s.store([makeEntry()]);
     expect(eeSpy).not.toHaveBeenCalled();
