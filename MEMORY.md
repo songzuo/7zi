@@ -700,3 +700,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - **两份 robots 实现漂移登记（未取舍，待另单裁决）**：根仓 disallow 4 项（/api/,/admin/,/.git/,/node_modules/）且 baseUrl 去尾斜杠；子项目 14 项、不处理尾斜杠（NEXT_PUBLIC_SITE_URL 带尾斜杠时会拼出 //sitemap.xml）。其余字段一致（单条 UA=*、allow=/、sitemap 拼接、无 host/crawlDelay）。sitemap.ts 两份 84 vs 146 行亦不同。
 - R262-C 的 5 单建议进度：单3（本单）已完成；单1 components 20 例、单2 api-integration helpers+55 例 须先与并行在途路对账再派；单4 realtime-dashboard 解封（根仓，先串行验证）、单5 error-handling 解封（副本侧 9+1 拆分）可后续批次。
 - 待主人裁决不变：D-5 流式空结果文案、权限语义 D-1~D-4 立项、notification 选项 A（推荐）/B、全局 clearMocks、websocket 默认上限 D-8；新增待裁决：robots 双实现漂移统一口径。
+
+### R263 批次派单（2026-12-15 03:00）
+- 已派 **R263-A**：根仓 `tests/integration/monitoring/realtime-dashboard.test.ts` 解封定性（3 组 describe.skip，单例污染；先串行验证是纯并行污染还是串行也红，副本探针放 /tmp 不得残留；执行分支只改测试隔离/补既有 teardown，串行也失败则停手给证据不得凑绿）。
+- 已派 **R263-B**：子项目 `tests/api/error-handling.test.ts` 9 例解封（mock 改 importActual 走真实 logApiError/ErrorStatistics；断言数值不变；第 10 例状态码重试保持 skip 单列待契约决策）。两单分属根仓/子项目、文件零重叠。
+- R262-C 五单进度：单3 SEO（R262-D）已完成；单1 components 20 例、单2 api-integration helpers+55 例待与并行在途路对账后再派；单4/单5 即本批。
+- 待主人裁决（不变）：D-5 流式空结果文案；权限语义 D-1~D-4 立项；notification 选项 A（推荐）/B；全局 clearMocks；websocket 默认上限 D-8；新增 robots 双实现漂移统一口径。
