@@ -1,6 +1,6 @@
 /**
  * Evomap Gateway Types
- * 
+ *
  * Type definitions for the Evomap GEP-A2A protocol integration
  */
 
@@ -191,7 +191,7 @@ export const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxRetries: 3,
   initialDelayMs: 1000,
   maxDelayMs: 10000,
-  backoffMultiplier: 2
+  backoffMultiplier: 2,
 }
 
 // ==================== Configuration Types ====================
@@ -206,5 +206,5 @@ export interface EvomapConfig {
 
 export const DEFAULT_CONFIG: Partial<EvomapConfig> = {
   hubUrl: 'https://evomap.ai',
-  dataDir: '.evomap'
+  dataDir: '.evomap',
 }

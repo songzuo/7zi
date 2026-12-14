@@ -1,8 +1,8 @@
 /**
  * Error Monitor - Evomap Error Automation
- * 
+ *
  * 自动捕获错误并发布到 Evomap 协作进化市场
- * 
+ *
  * 自动化链路: 错误捕获 → Signal 生成 → publishFix
  */
 
@@ -11,15 +11,15 @@ import type { PublishResult } from './types'
 
 /**
  * ErrorMonitor - 错误监控与自动发布
- * 
+ *
  * 使用方式:
  * ```typescript
  * const gateway = getEvomapGateway()
  * const monitor = new ErrorMonitor(gateway)
- * 
+ *
  * // 自动拦截全局错误
  * monitor.install()
- * 
+ *
  * // 或手动捕获特定错误
  * try {
  *   // your code
@@ -44,7 +44,7 @@ export class ErrorMonitor {
 
   /**
    * 将错误转换为 signals
-   * 
+   *
    * 提取规则:
    * - 错误名称作为 signal
    * - 错误消息关键词匹配
@@ -60,7 +60,7 @@ export class ErrorMonitor {
 
     // 2. 错误消息关键词
     const msg = error.message.toLowerCase()
-    
+
     if (msg.includes('null') || msg.includes('null')) {
       signals.push('null_pointer')
     }
@@ -102,7 +102,10 @@ export class ErrorMonitor {
     if (error.stack) {
       const match = error.stack.match(/at\s+(.+?)\s+[(<]/)
       if (match && match[1]) {
-        const fnName = match[1].toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')
+        const fnName = match[1]
+          .toLowerCase()
+          .replace(/\s+/g, '_')
+          .replace(/[^a-z0-9_]/g, '')
         if (fnName && fnName.length > 1 && fnName.length < 50) {
           signals.push(fnName)
         }
@@ -117,7 +120,7 @@ export class ErrorMonitor {
 
   /**
    * 计算错误影响范围
-   * 
+   *
    * 基于调用栈帧数估算
    */
   private estimateBlastRadius(error: Error): { files: number; lines: number } {
@@ -135,7 +138,7 @@ export class ErrorMonitor {
 
   /**
    * 捕获错误并发布到 Evomap
-   * 
+   *
    * @param error - 要捕获的错误对象
    * @param context - 额外上下文信息
    * @returns PublishResult
@@ -149,9 +152,9 @@ export class ErrorMonitor {
     }
   ): Promise<PublishResult> {
     const signals = this.extractSignals(error)
-    
+
     const summary = `${error.name}: ${error.message.substring(0, 100)}`
-    
+
     const content = [
       `Error: ${error.message}`,
       '',
@@ -162,7 +165,9 @@ export class ErrorMonitor {
       `Component: ${context?.component || 'Unknown'}`,
       `User ID: ${context?.userId || 'Anonymous'}`,
       context?.metadata ? `Metadata: ${JSON.stringify(context.metadata, null, 2)}` : '',
-    ].filter(line => line !== undefined).join('\n')
+    ]
+      .filter(line => line !== undefined)
+      .join('\n')
 
     return this.gateway.publishFix({
       signals,
@@ -176,7 +181,7 @@ export class ErrorMonitor {
 
   /**
    * 安装全局错误拦截器
-   * 
+   *
    * 拦截:
    * - window.onerror - 全局 JavaScript 错误
    * - unhandledrejection - 未处理的 Promise 拒绝
@@ -198,13 +203,13 @@ export class ErrorMonitor {
       if (event.message && event.message.includes('ResizeObserver')) {
         return
       }
-      
+
       const error = new Error(event.message)
       error.name = 'GlobalError'
-      error.stack = event.filename 
+      error.stack = event.filename
         ? `Error in ${event.filename}:${event.lineno}:${event.colno}\n${event.error?.stack || ''}`
         : event.error?.stack || ''
-      
+
       // 异步执行以避免阻塞
       setTimeout(() => {
         this.captureAndPublish(error, {
@@ -222,10 +227,8 @@ export class ErrorMonitor {
     }
 
     this.boundRejectionHandler = (event: PromiseRejectionEvent) => {
-      const error = event.reason instanceof Error
-        ? event.reason
-        : new Error(String(event.reason))
-      
+      const error = event.reason instanceof Error ? event.reason : new Error(String(event.reason))
+
       error.name = event.reason instanceof Error ? event.reason.name : 'UnhandledRejection'
 
       setTimeout(() => {
@@ -243,7 +246,7 @@ export class ErrorMonitor {
 
     window.addEventListener('error', this.boundErrorHandler)
     window.addEventListener('unhandledrejection', this.boundRejectionHandler)
-    
+
     this.enabled = true
     console.log('[ErrorMonitor] Installed global error handlers')
   }
@@ -295,7 +298,7 @@ export function createGlobalErrorMonitor(gateway: EvomapGateway): ErrorMonitor {
     console.warn('[ErrorMonitor] Global monitor already exists')
     return globalMonitor
   }
-  
+
   globalMonitor = new ErrorMonitor(gateway)
   globalMonitor.install()
   return globalMonitor

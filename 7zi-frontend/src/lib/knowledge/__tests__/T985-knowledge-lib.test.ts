@@ -33,12 +33,7 @@ import {
   createRAGSystem,
   quickAsk,
 } from '../index'
-import type {
-  Document,
-  DocumentChunk,
-  HybridSearchResult,
-  RAGAnswer,
-} from '../types'
+import type { Document, DocumentChunk, HybridSearchResult, RAGAnswer } from '../types'
 
 // ---- mock 外部世界：logger ----
 vi.mock('@/lib/logger', () => ({
@@ -243,7 +238,11 @@ describe('T985 · knowledge · DocumentProcessor.chunkDocument', () => {
   })
 
   it('fixed 策略 → 严格按 maxChunkSize 切分', async () => {
-    const p = new DocumentProcessor({ chunkingStrategy: 'fixed', maxChunkSize: 10, chunkOverlap: 0 })
+    const p = new DocumentProcessor({
+      chunkingStrategy: 'fixed',
+      maxChunkSize: 10,
+      chunkOverlap: 0,
+    })
     const chunks = await p.chunkDocument({
       id: 'd',
       title: 't',
@@ -256,12 +255,14 @@ describe('T985 · knowledge · DocumentProcessor.chunkDocument', () => {
 
   it('semantic 策略 → 回退到递归分块并打警告（怪癖）', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const p = new DocumentProcessor({ chunkingStrategy: 'semantic', maxChunkSize: 50, chunkOverlap: 0 })
+    const p = new DocumentProcessor({
+      chunkingStrategy: 'semantic',
+      maxChunkSize: 50,
+      chunkOverlap: 0,
+    })
     const chunks = await p.chunkDocument({ id: 'd', title: 't', content: 'x'.repeat(120) })
     expect(chunks.length).toBeGreaterThan(0)
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('Semantic chunking not implemented')
-    )
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Semantic chunking not implemented'))
   })
 
   it('超长输入（>10000 字符）→ 能切成多块且不抛错（overlap=0）', async () => {
@@ -272,7 +273,7 @@ describe('T985 · knowledge · DocumentProcessor.chunkDocument', () => {
       content: 'lorem ipsum dolor sit amet '.repeat(600),
     })
     expect(chunks.length).toBeGreaterThan(10)
-    expect(chunks.every((c) => typeof c.content === 'string')).toBe(true)
+    expect(chunks.every(c => typeof c.content === 'string')).toBe(true)
   })
 
   it('recursive 策略在分隔符处切分（chunkIndex 递增、startChar 单调）', async () => {
@@ -283,9 +284,7 @@ describe('T985 · knowledge · DocumentProcessor.chunkDocument', () => {
       content: 'alpha beta. gamma delta. epsilon zeta.',
     })
     expect(chunks.length).toBeGreaterThan(1)
-    expect(chunks.map((c) => c.metadata.chunkIndex)).toEqual(
-      chunks.map((_, i) => i)
-    )
+    expect(chunks.map(c => c.metadata.chunkIndex)).toEqual(chunks.map((_, i) => i))
   })
 })
 
@@ -397,9 +396,7 @@ describe('T985 · knowledge · DocumentProcessor.generateEmbeddings', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     fetchMock.mockRejectedValue(new Error('network down'))
     const p = new DocumentProcessor()
-    const many = Array.from({ length: 250 }, (_, i) =>
-      chunk({ id: `c${i}`, content: `text ${i}` })
-    )
+    const many = Array.from({ length: 250 }, (_, i) => chunk({ id: `c${i}`, content: `text ${i}` }))
     const r = await p.generateEmbeddings(many)
     expect(r).toHaveLength(250)
     expect(fetchMock).toHaveBeenCalledTimes(3)
@@ -474,7 +471,11 @@ describe('T985 · knowledge · LocalVectorStore', () => {
   })
 
   it('getDocumentChunks → 按文档 id 聚合', async () => {
-    await store.addChunks([chunk({ id: 'c1' }), chunk({ id: 'c2', documentId: 'd1' }), chunk({ id: 'c3', documentId: 'd2' })])
+    await store.addChunks([
+      chunk({ id: 'c1' }),
+      chunk({ id: 'c2', documentId: 'd1' }),
+      chunk({ id: 'c3', documentId: 'd2' }),
+    ])
     expect((await store.getDocumentChunks('d1')).length).toBe(2)
     expect((await store.getDocumentChunks('d2')).length).toBe(1)
   })
@@ -541,8 +542,14 @@ describe('T985 · knowledge · LocalVectorStore', () => {
 
   it('search filters 按 metadata 精确匹配过滤', async () => {
     await store.addChunks([
-      chunk({ id: 'a', metadata: { title: 'A', chunkIndex: 0, startChar: 0, endChar: 1, kind: 'x' } }),
-      chunk({ id: 'b', metadata: { title: 'B', chunkIndex: 1, startChar: 0, endChar: 1, kind: 'y' } }),
+      chunk({
+        id: 'a',
+        metadata: { title: 'A', chunkIndex: 0, startChar: 0, endChar: 1, kind: 'x' },
+      }),
+      chunk({
+        id: 'b',
+        metadata: { title: 'B', chunkIndex: 1, startChar: 0, endChar: 1, kind: 'y' },
+      }),
     ])
     const r = await store.search([1, 0, 0], 10, { kind: 'y' })
     expect(r).toHaveLength(1)
@@ -556,7 +563,13 @@ describe('T985 · knowledge · LocalVectorStore', () => {
 
   it('batchSearch → 每个 query 一组结果', async () => {
     await store.addChunks([chunk({ id: 'a', embedding: [1, 0, 0] })])
-    const r = await store.batchSearch([[1, 0, 0], [0, 1, 0]], 5)
+    const r = await store.batchSearch(
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+      ],
+      5
+    )
     expect(r).toHaveLength(2)
     expect(r[0]).toHaveLength(1)
     expect(r[1]).toHaveLength(1)
@@ -650,7 +663,13 @@ describe('T985 · knowledge · SmartRetriever.retrieve', () => {
   it('向量结果 → combinedScore = 1/(rrfK+rank+1) * vectorWeight', async () => {
     const store = {
       search: vi.fn(async () => [
-        { chunkId: 'c1', documentId: 'd1', content: 'x', score: 0.9, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 } },
+        {
+          chunkId: 'c1',
+          documentId: 'd1',
+          content: 'x',
+          score: 0.9,
+          metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        },
       ]),
       initialize: vi.fn(async () => {}),
       addChunks: vi.fn(async () => {}),
@@ -676,7 +695,13 @@ describe('T985 · knowledge · SmartRetriever.retrieve', () => {
   it('minScore 阈值过滤掉低分结果', async () => {
     const store = {
       search: vi.fn(async () => [
-        { chunkId: 'c1', documentId: 'd1', content: 'x', score: 0.9, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 } },
+        {
+          chunkId: 'c1',
+          documentId: 'd1',
+          content: 'x',
+          score: 0.9,
+          metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        },
       ]),
       initialize: vi.fn(async () => {}),
       addChunks: vi.fn(async () => {}),
@@ -692,7 +717,10 @@ describe('T985 · knowledge · SmartRetriever.retrieve', () => {
 
   it('topK 截断结果条数', async () => {
     const mk = (i: number) => ({
-      chunkId: `c${i}`, documentId: 'd1', content: 'x', score: 1 - i / 100,
+      chunkId: `c${i}`,
+      documentId: 'd1',
+      content: 'x',
+      score: 1 - i / 100,
       metadata: { title: 'T', chunkIndex: i, startChar: 0, endChar: 1 },
     })
     const store = {
@@ -746,7 +774,13 @@ describe('T985 · knowledge · SmartRetriever.retrieve', () => {
   it('rerank=true → 结果被重排，score 被改写为 rerankScore', async () => {
     const store = {
       search: vi.fn(async () => [
-        { chunkId: 'c1', documentId: 'd1', content: 'hello there world', score: 0.9, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 } },
+        {
+          chunkId: 'c1',
+          documentId: 'd1',
+          content: 'hello there world',
+          score: 0.9,
+          metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        },
       ]),
       initialize: vi.fn(async () => {}),
       addChunks: vi.fn(async () => {}),
@@ -816,10 +850,7 @@ describe('T985 · knowledge · BM25Searcher', () => {
 
   it('重复同 id 的 chunk → 索引只保留最后一个（去重）', () => {
     const b = new BM25Searcher()
-    b.buildIndex([
-      chunk({ id: 'c1', content: 'apple' }),
-      chunk({ id: 'c1', content: 'banana' }),
-    ])
+    b.buildIndex([chunk({ id: 'c1', content: 'apple' }), chunk({ id: 'c1', content: 'banana' })])
     const r = b.search('banana')
     expect(r).toHaveLength(1)
     expect(r[0].content).toBe('banana')
@@ -915,7 +946,11 @@ describe('T985 · knowledge · RAGQA.ask', () => {
       json: async () => ({ choices: [{ message: { content: 'x' } }] }),
     })
     const qa = new RAGQA(
-      retrieverWith([hybrid({ documentId: 'd1' }), hybrid({ documentId: 'd2' }), hybrid({ documentId: 'd3' })]),
+      retrieverWith([
+        hybrid({ documentId: 'd1' }),
+        hybrid({ documentId: 'd2' }),
+        hybrid({ documentId: 'd3' }),
+      ]),
       { maxSourceChunks: 2 }
     )
     const a = await qa.ask('问题')
@@ -953,8 +988,13 @@ describe('T985 · knowledge · RAGQA.askStream', () => {
 
   it('正常流式 → 逐块产出 content，遇 [DONE] 停止', async () => {
     const encoder = new TextEncoder()
-    const body = 'data: ' + JSON.stringify({ choices: [{ delta: { content: '你好' } }] }) + '\n' +
-      'data: ' + JSON.stringify({ choices: [{ delta: { content: '世界' } }] }) + '\n' +
+    const body =
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: '你好' } }] }) +
+      '\n' +
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: '世界' } }] }) +
+      '\n' +
       'data: [DONE]\n'
     const bytes = encoder.encode(body)
     let readCount = 0
@@ -970,7 +1010,11 @@ describe('T985 · knowledge · RAGQA.askStream', () => {
     const qa = new RAGQA({
       retrieve: vi.fn(async () => [
         {
-          chunkId: 'c1', documentId: 'd1', content: 'x', score: 0.9, combinedScore: 0.8,
+          chunkId: 'c1',
+          documentId: 'd1',
+          content: 'x',
+          score: 0.9,
+          combinedScore: 0.8,
           metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
         },
       ]),
@@ -985,7 +1029,11 @@ describe('T985 · knowledge · RAGQA.askStream', () => {
     const qa = new RAGQA({
       retrieve: vi.fn(async () => [
         {
-          chunkId: 'c1', documentId: 'd1', content: 'x', score: 0.9, combinedScore: 0.8,
+          chunkId: 'c1',
+          documentId: 'd1',
+          content: 'x',
+          score: 0.9,
+          combinedScore: 0.8,
           metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
         },
       ]),
@@ -1032,8 +1080,12 @@ describe('T985 · knowledge · CitationTracer', () => {
     const sentence = '这是一个足够长的句子用于匹配测试用例的完整内容。'
     const chunks: HybridSearchResult[] = [
       {
-        chunkId: 'c1', documentId: 'd1', content: sentence, score: 0.9,
-        combinedScore: 0.8, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        chunkId: 'c1',
+        documentId: 'd1',
+        content: sentence,
+        score: 0.9,
+        combinedScore: 0.8,
+        metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
       },
     ]
     const r = tracer.traceSourceChunks(sentence, chunks)
@@ -1048,8 +1100,12 @@ describe('T985 · knowledge · CitationTracer', () => {
     expect(s20).toHaveLength(20)
     const chunks: HybridSearchResult[] = [
       {
-        chunkId: 'c1', documentId: 'd1', content: s20, score: 0.9,
-        combinedScore: 0.8, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        chunkId: 'c1',
+        documentId: 'd1',
+        content: s20,
+        score: 0.9,
+        combinedScore: 0.8,
+        metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
       },
     ]
     expect(tracer.traceSourceChunks(s20, chunks)).toEqual([])
@@ -1058,8 +1114,12 @@ describe('T985 · knowledge · CitationTracer', () => {
   it('traceSourceChunks: 句子短于 20 字符 → 不匹配', () => {
     const chunks: HybridSearchResult[] = [
       {
-        chunkId: 'c1', documentId: 'd1', content: '短句。', score: 0.9,
-        combinedScore: 0.8, metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
+        chunkId: 'c1',
+        documentId: 'd1',
+        content: '短句。',
+        score: 0.9,
+        combinedScore: 0.8,
+        metadata: { title: 'T', chunkIndex: 0, startChar: 0, endChar: 1 },
       },
     ]
     expect(tracer.traceSourceChunks('短句。', chunks)).toEqual([])
@@ -1082,7 +1142,10 @@ describe('T985 · knowledge · CitationTracer', () => {
 
   it('generateCitationReport: sources 为空 → 只有头部', () => {
     const report = tracer.generateCitationReport({
-      answer: 'a', sources: [], chunks: [], confidence: 0,
+      answer: 'a',
+      sources: [],
+      chunks: [],
+      confidence: 0,
     })
     expect(report).toContain('**来源数量**: 0')
   })
@@ -1136,10 +1199,14 @@ describe('T985 · knowledge · index 工厂函数', () => {
   })
 
   it('quickAsk: options.retrieval / options.qa 透传不报错', async () => {
-    const a = await quickAsk('问题', { provider: 'local' }, {
-      retrieval: { topK: 2, minScore: 0.5 },
-      qa: { model: 'gpt-4o', maxSourceChunks: 1 },
-    })
+    const a = await quickAsk(
+      '问题',
+      { provider: 'local' },
+      {
+        retrieval: { topK: 2, minScore: 0.5 },
+        qa: { model: 'gpt-4o', maxSourceChunks: 1 },
+      }
+    )
     expect(a.metadata?.model).toBe('gpt-4o')
   })
 })

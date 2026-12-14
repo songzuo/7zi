@@ -2,12 +2,8 @@
  * 向量存储适配器 - 抽象接口和 Weaviate 实现
  */
 
-import {
-  DocumentChunk,
-  VectorStoreConfig,
-  VectorSearchResult,
-} from './types';
-import { logger } from '@/lib/logger';
+import { DocumentChunk, VectorStoreConfig, VectorSearchResult } from './types'
+import { logger } from '@/lib/logger'
 
 /**
  * 向量存储抽象接口
@@ -16,17 +12,17 @@ export interface IVectorStore {
   /**
    * 初始化向量存储
    */
-  initialize(): Promise<void>;
+  initialize(): Promise<void>
 
   /**
    * 添加文档块
    */
-  addChunks(chunks: DocumentChunk[]): Promise<void>;
+  addChunks(chunks: DocumentChunk[]): Promise<void>
 
   /**
    * 删除文档的所有块
    */
-  deleteDocument(documentId: string): Promise<void>;
+  deleteDocument(documentId: string): Promise<void>
 
   /**
    * 向量相似度搜索
@@ -35,7 +31,7 @@ export interface IVectorStore {
     queryEmbedding: number[],
     topK: number,
     filters?: Record<string, any>
-  ): Promise<VectorSearchResult[]>;
+  ): Promise<VectorSearchResult[]>
 
   /**
    * 批量搜索
@@ -44,31 +40,31 @@ export interface IVectorStore {
     queryEmbeddings: number[][],
     topK: number,
     filters?: Record<string, any>
-  ): Promise<VectorSearchResult[][]>;
+  ): Promise<VectorSearchResult[][]>
 
   /**
    * 获取文档块
    */
-  getChunk(chunkId: string): Promise<DocumentChunk | null>;
+  getChunk(chunkId: string): Promise<DocumentChunk | null>
 
   /**
    * 获取文档的所有块
    */
-  getDocumentChunks(documentId: string): Promise<DocumentChunk[]>;
+  getDocumentChunks(documentId: string): Promise<DocumentChunk[]>
 
   /**
    * 删除集合
    */
-  dropCollection(): Promise<void>;
+  dropCollection(): Promise<void>
 }
 
 /**
  * Weaviate 向量存储实现
  */
 export class WeaviateVectorStore implements IVectorStore {
-  private config: VectorStoreConfig;
-  private initialized: boolean = false;
-  private client: any = null;
+  private config: VectorStoreConfig
+  private initialized: boolean = false
+  private client: any = null
 
   constructor(config: VectorStoreConfig) {
     this.config = {
@@ -78,11 +74,11 @@ export class WeaviateVectorStore implements IVectorStore {
       collection: config.collection || 'Documents',
       embeddingModel: config.embeddingModel || 'text-embedding-3-small',
       embeddingDimension: config.embeddingDimension || 1536,
-    };
+    }
   }
 
   async initialize(): Promise<void> {
-    if (this.initialized) return;
+    if (this.initialized) return
 
     try {
       // 在实际环境中，这里应该导入 weaviate-client
@@ -94,26 +90,26 @@ export class WeaviateVectorStore implements IVectorStore {
       //   apiKey: this.config.apiKey ? new weaviate.ApiKey(this.config.apiKey) : undefined,
       // });
 
-      logger.debug('Weaviate vector store initialized:', this.config);
-      this.initialized = true;
+      logger.debug('Weaviate vector store initialized:', this.config)
+      this.initialized = true
     } catch (error) {
-      logger.error('Failed to initialize Weaviate:', error);
-      throw new Error('Weaviate initialization failed');
+      logger.error('Failed to initialize Weaviate:', error)
+      throw new Error('Weaviate initialization failed')
     }
   }
 
   async addChunks(chunks: DocumentChunk[]): Promise<void> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
-    if (chunks.length === 0) return;
+    if (chunks.length === 0) return
 
     try {
       // 批量导入数据
-      const batchSize = 100;
+      const batchSize = 100
       for (let i = 0; i < chunks.length; i += batchSize) {
-        const batch = chunks.slice(i, i + batchSize);
+        const batch = chunks.slice(i, i + batchSize)
 
-        const objects = batch.map((chunk) => ({
+        const objects = batch.map(chunk => ({
           id: chunk.id,
           properties: {
             documentId: chunk.documentId,
@@ -121,7 +117,7 @@ export class WeaviateVectorStore implements IVectorStore {
             ...chunk.metadata,
           },
           vector: chunk.embedding,
-        }));
+        }))
 
         // 实际代码：
         // await this.client.data
@@ -130,16 +126,16 @@ export class WeaviateVectorStore implements IVectorStore {
         //   .withObjects(objects)
         //   .do();
 
-        logger.debug(`Added ${objects.length} chunks to Weaviate`);
+        logger.debug(`Added ${objects.length} chunks to Weaviate`)
       }
     } catch (error) {
-      logger.error('Failed to add chunks:', error);
-      throw error;
+      logger.error('Failed to add chunks:', error)
+      throw error
     }
   }
 
   async deleteDocument(documentId: string): Promise<void> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
     try {
       // 实际代码：
@@ -153,10 +149,10 @@ export class WeaviateVectorStore implements IVectorStore {
       //   })
       //   .do();
 
-      logger.debug(`Deleted document ${documentId} from Weaviate`);
+      logger.debug(`Deleted document ${documentId} from Weaviate`)
     } catch (error) {
-      logger.error('Failed to delete document:', error);
-      throw error;
+      logger.error('Failed to delete document:', error)
+      throw error
     }
   }
 
@@ -165,10 +161,9 @@ export class WeaviateVectorStore implements IVectorStore {
     topK: number,
     _filters?: Record<string, any>
   ): Promise<VectorSearchResult[]> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
     try {
-
       // 实际代码：
       // const result = await this.client.graphql
       //   .get()
@@ -180,7 +175,7 @@ export class WeaviateVectorStore implements IVectorStore {
       //   .do();
 
       // 模拟返回结果
-      const mockResults: VectorSearchResult[] = [];
+      const mockResults: VectorSearchResult[] = []
       for (let i = 0; i < Math.min(topK, 5); i++) {
         mockResults.push({
           chunkId: `chunk_mock_${i}`,
@@ -193,13 +188,13 @@ export class WeaviateVectorStore implements IVectorStore {
             startChar: i * 100,
             endChar: (i + 1) * 100,
           },
-        });
+        })
       }
 
-      return mockResults;
+      return mockResults
     } catch (error) {
-      logger.error('Search failed:', error);
-      throw error;
+      logger.error('Search failed:', error)
+      throw error
     }
   }
 
@@ -208,18 +203,18 @@ export class WeaviateVectorStore implements IVectorStore {
     topK: number,
     filters?: Record<string, any>
   ): Promise<VectorSearchResult[][]> {
-    const results: VectorSearchResult[][] = [];
+    const results: VectorSearchResult[][] = []
 
     for (const embedding of queryEmbeddings) {
-      const result = await this.search(embedding, topK, filters);
-      results.push(result);
+      const result = await this.search(embedding, topK, filters)
+      results.push(result)
     }
 
-    return results;
+    return results
   }
 
   async getChunk(_chunkId: string): Promise<DocumentChunk | null> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
     try {
       // 实际代码：
@@ -240,15 +235,15 @@ export class WeaviateVectorStore implements IVectorStore {
       // };
 
       // 模拟返回
-      return null;
+      return null
     } catch (error) {
-      logger.error('Failed to get chunk:', error);
-      return null;
+      logger.error('Failed to get chunk:', error)
+      return null
     }
   }
 
   async getDocumentChunks(_documentId: string): Promise<DocumentChunk[]> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
     try {
       // 实际代码：
@@ -270,15 +265,15 @@ export class WeaviateVectorStore implements IVectorStore {
       // }));
 
       // 模拟返回
-      return [];
+      return []
     } catch (error) {
-      logger.error('Failed to get document chunks:', error);
-      return [];
+      logger.error('Failed to get document chunks:', error)
+      return []
     }
   }
 
   async dropCollection(): Promise<void> {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.initialize()
 
     try {
       // 实际代码：
@@ -287,10 +282,10 @@ export class WeaviateVectorStore implements IVectorStore {
       //   .withClassName(this.config.collection)
       //   .do();
 
-      logger.debug(`Dropped collection ${this.config.collection}`);
+      logger.debug(`Dropped collection ${this.config.collection}`)
     } catch (error) {
-      logger.error('Failed to drop collection:', error);
-      throw error;
+      logger.error('Failed to drop collection:', error)
+      throw error
     }
   }
 
@@ -304,10 +299,10 @@ export class WeaviateVectorStore implements IVectorStore {
       lte: 'LessThanOrEqual',
       contains: 'Contains',
       in: 'In',
-    };
+    }
 
     // 简单的过滤器构建
-    const conditions: any[] = [];
+    const conditions: any[] = []
 
     for (const [key, value] of Object.entries(filters)) {
       if (typeof value === 'object' && value.op && value.value) {
@@ -315,17 +310,17 @@ export class WeaviateVectorStore implements IVectorStore {
           path: [key],
           operator: operators[value.op] || 'Equal',
           [typeof value.value === 'number' ? 'valueNumber' : 'valueString']: value.value,
-        });
+        })
       } else {
         conditions.push({
           path: [key],
           operator: 'Equal',
           [typeof value === 'number' ? 'valueNumber' : 'valueString']: value,
-        });
+        })
       }
     }
 
-    return conditions.length === 1 ? conditions[0] : { operator: 'And', operands: conditions };
+    return conditions.length === 1 ? conditions[0] : { operator: 'And', operands: conditions }
   }
 }
 
@@ -333,31 +328,31 @@ export class WeaviateVectorStore implements IVectorStore {
  * 本地向量存储实现（用于开发和测试）
  */
 export class LocalVectorStore implements IVectorStore {
-  private chunks: Map<string, DocumentChunk> = new Map();
-  private documentIndex: Map<string, Set<string>> = new Map();
+  private chunks: Map<string, DocumentChunk> = new Map()
+  private documentIndex: Map<string, Set<string>> = new Map()
 
   async initialize(): Promise<void> {
-    logger.debug('Local vector store initialized');
+    logger.debug('Local vector store initialized')
   }
 
   async addChunks(chunks: DocumentChunk[]): Promise<void> {
     for (const chunk of chunks) {
-      this.chunks.set(chunk.id, chunk);
+      this.chunks.set(chunk.id, chunk)
 
       if (!this.documentIndex.has(chunk.documentId)) {
-        this.documentIndex.set(chunk.documentId, new Set());
+        this.documentIndex.set(chunk.documentId, new Set())
       }
-      this.documentIndex.get(chunk.documentId)!.add(chunk.id);
+      this.documentIndex.get(chunk.documentId)!.add(chunk.id)
     }
   }
 
   async deleteDocument(documentId: string): Promise<void> {
-    const chunkIds = this.documentIndex.get(documentId);
+    const chunkIds = this.documentIndex.get(documentId)
     if (chunkIds) {
       for (const chunkId of chunkIds) {
-        this.chunks.delete(chunkId);
+        this.chunks.delete(chunkId)
       }
-      this.documentIndex.delete(documentId);
+      this.documentIndex.delete(documentId)
     }
   }
 
@@ -366,37 +361,37 @@ export class LocalVectorStore implements IVectorStore {
     topK: number,
     filters?: Record<string, any>
   ): Promise<VectorSearchResult[]> {
-    const results: VectorSearchResult[] = [];
+    const results: VectorSearchResult[] = []
 
     for (const [id, chunk] of this.chunks) {
       // 应用过滤器
       if (filters) {
-        let matches = true;
+        let matches = true
         for (const [key, value] of Object.entries(filters)) {
           if (chunk.metadata[key] !== value) {
-            matches = false;
-            break;
+            matches = false
+            break
           }
         }
-        if (!matches) continue;
+        if (!matches) continue
       }
 
       // 计算余弦相似度
       if (chunk.embedding && queryEmbedding) {
-        const score = this.cosineSimilarity(queryEmbedding, chunk.embedding);
+        const score = this.cosineSimilarity(queryEmbedding, chunk.embedding)
         results.push({
           chunkId: id,
           documentId: chunk.documentId,
           content: chunk.content,
           score,
           metadata: chunk.metadata,
-        });
+        })
       }
     }
 
     // 按分数排序并返回 topK
-    results.sort((a, b) => b.score - a.score);
-    return results.slice(0, topK);
+    results.sort((a, b) => b.score - a.score)
+    return results.slice(0, topK)
   }
 
   async batchSearch(
@@ -404,51 +399,51 @@ export class LocalVectorStore implements IVectorStore {
     topK: number,
     filters?: Record<string, any>
   ): Promise<VectorSearchResult[][]> {
-    const results: VectorSearchResult[][] = [];
+    const results: VectorSearchResult[][] = []
 
     for (const embedding of queryEmbeddings) {
-      results.push(await this.search(embedding, topK, filters));
+      results.push(await this.search(embedding, topK, filters))
     }
 
-    return results;
+    return results
   }
 
   async getChunk(chunkId: string): Promise<DocumentChunk | null> {
-    return this.chunks.get(chunkId) || null;
+    return this.chunks.get(chunkId) || null
   }
 
   async getDocumentChunks(documentId: string): Promise<DocumentChunk[]> {
-    const chunkIds = this.documentIndex.get(documentId);
-    if (!chunkIds) return [];
+    const chunkIds = this.documentIndex.get(documentId)
+    if (!chunkIds) return []
 
-    const chunks: DocumentChunk[] = [];
+    const chunks: DocumentChunk[] = []
     for (const chunkId of chunkIds) {
-      const chunk = this.chunks.get(chunkId);
-      if (chunk) chunks.push(chunk);
+      const chunk = this.chunks.get(chunkId)
+      if (chunk) chunks.push(chunk)
     }
-    return chunks;
+    return chunks
   }
 
   async dropCollection(): Promise<void> {
-    this.chunks.clear();
-    this.documentIndex.clear();
+    this.chunks.clear()
+    this.documentIndex.clear()
   }
 
   private cosineSimilarity(a: number[], b: number[]): number {
-    if (a.length !== b.length) return 0;
+    if (a.length !== b.length) return 0
 
-    let dotProduct = 0;
-    let normA = 0;
-    let normB = 0;
+    let dotProduct = 0
+    let normA = 0
+    let normB = 0
 
     for (let i = 0; i < a.length; i++) {
-      dotProduct += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
+      dotProduct += a[i] * b[i]
+      normA += a[i] * a[i]
+      normB += b[i] * b[i]
     }
 
-    if (normA === 0 || normB === 0) return 0;
-    return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+    if (normA === 0 || normB === 0) return 0
+    return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB))
   }
 }
 
@@ -459,11 +454,11 @@ export class VectorStoreFactory {
   static create(config: VectorStoreConfig): IVectorStore {
     switch (config.provider) {
       case 'weaviate':
-        return new WeaviateVectorStore(config);
+        return new WeaviateVectorStore(config)
       case 'local':
-        return new LocalVectorStore();
+        return new LocalVectorStore()
       default:
-        throw new Error(`Unsupported vector store provider: ${config.provider}`);
+        throw new Error(`Unsupported vector store provider: ${config.provider}`)
     }
   }
 }

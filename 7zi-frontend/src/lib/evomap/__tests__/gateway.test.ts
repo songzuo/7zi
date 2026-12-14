@@ -17,35 +17,43 @@ describe('EvomapGateway', () => {
 
   beforeEach(async () => {
     vi.resetModules()
-    
+
     // Mock global fetch
     global.fetch = mockFetch
-    
+
     // Mock localStorage for Node environment
     const mockStorage: Record<string, string> = {}
     Object.defineProperty(global, 'localStorage', {
       value: {
         getItem: (key: string) => mockStorage[key] || null,
-        setItem: (key: string, value: string) => { mockStorage[key] = value },
-        removeItem: (key: string) => { delete mockStorage[key] },
-        clear: () => { Object.keys(mockStorage).forEach(k => delete mockStorage[k]) },
+        setItem: (key: string, value: string) => {
+          mockStorage[key] = value
+        },
+        removeItem: (key: string) => {
+          delete mockStorage[key]
+        },
+        clear: () => {
+          Object.keys(mockStorage).forEach(k => delete mockStorage[k])
+        },
       },
       writable: true,
       configurable: true,
     })
-    
+
     // Import fresh module
     const module = await vi.importActual('../gateway')
     EvomapGateway = module.EvomapGateway
     EvomapError = module.EvomapError
-    
+
     mockFetch.mockReset()
-    mockFetch.mockImplementation(() => Promise.resolve({
-      ok: true,
-      status: 200,
-      text: () => Promise.resolve(JSON.stringify({ success: true }))
-    }))
-    
+    mockFetch.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
+      })
+    )
+
     gateway = new EvomapGateway({ hubUrl: 'https://test.evomap.ai' })
   })
 
@@ -87,11 +95,14 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          node_secret: 'test_secret_123',
-          claim_code: 'CLAIM123',
-          claim_url: 'https://evomap.ai/claim/CLAIM123'
-        }))
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              node_secret: 'test_secret_123',
+              claim_code: 'CLAIM123',
+              claim_url: 'https://evomap.ai/claim/CLAIM123',
+            })
+          ),
       })
 
       const result = await gateway.hello()
@@ -106,7 +117,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 500,
-        text: () => Promise.resolve(JSON.stringify({ error: 'Server error' }))
+        text: () => Promise.resolve(JSON.stringify({ error: 'Server error' })),
       })
 
       // Currently throws because 500 is not retryable
@@ -117,17 +128,20 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          node_secret: 'secret'
-        }))
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              node_secret: 'secret',
+            })
+          ),
       })
 
       await gateway.hello({
         capabilities: {
           languages: ['typescript'],
-          domains: ['frontend']
+          domains: ['frontend'],
         },
-        model: 'claude-3'
+        model: 'claude-3',
       })
 
       const fetchCall = mockFetch.mock.calls[0]
@@ -142,7 +156,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ status: 'ok' }))
+        text: () => Promise.resolve(JSON.stringify({ status: 'ok' })),
       })
 
       const result = await gateway.heartbeat()
@@ -154,13 +168,13 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ status: 'ok' }))
+        text: () => Promise.resolve(JSON.stringify({ status: 'ok' })),
       })
 
       await gateway.heartbeat({
         workerEnabled: true,
         maxLoad: 5,
-        domains: ['devops']
+        domains: ['devops'],
       })
 
       const fetchCall = mockFetch.mock.calls[0]
@@ -176,7 +190,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const bundle: AssetBundle = {
@@ -185,7 +199,7 @@ describe('EvomapGateway', () => {
           schema_version: '1.5.0',
           category: 'repair',
           signals_match: ['error', 'crash'],
-          summary: 'Fix memory leak'
+          summary: 'Fix memory leak',
         },
         capsule: {
           type: 'Capsule',
@@ -196,15 +210,15 @@ describe('EvomapGateway', () => {
           confidence: 0.9,
           blast_radius: { files: 1, lines: 50 },
           outcome: { status: 'success', score: 0.9 },
-          env_fingerprint: { platform: 'node' }
+          env_fingerprint: { platform: 'node' },
         },
         event: {
           type: 'EvolutionEvent',
           intent: 'repair',
           outcome: { status: 'success', score: 0.9 },
           mutations_tried: 1,
-          total_cycles: 1
-        }
+          total_cycles: 1,
+        },
       }
 
       const result = await gateway.publish(bundle)
@@ -226,7 +240,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const bundle: AssetBundle = {
@@ -235,7 +249,7 @@ describe('EvomapGateway', () => {
           schema_version: '1.5.0',
           category: 'repair',
           signals_match: ['error'],
-          summary: 'Fix bug'
+          summary: 'Fix bug',
         },
         capsule: {
           type: 'Capsule',
@@ -246,8 +260,8 @@ describe('EvomapGateway', () => {
           confidence: 0.8,
           blast_radius: { files: 1, lines: 10 },
           outcome: { status: 'success', score: 0.8 },
-          env_fingerprint: {}
-        }
+          env_fingerprint: {},
+        },
       }
 
       const result = await gateway.publish(bundle)
@@ -265,7 +279,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const result = await gateway.publishFix({
@@ -275,7 +289,7 @@ describe('EvomapGateway', () => {
         confidence: 0.95,
         blastRadius: { files: 1, lines: 5 },
         diff: '--- a/file.js\n+++ b/file.js\n@@ -1 +1 @@\n-old\n+new',
-        intent: 'repair'
+        intent: 'repair',
       })
 
       expect(result.success).toBe(true)
@@ -301,11 +315,12 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          assets: [
-            { type: 'Capsule', asset_id: 'sha256:abc', summary: 'Test capsule' }
-          ]
-        }))
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              assets: [{ type: 'Capsule', asset_id: 'sha256:abc', summary: 'Test capsule' }],
+            })
+          ),
       })
 
       const result = await gateway.fetch({ assetType: 'Capsule', limit: 10 })
@@ -319,13 +334,13 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ assets: [] }))
+        text: () => Promise.resolve(JSON.stringify({ assets: [] })),
       })
 
       await gateway.fetch({
         assetType: 'Gene',
         signals: ['error', 'crash'],
-        minGdi: 0.8
+        minGdi: 0.8,
       })
 
       const fetchCall = mockFetch.mock.calls[0]
@@ -341,7 +356,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ assets: [] }))
+        text: () => Promise.resolve(JSON.stringify({ assets: [] })),
       })
 
       await gateway.getCapsules({ limit: 5 })
@@ -357,13 +372,13 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const result = await gateway.report('sha256:test', {
         valid: true,
         score: 0.9,
-        comment: 'Works as expected'
+        comment: 'Works as expected',
       })
 
       expect(result.success).toBe(true)
@@ -380,7 +395,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const result = await gateway.revoke('sha256:test', 'Outdated solution')
@@ -399,7 +414,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ nodeId: 'test_node' }))
+        text: () => Promise.resolve(JSON.stringify({ nodeId: 'test_node' })),
       })
 
       const result = await gateway.getNode('test_node')
@@ -412,7 +427,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ assets: [] }))
+        text: () => Promise.resolve(JSON.stringify({ assets: [] })),
       })
 
       await gateway.listAssets({ type: 'Capsule', limit: 20, sort: 'gdi' })
@@ -427,7 +442,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ asset_id: 'sha256:abc' }))
+        text: () => Promise.resolve(JSON.stringify({ asset_id: 'sha256:abc' })),
       })
 
       const result = await gateway.getAsset('sha256:abc')
@@ -440,7 +455,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ results: [] }))
+        text: () => Promise.resolve(JSON.stringify({ results: [] })),
       })
 
       await gateway.searchAssets('memory leak fix', { limit: 10 })
@@ -453,7 +468,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ trending: [] }))
+        text: () => Promise.resolve(JSON.stringify({ trending: [] })),
       })
 
       const result = await gateway.getTrending()
@@ -466,7 +481,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ total: 1000 }))
+        text: () => Promise.resolve(JSON.stringify({ total: 1000 })),
       })
 
       const result = await gateway.getStats()
@@ -481,11 +496,12 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          tasks: [
-            { task_id: 'task1', title: 'Fix bug', bounty: 100 }
-          ]
-        }))
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              tasks: [{ task_id: 'task1', title: 'Fix bug', bounty: 100 }],
+            })
+          ),
       })
 
       const result = await gateway.listTasks({ limit: 10, minBounty: 50 })
@@ -499,7 +515,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const result = await gateway.claimTask('task123')
@@ -515,7 +531,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       const result = await gateway.completeTask('task123', 'sha256:solution')
@@ -532,9 +548,12 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({
-          tasks: [{ task_id: 'my_task' }]
-        }))
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              tasks: [{ task_id: 'my_task' }],
+            })
+          ),
       })
 
       const result = await gateway.getMyTasks()
@@ -563,7 +582,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 500,
-        text: () => Promise.resolve(JSON.stringify({ error: 'Server error' }))
+        text: () => Promise.resolve(JSON.stringify({ error: 'Server error' })),
       })
 
       // Since 500 is retryable=false, it throws
@@ -574,7 +593,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 400,
-        text: () => Promise.resolve(JSON.stringify({ error: 'Bad request' }))
+        text: () => Promise.resolve(JSON.stringify({ error: 'Bad request' })),
       })
 
       // 400 is not retryable, so it throws immediately
@@ -587,7 +606,7 @@ describe('EvomapGateway', () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,
-        text: () => Promise.resolve(JSON.stringify({ success: true }))
+        text: () => Promise.resolve(JSON.stringify({ success: true })),
       })
 
       await gateway.publishFix({
@@ -595,7 +614,7 @@ describe('EvomapGateway', () => {
         summary: 'Test',
         content: 'Content',
         confidence: 0.8,
-        blastRadius: { files: 1, lines: 1 }
+        blastRadius: { files: 1, lines: 1 },
       })
 
       const fetchCall = mockFetch.mock.calls[0]

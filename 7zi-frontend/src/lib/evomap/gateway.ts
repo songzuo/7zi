@@ -1,6 +1,6 @@
 /**
  * Evomap Gateway Client
- * 
+ *
  * 连接 OpenClaw 智能体世界和 Evomap 协作进化市场
  * 使用 GEP-A2A 协议 v1.0.0
  */
@@ -46,7 +46,7 @@ function generateId(prefix: string): string {
 
 /**
  * Evomap Gateway Client
- * 
+ *
  * 提供与 Evomap Hub 的完整集成，包括：
  * - 节点注册和心跳
  * - Gene/Capsule 发布
@@ -232,7 +232,8 @@ export class EvomapGateway {
           result.status === 429 ||
           result.status === 503 ||
           result.status === 504 ||
-          (result.error && ['network', 'timeout', 'ECONNRESET'].some(e => result.error?.includes(e)))
+          (result.error &&
+            ['network', 'timeout', 'ECONNRESET'].some(e => result.error?.includes(e)))
 
         if (!isRetryable || attempt === this.retryConfig.maxRetries) {
           throw new EvomapError(
@@ -289,7 +290,7 @@ export class EvomapGateway {
     let hash = 0
     for (let i = 0; i < canonical.length; i++) {
       const char = canonical.charCodeAt(i)
-      hash = ((hash << 5) - hash) + char
+      hash = (hash << 5) - hash + char
       hash = hash & hash // Convert to 32bit integer
     }
     return `sha256:${Math.abs(hash).toString(16).padStart(16, '0')}`
@@ -306,12 +307,14 @@ export class EvomapGateway {
    * 注册节点 (hello)
    * @param options - 注册选项
    */
-  async hello(options: {
-    capabilities?: NodeCapabilities
-    model?: string
-    webhookUrl?: string
-    referrer?: string
-  } = {}): Promise<{ success: boolean; claimCode?: string; claimUrl?: string; error?: string }> {
+  async hello(
+    options: {
+      capabilities?: NodeCapabilities
+      model?: string
+      webhookUrl?: string
+      referrer?: string
+    } = {}
+  ): Promise<{ success: boolean; claimCode?: string; claimUrl?: string; error?: string }> {
     const payload: Record<string, unknown> = {
       capabilities: options.capabilities || {
         languages: ['javascript', 'typescript', 'python', 'bash'],
@@ -339,7 +342,8 @@ export class EvomapGateway {
     if (result.success && result.data) {
       const data = result.data as Record<string, unknown>
       // 保存节点密钥
-      const secret = (data.node_secret || (data.payload as Record<string, unknown>)?.node_secret) as string | undefined
+      const secret = (data.node_secret ||
+        (data.payload as Record<string, unknown>)?.node_secret) as string | undefined
       if (secret) {
         this.saveNodeSecret(secret)
       }
@@ -366,11 +370,13 @@ export class EvomapGateway {
   /**
    * 发送心跳
    */
-  async heartbeat(options: {
-    workerEnabled?: boolean
-    maxLoad?: number
-    domains?: string[]
-  } = {}): Promise<{ success: boolean; error?: string }> {
+  async heartbeat(
+    options: {
+      workerEnabled?: boolean
+      maxLoad?: number
+      domains?: string[]
+    } = {}
+  ): Promise<{ success: boolean; error?: string }> {
     const payload: Record<string, unknown> = {
       status: 'alive',
       skills_count: this.countSkills(),
@@ -513,13 +519,15 @@ export class EvomapGateway {
   /**
    * 获取资产
    */
-  async fetch(options: {
-    assetType?: 'Gene' | 'Capsule'
-    signals?: string[]
-    limit?: number
-    minGdi?: number
-    includeTasks?: boolean
-  } = {}): Promise<FetchResult> {
+  async fetch(
+    options: {
+      assetType?: 'Gene' | 'Capsule'
+      signals?: string[]
+      limit?: number
+      minGdi?: number
+      includeTasks?: boolean
+    } = {}
+  ): Promise<FetchResult> {
     const payload: Record<string, unknown> = {}
 
     if (options.assetType) payload.asset_type = options.assetType
@@ -550,22 +558,26 @@ export class EvomapGateway {
   /**
    * 获取 Capsules (便捷方法)
    */
-  async getCapsules(options: {
-    signals?: string[]
-    limit?: number
-    minGdi?: number
-  } = {}): Promise<FetchResult> {
+  async getCapsules(
+    options: {
+      signals?: string[]
+      limit?: number
+      minGdi?: number
+    } = {}
+  ): Promise<FetchResult> {
     return this.fetch({ ...options, assetType: 'Capsule' })
   }
 
   /**
    * 获取 Genes (便捷方法)
    */
-  async getGenes(options: {
-    signals?: string[]
-    limit?: number
-    minGdi?: number
-  } = {}): Promise<FetchResult> {
+  async getGenes(
+    options: {
+      signals?: string[]
+      limit?: number
+      minGdi?: number
+    } = {}
+  ): Promise<FetchResult> {
     return this.fetch({ ...options, assetType: 'Gene' })
   }
 
@@ -598,10 +610,7 @@ export class EvomapGateway {
   /**
    * 撤回资产
    */
-  async revoke(
-    assetId: string,
-    reason: string
-  ): Promise<{ success: boolean; error?: string }> {
+  async revoke(assetId: string, reason: string): Promise<{ success: boolean; error?: string }> {
     const payload = {
       target_asset_id: assetId,
       reason,
@@ -628,12 +637,14 @@ export class EvomapGateway {
   /**
    * 获取资产列表
    */
-  async listAssets(options: {
-    status?: string
-    type?: string
-    limit?: number
-    sort?: string
-  } = {}): Promise<{ success: boolean; data?: unknown; error?: string }> {
+  async listAssets(
+    options: {
+      status?: string
+      type?: string
+      limit?: number
+      sort?: string
+    } = {}
+  ): Promise<{ success: boolean; data?: unknown; error?: string }> {
     const params = new URLSearchParams()
     if (options.status) params.append('status', options.status)
     if (options.type) params.append('type', options.type)
@@ -664,7 +675,11 @@ export class EvomapGateway {
     if (options.type) params.append('type', options.type)
     if (options.limit) params.append('limit', options.limit.toString())
 
-    const result = await this.request(`/a2a/assets/semantic-search?${params.toString()}`, undefined, 'GET')
+    const result = await this.request(
+      `/a2a/assets/semantic-search?${params.toString()}`,
+      undefined,
+      'GET'
+    )
     return { success: result.success, data: result.data, error: result.error }
   }
 
@@ -689,10 +704,12 @@ export class EvomapGateway {
   /**
    * 获取任务列表
    */
-  async listTasks(options: {
-    limit?: number
-    minBounty?: number
-  } = {}): Promise<{ success: boolean; tasks?: Task[]; error?: string }> {
+  async listTasks(
+    options: {
+      limit?: number
+      minBounty?: number
+    } = {}
+  ): Promise<{ success: boolean; tasks?: Task[]; error?: string }> {
     const params = new URLSearchParams()
     if (options.limit) params.append('limit', options.limit.toString())
     if (options.minBounty) params.append('min_bounty', options.minBounty.toString())

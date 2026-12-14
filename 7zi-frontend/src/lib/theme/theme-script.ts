@@ -1,12 +1,12 @@
 /**
  * Theme Script for Flash-Free Loading
- * 
+ *
  * This script runs early to prevent FOUC (Flash of Unstyled Content)
  * and set the theme before React hydrates.
  */
 
-const STORAGE_KEY = '7zi-theme-preference';
-const TIME_BASED_KEY = '7zi-theme-time-based';
+const STORAGE_KEY = '7zi-theme-preference'
+const TIME_BASED_KEY = '7zi-theme-time-based'
 
 export function getThemeScript(): string {
   return `
@@ -77,19 +77,19 @@ export function getThemeScript(): string {
         });
       }
     })();
-  `;
+  `
 }
 
 /**
  * Inject theme script into head
  */
 export function injectThemeScript(): void {
-  if (typeof document === 'undefined') return;
-  
-  const script = document.createElement('script');
-  script.id = 'theme-init';
-  script.textContent = getThemeScript();
-  script.setAttribute('data-noparse', 'true');
-  
-  document.head.insertBefore(script, document.head.firstChild);
+  if (typeof document === 'undefined') return
+
+  const script = document.createElement('script')
+  script.id = 'theme-init'
+  script.textContent = getThemeScript()
+  script.setAttribute('data-noparse', 'true')
+
+  document.head.insertBefore(script, document.head.firstChild)
 }

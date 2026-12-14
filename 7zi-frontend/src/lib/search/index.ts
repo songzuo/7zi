@@ -10,8 +10,8 @@ export {
   fuzzyMatchAll,
   fuzzyMatchAny,
   type FuzzySearchOptions,
-  type FuzzyMatchResult
-} from './fuzzy-search';
+  type FuzzyMatchResult,
+} from './fuzzy-search'
 
 // 高亮显示
 export {
@@ -22,8 +22,8 @@ export {
   type HighlightStyle,
   type HighlighterOptions,
   DEFAULT_HIGHLIGHT_STYLE,
-  HIGHLIGHT_THEMES
-} from './highlighter';
+  HIGHLIGHT_THEMES,
+} from './highlighter'
 
 // 搜索建议
 export {
@@ -34,8 +34,8 @@ export {
   removeSearchHistory,
   getPopularSearches,
   type SearchSuggestion,
-  type SuggestionOptions
-} from './suggestions';
+  type SuggestionOptions,
+} from './suggestions'
 
 // 搜索历史
 // 注意：./suggestions 与 ./search-history 各自提供同名便捷函数（基于不同的历史实现），
@@ -49,5 +49,5 @@ export {
   removeSearch,
   getSearchHistoryStats,
   type SearchHistoryEntry,
-  type SearchHistoryOptions
-} from './search-history';
+  type SearchHistoryOptions,
+} from './search-history'
