@@ -37,7 +37,7 @@
 
 ## 🚀 快速开始（从 clone 到本地跑起来）
 
-> 本节是**当前仓库的真实安装与使用说明**（2026-12-13 核对，T1727）。
+> 本节是**当前仓库的真实安装与使用说明**（2026-12-13 核对，T1727；2026-12-14 R252 复核：命令/路径仍与三处 `package.json` 一致）。
 > 文末的「版本历史 / 最新进展」章节保留为历史记录，口径可能与现状不一致，以本节为准。
 
 ### 环境要求
@@ -123,7 +123,7 @@ pnpm run type-check && pnpm run lint && pnpm run test:run
 ```bash
 # 主仓生产模式（先 build 再 start，默认 http://localhost:3000）
 pnpm run build && pnpm run start
-# Turbopack / Webpack 变体见「常用命令」表：build:turbo / build:webpack
+# Turbopack / Webpack 变体（均已在根 package.json 声明，见「常用命令」表）：pnpm run build:turbo / build:webpack / build:analyze
 
 # Docker（根 compose；另有 dev/staging/zero-downtime 变体）
 docker compose up -d --build
@@ -1646,6 +1646,8 @@ node scripts/gen-docs-index.mjs --check
 ├── prisma/               # T605 新增：Prisma 三表 schema / 迁移 / 种子 / 验证
 ├── 7zi-frontend/         # 前端子项目（Next.js，独立 pnpm 依赖树 + Storybook）
 ├── 7zi-backend/          # 后端子项目（Node 服务，独立 pnpm 依赖树 + Jest）
+├── workflow-engine/      # 工作流引擎服务（顶层独立目录，backend/ 子树 + CI 同名 job；登记见 docs/INDEX.md 顶层目录表）
+├── websocket-manager/    # WebSocket 连接管理器模块（顶层独立目录，含 README/package.json；登记见 docs/INDEX.md 顶层目录表）
 ├── monitoring/           # Prometheus / Grafana / Alertmanager / Loki 监控栈
 ├── docs/                 # 文档中心（索引见 docs/INDEX.md）
 ├── scripts/              # 运维与维护脚本
@@ -1766,6 +1768,8 @@ node prisma/verify-t605.cjs
 | E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`） |
 | 构建               | `pnpm run build`                              | `NODE_ENV=production next build && node scripts/strip-standalone-env.mjs` |
 | 构建 + 包体检查    | `pnpm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
+| 构建变体           | `pnpm run build:turbo` / `build:webpack` / `build:analyze`（含 `:turbo/:webpack/:check` 变体） | Turbopack / Webpack / bundle 分析构建，均已在根 `package.json` 声明 |
+| 文档索引维护       | `pnpm run docs:index:write` / `docs:index:check` | 生成/校验 `docs/INDEX.md` 自动清单区块（`scripts/gen-docs-index.mjs`；CI 门禁脚本另见 `ci:gate:gen` / `ci:gate:check`）|
 | 开发服务器         | `pnpm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
 | 格式化             | `pnpm run format` / `pnpm run format:check`    | Prettier                               |
 | 循环依赖检查       | `pnpm run check:deps`                         | madge（`--warning`；与 `dep:warn` 同模式） |
@@ -1992,7 +1996,7 @@ vercel --prod
 
 ### 前端技术
 
-（版本号取自根目录 `package.json` / `7zi-frontend/package.json` 的当前声明，2026-12-13 核对，T1727）
+（版本号取自根目录 `package.json` / `7zi-frontend/package.json` 的当前声明，2026-12-13 核对，T1727；`7zi-backend/package.json` 为独立子项目版本 `1.14.1`（未钉 `packageManager`，CI 以 pnpm 锁文件安装），不参与主仓版本口径，2026-12-14 R252 复核）
 
 | 技术                | 版本      | 用途                                     |
 | ------------------- | --------- | ---------------------------------------- |
@@ -2211,7 +2215,7 @@ npx jest --selectProjects workflow-engine --coverage
 
 ```
 7zi-backend/
-├── package.json           # 统一依赖管理 + npm scripts
+├── package.json           # 统一依赖管理 + pnpm scripts（test = test:websocket + test:workflow）
 ├── bin/                   # 启动脚本
 │   ├── start-websocket.sh
 │   ├── start-workflow.sh
@@ -2286,7 +2290,7 @@ pnpm run dev
 
 ### 端口分配
 
-| 服务 | npm scripts（不加载 `.env`） | `7zi-backend/bin/start-*.sh`（加载 `.env`） | 环境变量（优先级 `PORT` > `WS_PORT`/`WF_PORT`） |
+| 服务 | pnpm scripts（不加载 `.env`） | `7zi-backend/bin/start-*.sh`（加载 `.env`） | 环境变量（优先级 `PORT` > `WS_PORT`/`WF_PORT`） |
 |------|----------------------------|-------------------------------|-----------------------------------|
 | WebSocket | 3002 | 3010 | `PORT` / `WS_PORT` |
 | Workflow Engine | 3001 | 3011 | `PORT` / `WF_PORT` |
@@ -2296,7 +2300,7 @@ pnpm run dev
 
 > 兜底端口来自代码常量：`7zi-backend/websocket/lib/config.js` → `DEFAULT_PORT = 3002`；
 > `7zi-backend/workflow-service/src/index.js` → 默认 3001。
-> 仓库内**未引入 `dotenv`**，`.env` 仅由 `7zi-backend/bin/start-*.sh` 以 shell `export` 方式加载，因此 npm scripts 路径下 `.env` 中的 `WS_PORT`/`WF_PORT` 不生效。
+> 仓库内**未引入 `dotenv`**，`.env` 仅由 `7zi-backend/bin/start-*.sh` 以 shell `export` 方式加载，因此 pnpm scripts 路径下 `.env` 中的 `WS_PORT`/`WF_PORT` 不生效。
 > 迁移映射表见 [`ARCH_BACKEND_CONSOLIDATION_20261021.md`](./ARCH_BACKEND_CONSOLIDATION_20261021.md)。
 
 ---

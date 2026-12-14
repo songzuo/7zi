@@ -1,8 +1,8 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-13（R204 收口订正：T993/T994 已完成并回填结论，T995 台账已登记；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-14（R252 文档核对：补 `dispatch/` 结构条目与根目录散落报告索引建议，见「根目录散落报告索引建议（R252）」；R204 收口订正不变；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
-**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-13
+**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-14（R252 复核；上轮 2026-12-13）
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
 **版本口径唯一事实源**: 根 `package.json` 的 `version` 字段（当前 `1.14.4`）。`README.md` 徽章 / README「版本历史」表 / `CHANGELOG.md` / 本文件四处版本号均以此为准；2026-12-10 ~ 12-12 的 R160–R173 收口成果属**未发布**工作，尚未 bump 版本号（见 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、「🛡️ R170–R171 质量收口摘要」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落与 `docs/QUALITY-GATES.md` 质量门禁运行手册）
 
@@ -426,6 +426,7 @@ docs/
 │   └── README.md
 ├── dev/                         # 开发过程记录
 ├── dev-tasks/                   # 开发任务拆解
+├── dispatch/                    # 调度巡检报告（T-DISPATCH-*，17 篇；详见下方自动清单）
 ├── process/                     # 流水线过程记录（逐任务流水账，按目录索引）
 └── reports/                     # 审查 / 审计 / 巡检报告归档
 ```
@@ -464,6 +465,16 @@ docs/
 - **[SECURITY.md](../SECURITY.md)** - 安全策略说明
 - **[ARCH_BACKEND_CONSOLIDATION_20261021.md](../ARCH_BACKEND_CONSOLIDATION_20261021.md)** - 后端目录整合迁移映射表
 - **[v1.13.0_ROADMAP_PREVIEW.md](../v1.13.0_ROADMAP_PREVIEW.md)** - v1.13.0 路线图预览（历史规划稿）
+
+### 🗂️ 根目录散落报告索引建议（R252，2026-12-14）
+
+> 范围：仓库根目录 `*_REPORT_*.md` / `*_ANALYSIS_*.md`（磁盘 39 篇：`git ls-files` 跟踪 14 篇、未跟踪 25 篇）。
+> 本节仅补索引标注与去重建议，**不删除、不移动任何文件**；是否迁移/收编须另行人工确认（参照根目录文档治理方案 `docs/reports/root-docs-governance-plan.md`）。
+> 根目录 `*.md` 总量以脚本统计为准（磁盘 538 篇、跟踪 414 篇）；`DEV_TASK_*.md` 本地流水账被 `.gitignore` 排除、不入库，口径不变（见上方 `DEV_TASK_LOG_20261212.md` 条目）。
+
+- **同名多版（建议只保留最新版为现行入口，其余标注历史）**：`BUNDLE_ANALYSIS_20260324.md` / `BUNDLE_ANALYSIS_20260326.md` / `BUNDLE_ANALYSIS_20261020.md`（跟踪 3 篇）、`TEST_COVERAGE_ANALYSIS_20261019.md` / `TEST_COVERAGE_ANALYSIS_v2.md`（跟踪 2 篇）；`COST_ANALYSIS` 与 `COST_BENEFIT_ANALYSIS` 主题相邻，建议交叉标注而非合并删除。
+- **明显重复标题（根目录 `T*_报告.md` 等，建议按任务号区分、不要仅按标题去重）**：28 篇 `T*_报告.md` 仅靠编号区分；同标题重复组如 `T249`/`T253_导出接口接真实数据库`、`T260`/`T260R_智能体核心仓库重复实现收敛`、`T261`/`T261R_工作流执行器重复实现收敛`、`T262`/`T271_计费服务测试补齐与缺陷修复`、`T79/T86/T115/T121_DOCS_SYNC`、`T81/T135_DEPLOY_READINESS` —— `R` 后缀疑为重跑/修订对，建议在索引中标「修订对，保留两者可追溯」。
+- **未跟踪的 `*_REPORT_*`（25 篇，多为 2026-10-20 批量快照）**：含 `ANALYTICS_API_TEST_REPORT_20261020.md`、`*_SYNC_REPORT_20260329.md` 系列、`SECURITY_*_REPORT_*` 系列等；未入 git 跟踪，在 GitHub/其它副本不存在。建议：确有留存价值的按 R187-D 规则迁入 `docs/reports/` 并跟踪，临时快照则明确标注「本地留档、不入库」，不要默认长期散落根目录。
 
 <!-- AUTO-DOCS-INDEX:START -->
 <!-- 本区块由 `node scripts/gen-docs-index.mjs --write` 自动生成，请勿手工编辑。 -->
