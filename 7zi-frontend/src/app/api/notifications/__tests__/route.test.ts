@@ -609,3 +609,89 @@ describe('Notifications API Route', () => {
     })
   })
 })
+
+// R253-T4: searchParams 参数校验（枚举白名单 + 数值钳制）回归用例
+describe('Notifications API Route - R253-T4 searchParams validation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(authenticateJWT).mockResolvedValue({
+      authenticated: true,
+      userId: 'user-123',
+      role: 'user',
+    })
+    vi.mocked(notificationService.getNotifications).mockReturnValue([])
+    vi.mocked(notificationService.getUnreadCount).mockReturnValue(0)
+  })
+
+  it('非法 type/priority 应回落为不筛选（不进入 filter）', async () => {
+    const url = new URL('http://localhost/api/notifications?type=bogus&priority=high;DROP')
+    const response = await GET(new NextRequest(url))
+    expect(response.status).toBe(200)
+    expect(notificationService.getNotifications).toHaveBeenCalledWith({ userId: 'user-123' })
+    expect(notificationService.getUnreadCount).toHaveBeenCalledWith({ userId: 'user-123' })
+  })
+
+  it('合法枚举值应原样进入 filter', async () => {
+    const url = new URL('http://localhost/api/notifications?type=task_assigned&priority=urgent')
+    const response = await GET(new NextRequest(url))
+    expect(response.status).toBe(200)
+    expect(notificationService.getNotifications).toHaveBeenCalledWith({
+      userId: 'user-123',
+      type: 'task_assigned',
+      priority: 'urgent',
+    })
+  })
+
+  it('NaN since 应不下传（非有限值守卫）', async () => {
+    const url = new URL('http://localhost/api/notifications?since=not-a-number')
+    const response = await GET(new NextRequest(url))
+    expect(response.status).toBe(200)
+    expect(notificationService.getNotifications).toHaveBeenCalledWith({ userId: 'user-123' })
+  })
+
+  it('超大 limit 应钳制为 100', async () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({
+      id: String(i),
+      title: `T${i}`,
+      type: 'info' as const,
+      priority: 'medium' as const,
+      message: `M${i}`,
+      read: false,
+      createdAt: Date.now(),
+    }))
+    vi.mocked(notificationService.getNotifications).mockReturnValue(many)
+    const url = new URL('http://localhost/api/notifications?limit=999999')
+    const response = await GET(new NextRequest(url))
+    const data = await response.json()
+    expect(response.status).toBe(200)
+    expect(data.data.meta.count).toBe(100)
+    expect(data.data.notifications.length).toBe(100)
+  })
+
+  it('负 limit 与 NaN limit 应回落默认 50', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      id: String(i),
+      title: `T${i}`,
+      type: 'info' as const,
+      priority: 'medium' as const,
+      message: `M${i}`,
+      read: false,
+      createdAt: Date.now(),
+    }))
+    vi.mocked(notificationService.getNotifications).mockReturnValue(many)
+    for (const q of ['limit=-5', 'limit=abc']) {
+      vi.clearAllMocks()
+      vi.mocked(authenticateJWT).mockResolvedValue({
+        authenticated: true,
+        userId: 'user-123',
+        role: 'user',
+      })
+      vi.mocked(notificationService.getNotifications).mockReturnValue(many)
+      vi.mocked(notificationService.getUnreadCount).mockReturnValue(0)
+      const response = await GET(new NextRequest(new URL(`http://localhost/api/notifications?${q}`)))
+      const data = await response.json()
+      expect(response.status).toBe(200)
+      expect(data.data.meta.count).toBe(50)
+    }
+  })
+})

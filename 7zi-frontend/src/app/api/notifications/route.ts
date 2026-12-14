@@ -49,12 +49,34 @@ export async function GET(request: NextRequest) {
         authResult.role === 'admin' ? searchParams.get('userId') || undefined : authResult.userId,
     }
 
-    if (searchParams.get('type')) {
-      filter.type = searchParams.get('type') as NotificationType
+    // Enum whitelist（非法值回落为「不筛选」，与原 || 默认值语义一致）
+    const rawType = searchParams.get('type')
+    const validType: NotificationType | null =
+      rawType === 'info' ||
+      rawType === 'success' ||
+      rawType === 'warning' ||
+      rawType === 'error' ||
+      rawType === 'task_assigned' ||
+      rawType === 'task_completed' ||
+      rawType === 'task_updated' ||
+      rawType === 'message' ||
+      rawType === 'system'
+        ? rawType
+        : null
+    if (validType) {
+      filter.type = validType
     }
 
-    if (searchParams.get('priority')) {
-      filter.priority = searchParams.get('priority') as NotificationPriority
+    const rawPriority = searchParams.get('priority')
+    const validPriority: NotificationPriority | null =
+      rawPriority === 'low' ||
+      rawPriority === 'medium' ||
+      rawPriority === 'high' ||
+      rawPriority === 'urgent'
+        ? rawPriority
+        : null
+    if (validPriority) {
+      filter.priority = validPriority
     }
 
     if (searchParams.get('teamId')) {
@@ -69,11 +91,13 @@ export async function GET(request: NextRequest) {
       filter.read = searchParams.get('read') === 'true'
     }
 
-    if (searchParams.get('since')) {
-      filter.since = parseInt(searchParams.get('since')!, 10)
+    const rawSince = parseInt(searchParams.get('since') ?? '', 10)
+    if (Number.isFinite(rawSince)) {
+      filter.since = rawSince
     }
 
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 50
+    const rawLimit = parseInt(searchParams.get('limit') ?? '', 10)
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50
 
     // Generate cache key (user-specific)
     const cacheKey = {

@@ -82,20 +82,48 @@ async function handleGET(request: NextRequest, context: { user: AuthResult }) {
     const { userId, role: userRole } = context.user
     const { searchParams } = new URL(request.url)
 
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '20')
-    const type = searchParams.get('type') as Feedback['type'] | null
-    const priority = searchParams.get('priority') as Feedback['priority'] | null
-    const status = searchParams.get('status') as Feedback['status'] | null
-    const rating = searchParams.get('rating')
+    const rawPage = parseInt(searchParams.get('page') || '1', 10)
+    const rawLimit = parseInt(searchParams.get('limit') || '20', 10)
+    const rawRating = parseInt(searchParams.get('rating') || '', 10)
+    const rawDateFrom = parseInt(searchParams.get('dateFrom') || '', 10)
+    const rawDateTo = parseInt(searchParams.get('dateTo') || '', 10)
+    const page = Number.isFinite(rawPage) ? rawPage : 1
+    const limit = Number.isFinite(rawLimit) ? rawLimit : 20
     const searchQuery = searchParams.get('q')
-    const dateFrom = searchParams.get('dateFrom')
-    const dateTo = searchParams.get('dateTo')
 
-    // Validate pagination
+    // Validate pagination（保留原 400 语义；NaN 经上面的回落不再绕过边界检查）
     if (page < 1 || limit < 1 || limit > 100) {
       return createBadRequestError('Invalid pagination parameters')
     }
+
+    // Enum whitelist（非法值回落为「不筛选」，与原 || 默认值语义一致）
+    const rawType = searchParams.get('type')
+    const type: Feedback['type'] | null =
+      rawType === 'bug' ||
+      rawType === 'feature' ||
+      rawType === 'improvement' ||
+      rawType === 'complaint' ||
+      rawType === 'praise' ||
+      rawType === 'other'
+        ? rawType
+        : null
+    const rawPriority = searchParams.get('priority')
+    const priority: Feedback['priority'] | null =
+      rawPriority === 'low' ||
+      rawPriority === 'medium' ||
+      rawPriority === 'high' ||
+      rawPriority === 'urgent'
+        ? rawPriority
+        : null
+    const rawStatus = searchParams.get('status')
+    const status: Feedback['status'] | null =
+      rawStatus === 'pending' ||
+      rawStatus === 'in_progress' ||
+      rawStatus === 'resolved' ||
+      rawStatus === 'closed' ||
+      rawStatus === 'rejected'
+        ? rawStatus
+        : null
 
     // Build filter
     const filter: FeedbackFilter = {}
@@ -108,15 +136,12 @@ async function handleGET(request: NextRequest, context: { user: AuthResult }) {
     if (type) filter.type = type
     if (priority) filter.priority = priority
     if (status) filter.status = status
-    if (rating) {
-      const parsedRating = parseInt(rating)
-      if (parsedRating >= 1 && parsedRating <= 5) {
-        filter.rating = parsedRating as FeedbackRating
-      }
+    if (Number.isFinite(rawRating) && rawRating >= 1 && rawRating <= 5) {
+      filter.rating = rawRating as FeedbackRating
     }
     if (searchQuery) filter.searchQuery = searchQuery
-    if (dateFrom) filter.dateFrom = parseInt(dateFrom)
-    if (dateTo) filter.dateTo = parseInt(dateTo)
+    if (Number.isFinite(rawDateFrom)) filter.dateFrom = rawDateFrom
+    if (Number.isFinite(rawDateTo)) filter.dateTo = rawDateTo
 
     // Fetch feedbacks
     const result = feedbackStorage.getFeedbacks(
@@ -400,9 +425,33 @@ export const POST_RESPONSE = withAdmin(withCSRF(handlePOST_RESPONSE))
 async function handleGET_EXPORT(request: NextRequest, _context: { user: AuthResult }) {
   try {
     const { searchParams } = new URL(request.url)
-    const type = searchParams.get('type') as Feedback['type'] | null
-    const priority = searchParams.get('priority') as Feedback['priority'] | null
-    const status = searchParams.get('status') as Feedback['status'] | null
+    const rawType = searchParams.get('type')
+    const type: Feedback['type'] | null =
+      rawType === 'bug' ||
+      rawType === 'feature' ||
+      rawType === 'improvement' ||
+      rawType === 'complaint' ||
+      rawType === 'praise' ||
+      rawType === 'other'
+        ? rawType
+        : null
+    const rawPriority = searchParams.get('priority')
+    const priority: Feedback['priority'] | null =
+      rawPriority === 'low' ||
+      rawPriority === 'medium' ||
+      rawPriority === 'high' ||
+      rawPriority === 'urgent'
+        ? rawPriority
+        : null
+    const rawStatus = searchParams.get('status')
+    const status: Feedback['status'] | null =
+      rawStatus === 'pending' ||
+      rawStatus === 'in_progress' ||
+      rawStatus === 'resolved' ||
+      rawStatus === 'closed' ||
+      rawStatus === 'rejected'
+        ? rawStatus
+        : null
 
     // Build filter
     const filter: FeedbackFilter = {}

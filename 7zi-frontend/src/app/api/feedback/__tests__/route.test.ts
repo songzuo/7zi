@@ -479,3 +479,98 @@ describe('Feedback API - DELETE /api/feedback', () => {
     expect(data.success).toBe(false)
   })
 })
+
+// R253-T4: searchParams 参数校验（枚举白名单 + NaN 守卫）回归用例
+import { feedbackStorage } from '@/lib/db/feedback-storage'
+
+describe('Feedback API - R253-T4 searchParams validation', () => {
+  function lastCallArgs() {
+    const mock = vi.mocked(feedbackStorage.getFeedbacks)
+    return mock.mock.calls[mock.mock.calls.length - 1]
+  }
+
+  beforeEach(() => {
+    vi.mocked(feedbackStorage.getFeedbacks).mockClear()
+  })
+
+  it('NaN page/limit 应回落默认 1/20 而非透传存储层（原 NaN 会绕过 400 守卫）', async () => {
+    const request = new NextRequest('http://localhost:3000/api/feedback?page=abc&limit=xyz', {
+      headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' },
+    })
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const [, , page, limit] = lastCallArgs()
+    expect(page).toBe(1)
+    expect(limit).toBe(20)
+  })
+
+  it('已有 400 语义不变：page<1 或 limit 越界（1-100）仍拒绝', async () => {
+    for (const q of ['page=-1', 'limit=0', 'limit=101']) {
+      const request = new NextRequest(`http://localhost:3000/api/feedback?${q}`, {
+        headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' },
+      })
+      const response = await GET(request)
+      expect(response.status).toBe(400)
+    }
+  })
+
+  it('非法枚举 type/priority/status 应回落为不筛选', async () => {
+    const request = new NextRequest(
+      'http://localhost:3000/api/feedback?type=bogus&priority=high;DROP&status=whatever',
+      { headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' } }
+    )
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const [filter] = lastCallArgs()
+    expect(filter).toBeDefined()
+    if (!filter) throw new Error('expected getFeedbacks to be called with a filter')
+    expect(filter.type).toBeUndefined()
+    expect(filter.priority).toBeUndefined()
+    expect(filter.status).toBeUndefined()
+  })
+
+  it('合法枚举应原样进入 filter', async () => {
+    const request = new NextRequest(
+      'http://localhost:3000/api/feedback?type=bug&priority=high&status=pending',
+      { headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' } }
+    )
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const [filter] = lastCallArgs()
+    expect(filter).toBeDefined()
+    if (!filter) throw new Error('expected getFeedbacks to be called with a filter')
+    expect(filter.type).toBe('bug')
+    expect(filter.priority).toBe('high')
+    expect(filter.status).toBe('pending')
+  })
+
+  it('非法 rating/dateFrom/dateTo 应不进入 filter', async () => {
+    const request = new NextRequest(
+      'http://localhost:3000/api/feedback?rating=9&dateFrom=abc&dateTo=xyz',
+      { headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' } }
+    )
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const [filter] = lastCallArgs()
+    expect(filter).toBeDefined()
+    if (!filter) throw new Error('expected getFeedbacks to be called with a filter')
+    expect(filter.rating).toBeUndefined()
+    expect(filter.dateFrom).toBeUndefined()
+    expect(filter.dateTo).toBeUndefined()
+  })
+
+  it('合法 rating/dateFrom/dateTo 应进入 filter', async () => {
+    const request = new NextRequest(
+      'http://localhost:3000/api/feedback?rating=4&dateFrom=1000&dateTo=2000',
+      { headers: { 'x-user-id': 'user-1', 'x-user-role': 'admin' } }
+    )
+    const response = await GET(request)
+    expect(response.status).toBe(200)
+    const [filter] = lastCallArgs()
+    expect(filter).toBeDefined()
+    if (!filter) throw new Error('expected getFeedbacks to be called with a filter')
+    expect(filter.rating).toBe(4)
+    expect(filter.dateFrom).toBe(1000)
+    expect(filter.dateTo).toBe(2000)
+  })
+})
