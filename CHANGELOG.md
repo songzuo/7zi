@@ -7,6 +7,37 @@
 
 ---
 
+## [未发布] / 2026-12-15（R206–R266 补登：分片收口、零覆盖补测、类型债、存量失败解封与安全续修）
+
+> 本段由 **R267-C 子代理**于 2026-12-15 依据 `git log`（2026-12-13 ~ 2026-12-15）与 `docs/reports/` 已归档报告补登，消除「提交已推进至 R266、手工登记停在 R203」漂移。版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。R206–R219 提交信息未逐轮编号，下述按区间合并概述，不臆造逐轮数字。
+
+### 🧪 Tests
+
+- **R204–R205（2026-12-13，补登对齐 INDEX）** — 统一分页迁移收尾与 8 个已迁移 GET 端点路由级契约测试（77 例）、裸数值解析守卫脚本实跑扫描 132 个路由文件无未豁免命中、枚举参数审计新发现 11 项（P0×2/P1×5/P2×4，仅登记未改业务代码）。详见 `docs/INDEX.md`「R204/R205 增量」段。
+- **R206–R245（2026-12-14，区间概述）** — 前端各分片（monitoring/analytics/ui、notifications/pwa/rooms、validation/db、search/knowledge/evomap/theme、WorkflowEditor、api/stores/contexts、keyboard/feedback/onboarding、alerting/services 等）按 HEAD 基线对照收口，存量失败逐片登记；零覆盖补测 T1111–T1126 批次落地（RealtimeService 直测、RoomView 111 例、调度器 Dashboard、多模态路由鉴权、CompilerDiagnostics、MessageBuilder、query-builder 等）；R233 后端 websocket/workflow-engine 格式化在制品收口复绿 162 例，R234 CSV 导入分离清单文件名与 SQL 表名并对齐夹具（58 例复绿）。
+- **R246–R264（2026-12-14 ~ 2026-12-15）** — R247 ESLint 缓存启用与忽略目录补齐、R249 health server-actions 用例改桩接 route handler；R251–R255 集中修复存量失败与真实缺陷（validators 空值语义、validation-schemas 清理函数、原型污染守卫误报、search highlighter 期望、webhook 隔离与超时带标 `TimeoutError`、performanceMeasure 停无条件 `console.log`）；R256-A 五路由参数守卫回归用例；R257–R258 根仓权限测试对齐真实 API（34 例孤儿规格全部消除）与 jsdom 媒体/存储桩补齐；R259–R264 先定性再解封：前端 C 类定性清单、A/B 类期望对齐 17 例清零、seo/webhook-alert fake-timer 误判解封、conflict-resolver 空壳补真实 auto-resolve 断言、error-handling 改真实实现直通、notification 分组契约订正为顺序错位。
+
+### 🔧 Fixed / 🛠️ Changed
+
+- **类型债分批收口（R226–R232 等）** — 多批 `fix(types)` 收口测试类型债（redis-adapter、middleware-rbac、permissions-core、unified-error、billing-service、t704 retention 等），R232 第八批收官；R262-D 另修正 seo-robots 联合类型取长度前先收窄消除 TS2339。
+- **R256 参数守卫第二批** — `searchParams` 白名单与分页守卫由首批推广至第二批五路由，并补回归用例。
+- **R265-A errors 双份收敛** — 大小写双份 errors 模块收敛为正本 + 一行 re-export shim，消除双份实现漂移面。
+- **R234 CSV 导入** — 清单文件名与 SQL 表名分离，导入夹具对齐真实导出文件名。
+
+### 🛡️ Security / 🔍 Audit
+
+- **R250 凭据轮换清单** — 新增环境变量凭据轮换清单（仅变量名、不含值），历史密钥按已泄露口径登记轮换。
+- **R266 只读审计收口** — rooms 三副本定性（去重建议）、CORS 四处定级、CSRF 误报确认（`58da7cdd0b`/`f6b01a330d` 归档），仅登记结论、不在审计轮改代码。
+- **R243/R246 仓务** — `.local-archive/` 加入忽略规则；botmem 子模块指针漂移对齐远端 `main` 尖端并登记处置。
+
+### 📚 Docs
+
+- **R235/R244/R245** — 文档门禁收口、自动清单刷新至 1091 篇（R235 时点）、INDEX 手工计数 1062→1091 与顶层目录登记表补全（R244/R245）。
+- **R265-B** — README「skip-worktree」两处表述与 AGENTS.md 正本对齐（`.env.production` 未被跟踪、仅靠 `.gitignore` 排除）。
+- **本补登（R267-C）** — README「版本历史」表新增 R204–R205、R206–R245、R246–R266 三行与「R206–R266 增量补登」小节；`docs/INDEX.md` 同步登记并刷新手工计数（核对日期 2026-12-15）。
+
+---
+
 ## [未发布] / 2026-12-11（R160–R169 质量收口：类型/依赖/测试/循环依赖/代码规范/文档）
 
 > 本段落由 **📚 文档子代理** 追加，日期 **2026-12-11 (Asia/Shanghai)**。

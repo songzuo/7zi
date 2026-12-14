@@ -1290,6 +1290,14 @@ node scripts/gen-docs-index.mjs --check
 
 - **模拟执行下线** — 工作流编辑器删除固定时长返回 `COMPLETED` 的模拟执行（真实节点执行器尚未接通，启动只留警告日志）；自动化引擎改为显式依赖注入（`AutomationEngineDependencies`），未装配执行器/通知/自定义处理器时动作明确失败。前端直测 **81/81**、根目录 **43/43 通过**，详见 `CHANGELOG.md` 的 R202 段。
 
+### R206–R266 增量补登（2026-12-14 ~ 2026-12-15，测试存量收口与安全/类型债续修）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。本段为 R267-C 回填补登，依据 `git log`（2026-12-13 ~ 2026-12-15）与 `docs/reports/` 已归档报告；R206–R219 提交信息未逐轮编号，按区间合并概述，不臆造逐轮数字。
+
+- **R204–R205 收尾（2026-12-13）** — 统一分页迁移收尾与路由级契约补测、裸数值解析守卫（`scripts/check-numeric-parse.mjs`，扫描 132 个路由文件无未豁免命中）与枚举参数审计（新发现 11 项，P0×2/P1×5/P2×4，仅登记）；详见 `docs/INDEX.md`「R204/R205 增量」段。
+- **R206–R245（2026-12-14，区间概述）** — 前端各分片按 HEAD 基线对照收口（monitoring/analytics、notifications/pwa/rooms、validation/db、search/knowledge、WorkflowEditor、api/stores 等，存量失败逐片登记不变/清零）；零覆盖/零直测补测 T1111–T1126 批次（RealtimeService、RoomView、调度器 Dashboard、多模态鉴权、CompilerDiagnostics、MessageBuilder 等）；测试类型债分批收口（R226–R232 等多批 `fix(types)`）；R233 后端格式化复绿、R234 CSV 导入清单/表名分离、R235 文档门禁与自动清单刷新、R241 PricingCard 类型补齐入库、R243 `.local-archive/` 忽略、R244/R245 INDEX 手工计数与顶层目录登记表补全。
+- **R246–R266（2026-12-14 ~ 2026-12-15）** — R246 botmem 指针漂移处置、R247 ESLint 缓存启用、R249 health 用例桩接 route handler、R250 环境变量凭据轮换清单（仅变量名）、R251–R255 存量失败与真实缺陷集中修复（校验/原型污染/webhook 超时带标等）、R256 五路由参数守卫回归、R257–R258 根仓权限测试对齐真实 API（34 例孤儿规格消除）、R259–R264 测试存量逐批解封（fake-timer 误判、空壳断言、顺序错位等定性后修复）、R265-A errors 大小写双份收敛为正本+re-export shim、R265-B README skip-worktree 表述对齐 AGENTS 正本、R266 只读审计收口（rooms 三副本定性、CORS 四处定级、CSRF 误报确认）。详见 `CHANGELOG.md` 的 R206–R266 补登段。
+
 ---
 
 ## 📋 版本历史
@@ -1307,6 +1315,9 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-13 (R201) | 🧹 `7zi-frontend` 搜索/数据导入桩端点去假成功：未接真实索引/存储层前返回 501（搜索建议改为真实调用 `getSuggestions`），直测 21/21 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R202) | 🧹 工作流编辑器模拟执行下线（未接真实节点执行器前只留警告）+ 自动化引擎依赖注入：未装配执行器/通知/自定义处理器时动作明确失败，前端 81/81、根 43/43 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-13 (R203) | 🎛️ 前端编排器节点执行改注入式（未装配即失败，删除示例结果）+ 执行历史 Hook 显式未接线标志，相关直测 99/99 通过；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-13 (R204–R205) | 📄 统一分页迁移收尾与路由级契约补测（R204）、🧭 裸数值解析守卫脚本（扫描 132 路由无未豁免命中）与枚举参数审计（新发现 11 项仅登记，R205）；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-14 (R206–R245) | 🧩 前端各分片按基线对照收口、🧪 零覆盖补测 T1111–T1126 批次与测试类型债分批收口（R226–R232 等）、🔧 后端格式化复绿（R233）与 CSV 导入修复（R234）、📄 文档门禁/自动清单与 INDEX 计数登记补全（R235、R244/R245）、🎫 PricingCard 入库（R241）；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-15 (R246–R266) | 🧹 ESLint 缓存与 health 桩接（R247/R249）、🔐 凭据轮换清单（仅变量名，R250）、🐛 R251–R256 存量失败/真实缺陷与参数守卫续修、🧪 R257–R264 权限对齐与测试存量逐批解封定性、♻️ errors 双份收敛 shim（R265-A）、🔍 R266 只读审计（rooms 定性、CORS 定级、CSRF 误报）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
