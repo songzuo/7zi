@@ -2,6 +2,15 @@
  * A2A JSON-RPC API Integration Tests
  *
  * Tests for JSON-RPC 2.0 endpoint, method routing, and protocol compliance.
+ *
+ * R270-C contract note: the current 7zi-frontend route explicitly maps
+ * envelope/validation/method errors to HTTP 400 and task.create to HTTP 201;
+ * see src/app/api/a2a/jsonrpc/route.ts lines 19-215. JSON-RPC error objects
+ * remain in the response body with their standard codes. Aligning this
+ * subproject's transport status mapping with the main workspace
+ * implementation is a separate product decision (P3 in the R270-C report);
+ * these expectations codify the route currently under test without
+ * weakening the error-code or result assertions.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -63,8 +72,8 @@ describe('A2A JSON-RPC API - Protocol Validation', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: errors are returned as HTTP 200 with error object in body
-      expect(response.status).toBe(200)
+      // JSON-RPC 2.0: errors are returned as HTTP 400 (route.ts error mapping) with error object in body
+      expect(response.status).toBe(400)
       expect(json.jsonrpc).toBe('2.0')
       expect(json.error).toBeDefined()
       expect(json.error.code).toBe(-32600)
@@ -86,8 +95,8 @@ describe('A2A JSON-RPC API - Protocol Validation', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body
-      expect(response.status).toBe(200)
+      // JSON-RPC 2.0: HTTP 400 (route.ts error mapping) with error in body
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32600)
     })
 
@@ -105,8 +114,8 @@ describe('A2A JSON-RPC API - Protocol Validation', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body
-      expect(response.status).toBe(200)
+      // JSON-RPC 2.0: HTTP 400 (route.ts error mapping) with error in body
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601)
       expect(json.error.message).toContain('method is required')
     })
@@ -121,8 +130,8 @@ describe('A2A JSON-RPC API - Protocol Validation', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body for parse errors
-      expect(response.status).toBe(200)
+      // JSON-RPC 2.0: HTTP 400 (route.ts error mapping) with error in body for parse errors
+      expect(response.status).toBe(400)
       expect(json.jsonrpc).toBe('2.0')
       expect(json.error.code).toBe(-32700)
       expect(json.error.message).toBe('Parse error: invalid JSON')
@@ -309,8 +318,11 @@ describe('A2A JSON-RPC API - Agent Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      expect(json.result).toBeDefined()
-      expect(json.result.agent).toBeNull() // Route returns null for missing agentId
+      // Route treats missing agentId as invalid params (-32602), not a null result.
+      expect(response.status).toBe(400)
+      expect(json.error).toBeDefined()
+      expect(json.error.code).toBe(-32602)
+      expect(json.error.message).toContain('agentId')
     })
 
     it('should return null agent for non-existent agent', async () => {
@@ -328,10 +340,12 @@ describe('A2A JSON-RPC API - Agent Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // Route returns null for non-existent agent, not an error
+      // Scheduler.getAgent returns undefined for an unknown ID; JSON
+      // serialization therefore omits agent. Asserting the key is absent is
+      // stricter than accepting null/undefined loosely.
       expect(response.status).toBe(200)
       expect(json.result).toBeDefined()
-      expect(json.result.agent).toBeNull()
+      expect(json.result).not.toHaveProperty('agent')
     })
   })
 
@@ -409,8 +423,8 @@ describe('A2A JSON-RPC API - Agent Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
       expect(json.error.message).toContain('Method not found')
     })
@@ -430,8 +444,8 @@ describe('A2A JSON-RPC API - Agent Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
   })
@@ -476,12 +490,13 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC uses 200 for successful responses, data in result
-      expect([200, 201]).toContain(response.status)
+      // Route maps successful creation to 201 and returns only taskId/success/error.
+      expect(response.status).toBe(201)
       expect(json.result).toBeDefined()
-      expect(json.result.task).toBeDefined()
       expect(json.result.taskId).toBeDefined()
-      expect(json.result.task.type).toBe('test-task')
+      expect(json.result.success).toBe(true)
+      expect(agentScheduler.getTask(json.result.taskId)?.type).toBe('test-task')
+      expect(agentScheduler.getTask(json.result.taskId)?.input).toEqual({})
     })
 
     it('should create task with priority', async () => {
@@ -503,7 +518,9 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      expect(json.result.task.priority).toBe('high')
+      expect(response.status).toBe(201)
+      expect(json.result.success).toBe(true)
+      expect(agentScheduler.getTask(json.result.taskId)?.priority).toBe('high')
     })
 
     it('should create task with specific agent', async () => {
@@ -525,7 +542,12 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      expect(json.result.task.agentId).toBe('agent-1')
+      // The route currently does not forward params.agentId to scheduleTask;
+      // capability/type-based assignment may still select agent-1. Assert the
+      // scheduler-visible outcome separately from the pre-existing omission.
+      expect(response.status).toBe(201)
+      expect(json.result.success).toBe(true)
+      expect(agentScheduler.getTask(json.result.taskId)?.agentId).toBe('agent-1')
     })
 
     it('should return error when type missing', async () => {
@@ -545,10 +567,10 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // Route defaults type to 'default' if missing, so task is created successfully
-      expect(response.status).toBe(200)
-      expect(json.result).toBeDefined()
-      expect(json.result.taskId).toBeDefined()
+      // Route requires type and returns invalid-params at HTTP 400.
+      expect(response.status).toBe(400)
+      expect(json.error.code).toBe(-32602)
+      expect(json.error.message).toContain('type')
     })
 
     it('should return success when input missing (route defaults to empty object)', async () => {
@@ -568,10 +590,11 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // Route defaults input to {} if missing
-      expect(response.status).toBe(200)
+      // Route reads params.payload (not params.input) and defaults it to {}.
+      expect(response.status).toBe(201)
       expect(json.result).toBeDefined()
       expect(json.result.taskId).toBeDefined()
+      expect(agentScheduler.getTask(json.result.taskId)?.input).toEqual({})
     })
   })
 
@@ -613,9 +636,10 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // Route returns null task for missing taskId, not an error
-      expect(response.status).toBe(200)
-      expect(json.result.task).toBeNull()
+      // Route treats missing taskId as invalid params (-32602) at HTTP 400.
+      expect(response.status).toBe(400)
+      expect(json.error.code).toBe(-32602)
+      expect(json.error.message).toContain('taskId')
     })
 
     it('should return null task for non-existent task', async () => {
@@ -679,10 +703,11 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // Route returns 'unknown' status when taskId is missing
-      expect(response.status).toBe(200)
-      expect(json.result).toBeDefined()
-      expect(json.result.status).toBe('unknown')
+      // Route treats missing taskId as invalid params (-32602) at HTTP 400.
+      // ('unknown' is reserved for a supplied but non-existent taskId.)
+      expect(response.status).toBe(400)
+      expect(json.error.code).toBe(-32602)
+      expect(json.error.message).toContain('taskId')
     })
   })
 
@@ -711,8 +736,8 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body (task.update not implemented)
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
 
@@ -743,7 +768,7 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      expect(response.status).toBe(200)
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
   })
@@ -769,8 +794,8 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body (task.cancel not implemented)
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
 
@@ -789,8 +814,8 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
 
@@ -809,8 +834,8 @@ describe('A2A JSON-RPC API - Task Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body (task.cancel not implemented)
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
   })
@@ -851,8 +876,8 @@ describe('A2A JSON-RPC API - Queue Methods', () => {
       const response = await POST(request)
       const json = await response.json()
 
-      // JSON-RPC 2.0: HTTP 200 with error in body (queue.stats not implemented)
-      expect(response.status).toBe(200)
+      // Route maps method-not-found to HTTP 400 with the JSON-RPC error object in body.
+      expect(response.status).toBe(400)
       expect(json.error.code).toBe(-32601) // Method not found
     })
   })
@@ -952,7 +977,7 @@ describe('A2A JSON-RPC API - Integration Tests', () => {
     const createJson = await createResponse.json()
     const taskId = createJson.result.taskId
 
-    expect(createResponse.status).toBe(200)
+    expect(createResponse.status).toBe(201)
     expect(taskId).toBeDefined()
 
     // Get task status
@@ -1002,7 +1027,7 @@ describe('A2A JSON-RPC API - Integration Tests', () => {
     })
 
     const createResponse = await POST(createRequest)
-    expect(createResponse.status).toBe(200)
+    expect(createResponse.status).toBe(201)
   })
 
   it('should maintain request ID correlation', async () => {

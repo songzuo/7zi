@@ -43,7 +43,7 @@ vi.mock('@/lib/api/error-handler', () => ({
   createSuccessResponse: vi.fn((data, status = 200) => {
     return new Response(JSON.stringify({ success: true, data }), {
       status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
     })
   }),
   createValidationError: vi.fn((message: string, details?: unknown) => {
@@ -119,6 +119,21 @@ import {
   NotificationPriority,
 } from '@/lib/services/notification'
 
+// R270-C: POST /api/notifications is wrapped by the real withCSRF
+// middleware (src/app/api/notifications/route.ts). Supply the production
+// double-submit contract consumed by src/lib/middleware/csrf.ts:
+// same-origin Origin, matching csrf_token cookie, and X-CSRF-Token header.
+function validCsrfHeaders() {
+  const signedToken = Buffer.from(
+    `r270c-test-token:${Math.floor(Date.now() / 1000)}`,
+  ).toString('base64')
+  return {
+    Origin: 'http://localhost',
+    Cookie: `csrf_token=${signedToken}`,
+    'X-CSRF-Token': signedToken,
+  }
+}
+
 // Get mocked functions
 const mockNotify = vi.mocked(notificationService.notify)
 const mockGetNotifications = vi.mocked(notificationService.getNotifications)
@@ -151,7 +166,7 @@ describe('Notifications API - GET /api/notifications', () => {
 
       expect(response.status).toBe(401)
       expect(json.success).toBe(false)
-      expect(json.error).toBe('Unauthorized')
+      expect(json.error).toMatchObject({ type: 'UNAUTHORIZED', message: 'Invalid or expired JWT token' })
     })
 
     it('should return 401 when token is missing', async () => {
@@ -469,7 +484,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test', message: 'Test message' }),
       })
 
@@ -491,7 +506,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test', message: 'Test message' }),
       })
 
@@ -512,7 +527,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ message: 'Test message' }),
       })
 
@@ -531,7 +546,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test' }),
       })
 
@@ -550,7 +565,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({}),
       })
 
@@ -571,7 +586,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Test Notification',
           message: 'This is a test',
@@ -598,7 +613,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Error Notification',
           message: 'Something went wrong',
@@ -621,7 +636,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Urgent Notification',
           message: 'This is urgent',
@@ -644,7 +659,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Data Notification',
           message: 'With extra data',
@@ -667,7 +682,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Targeted Notification',
           message: 'For specific user',
@@ -690,7 +705,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Team Notification',
           message: 'For the team',
@@ -713,7 +728,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Task Notification',
           message: 'Related to task',
@@ -737,7 +752,7 @@ describe('Notifications API - POST /api/notifications', () => {
       const expiresAt = Date.now() + 86400000
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Expiring Notification',
           message: 'Will expire soon',
@@ -760,7 +775,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Complete Notification',
           message: 'With all fields',
@@ -791,7 +806,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test', message: 'Test message' }),
       })
 
@@ -810,7 +825,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test', message: 'Test message' }),
       })
 
@@ -833,7 +848,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({ title: 'Test', message: 'Test message' }),
       })
 
@@ -856,7 +871,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: 'invalid json',
       })
 
@@ -880,7 +895,7 @@ describe('Notifications API - POST /api/notifications', () => {
       const largeMessage = 'x'.repeat(10000)
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Large Notification',
           message: largeMessage,
@@ -904,7 +919,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Info',
           message: 'Info message',
@@ -927,7 +942,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Error',
           message: 'Error message',
@@ -950,7 +965,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Success',
           message: 'Success message',
@@ -973,7 +988,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Warning',
           message: 'Warning message',
@@ -996,7 +1011,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Task Assigned',
           message: 'You have a new task',
@@ -1019,7 +1034,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'System Notice',
           message: 'System announcement',
@@ -1044,7 +1059,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Low Priority',
           message: 'Low priority message',
@@ -1067,7 +1082,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Medium Priority',
           message: 'Medium priority message',
@@ -1090,7 +1105,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'High Priority',
           message: 'High priority message',
@@ -1113,7 +1128,7 @@ describe('Notifications API - POST /api/notifications', () => {
 
       const request = new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Urgent Priority',
           message: 'Urgent priority message',
@@ -1148,7 +1163,7 @@ describe('Notifications API - Role-based Access', () => {
 
     const request = new NextRequest('http://localhost/api/notifications', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
       body: JSON.stringify({
         title: 'Admin Notification',
         message: 'Created by admin',
@@ -1171,7 +1186,7 @@ describe('Notifications API - Role-based Access', () => {
 
     const request = new NextRequest('http://localhost/api/notifications', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
       body: JSON.stringify({
         title: 'User Notification',
         message: 'Created by regular user',
@@ -1207,7 +1222,7 @@ describe('Notifications API - Integration Tests', () => {
     // Create notification
     const createRequest = new NextRequest('http://localhost/api/notifications', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
       body: JSON.stringify({
         title: 'Workflow Test',
         message: 'Testing full workflow',
@@ -1243,7 +1258,7 @@ describe('Notifications API - Integration Tests', () => {
     await POST(
       new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Info',
           message: 'Info message',
@@ -1255,7 +1270,7 @@ describe('Notifications API - Integration Tests', () => {
     await POST(
       new NextRequest('http://localhost/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...validCsrfHeaders() },
         body: JSON.stringify({
           title: 'Error',
           message: 'Error message',
