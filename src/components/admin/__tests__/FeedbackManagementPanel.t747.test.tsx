@@ -154,7 +154,7 @@ describe('T747 FeedbackManagementPanel filters (real param derivation)', () => {
     fetchMock.mockClear()
     fireEvent.change(selects[1], { target: { value: '' } })
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0))
-    const last = String(fetchMock.mock.calls.at(-1)[0])
+    const last = String(fetchMock.mock.calls.at(-1)![0])
     expect(last).not.toContain('status=resolved')
   })
 
@@ -216,8 +216,8 @@ describe('T747 FeedbackManagementPanel detail modal & mutations', () => {
     await waitFor(() => {
       const patch = fetchMock.mock.calls.find((c: any[]) => c[1]?.method === 'PATCH')
       expect(patch).toBeTruthy()
-      expect(String(patch[0])).toContain('/api/feedback/f1')
-      expect(JSON.parse(patch[1].body)).toEqual({ status: 'resolved' })
+      expect(String(patch![0])).toContain('/api/feedback/f1')
+      expect(JSON.parse(patch![1].body)).toEqual({ status: 'resolved' })
     })
     // success path refreshes the list (GET /api/feedback?…)
     await waitFor(() => expect(fetchMock.mock.calls.some((c: any[]) => String(c[0]).includes('/api/feedback?'))).toBe(true))
@@ -232,7 +232,7 @@ describe('T747 FeedbackManagementPanel detail modal & mutations', () => {
     await waitFor(() => {
       const patch = fetchMock.mock.calls.find((c: any[]) => c[1]?.method === 'PATCH')
       expect(patch).toBeTruthy()
-      expect(JSON.parse(patch[1].body)).toEqual({ priority: 'urgent' })
+      expect(JSON.parse(patch![1].body)).toEqual({ priority: 'urgent' })
     })
   })
 
@@ -281,7 +281,7 @@ describe('T747 FeedbackManagementPanel detail modal & mutations', () => {
     fireEvent.click(screen.getAllByText('删除')[0])
     await waitFor(() => {
       const del = fetchMock.mock.calls.find((c: any[]) => c[1]?.method === 'DELETE')
-      expect(del).toBeTruthy(); expect(String(del[0])).toContain('/api/feedback/f1')
+      expect(del).toBeTruthy(); expect(String(del![0])).toContain('/api/feedback/f1')
     })
     await waitFor(() => expect(screen.queryByText('Export crashes')).toBeNull())
     expect(screen.getByText('Love it')).toBeTruthy()
