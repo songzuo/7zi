@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T879 — SlackAlertChannel tests (src/lib/monitoring/alert/channels/slack.ts)
  *
@@ -31,7 +30,7 @@ import {
   SLACK_SEVERITY_EMOJI,
   SLACK_SEVERITY_LABELS,
 } from '../slack'
-import type { AlertSeverity } from '../../../../alerts'
+import type { AlertSeverity } from '../../../alerts'
 
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/XXXX-test'
 const TS = new Date('2026-12-10T10:00:00.000Z')
@@ -119,7 +118,7 @@ describe('severity maps (parameterized)', () => {
 
 describe('constructor defaults / config storage', () => {
   it('defaults username/iconEmoji internally (Q2: never emitted)', () => {
-    const m = freshChannel().formatMessage(payload())
+    const m = freshChannel().formatMessage(payload()) as unknown as Record<string, unknown>
     expect(m.username).toBeUndefined()
     expect(m.icon_emoji).toBeUndefined()
     expect(m.channel).toBeUndefined()
@@ -268,9 +267,9 @@ describe('formatMessage structure', () => {
     const details = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`k${i}`, i]))
     const m = freshChannel().formatMessage(payload({ details }))
     const sec = blocksOf(m).find(b => Array.isArray(b.fields))
-    expect(sec.fields).toHaveLength(10)
-    expect(m.attachments![0].fields).toHaveLength(5)
-    expect(m.attachments![0].fields!.at(-1).title).toBe('k4')
+    expect(sec!.fields).toHaveLength(10)
+    expect(m.attachments![0]!.fields).toHaveLength(5)
+    expect(m.attachments![0]!.fields!.at(-1)!.title).toBe('k4')
   })
 
   it('empty details object {} => no fields section, attachment fields [] (truthy {})', () => {

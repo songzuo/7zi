@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Alerting Service Tests
  */

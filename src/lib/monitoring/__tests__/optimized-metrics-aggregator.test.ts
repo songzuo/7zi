@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for Optimized Metrics Aggregator
  * 优化的指标聚合器测试
@@ -40,7 +39,7 @@ vi.mock('@/lib/cache/lru-cache', () => {
     set(key: string, value: T): void {
       if (this.cache.size >= this.maxSize) {
         const firstKey = this.cache.keys().next().value
-        this.cache.delete(firstKey)
+        if (firstKey !== undefined) this.cache.delete(firstKey)
       }
 
       this.cache.set(key, { value, timestamp: Date.now() })

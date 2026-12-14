@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Performance Config Tests
  * Tests for performance.config.ts - configuration and utility functions

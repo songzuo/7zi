@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Performance Monitor Tests
  * Tests for performance.monitor.ts - the main performance monitoring system

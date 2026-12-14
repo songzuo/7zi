@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T810 — monitoring/prometheus.ts
  * PrometheusExporter + prometheusExporter singleton + exportPrometheusMetrics.

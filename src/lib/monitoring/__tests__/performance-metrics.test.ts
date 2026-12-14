@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Performance Metrics Tests
  * Tests for performance-metrics.ts - metric collection and API reporting
@@ -165,7 +164,7 @@ describe('Performance Metrics Module', () => {
       const mockLogger = mockedLogger
 
       // Test desktop
-      mockWindow.navigator.userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+      Object.defineProperty(mockWindow.navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', configurable: true })
       queueMetric('Test', 100, 'good')
 
       expect(mockLogger.info).toHaveBeenCalledWith(
@@ -179,7 +178,7 @@ describe('Performance Metrics Module', () => {
     it('should detect mobile device', () => {
       const mockLogger = mockedLogger
 
-      mockWindow.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)'
+      Object.defineProperty(mockWindow.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)', configurable: true })
       queueMetric('Test', 100, 'good')
 
       expect(mockLogger.info).toHaveBeenCalledWith(
@@ -193,7 +192,7 @@ describe('Performance Metrics Module', () => {
     it('should detect tablet device', () => {
       const mockLogger = mockedLogger
 
-      mockWindow.navigator.userAgent = 'Mozilla/5.0 (iPad; CPU OS 14_0 like Mac OS X)'
+      Object.defineProperty(mockWindow.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPad; CPU OS 14_0 like Mac OS X)', configurable: true })
       queueMetric('Test', 100, 'good')
 
       expect(mockLogger.info).toHaveBeenCalledWith(
@@ -221,8 +220,7 @@ describe('Performance Metrics Module', () => {
     it('should handle missing connection type', () => {
       const mockLogger = mockedLogger
 
-      // @ts-expect-error - Testing undefined connection
-      mockWindow.navigator.connection = undefined
+      mockWindow.navigator.connection = undefined as never
       queueMetric('Test', 100, 'good')
 
       expect(mockLogger.info).toHaveBeenCalledWith(
@@ -239,8 +237,9 @@ describe('Performance Metrics Module', () => {
       queueMetric('Test1', 100, 'good')
       queueMetric('Test2', 200, 'good')
 
-      const firstCall = mockLogger.info.mock.calls[0][1]
-      const secondCall = mockLogger.info.mock.calls[1][1]
+      const infoMock = mockLogger.info as unknown as { mock: { calls: Array<[string, Record<string, unknown>]> } }
+      const firstCall = infoMock.mock.calls[0]![1]
+      const secondCall = infoMock.mock.calls[1]![1]
 
       expect(firstCall.name).toBe('Test1')
       expect(secondCall.name).toBe('Test2')

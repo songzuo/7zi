@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T801 — Performance Waterfall Analyzer (Enhanced) 直测
  *

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T832 — monitoring/anomaly-detector.ts
  *
