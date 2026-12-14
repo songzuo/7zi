@@ -585,3 +585,12 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 根因二次确认（与 `8da8a069ea` 一致）：7 例失败均为 `TypeError: Cannot read properties of undefined`，源于用例打真实 HTTP `http://localhost:3000/api/health` + `src/test/setup.ts` 中 `global.fetch = vi.fn()`（无返回值）；与 Server Action ID、`.next` 构建产物、跨版本部署兼容性**无关**——那些场景从未被真正测到。桩接 route handler 后该文件 7/7、连跑 3 次稳定，`src/app/api/health` 目录整体 14/14。
 - 两套测试配置并存（本轮发现的口径差异）：影子树 `7zi-frontend/` 用 `vitest.config.ts`（include `src/**`+`tests/**`，setup 为 `src/test/setup.ts`）；根树走 `vitest.config.mts`（include 根 `src/**`，setup 为 `tests/setup.ts`）。根树 `src/app/api/health/__tests__/` 下**不存在** `server-actions.test.ts`（仅 route/T846/T958/contract-R155），故「同名双份」问题在根树已不存在，但两套 setup/vitest 配置口径仍需后续统一。
 - 遗留：根仓 `tsc --noEmit` 通过；子项目 `7zi-frontend` 全量 `tsc --noEmit` 存在 6 个预存错误（`src/lib/performance/index.ts` 三处模块解析 + `optimizer.ts` 的 `initLazyImages` 与两处 `../../src/lib/performance-optimization` 路径解析），源自 `f039c35974` 分片，未处理。
+
+### R250 凭据轮换清单与 alertmanager 误报定论（2026-12-14 21:30，已 push 013ad28b67）
+- **🟡 alertmanager 误报定论（该项关闭）**：`monitoring/alertmanager/alertmanager.yml:12` 实为 `'{{ .Env.ALERTMANAGER_SMTP_PASSWORD }}'` 模板（长度 111 是模板+注释总长，非密码长度），注入链路为 `monitoring/docker-compose.yml:81` 的 `ALERTMANAGER_SMTP_PASSWORD=${ALERTMANAGER_SMTP_PASSWORD:-}`；逐版本追溯均未出现真实密码形态（2026-10 两个旧版本为非模板但早已被 `6a3aa5504c`「密码改环境注入」修正）。**无需处置**，此前挂起属形态误判。
+- **🔴 凭据轮换清单已出**：`docs/reports/env-rotation-checklist-20261214.md`（仅变量名/位置/泄露提交，无任何值）。做法：当前磁盘 env 与历史入库版本逐变量做**值相等比对**（进程内比较、不输出值）。结论 **13 项当前值与历史入库值逐字符相同、从未轮换**：
+  - `7zi-frontend/.env.production`（7）：`JWT_SECRET`、`SESSION_SECRET`、`SMTP_PASSWORD`、`DATABASE_URL`、`TEST_DATABASE_URL`、`REDIS_URL`、`SENTRY_DSN`
+  - `.env.test`（6）：`JWT_SECRET`、`NEXTAUTH_SECRET`、`GITHUB_TOKEN`、`A2A_GATEWAY_TOKEN`、`REDIS_URL`、`NEXTAUTH_URL`
+  - 根 `.env.production`（仅公开值）、`.env.secrets`（SSH/WINDOWS 密码，从未入库）**无需轮换**。
+  - 处置顺序：先轮换外部服务凭据（GitHub token 撤销重发、SMTP 改密、DB/Redis 账号密码、Sentry DSN）→ 再轮换应用内签名密钥（会使现有 token/会话失效，属预期）→ 覆盖服务器/本机/网络盘三副本与线上容器 → 历史改写（`filter-repo` 强推）为破坏性操作须单独审批，且**改写历史不等于轮换密钥**，轮换是必做项。
+- 文件名含 `secret`/`credential` 会被 `.gitignore:231/233` 规则拦截（该规则本意防密钥物料入库），故改用 `env-rotation-checklist-20261214.md`。
