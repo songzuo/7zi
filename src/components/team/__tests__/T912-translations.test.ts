@@ -5,24 +5,25 @@ import type { TeamMember, CollaborationItem } from '../types'
 const member = { key: 'alice' } as unknown as TeamMember
 const item = { key: 'design' } as unknown as CollaborationItem
 
-function dict(map: Record<string, unknown>): GetTranslationsFunction {
-  const fn = ((key: string) => map[key]) as unknown as GetTranslationsFunction
-  ;(fn as unknown as { raw: (k: string) => unknown }).raw = (k: string) => map[k]
-  const callable = fn as unknown as ((k: string) => string) & { raw: (k: string) => unknown }
+/** 真实契约：getTranslations 解析出的是「可调用 + raw」的字典对象，而非取配置的函数 */
+type TranslationDictLike = ((key: string) => string) & { raw: (key: string) => unknown }
+
+function dict(map: Record<string, unknown>): TranslationDictLike {
+  const callable = ((key: string) => map[key] as string) as TranslationDictLike
   callable.raw = (k: string) => map[k]
-  return fn
+  return callable
 }
 const makeDict = (map: Record<string, unknown>) => dict(map)
 
 describe('T912 getTeamMemberTranslations', () => {
   it('returns name/role/description/skills from dict', async () => {
     const gt = vi.fn(async () => makeDict({ 'alice.name': 'Alice', 'alice.role': 'Dev', 'alice.description': 'desc', 'alice.skills': ['ts', 'react'] }))
-    const r = await getTeamMemberTranslations(member, gt as never, 'en')
+    const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r).toEqual({ name: 'Alice', role: 'Dev', description: 'desc', skills: ['ts', 'react'] })
   })
   it('calls getTranslations with namespace team.members and locale', async () => {
     const gt = vi.fn(async () => makeDict({}))
-    await getTeamMemberTranslations(member, gt as never, 'zh')
+    await getTeamMemberTranslations(member, gt, 'zh')
     expect(gt).toHaveBeenCalledWith({ locale: 'zh', namespace: 'team.members' })
   })
   it('missing skills raw -> [] fallback', async () => {
@@ -47,7 +48,7 @@ describe('T912 getTeamMemberTranslations', () => {
   })
   it('locale passed through verbatim', async () => {
     const gt = vi.fn(async () => makeDict({}))
-    await getTeamMemberTranslations(member, gt as never, 'fr-CA')
+    await getTeamMemberTranslations(member, gt, 'fr-CA')
     expect(gt).toHaveBeenCalledWith(expect.objectContaining({ locale: 'fr-CA' }))
   })
   it('different member key changes lookup keys', async () => {
@@ -72,7 +73,7 @@ describe('T912 getCollaborationTranslations', () => {
   })
   it('calls with namespace team (not team.collaboration quirk)', async () => {
     const gt = vi.fn(async () => makeDict({}))
-    await getCollaborationTranslations(item, gt as never, 'de')
+    await getCollaborationTranslations(item, gt, 'de')
     expect(gt).toHaveBeenCalledWith({ locale: 'de', namespace: 'team' })
   })
   it('missing keys -> undefined fields', async () => {
