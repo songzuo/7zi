@@ -11,6 +11,17 @@ import type {
 } from './crdt-sync'
 import type { CursorUpdate, SelectionUpdate } from './types'
 
+// Runtime cursor/selection carried by CollaborationParticipant. Historically these were
+// aliased to CursorUpdate/SelectionUpdate from ./types (position-based wire format),
+// which never matched the {line,column} shape assigned in collab-session/collab-doc-sync
+// and forced @ts-expect-error escapes. Define the actual stored shape here.
+export interface ParticipantCursor { line: number; column: number }
+export interface ParticipantSelection { start: { line: number; column: number }; end: { line: number; column: number } }
+// Stored cursor/selection shape varies by entry point: line/column form via
+// collab-session/collab-doc-sync, position-based wire form via CollaborationManager.
+export type StoredCursor = ParticipantCursor | CursorUpdate
+export type StoredSelection = ParticipantSelection | SelectionUpdate
+
 // ============================================================================
 // Session & Participant Types
 // ============================================================================
@@ -37,8 +48,8 @@ export interface CollaborationParticipant {
   email?: string
   avatar?: string
   color: string
-  cursor?: CursorUpdate
-  selection?: SelectionUpdate
+  cursor?: StoredCursor
+  selection?: StoredSelection
   isTyping: boolean
   lastActivity: Date
   lockedNodes: Set<string> // 当前锁定的节点

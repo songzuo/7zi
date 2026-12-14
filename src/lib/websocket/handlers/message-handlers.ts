@@ -6,8 +6,9 @@
  */
 
 import type { AuthenticatedSocket } from '../types'
-import type { StoredMessage, MessageHistoryOptions } from '../message-store'
+import type { StoredMessage, MessageHistoryOptions, OfflineMessage } from '../message-store'
 import type { RoomParticipant } from '../rooms'
+import type { Permission } from '../permissions'
 import { broadcastToRoom } from '../broadcast'
 import { logger } from '@/lib/logger'
 import { Server as SocketIOServer } from 'socket.io'
@@ -22,7 +23,7 @@ interface MessageStoreInterface {
   getHistory: (options: MessageHistoryOptions) => StoredMessage[]
   getPinnedMessages: (roomId: string) => StoredMessage[]
   queueOfflineMessage: (userId: string, message: StoredMessage) => void
-  getOfflineMessages: (userId: string) => StoredMessage[]
+  getOfflineMessages: (userId: string) => OfflineMessage[]
   clearOfflineMessages: (userId: string) => void
 }
 
@@ -33,7 +34,7 @@ interface RoomManagerInterface {
 }
 
 interface PermissionManagerInterface {
-  hasPermission: (userId: string, roomId: string, permission: string) => boolean
+  hasPermission: (userId: string, roomId: string, permission: Permission) => boolean
 }
 
 let messageStore: MessageStoreInterface | null = null

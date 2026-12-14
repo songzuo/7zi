@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * T675 新增覆盖（rate-limit 域）：middleware.ts 本体 / DistributedRateLimiter 内存降级 /
  * config-manager 剩余路径 / token-bucket·sliding-window Redis 边界回落 / KeyGenerators 回落链

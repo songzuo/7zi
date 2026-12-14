@@ -24,6 +24,7 @@ import type {
   CollaborationConfig,
   CollaborationStats,
 } from './collab-types'
+import type { CursorUpdate, SelectionUpdate } from './types'
 
 // Import modules
 import {
@@ -57,7 +58,6 @@ import {
   applySyncUpdate,
 } from './collab-doc-sync'
 
-import type { CursorUpdate, SelectionUpdate } from './types'
 
 // ============================================================================
 // Collaboration Manager
@@ -250,7 +250,6 @@ export class CollaborationManager {
     const session = this.sessions.get(sessionId)
     if (!session) return false
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     const event = updateCursor(session, userId, cursor)
     if (event) {
       this.emitEvent(event)
@@ -265,7 +264,6 @@ export class CollaborationManager {
     const session = this.sessions.get(sessionId)
     if (!session) return false
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
     const event = updateSelection(session, userId, selection)
     if (event) {
       this.emitEvent(event)

@@ -15,6 +15,7 @@
  */
 
 import { createHash } from 'crypto'
+import { logger } from '@/lib/logger'
 
 // ============================================================================
 // Types
@@ -449,7 +450,6 @@ export class MessageCache<T = unknown> {
     try {
       return createHash('md5').update(JSON.stringify(data)).digest('hex')
     } catch (error) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       logger.warn('Failed to calculate hash with JSON, falling back to String', { error })
       return createHash('md5').update(String(data)).digest('hex')
     }
@@ -462,7 +462,6 @@ export class MessageCache<T = unknown> {
       }
       return Buffer.byteLength(JSON.stringify(data), 'utf8')
     } catch (error) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       logger.warn('Failed to calculate size, using default estimate', { error })
       return 1024 // Default estimate
     }

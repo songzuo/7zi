@@ -7,6 +7,7 @@
 
 import type { AuthenticatedSocket } from '../types'
 import type { RoomType, RoomVisibility, RoomConfig, UserRole, RoomParticipant, CreateRoomOptions, JoinRoomOptions } from '../rooms'
+import type { Permission } from '../permissions'
 import { broadcastToRoom, broadcastToUser } from '../broadcast'
 import { logger } from '@/lib/logger'
 
@@ -34,7 +35,7 @@ interface RoomManagerInterface {
 }
 
 interface PermissionManagerInterface {
-  hasPermission: (userId: string, roomId: string, permission: string) => boolean
+  hasPermission: (userId: string, roomId: string, permission: Permission) => boolean
   isUserBanned: (userId: string, roomId: string) => boolean
   getUserRole: (userId: string, roomId: string) => UserRole
 }

@@ -14,6 +14,7 @@
  */
 
 import { createHash } from 'crypto'
+import { logger } from '@/lib/logger'
 
 // ============================================================================
 // Types
@@ -437,7 +438,7 @@ export class IncrementalUpdateManager<T = unknown> {
     oldArr: unknown[],
     newArr: unknown[],
     path: string[],
-    diff: DiffOperation[]
+    diff: DiffOperation<T>[]
   ): void {
     const maxLength = Math.max(oldArr.length, newArr.length)
     
@@ -449,18 +450,17 @@ export class IncrementalUpdateManager<T = unknown> {
         diff.push({
           op: 'add',
           path: this.formatPath(newPath),
-          value: newArr[i]
+          value: newArr[i] as T
         })
       } else if (i >= newArr.length) {
         // Removed
         diff.push({
           op: 'remove',
           path: this.formatPath(newPath),
-          oldValue: oldArr[i]
+          oldValue: oldArr[i] as T
         })
       } else {
         // Compare elements
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         this.diffObjects(oldArr[i] as T, newArr[i] as T, newPath, diff)
       }
     }
@@ -470,7 +470,7 @@ export class IncrementalUpdateManager<T = unknown> {
     oldObj: Record<string, unknown>,
     newObj: Record<string, unknown>,
     path: string[],
-    diff: DiffOperation[]
+    diff: DiffOperation<T>[]
   ): void {
     const allKeys = new Set([...Object.keys(oldObj), ...Object.keys(newObj)])
     
@@ -482,18 +482,17 @@ export class IncrementalUpdateManager<T = unknown> {
         diff.push({
           op: 'add',
           path: this.formatPath(newPath),
-          value: newObj[key]
+          value: newObj[key] as T
         })
       } else if (!(key in newObj)) {
         // Removed
         diff.push({
           op: 'remove',
           path: this.formatPath(newPath),
-          oldValue: oldObj[key]
+          oldValue: oldObj[key] as T
         })
       } else {
         // Compare values
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         this.diffObjects(oldObj[key] as T, newObj[key] as T, newPath, diff)
       }
     }
@@ -523,8 +522,7 @@ export class IncrementalUpdateManager<T = unknown> {
       
       case 'test':
         const currentValue = this.getAtPath(data, parts)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-        return currentValue === op.value ? data : undefined
+        return currentValue === op.value ? data : (undefined as unknown as T)
       
       default:
         return data
@@ -558,7 +556,7 @@ export class IncrementalUpdateManager<T = unknown> {
   }
 
   private getAtPath(data: T, parts: string[]): unknown {
-    let current = data
+    let current: unknown = data
     
     for (const part of parts) {
       if (current === null || current === undefined) {
@@ -566,7 +564,6 @@ export class IncrementalUpdateManager<T = unknown> {
       }
       
       const index = /^\d+$/.test(part) ? parseInt(part, 10) : part
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       current = (current as Record<string, unknown>)[index]
     }
     
@@ -729,7 +726,6 @@ export class IncrementalUpdateManager<T = unknown> {
     try {
       return createHash('sha256').update(JSON.stringify(data)).digest('hex')
     } catch (error) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
       logger.warn('Failed to calculate hash', { error })
       return ''
     }

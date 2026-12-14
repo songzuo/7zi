@@ -92,10 +92,8 @@ describe('WebSocket Collaboration Integration', () => {
           userCount: room.participants.size,
         }),
     })
-    // @ts-expect-error - handler 接口与真实类结构兼容但类型不完全一致（既有迁移标记模式）
     setDocRoomManager(roomManager)
     setDocPermissionManager(permissionManager)
-    // @ts-expect-error - 同上
     setRoomRoomManager(roomManager)
     setRoomPermissionManager(permissionManager)
 

@@ -126,13 +126,9 @@ function initializeCoreModules(): void {
   // Wire up the handler modules with manager instances
   // Define proper type for handler module interfaces
   setRoomManager(roomManager)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   setMessageStore(messageStore)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   setRoomPermissionManager(permissionManager)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   setMessagePermissionManager(permissionManager)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   setDocPermissionManager(permissionManager)
   setDocRoomManager(roomManager)
 }

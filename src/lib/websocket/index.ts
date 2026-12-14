@@ -91,7 +91,6 @@ export { default as useCollaboration } from './useCollaboration'
 export type {
   ConnectionState,
   RoomUser as CollaborationRoomUser,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   CollaborationConfig,
   CollaborationState,
   CollaborationActions,
@@ -130,9 +129,10 @@ export type {
   EditLock,
   CollaborationEvent,
   CollaborationEventType,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  CollaborationConfig,
+  CollaborationConfig as CollabCollaborationConfig,
   CollaborationStats,
+  ParticipantCursor,
+  ParticipantSelection,
 } from './collab-types'
 
 // Collaboration sub-modules (v1.14.0)

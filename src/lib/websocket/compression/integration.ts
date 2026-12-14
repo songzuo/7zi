@@ -309,8 +309,7 @@ export function resetCompressionSystem(): void {
 export function setCompressionEnabled(enabled: boolean): void {
   const optimizationManager = getOptimizationManager()
   optimizationManager.setEnabled(enabled)
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
-  logger.info('[WebSocket Compression] Optimizations', enabled ? 'enabled' : 'disabled')
+  logger.info('[WebSocket Compression] Optimizations', { enabled })
 }
 
 // ============================================================================

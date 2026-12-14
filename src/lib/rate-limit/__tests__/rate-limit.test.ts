@@ -1,9 +1,10 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * Rate Limiting Unit Tests
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { NextResponse } from 'next/server'
 import { checkSlidingWindow, getSlidingWindowStatus } from '@/lib/rate-limit/sliding-window'
 import { checkTokenBucket, getTokenBucketStatus } from '@/lib/rate-limit/token-bucket'
 import { withRateLimit, getRateLimitStatus } from '@/lib/rate-limit'
@@ -130,8 +131,8 @@ describe('Token Bucket Rate Limiting', () => {
 
 describe('Rate Limit Middleware', () => {
   it('should wrap handler and add rate limit headers', async () => {
-    const handler = withRateLimit(async (req: any) => {
-      return new Response(JSON.stringify({ success: true }))
+    const handler = withRateLimit(async () => {
+      return NextResponse.json({ success: true })
     })
 
     const request = {
@@ -150,8 +151,8 @@ describe('Rate Limit Middleware', () => {
 
   it('should use custom config', async () => {
     const handler = withRateLimit(
-      async (req: any) => {
-        return new Response(JSON.stringify({ success: true }))
+      async () => {
+        return NextResponse.json({ success: true })
       },
       {
         maxRequests: 5,

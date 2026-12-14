@@ -9,6 +9,8 @@ import type {
   CollaborationSession,
   CollaborationParticipant,
   CollaborationEvent,
+  StoredCursor,
+  StoredSelection,
 } from './collab-types'
 import type { CRDTOperation } from './crdt-sync'
 
@@ -132,12 +134,11 @@ export function moveNode(
 export function updateCursor(
   session: CollaborationSession,
   userId: string,
-  cursor: { line: number; column: number }
+  cursor: StoredCursor
 ): CollaborationEvent | null {
   const participant = session.participants.get(userId)
   if (!participant) return null
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   participant.cursor = cursor
   participant.lastActivity = new Date()
   session.lastActivity = new Date()
@@ -158,12 +159,11 @@ export function updateCursor(
 export function updateSelection(
   session: CollaborationSession,
   userId: string,
-  selection: { start: { line: number; column: number }; end: { line: number; column: number } }
+  selection: StoredSelection
 ): CollaborationEvent | null {
   const participant = session.participants.get(userId)
   if (!participant) return null
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   participant.selection = selection
   participant.lastActivity = new Date()
   session.lastActivity = new Date()
@@ -243,14 +243,13 @@ export function getDocumentVersion(session: CollaborationSession): number {
  */
 export function getParticipantCursors(
   session: CollaborationSession
-): Array<{ userId: string; cursor?: { line: number; column: number } }> {
-  const cursors: Array<{ userId: string; cursor?: { line: number; column: number } }> = []
+): Array<{ userId: string; cursor?: StoredCursor }> {
+  const cursors: Array<{ userId: string; cursor?: StoredCursor }> = []
 
   for (const [userId, participant] of session.participants) {
     if (participant.cursor) {
       cursors.push({
         userId,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         cursor: participant.cursor,
       })
     }
@@ -266,18 +265,17 @@ export function getParticipantSelections(
   session: CollaborationSession
 ): Array<{
   userId: string
-  selection?: { start: { line: number; column: number }; end: { line: number; column: number } }
+  selection?: StoredSelection
 }> {
   const selections: Array<{
     userId: string
-    selection?: { start: { line: number; column: number }; end: { line: number; column: number } }
+    selection?: StoredSelection
   }> = []
 
   for (const [userId, participant] of session.participants) {
     if (participant.selection) {
       selections.push({
         userId,
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         selection: participant.selection,
       })
     }

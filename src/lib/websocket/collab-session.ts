@@ -12,6 +12,8 @@ import type {
   CollaborationParticipant,
   CollaborationEvent,
   CollaborationEventType,
+  StoredCursor,
+  StoredSelection,
 } from './collab-types'
 
 // ============================================================================
@@ -156,12 +158,11 @@ export function updateParticipantActivity(
 export function updateParticipantCursor(
   session: CollaborationSession,
   userId: string,
-  cursor: { line: number; column: number }
+  cursor: StoredCursor
 ): boolean {
   const participant = session.participants.get(userId)
   if (!participant) return false
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   participant.cursor = cursor
   participant.lastActivity = new Date()
   session.lastActivity = new Date()
@@ -174,12 +175,11 @@ export function updateParticipantCursor(
 export function updateParticipantSelection(
   session: CollaborationSession,
   userId: string,
-  selection: { start: { line: number; column: number }; end: { line: number; column: number } }
+  selection: StoredSelection
 ): boolean {
   const participant = session.participants.get(userId)
   if (!participant) return false
 
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
   participant.selection = selection
   participant.lastActivity = new Date()
   session.lastActivity = new Date()

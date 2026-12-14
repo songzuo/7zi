@@ -11,6 +11,8 @@
  * @date 2026-04-03
  */
 
+import { logger } from '@/lib/logger'
+
 export { CompressionManager, getCompressionManager, resetCompressionManager } from './compression-manager'
 export { BatchMessageProcessor, getBatchProcessor, resetBatchProcessor, MessagePriority } from './batch-message-processor'
 export { IncrementalUpdateManager, getIncrementalUpdateManager, resetIncrementalUpdateManager } from './incremental-update'
@@ -216,13 +218,11 @@ export class WebSocketOptimizationManager {
         // Try gzip first
         result = this.compression.decompress(data, 'gzip')
       } catch (error) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
         logger.warn('Failed to decompress with gzip, trying brotli', { error })
         try {
           // Try brotli
           result = this.compression.decompress(data, 'brotli')
         } catch (error2) {
-// @ts-expect-error - legacy type issue migrated from file-level @ts-nocheck
           logger.warn('Failed to decompress with brotli, using data as-is', { error: error2 })
           // Not compressed, use as-is
           result = data

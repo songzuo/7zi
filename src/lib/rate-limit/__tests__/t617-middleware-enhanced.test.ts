@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * T617 回归补测：src/lib/rate-limit/middleware-enhanced.ts
  *

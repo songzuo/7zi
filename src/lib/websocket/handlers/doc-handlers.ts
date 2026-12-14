@@ -7,6 +7,7 @@
 
 import type { AuthenticatedSocket } from '../types'
 import type { RoomParticipant } from '../rooms'
+import type { Permission } from '../permissions'
 import { broadcastToRoom } from '../broadcast'
 import { logger } from '@/lib/logger'
 
@@ -24,7 +25,7 @@ interface RoomManagerInterface {
 }
 
 interface PermissionManagerInterface {
-  hasPermission: (userId: string, roomId: string, permission: string) => boolean
+  hasPermission: (userId: string, roomId: string, permission: Permission) => boolean
 }
 
 let roomManager: RoomManagerInterface | null = null

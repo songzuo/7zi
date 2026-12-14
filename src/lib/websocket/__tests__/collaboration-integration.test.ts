@@ -672,7 +672,10 @@ describe('Collaboration System Integration Tests', () => {
       expect(success).toBe(true)
 
       const participant = collabManager.getParticipant(sessionId, user.id)
-      expect(participant?.cursor?.position).toBe(100)
+      // StoredCursor 为 line/column 形 | position 形联合（见 collab-types.ts），
+      // 本用例经 CollaborationManager 写入 position 形，读取时收窄判别。
+      const cursor = participant?.cursor
+      expect(cursor && 'position' in cursor ? cursor.position : undefined).toBe(100)
     })
 
     it('should update selection', async () => {
@@ -709,8 +712,11 @@ describe('Collaboration System Integration Tests', () => {
       expect(success).toBe(true)
 
       const participant = collabManager.getParticipant(sessionId, user.id)
-      expect(participant?.selection?.selection?.start).toBe(0)
-      expect(participant?.selection?.selection?.end).toBe(10)
+      // StoredSelection 为 line/column 形 | wire 形联合，本用例写入 wire 形。
+      const selection = participant?.selection
+      const wire = selection && 'selection' in selection ? selection.selection : undefined
+      expect(wire?.start).toBe(0)
+      expect(wire?.end).toBe(10)
     })
   })
 
