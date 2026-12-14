@@ -291,19 +291,19 @@ describe('initWebVitalsMonitoring', () => {
   it('alias initMonitoring is same function', () => { expect(mod.initMonitoring).toBe(mod.initWebVitalsMonitoring) })
   it('LCP payload: name overridden, rating from THRESHOLDS boundaries', async () => {
     const onLCP = vi.fn(); mod.initWebVitalsMonitoring({ onLCP }); await flush()
-    feed('LCP', 2500); expect(onLCP.mock.calls.at(-1)[0]).toMatchObject({ name: 'LCP', rating: 'good', value: 2500, id: 'id-LCP-2500' })
-    feed('LCP', 2500.01); expect(onLCP.mock.calls.at(-1)[0].rating).toBe('needs-improvement')
-    feed('LCP', 4000); expect(onLCP.mock.calls.at(-1)[0].rating).toBe('needs-improvement')
-    feed('LCP', 4000.01); expect(onLCP.mock.calls.at(-1)[0].rating).toBe('poor')
+    feed('LCP', 2500); expect(onLCP.mock.calls.at(-1)![0]).toMatchObject({ name: 'LCP', rating: 'good', value: 2500, id: 'id-LCP-2500' })
+    feed('LCP', 2500.01); expect(onLCP.mock.calls.at(-1)![0].rating).toBe('needs-improvement')
+    feed('LCP', 4000); expect(onLCP.mock.calls.at(-1)![0].rating).toBe('needs-improvement')
+    feed('LCP', 4000.01); expect(onLCP.mock.calls.at(-1)![0].rating).toBe('poor')
   })
   it('CLS/TTFB/FCP/INP callbacks + threshold ratings', async () => {
     const fns = { onCLS: vi.fn(), onTTFB: vi.fn(), onFCP: vi.fn(), onINP: vi.fn() }
     mod.initWebVitalsMonitoring(fns); await flush()
-    feed('CLS', 0.1); expect(fns.onCLS.mock.calls.at(-1)[0]).toMatchObject({ name: 'CLS', rating: 'good' })
-    feed('CLS', 0.26); expect(fns.onCLS.mock.calls.at(-1)[0].rating).toBe('poor')
-    feed('TTFB', 900); expect(fns.onTTFB.mock.calls.at(-1)[0].rating).toBe('needs-improvement')
-    feed('FCP', 1000); expect(fns.onFCP.mock.calls.at(-1)[0].rating).toBe('good')
-    feed('INP', 501); expect(fns.onINP.mock.calls.at(-1)[0]).toMatchObject({ name: 'INP', rating: 'poor' })
+    feed('CLS', 0.1); expect(fns.onCLS.mock.calls.at(-1)![0]).toMatchObject({ name: 'CLS', rating: 'good' })
+    feed('CLS', 0.26); expect(fns.onCLS.mock.calls.at(-1)![0].rating).toBe('poor')
+    feed('TTFB', 900); expect(fns.onTTFB.mock.calls.at(-1)![0].rating).toBe('needs-improvement')
+    feed('FCP', 1000); expect(fns.onFCP.mock.calls.at(-1)![0].rating).toBe('good')
+    feed('INP', 501); expect(fns.onINP.mock.calls.at(-1)![0]).toMatchObject({ name: 'INP', rating: 'poor' })
   })
   it('reports to API via fetch with sampled payload when sampleRate=1', async () => {
     mod.initWebVitalsMonitoring({ sampleRate: 1 }); await flush()
