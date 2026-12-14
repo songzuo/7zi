@@ -217,15 +217,33 @@ export class InMemoryStorage<T = unknown> {
       }
 
       // 检查创建时间条件
+      // 方向与 expiresAt 一致（包含边界）：before 跳过 >before（保留 ==before），after 跳过 <after（保留 ==after）；
+      // 用 !== undefined 判断而非 truthy，避免 after=0 / before=0 被 falsy 短路失效
       if (condition.createdAt) {
-        if (condition.createdAt.before && item.createdAt >= condition.createdAt.before) continue
-        if (condition.createdAt.after && item.createdAt <= condition.createdAt.after) continue
+        if (
+          condition.createdAt.before !== undefined &&
+          item.createdAt > condition.createdAt.before
+        )
+          continue
+        if (
+          condition.createdAt.after !== undefined &&
+          item.createdAt < condition.createdAt.after
+        )
+          continue
       }
 
-      // 检查更新时间条件
+      // 检查更新时间条件（与 createdAt 同口径）
       if (condition.updatedAt) {
-        if (condition.updatedAt.before && item.updatedAt >= condition.updatedAt.before) continue
-        if (condition.updatedAt.after && item.updatedAt <= condition.updatedAt.after) continue
+        if (
+          condition.updatedAt.before !== undefined &&
+          item.updatedAt > condition.updatedAt.before
+        )
+          continue
+        if (
+          condition.updatedAt.after !== undefined &&
+          item.updatedAt < condition.updatedAt.after
+        )
+          continue
       }
 
       results.push([key, item.value])

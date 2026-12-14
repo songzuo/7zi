@@ -220,6 +220,23 @@ describe('Storage 模块', () => {
       expect(results.length).toBeGreaterThan(0)
     })
 
+    it('按创建时间查询应包含同毫秒边界（after/before 等于 createdAt 时命中）', () => {
+      // 确定性同毫秒边界：mock Date.now 使 set 的 createdAt 与查询边界全等，
+      // 锁条件方向包含边界（>= after 且 <= before），旧实现为严格 >/< 会在此漏命中。
+      const spy = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+      try {
+        store.set('boundary', 'boundary-value')
+        const ts = 1_700_000_000_000
+        const results = store.query({ createdAt: { after: ts, before: ts } })
+        expect(results).toContainEqual(['boundary', 'boundary-value'])
+        // after=0 不得因 falsy 短路失效（0 也是合法下界）
+        const fromEpoch = store.query({ createdAt: { after: 0 } })
+        expect(fromEpoch).toContainEqual(['boundary', 'boundary-value'])
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
     it('应该支持组合查询条件', () => {
       const results = store.query({
         key: /^user:/,

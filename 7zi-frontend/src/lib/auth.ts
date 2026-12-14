@@ -229,6 +229,12 @@ export function refreshSession(session: Session, expiresInMinutes = 60): Session
 }
 
 /**
+ * 密码特殊字符集（生成器与强度判定共用，保证 generateSecurePassword 产出必判 strong）
+ * 字面量与原生成器一致：!@#$%^&*()_+-=[]{}|;:,.<>?
+ */
+const PASSWORD_SPECIAL_CHARS = '!@#$%^&*()_+-=[]{}|;:,.<>?'
+
+/**
  * 验证密码强度（带等级返回）
  */
 export function getPasswordStrength(password: string): {
@@ -255,7 +261,7 @@ export function getPasswordStrength(password: string): {
   const hasLowercase = /[a-z]/.test(password)
   const hasUppercase = /[A-Z]/.test(password)
   const hasNumber = /[0-9]/.test(password)
-  const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password)
+  const hasSpecial = [...password].some((ch) => PASSWORD_SPECIAL_CHARS.includes(ch))
 
   if (hasLowercase && hasUppercase) {
     score += 1
@@ -407,7 +413,7 @@ export function generateSecurePassword(length = 16): string {
   const lowercase = 'abcdefghijklmnopqrstuvwxyz'
   const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
   const numbers = '0123456789'
-  const special = '!@#$%^&*()_+-=[]{}|;:,.<>?'
+  const special = PASSWORD_SPECIAL_CHARS
 
   const allChars = lowercase + uppercase + numbers + special
   let password = ''
