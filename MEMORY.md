@@ -516,3 +516,7 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 本地在 R235 之后出现并行 worker 的前端分片收口提交；先核对 ahead/behind（4→后续 1，无 behind）与文件范围，再仅快进推送，未改动这些提交内容。最终 HEAD 与 `origin/main` 同为 `c28d9e0f20`，`node scripts/gen-docs-index.mjs --check` 退出 0。
 - 本轮新增推送的提交链（均为并行收口，只同步不重写）：validation/db、error-reporting/collab/automation、search/knowledge/evomap/theme、alerting/services/pwa、audio/reporting。其提交说明分别标注基线对照无回归或存量失败数不变；本次未重复跑这些分片测试，以各提交说明与 docs 门禁为准。
 - 工作区仍有并行在制品（约 452 修改 + 4 未跟踪，时点值）；`docs/WORK_AUDIT_2026-12-14.md` 已跟踪并进入 INDEX 自动清单。`7zi-frontend/fix-jwt-secret.patch` 被 `.gitignore:*secret*` 忽略，未读内容、未纳入提交；`.local-archive/` 仅为本地 patch 备份（约 2.9MB），未纳入版本库。
+
+### R237 并行分片同步（2026-12-14 18:52，已 push 至 dd3fb1247b）
+- 本地 HEAD 在核对期间继续前进 2 个并行 worker 提交：`f039c35974` monitoring/performance（提交说明标注 828 例全绿，40 文件）与 `dd3fb1247b` workflow/webhook/offline（提交说明标注基线对照无回归、3 例存量失败不变，22 文件）。已核对 ahead/behind 为 2/0、提交文件无 `.env`/`secret`/`credential`/`.patch` 路径，`docs:index:check` 退出 0，随后仅快进推送，未改动提交内容。最终 HEAD 与 `origin/main` 同为 `dd3fb1247b`。
+- 工作区在同步时仍有约 416 项在制品（时点值），本次未触碰、未暂存。
