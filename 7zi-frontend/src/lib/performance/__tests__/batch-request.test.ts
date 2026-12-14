@@ -107,9 +107,9 @@ describe('BatchRequestManager', () => {
       expect(global.fetch).toHaveBeenCalledTimes(1)
     })
 
-    // Skipped: retry tests have timer issues with fake timers
-    // The retry logic works correctly in production, but testing requires different setup
-    it.skip('retries on failure', async () => {
+    // R264-D: 解封——顶部 beforeEach 已启用 fake timers，真实 setTimeout 等待永不触发；
+    // 改用 advanceTimersByTimeAsync 异步推进（断言：3 次调用不变）
+    it('retries on failure', async () => {
       let attemptCount = 0
 
       global.fetch = vi.fn().mockImplementation(() => {
@@ -130,8 +130,8 @@ describe('BatchRequestManager', () => {
 
       const promise = manager.addRequest('/api/test', 'GET')
 
-      // Wait for batch and retry to complete
-      await new Promise(resolve => setTimeout(resolve, 200))
+      // Advance fake timers: batch (100ms) + retries (50ms, 100ms)
+      await vi.advanceTimersByTimeAsync(1000)
 
       const result = await promise
 
@@ -139,19 +139,21 @@ describe('BatchRequestManager', () => {
       expect(global.fetch).toHaveBeenCalledTimes(3)
     })
 
-    // Skipped: retry tests have timer issues with fake timers
-    it.skip('rejects after max retry attempts', async () => {
+    // R264-D: 解封——同上，fake timers 下真实 setTimeout(400) 不会触发，改异步推进
+    it('rejects after max retry attempts', async () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('Network error'))
 
       // Use a shorter retry delay for faster testing
       manager.updateOptions({ retryDelay: 50, retryAttempts: 2 })
 
       const promise = manager.addRequest('/api/test', 'GET')
+      // R264-D: 先挂 rejection 断言防止 unhandled rejection（同文件既有模式），断言不变
+      const rejection = expect(promise).rejects.toThrow('Network error')
 
-      // Wait for batch and all retries to complete
-      await new Promise(resolve => setTimeout(resolve, 400))
+      // Advance fake timers: batch (100ms) + retries (50ms, 100ms)
+      await vi.advanceTimersByTimeAsync(1000)
 
-      await expect(promise).rejects.toThrow('Network error')
+      await rejection
       expect(global.fetch).toHaveBeenCalledTimes(3) // 1 initial + 2 retries
     })
   })
@@ -223,8 +225,8 @@ describe('DeduplicatedRequestCache', () => {
       expect(requestFn).toHaveBeenCalledTimes(1)
     })
 
-    // Skipped: deduplication test has timer issues with fake timers
-    it.skip('deduplicates in-flight requests', async () => {
+    // R264-D: 解封——同步 advanceTimersByTime 不会 flush promise 微任务链，改 Async 版
+    it('deduplicates in-flight requests', async () => {
       let resolveCount = 0
       const requestFn = vi.fn().mockImplementation(
         () =>
@@ -239,8 +241,8 @@ describe('DeduplicatedRequestCache', () => {
       const promise1 = cache.request('key1', requestFn)
       const promise2 = cache.request('key1', requestFn)
 
-      // Advance timers to resolve the promise
-      vi.advanceTimersByTime(100)
+      // R264-D: 同步 advanceTimersByTime 推进不了 promise，改 advanceTimersByTimeAsync 并 await
+      await vi.advanceTimersByTimeAsync(100)
 
       await Promise.all([promise1, promise2])
 

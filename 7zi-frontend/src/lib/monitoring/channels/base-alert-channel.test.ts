@@ -96,25 +96,29 @@ describe('BaseAlertChannel', () => {
   })
 
   describe('Retry Mechanism', () => {
-    // Temporarily skipped - requires complex async timer handling
-    it.skip('should retry on failure with exponential backoff', async () => {
+    // R264-D: 解封——同文件已有 advanceTimersByTimeAsync/runAllTimersAsync 模式在跑，早期 complex async timer 误判
+    it('should retry on failure with exponential backoff', async () => {
       const retryConfig = {
         maxRetries: 3,
         initialDelayMs: 100,
         maxDelayMs: 1000,
         backoffMultiplier: 2,
+        // R264-D: 默认配置的 retryableErrors 会被构造合并保留，泛用 'Send failed' 不在名单内会被判不可重试（仅 1 次）；显式声明本用例错误可重试，断言不变
+        retryableErrors: ['Send failed'],
       }
 
       channel = new TestAlertChannel({
         retry: retryConfig,
         dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
-      channel.setShouldFail(true, 1) // Fail on first attempt
+      // R264-D: 原 fixture 为 failOnAttempt=1（仅首试失败→重试后成功），与本例 rejects+4 次断言矛盾（fail-once 成功场景已由 'should succeed on retry' 覆盖）；改为持续失败以匹配断言，断言未动
+      channel.setShouldFail(true) // Fail on every attempt
 
       const alert = createMockAlert({ id: `alert-${Date.now()}` })
 
       // Start the send operation
-      const sendPromise = channel.send(alert)
+      // R264-D: 先挂 rejection 断言再推进 timers，避免 unhandled rejection（同文件既有模式），断言不变
+      const sendPromise = expect(channel.send(alert)).rejects.toThrow('Send failed')
 
       // Advance timers to allow retries to complete
       // Total delays: 100 + 200 + 400 = 700ms, use 5000ms to be safe
@@ -122,7 +126,7 @@ describe('BaseAlertChannel', () => {
       // Also yield to event loop
       await Promise.resolve()
 
-      await expect(sendPromise).rejects.toThrow('Send failed')
+      await sendPromise
 
       // Should have attempted 4 times (initial + 3 retries)
       expect(channel.getSendAttempts()).toBe(4)
@@ -155,13 +159,15 @@ describe('BaseAlertChannel', () => {
       expect(channel['sendInternal']).toHaveBeenCalledTimes(1)
     })
 
-    // Skipped: requires complex async timer handling with exponential backoff
-    it.skip('should respect maxDelayMs in exponential backoff', async () => {
+    // R264-D: 解封——同文件已有 runAllTimersAsync 模式在跑，早期误判
+    it('should respect maxDelayMs in exponential backoff', async () => {
       const retryConfig = {
         maxRetries: 5,
         initialDelayMs: 1000,
         maxDelayMs: 2000,
         backoffMultiplier: 3,
+        // R264-D: 同上，显式声明 'Send failed' 可重试（默认名单合并保留所致）
+        retryableErrors: ['Send failed'],
       }
 
       channel = new TestAlertChannel({
@@ -172,22 +178,25 @@ describe('BaseAlertChannel', () => {
 
       const alert = createMockAlert({ id: `alert-${Date.now()}` })
 
-      const sendPromise = channel.send(alert)
+      // R264-D: 先挂 rejection 断言再推进 timers，避免 unhandled rejection，断言不变
+      const sendPromise = expect(channel.send(alert)).rejects.toThrow('Send failed')
 
       // Run all timers to completion
       await vi.runAllTimersAsync()
 
-      await expect(sendPromise).rejects.toThrow('Send failed')
+      await sendPromise
       expect(channel.getSendAttempts()).toBe(6) // initial + 5 retries
     })
 
-    // Skipped: requires complex async timer handling
-    it.skip('should succeed on retry after initial failure', async () => {
+    // R264-D: 解封——同文件已有 runAllTimersAsync 模式在跑，早期误判
+    it('should succeed on retry after initial failure', async () => {
       const retryConfig = {
         maxRetries: 3,
         initialDelayMs: 100,
         maxDelayMs: 1000,
         backoffMultiplier: 2,
+        // R264-D: 同上，显式声明 'Send failed' 可重试（默认名单合并保留所致）
+        retryableErrors: ['Send failed'],
       }
 
       channel = new TestAlertChannel({
@@ -198,12 +207,13 @@ describe('BaseAlertChannel', () => {
 
       const alert = createMockAlert({ id: `alert-${Date.now()}` })
 
-      const sendPromise = channel.send(alert)
+      // R264-D: 先挂 resolves 断言再推进 timers，断言不变
+      const sendPromise = expect(channel.send(alert)).resolves.not.toThrow()
 
       // Run all timers to completion
       await vi.runAllTimersAsync()
 
-      await expect(sendPromise).resolves.not.toThrow()
+      await sendPromise
 
       // Should have attempted twice (initial + 1 retry)
       expect(channel.getSendAttempts()).toBe(2)
@@ -511,14 +521,16 @@ describe('BaseAlertChannel', () => {
       expect(metrics.totalFailed).toBe(1)
     })
 
-    // Skipped: requires complex async timer handling
-    it.skip('should track total retried alerts', async () => {
+    // R264-D: 解封——同文件已有 runAllTimersAsync 模式在跑，早期误判
+    it('should track total retried alerts', async () => {
       channel = new TestAlertChannel({
         retry: {
           maxRetries: 2,
           initialDelayMs: 10,
           maxDelayMs: 100,
           backoffMultiplier: 2,
+          // R264-D: 同上，显式声明 'Send failed' 可重试（默认名单合并保留所致）
+          retryableErrors: ['Send failed'],
         },
         dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
@@ -528,6 +540,8 @@ describe('BaseAlertChannel', () => {
       const alert = createMockAlert({ id: 'alert-1' })
 
       const sendPromise = channel.send(alert)
+      // R264-D: 提前挂 catch 防 unhandled rejection，随后 try/catch await 保留原断言路径
+      sendPromise.catch(() => {})
       await vi.runAllTimersAsync()
       // sendPromise should be resolved/rejected now, await is just to catch any errors
       try {
