@@ -70,57 +70,66 @@ export default function LoginPage() {
   }, [])
 
   // 处理邮箱输入变化
-  const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setEmail(value)
-    if (emailError) validateEmail(value)
-  }, [emailError, validateEmail])
+  const handleEmailChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value
+      setEmail(value)
+      if (emailError) validateEmail(value)
+    },
+    [emailError, validateEmail]
+  )
 
   // 处理密码输入变化
-  const handlePasswordChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setPassword(value)
-    // 实时校验：有错误时持续校验直至通过；无错误时仅在输入非空后校验，
-    // 使弱密码在键入时即显示 aria-invalid（原实现需提交/失焦后才反馈）
-    if (passwordError || value) validatePassword(value)
-  }, [passwordError, validatePassword])
+  const handlePasswordChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const value = e.target.value
+      setPassword(value)
+      // 实时校验：有错误时持续校验直至通过；无错误时仅在输入非空后校验，
+      // 使弱密码在键入时即显示 aria-invalid（原实现需提交/失焦后才反馈）
+      if (passwordError || value) validatePassword(value)
+    },
+    [passwordError, validatePassword]
+  )
 
   // 检查表单是否可以提交
   const canSubmit = email && password && !emailError && !passwordError
 
   // 处理登录提交
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
 
-    // 调用 store 的 clearError
-    useAuthStore.getState().clearError()
+      // 调用 store 的 clearError
+      useAuthStore.getState().clearError()
 
-    // 验证表单
-    const isEmailValid = validateEmail(email)
-    const isPasswordValid = validatePassword(password)
+      // 验证表单
+      const isEmailValid = validateEmail(email)
+      const isPasswordValid = validatePassword(password)
 
-    if (!isEmailValid || !isPasswordValid) {
-      return
-    }
-
-    try {
-      await login(email, password)
-
-      // Track login event
-      trackLogin('email')
-      // Identify user in GA4 after successful login
-      const user = useAuthStore.getState().user
-      if (user?.id) {
-        identifyUser(user.id, { login_method: 'email' })
+      if (!isEmailValid || !isPasswordValid) {
+        return
       }
 
-      // 登录成功，跳转到仪表盘
-      router.push('/dashboard')
-    } catch (err) {
-      // 错误已在 store 中处理
-      console.error('Login failed:', err)
-    }
-  }, [email, password, login, router, validateEmail, validatePassword])
+      try {
+        await login(email, password)
+
+        // Track login event
+        trackLogin('email')
+        // Identify user in GA4 after successful login
+        const user = useAuthStore.getState().user
+        if (user?.id) {
+          identifyUser(user.id, { login_method: 'email' })
+        }
+
+        // 登录成功，跳转到仪表盘
+        router.push('/dashboard')
+      } catch (err) {
+        // 错误已在 store 中处理
+        console.error('Login failed:', err)
+      }
+    },
+    [email, password, login, router, validateEmail, validatePassword]
+  )
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
@@ -128,12 +137,8 @@ export default function LoginPage() {
         <div className="rounded-lg bg-white p-8 shadow-lg dark:bg-gray-800">
           {/* 标题 */}
           <div className="mb-6 text-center">
-            <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">
-              登录
-            </h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              欢迎回来，请登录您的账户
-            </p>
+            <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">登录</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400">欢迎回来，请登录您的账户</p>
           </div>
 
           {/* 错误提示 */}
@@ -183,7 +188,7 @@ export default function LoginPage() {
                 name="remember-me"
                 type="checkbox"
                 checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
+                onChange={e => setRememberMe(e.target.checked)}
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <label

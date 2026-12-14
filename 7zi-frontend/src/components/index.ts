@@ -6,4 +6,8 @@ export {
   useErrorBoundary,
   withErrorBoundary,
 } from './ui/feedback/ErrorBoundary'
-export type { ErrorBoundaryProps, ErrorBoundaryState, ErrorFallbackProps } from './ui/feedback/ErrorBoundary'
+export type {
+  ErrorBoundaryProps,
+  ErrorBoundaryState,
+  ErrorFallbackProps,
+} from './ui/feedback/ErrorBoundary'

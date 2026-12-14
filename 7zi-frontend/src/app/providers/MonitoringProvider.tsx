@@ -113,52 +113,54 @@ export function MonitoringProvider({
             trackResources: true,
           })
         }),
-      ]).then(() => {
-        // 设置全局错误处理
-        const handleError = (event: ErrorEvent) => {
-          // 动态导入 trackError
-          import('@/lib/monitoring').then(({ monitor }) => {
-            monitor.trackError('GlobalError', event.message, event.error?.stack, {
-              filename: event.filename,
-              lineno: event.lineno,
-              colno: event.colno,
+      ])
+        .then(() => {
+          // 设置全局错误处理
+          const handleError = (event: ErrorEvent) => {
+            // 动态导入 trackError
+            import('@/lib/monitoring').then(({ monitor }) => {
+              monitor.trackError('GlobalError', event.message, event.error?.stack, {
+                filename: event.filename,
+                lineno: event.lineno,
+                colno: event.colno,
+              })
             })
-          })
-        }
+          }
 
-        const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-          // 动态导入 trackError
-          import('@/lib/monitoring').then(({ monitor }) => {
-            monitor.trackError(
-              'UnhandledRejection',
-              event.reason?.message || String(event.reason),
-              event.reason?.stack,
-              { type: 'unhandledrejection' }
-            )
-          })
-        }
+          const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+            // 动态导入 trackError
+            import('@/lib/monitoring').then(({ monitor }) => {
+              monitor.trackError(
+                'UnhandledRejection',
+                event.reason?.message || String(event.reason),
+                event.reason?.stack,
+                { type: 'unhandledrejection' }
+              )
+            })
+          }
 
-        window.addEventListener('error', handleError)
-        window.addEventListener('unhandledrejection', handleUnhandledRejection)
+          window.addEventListener('error', handleError)
+          window.addEventListener('unhandledrejection', handleUnhandledRejection)
 
-        // 更新采样率
-        if (sampleRate !== undefined) {
-          import('@/lib/monitoring').then(({ monitor }) => {
-            monitor.updateConfig({ sampleRate })
-          })
-        }
+          // 更新采样率
+          if (sampleRate !== undefined) {
+            import('@/lib/monitoring').then(({ monitor }) => {
+              monitor.updateConfig({ sampleRate })
+            })
+          }
 
-        setIsInitialized(true)
+          setIsInitialized(true)
 
-        // 清理函数
-        return () => {
-          window.removeEventListener('error', handleError)
-          window.removeEventListener('unhandledrejection', handleUnhandledRejection)
-        }
-      }).catch((error) => {
-        console.error('[MonitoringProvider] Failed to initialize monitoring:', error)
-        setIsInitialized(true) // 即使失败也标记为已初始化
-      })
+          // 清理函数
+          return () => {
+            window.removeEventListener('error', handleError)
+            window.removeEventListener('unhandledrejection', handleUnhandledRejection)
+          }
+        })
+        .catch(error => {
+          console.error('[MonitoringProvider] Failed to initialize monitoring:', error)
+          setIsInitialized(true) // 即使失败也标记为已初始化
+        })
     }, 1000) // 延迟 1 秒初始化
 
     return () => {
@@ -197,7 +199,10 @@ export function useMonitoringStatus() {
         ])
         setMetrics({ aggregated, custom })
       } catch (error) {
-        logger.error('Failed to update metrics', error instanceof Error ? error : new Error(String(error)))
+        logger.error(
+          'Failed to update metrics',
+          error instanceof Error ? error : new Error(String(error))
+        )
       }
     }
 

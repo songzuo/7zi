@@ -7,7 +7,6 @@
 import { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
-
   return {
     name: '7zi Frontend - 智能体协作平台',
     short_name: '7zi',

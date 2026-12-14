@@ -259,14 +259,17 @@ export interface ApiEndpointMeta {
     required?: boolean
   }
   /** Response schemas */
-  responses?: Record<string, {
-    /** Response description */
-    description: string
-    /** Schema reference */
-    schema?: string
-    /** Response code */
-    code: number
-  }>
+  responses?: Record<
+    string,
+    {
+      /** Response description */
+      description: string
+      /** Schema reference */
+      schema?: string
+      /** Response code */
+      code: number
+    }
+  >
 }
 
 /**

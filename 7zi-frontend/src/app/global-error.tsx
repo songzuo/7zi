@@ -53,7 +53,8 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             </h2>
 
             <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
-              A critical error occurred. Please try refreshing the page or contact support if the problem persists.
+              A critical error occurred. Please try refreshing the page or contact support if the
+              problem persists.
             </p>
 
             {/* Error details in development */}

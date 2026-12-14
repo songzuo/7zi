@@ -415,7 +415,13 @@ export default function PricingPage() {
             }`}
           >
             <span className="sr-only">
-              {isYearly ? (language === 'zh' ? '年付模式' : 'Yearly billing') : (language === 'zh' ? '月付模式' : 'Monthly billing')}
+              {isYearly
+                ? language === 'zh'
+                  ? '年付模式'
+                  : 'Yearly billing'
+                : language === 'zh'
+                  ? '月付模式'
+                  : 'Monthly billing'}
             </span>
             <div
               className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${
@@ -552,7 +558,9 @@ export default function PricingPage() {
             )}
 
             {submitStatus === 'error' && (
-              <div role="alert" className="rounded-lg bg-red-500 p-3 text-center text-white">{t.form.error}</div>
+              <div role="alert" className="rounded-lg bg-red-500 p-3 text-center text-white">
+                {t.form.error}
+              </div>
             )}
           </form>
         </div>
@@ -589,7 +597,12 @@ export default function PricingPage() {
                 </button>
 
                 {expandedFaq === index && (
-                  <div id={`faq-answer-${index}`} className="px-6 pb-4 text-gray-600 dark:text-gray-400">{item.answer}</div>
+                  <div
+                    id={`faq-answer-${index}`}
+                    className="px-6 pb-4 text-gray-600 dark:text-gray-400"
+                  >
+                    {item.answer}
+                  </div>
                 )}
               </div>
             ))}

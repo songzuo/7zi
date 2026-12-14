@@ -7,7 +7,12 @@
 
 import { useState } from 'react'
 import { MobileBottomNav, MobileHeader } from '@/components/mobile/MobileBottomNav'
-import { Touchable, Swipeable, PullToRefresh, MobileTouchStyles } from '@/components/mobile/MobileTouch'
+import {
+  Touchable,
+  Swipeable,
+  PullToRefresh,
+  MobileTouchStyles,
+} from '@/components/mobile/MobileTouch'
 import { Card, CardHeader, CardBody, CardTitle, CardText } from '@/components/ui/Card'
 import { RoomCard } from '@/components/rooms/RoomCard'
 
@@ -59,7 +64,7 @@ export default function MobileOptimizationPage() {
       {/* 加载移动端触摸样式 */}
       <MobileTouchStyles />
 
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+      <div className="min-h-screen bg-gray-50 pb-20 dark:bg-gray-900">
         {/* 移动端头部 */}
         <MobileHeader
           title="移动端优化"
@@ -69,7 +74,7 @@ export default function MobileOptimizationPage() {
 
         {/* 下拉刷新区域 */}
         <PullToRefresh onRefresh={handleRefresh} refreshing={refreshing}>
-          <div className="p-4 space-y-4">
+          <div className="space-y-4 p-4">
             {/* 触摸优化示例 */}
             <Card>
               <CardHeader>
@@ -111,9 +116,7 @@ export default function MobileOptimizationPage() {
                   <CardTitle>滑动手势</CardTitle>
                 </CardHeader>
                 <CardBody>
-                  <CardText>
-                    向左滑动此卡片来触发事件。已滑动 {swipeCount} 次。
-                  </CardText>
+                  <CardText>向左滑动此卡片来触发事件。已滑动 {swipeCount} 次。</CardText>
                 </CardBody>
               </Card>
             </Swipeable>
@@ -125,8 +128,7 @@ export default function MobileOptimizationPage() {
               </CardHeader>
               <CardBody>
                 <CardText>
-                  此卡片在移动端会全宽显示，并使用更大的内边距。
-                  在桌面端则保持默认宽度。
+                  此卡片在移动端会全宽显示，并使用更大的内边距。 在桌面端则保持默认宽度。
                 </CardText>
               </CardBody>
             </Card>
@@ -153,8 +155,8 @@ export default function MobileOptimizationPage() {
               </CardHeader>
               <CardBody>
                 <CardText>
-                  此页面已适配 iOS 刘海屏和底部安全区域。
-                  在 iPhone X 及以上设备上，内容不会被刘海或底部指示条遮挡。
+                  此页面已适配 iOS 刘海屏和底部安全区域。 在 iPhone X
+                  及以上设备上，内容不会被刘海或底部指示条遮挡。
                 </CardText>
               </CardBody>
             </Card>

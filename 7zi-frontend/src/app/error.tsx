@@ -27,11 +27,5 @@ export default function Error({ error, reset }: ErrorProps) {
     })
   }, [error])
 
-  return (
-    <ErrorFallback
-      error={error}
-      errorInfo={null}
-      resetError={reset}
-    />
-  )
+  return <ErrorFallback error={error} errorInfo={null} resetError={reset} />
 }

@@ -50,7 +50,9 @@ function verifyRequestSignature(request: NextRequest): boolean {
   // If no signature secret configured, skip verification (log warning in production)
   if (!SIGNATURE_SECRET) {
     if (process.env.NODE_ENV === 'production') {
-      console.warn('[Auth Middleware] MIDDLEWARE_SIGNATURE_SECRET not configured - signature verification disabled')
+      console.warn(
+        '[Auth Middleware] MIDDLEWARE_SIGNATURE_SECRET not configured - signature verification disabled'
+      )
     }
     return true // Allow in dev, require in production
   }
@@ -73,9 +75,7 @@ function verifyRequestSignature(request: NextRequest): boolean {
   const pathname = new URL(request.url).pathname
   const method = request.method
   const payload = `${method}:${pathname}:${timestamp}`
-  const expectedSignature = createHmac('sha256', SIGNATURE_SECRET)
-    .update(payload)
-    .digest('hex')
+  const expectedSignature = createHmac('sha256', SIGNATURE_SECRET).update(payload).digest('hex')
 
   // Timing-safe comparison to prevent timing attacks
   try {
@@ -91,7 +91,10 @@ function verifyRequestSignature(request: NextRequest): boolean {
 /**
  * Create request signature for client use (exported for API routes / edge functions)
  */
-export function createRequestSignature(method: string, pathname: string): { signature: string; timestamp: string } {
+export function createRequestSignature(
+  method: string,
+  pathname: string
+): { signature: string; timestamp: string } {
   if (!SIGNATURE_SECRET) {
     throw new Error('MIDDLEWARE_SIGNATURE_SECRET must be configured for signature generation')
   }

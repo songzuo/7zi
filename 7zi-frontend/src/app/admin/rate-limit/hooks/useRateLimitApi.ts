@@ -1,8 +1,8 @@
 /**
  * Rate Limit Admin API Hooks
- * 
+ *
  * React hooks for fetching and managing rate limit data
- * 
+ *
  * @version 1.12.0
  */
 
@@ -235,28 +235,31 @@ export function useRateLimitAdjust() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
-  const adjust = useCallback(async (adjustment: {
-    key: string
-    layer: string
-    newLimit?: number
-    resetCount?: boolean
-    addTokens?: number
-  }) => {
-    try {
-      setLoading(true)
-      await fetchApi('/adjust', {
-        method: 'POST',
-        body: JSON.stringify(adjustment),
-      })
-      setError(null)
-      return true
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error('Failed to adjust rate limit'))
-      return false
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const adjust = useCallback(
+    async (adjustment: {
+      key: string
+      layer: string
+      newLimit?: number
+      resetCount?: boolean
+      addTokens?: number
+    }) => {
+      try {
+        setLoading(true)
+        await fetchApi('/adjust', {
+          method: 'POST',
+          body: JSON.stringify(adjustment),
+        })
+        setError(null)
+        return true
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error('Failed to adjust rate limit'))
+        return false
+      } finally {
+        setLoading(false)
+      }
+    },
+    []
+  )
 
   return { adjust, loading, error }
 }
@@ -297,8 +300,20 @@ export function useWhitelist() {
       // This would call the whitelist API endpoint
       // For now, return mock data
       setEntries([
-        { id: '1', type: 'ip', value: '127.0.0.1', description: 'Localhost', createdAt: new Date().toISOString() },
-        { id: '2', type: 'ip', value: '::1', description: 'IPv6 Localhost', createdAt: new Date().toISOString() },
+        {
+          id: '1',
+          type: 'ip',
+          value: '127.0.0.1',
+          description: 'Localhost',
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: '2',
+          type: 'ip',
+          value: '::1',
+          description: 'IPv6 Localhost',
+          createdAt: new Date().toISOString(),
+        },
       ])
       setError(null)
     } catch (err) {

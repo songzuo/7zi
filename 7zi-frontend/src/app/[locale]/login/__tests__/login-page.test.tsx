@@ -72,9 +72,7 @@ describe('LoginPage', () => {
     fireEvent.change(password, { target: { value: 'Test123456!' } })
     fireEvent.click(screen.getByRole('button', { name: '登录' }))
 
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain('网络连接失败')
-    )
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('网络连接失败'))
     expect(useAuthStore.getState().error).toContain('网络连接失败')
     expect(useAuthStore.getState().error).not.toContain('Failed to fetch')
   })

@@ -43,12 +43,8 @@ export default function ProfilePage() {
                 <User className="h-8 w-8" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  访客用户
-                </h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  点击登录
-                </p>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">访客用户</h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">点击登录</p>
               </div>
             </div>
           </div>
@@ -56,29 +52,23 @@ export default function ProfilePage() {
           {/* 主题设置 */}
           <div className="mb-6 rounded-lg bg-white shadow dark:bg-gray-800">
             <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                外观设置
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                选择您喜欢的主题模式
-              </p>
+              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">外观设置</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">选择您喜欢的主题模式</p>
             </div>
             <div className="p-4">
               <div className="grid grid-cols-3 gap-2">
-                {themeOptions.map((option) => {
+                {themeOptions.map(option => {
                   const Icon = option.icon
                   const isActive = mode === option.value
                   return (
                     <button
                       key={option.value}
                       onClick={() => setMode(option.value)}
-                      className={`
-                        flex flex-col items-center gap-2 rounded-lg p-3 transition-all
-                        ${isActive 
-                          ? 'bg-blue-50 text-blue-600 ring-2 ring-blue-500 dark:bg-blue-900/30 dark:text-blue-400' 
+                      className={`flex flex-col items-center gap-2 rounded-lg p-3 transition-all ${
+                        isActive
+                          ? 'bg-blue-50 text-blue-600 ring-2 ring-blue-500 dark:bg-blue-900/30 dark:text-blue-400'
                           : 'bg-gray-50 text-gray-600 hover:bg-gray-100 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
-                        }
-                      `}
+                      } `}
                     >
                       <Icon className="h-6 w-6" />
                       <span className="text-xs font-medium">{option.label}</span>
@@ -98,11 +88,7 @@ export default function ProfilePage() {
               <a
                 key={item.label}
                 href={item.href}
-                className={`
-                  flex items-center gap-4 px-4 py-4
-                  ${index !== menuItems.length - 1 ? 'border-b border-gray-100 dark:border-gray-700' : ''}
-                  hover:bg-gray-50 dark:hover:bg-gray-700/50
-                `}
+                className={`flex items-center gap-4 px-4 py-4 ${index !== menuItems.length - 1 ? 'border-b border-gray-100 dark:border-gray-700' : ''} hover:bg-gray-50 dark:hover:bg-gray-700/50`}
               >
                 <item.icon className="h-5 w-5 text-gray-500" />
                 <span className="flex-1 font-medium text-gray-700 dark:text-gray-300">

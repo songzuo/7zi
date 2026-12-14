@@ -1,21 +1,13 @@
 /**
  * Whitelist Manager Component
- * 
+ *
  * Manage IP addresses and API keys whitelist
- * 
+ *
  * @version 1.12.0
  */
 
 import { useState } from 'react'
-import {
-  Globe,
-  Plus,
-  Trash2,
-  Search,
-  Filter,
-  AlertTriangle,
-  CheckCircle
-} from 'lucide-react'
+import { Globe, Plus, Trash2, Search, Filter, AlertTriangle, CheckCircle } from 'lucide-react'
 import { useWhitelist, type WhitelistEntry } from '../hooks/useRateLimitApi'
 
 export function WhitelistManager() {
@@ -26,7 +18,7 @@ export function WhitelistManager() {
   const [newEntry, setNewEntry] = useState({
     type: 'ip' as 'ip' | 'apiKey' | 'userId',
     value: '',
-    description: ''
+    description: '',
   })
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -51,8 +43,12 @@ export function WhitelistManager() {
       const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/
       const ipv6Regex = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/
       const cidrRegex = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/
-      
-      if (!ipv4Regex.test(newEntry.value) && !ipv6Regex.test(newEntry.value) && !cidrRegex.test(newEntry.value)) {
+
+      if (
+        !ipv4Regex.test(newEntry.value) &&
+        !ipv6Regex.test(newEntry.value) &&
+        !cidrRegex.test(newEntry.value)
+      ) {
         setFormError('Invalid IP address format')
         return
       }
@@ -96,37 +92,39 @@ export function WhitelistManager() {
         </div>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md shadow-sm transition-colors"
+          className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
         >
-          <Plus className="h-4 w-4 mr-2" />
+          <Plus className="mr-2 h-4 w-4" />
           Add Entry
         </button>
       </div>
 
       {/* Add Entry Form */}
       {showAddForm && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 border border-gray-200 dark:border-gray-700">
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
+        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+          <h3 className="mb-4 text-lg font-medium text-gray-900 dark:text-white">
             Add New Whitelist Entry
           </h3>
 
           {formError && (
-            <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md flex items-center">
-              <AlertTriangle className="h-4 w-4 text-red-500 mr-2" />
+            <div className="mb-4 flex items-center rounded-md border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20">
+              <AlertTriangle className="mr-2 h-4 w-4 text-red-500" />
               <span className="text-sm text-red-600 dark:text-red-300">{formError}</span>
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Type Selector */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Type
               </label>
               <select
                 value={newEntry.type}
-                onChange={(e) => setNewEntry({ ...newEntry, type: e.target.value as typeof newEntry.type })}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                onChange={e =>
+                  setNewEntry({ ...newEntry, type: e.target.value as typeof newEntry.type })
+                }
+                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               >
                 <option value="ip">IP Address</option>
                 <option value="apiKey">API Key</option>
@@ -136,49 +134,51 @@ export function WhitelistManager() {
 
             {/* Value Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Value
               </label>
               <input
                 type="text"
                 value={newEntry.value}
-                onChange={(e) => setNewEntry({ ...newEntry, value: e.target.value })}
-                placeholder={newEntry.type === 'ip' ? 'e.g., 192.168.1.1 or 10.0.0.0/24' : 'Enter value...'}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                onChange={e => setNewEntry({ ...newEntry, value: e.target.value })}
+                placeholder={
+                  newEntry.type === 'ip' ? 'e.g., 192.168.1.1 or 10.0.0.0/24' : 'Enter value...'
+                }
+                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 placeholder-gray-400 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
 
             {/* Description Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Description (Optional)
               </label>
               <input
                 type="text"
                 value={newEntry.description}
-                onChange={(e) => setNewEntry({ ...newEntry, description: e.target.value })}
+                onChange={e => setNewEntry({ ...newEntry, description: e.target.value })}
                 placeholder="Enter description..."
-                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 placeholder-gray-400 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               />
             </div>
           </div>
 
-          <div className="flex justify-end space-x-3 mt-4">
+          <div className="mt-4 flex justify-end space-x-3">
             <button
               onClick={() => {
                 setShowAddForm(false)
                 setFormError(null)
                 setNewEntry({ type: 'ip', value: '', description: '' })
               }}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+              className="px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
             >
               Cancel
             </button>
             <button
               onClick={handleAddEntry}
-              className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md shadow-sm transition-colors"
+              className="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
             >
-              <CheckCircle className="h-4 w-4 mr-2" />
+              <CheckCircle className="mr-2 h-4 w-4" />
               Add Entry
             </button>
           </div>
@@ -186,16 +186,16 @@ export function WhitelistManager() {
       )}
 
       {/* Filters and Search */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row">
         {/* Search */}
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <div className="relative flex-1">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search entries..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full rounded-md border border-gray-300 bg-white py-2 pr-4 pl-10 text-gray-900 placeholder-gray-400 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         </div>
 
@@ -204,8 +204,8 @@ export function WhitelistManager() {
           <Filter className="h-4 w-4 text-gray-400" />
           <select
             value={filter}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
-            className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            onChange={e => setFilter(e.target.value as typeof filter)}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
             <option value="all">All Types</option>
             <option value="ip">IP Addresses</option>
@@ -217,60 +217,66 @@ export function WhitelistManager() {
 
       {/* Error Display */}
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center">
-          <AlertTriangle className="h-5 w-5 text-red-500 mr-3" />
+        <div className="flex items-center rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
+          <AlertTriangle className="mr-3 h-5 w-5 text-red-500" />
           <span className="text-sm text-red-600 dark:text-red-300">{error.message}</span>
         </div>
       )}
 
       {/* Entries Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
         {loading ? (
           <div className="p-12 text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
           </div>
         ) : filteredEntries.length > 0 ? (
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead className="bg-gray-50 dark:bg-gray-900">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                   Type
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                   Value
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                   Description
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                   Created
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              {filteredEntries.map((entry) => (
+            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
+              {filteredEntries.map(entry => (
                 <tr key={entry.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${getTypeBadgeColor(entry.type)}`}>
-                      {entry.type === 'apiKey' ? 'API Key' : entry.type === 'userId' ? 'User ID' : 'IP Address'}
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${getTypeBadgeColor(entry.type)}`}
+                    >
+                      {entry.type === 'apiKey'
+                        ? 'API Key'
+                        : entry.type === 'userId'
+                          ? 'User ID'
+                          : 'IP Address'}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white font-mono">
+                  <td className="px-6 py-4 font-mono text-sm font-medium whitespace-nowrap text-gray-900 dark:text-white">
                     {entry.value}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {entry.description || '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                  <td className="px-6 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
                     {new Date(entry.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right">
+                  <td className="px-6 py-4 text-right whitespace-nowrap">
                     <button
                       onClick={() => handleRemoveEntry(entry.id)}
-                      className="p-1 text-red-500 hover:text-red-700 dark:hover:text-red-400 transition-colors"
+                      className="p-1 text-red-500 transition-colors hover:text-red-700 dark:hover:text-red-400"
                       title="Remove entry"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -282,7 +288,7 @@ export function WhitelistManager() {
           </table>
         ) : (
           <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-            <Globe className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <Globe className="mx-auto mb-4 h-12 w-12 opacity-50" />
             <p className="text-lg font-medium">No whitelist entries</p>
             <p className="text-sm">Add entries to bypass rate limiting for trusted sources</p>
           </div>

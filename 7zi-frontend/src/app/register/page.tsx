@@ -188,10 +188,10 @@ export default function RegisterPage() {
       // TODO: Integrate with backend API
       // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1000))
-      
+
       // Track sign_up event
       trackSignUp('email')
-      
+
       router.push('/dashboard')
     } catch (error) {
       console.error('Registration error:', error)
@@ -232,7 +232,10 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email Field */}
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 {t.email}
               </label>
               <div className="relative mt-1">
@@ -252,14 +255,15 @@ export default function RegisterPage() {
                   placeholder="you@example.com"
                 />
               </div>
-              {errors.email && (
-                <p className="mt-1 text-sm text-red-500">{errors.email}</p>
-              )}
+              {errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
             </div>
 
             {/* Username Field */}
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="username"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 {t.username}
               </label>
               <div className="relative mt-1">
@@ -279,14 +283,15 @@ export default function RegisterPage() {
                   placeholder="johndoe"
                 />
               </div>
-              {errors.username && (
-                <p className="mt-1 text-sm text-red-500">{errors.username}</p>
-              )}
+              {errors.username && <p className="mt-1 text-sm text-red-500">{errors.username}</p>}
             </div>
 
             {/* Password Field */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 {t.password}
               </label>
               <div className="relative mt-1">
@@ -298,7 +303,7 @@ export default function RegisterPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  className={`block w-full rounded-lg border px-3 py-3 pl-10 pr-10 text-sm ${
+                  className={`block w-full rounded-lg border px-3 py-3 pr-10 pl-10 text-sm ${
                     errors.password
                       ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                       : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white'
@@ -313,7 +318,10 @@ export default function RegisterPage() {
                   className="absolute inset-y-0 right-0 flex items-center pr-3"
                 >
                   {showPassword ? (
-                    <EyeOff aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <EyeOff
+                      aria-hidden="true"
+                      className="h-5 w-5 text-gray-400 hover:text-gray-600"
+                    />
                   ) : (
                     <Eye aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   )}
@@ -337,7 +345,9 @@ export default function RegisterPage() {
                         }}
                       />
                     </div>
-                    <span className={`text-xs font-medium ${strengthTextColor[passwordStrength.strength]}`}>
+                    <span
+                      className={`text-xs font-medium ${strengthTextColor[passwordStrength.strength]}`}
+                    >
                       {t.passwordStrength[passwordStrength.strength]}
                     </span>
                   </div>
@@ -354,14 +364,15 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              {errors.password && (
-                <p className="mt-1 text-sm text-red-500">{errors.password}</p>
-              )}
+              {errors.password && <p className="mt-1 text-sm text-red-500">{errors.password}</p>}
             </div>
 
             {/* Confirm Password Field */}
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="confirmPassword"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 {t.confirmPassword}
               </label>
               <div className="relative mt-1">
@@ -373,7 +384,7 @@ export default function RegisterPage() {
                   type={showConfirmPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
-                  className={`block w-full rounded-lg border px-3 py-3 pl-10 pr-10 text-sm ${
+                  className={`block w-full rounded-lg border px-3 py-3 pr-10 pl-10 text-sm ${
                     errors.confirmPassword
                       ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                       : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white'
@@ -388,7 +399,10 @@ export default function RegisterPage() {
                   className="absolute inset-y-0 right-0 flex items-center pr-3"
                 >
                   {showConfirmPassword ? (
-                    <EyeOff aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <EyeOff
+                      aria-hidden="true"
+                      className="h-5 w-5 text-gray-400 hover:text-gray-600"
+                    />
                   ) : (
                     <Eye aria-hidden="true" className="h-5 w-5 text-gray-400 hover:text-gray-600" />
                   )}
@@ -430,7 +444,7 @@ export default function RegisterPage() {
       </div>
 
       {/* Right Side - Branding */}
-      <div className="hidden flex-1 bg-gradient-to-br from-blue-600 to-purple-600 lg:flex lg:flex-col lg:justify-center lg:items-center">
+      <div className="hidden flex-1 bg-gradient-to-br from-blue-600 to-purple-600 lg:flex lg:flex-col lg:items-center lg:justify-center">
         <div className="max-w-md text-center text-white">
           <h2 className="text-4xl font-bold">7zi</h2>
           <p className="mt-4 text-lg opacity-90">

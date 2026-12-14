@@ -2,7 +2,16 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Zap, Shield, Users, BarChart3, ChevronDown, Star, CheckCircle2 } from 'lucide-react'
+import {
+  ArrowRight,
+  Zap,
+  Shield,
+  Users,
+  BarChart3,
+  ChevronDown,
+  Star,
+  CheckCircle2,
+} from 'lucide-react'
 
 // Animation hook for fade-in on scroll
 function useIntersectionObserver(options: IntersectionObserverInit = {}) {
@@ -39,7 +48,7 @@ function AnimatedSection({
   children,
   className = '',
   delay = 0,
-  direction = 'up'
+  direction = 'up',
 }: {
   children: React.ReactNode
   className?: string
@@ -59,7 +68,7 @@ function AnimatedSection({
     <div
       ref={ref}
       className={`transition-all duration-700 ease-out ${directionClass} ${
-        isVisible ? 'opacity-100 translate-y-0 translate-x-0' : 'opacity-0'
+        isVisible ? 'translate-x-0 translate-y-0 opacity-100' : 'opacity-0'
       } ${className}`}
       style={{ transitionDelay: `${delay}ms` }}
     >
@@ -86,16 +95,14 @@ function FeatureCard({
     <div
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
-      className={`group relative rounded-2xl border border-gray-200 bg-white p-8 shadow-sm transition-all duration-500 hover:shadow-lg hover:-translate-y-1 dark:border-gray-700 dark:bg-gray-800 ${
-        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+      className={`group relative rounded-2xl border border-gray-200 bg-white p-8 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-lg dark:border-gray-700 dark:bg-gray-800 ${
+        isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
       }`}
     >
       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-900/30 dark:text-blue-400">
         <Icon className="h-7 w-7" />
       </div>
-      <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-gray-100">
-        {title}
-      </h3>
+      <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
       <p className="text-gray-600 dark:text-gray-400">{description}</p>
     </div>
   )
@@ -122,7 +129,7 @@ function PricingCard({
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
       className={`relative rounded-2xl border p-8 transition-all duration-500 ${
-        isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+        isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
       } ${
         highlighted
           ? 'border-blue-500 bg-gradient-to-b from-blue-50 to-white shadow-xl ring-2 ring-blue-500/20 dark:from-blue-900/20 dark:to-gray-800'
@@ -173,7 +180,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* ===== Navigation ===== */}
-      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-gray-200 bg-white/80 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/80">
+      <nav className="fixed top-0 right-0 left-0 z-50 border-b border-gray-200 bg-white/80 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600">
@@ -184,7 +191,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-4">
             <Link
               href="/demo"
-              className="hidden text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white sm:block"
+              className="hidden text-sm font-medium text-gray-600 hover:text-gray-900 sm:block dark:text-gray-400 dark:hover:text-white"
             >
               Demo
             </Link>
@@ -202,7 +209,7 @@ export default function LandingPage() {
       <section className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 pt-20 pb-16">
         {/* Background gradient */}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-blue-50 via-white to-gray-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900" />
-        <div className="absolute left-1/2 top-20 -z-10 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-blue-400/10 blur-3xl dark:bg-blue-900/10" />
+        <div className="absolute top-20 left-1/2 -z-10 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-blue-400/10 blur-3xl dark:bg-blue-900/10" />
 
         <div className="mx-auto max-w-4xl text-center">
           {/* Badge */}
@@ -215,7 +222,7 @@ export default function LandingPage() {
 
           {/* Headline */}
           <AnimatedSection delay={100}>
-            <h1 className="mb-6 text-4xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-5xl lg:text-6xl">
+            <h1 className="mb-6 text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl lg:text-6xl dark:text-white">
               构建下一代
               <br />
               <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
@@ -226,9 +233,9 @@ export default function LandingPage() {
 
           {/* Subheadline */}
           <AnimatedSection delay={200}>
-            <p className="mx-auto mb-10 max-w-2xl text-lg text-gray-600 dark:text-gray-400 sm:text-xl">
-              7zi 是新一代 AI 原生协作平台，让团队与智能体无缝协作，
-              自动化工作流程，提升 10 倍生产力。
+            <p className="mx-auto mb-10 max-w-2xl text-lg text-gray-600 sm:text-xl dark:text-gray-400">
+              7zi 是新一代 AI 原生协作平台，让团队与智能体无缝协作， 自动化工作流程，提升 10
+              倍生产力。
             </p>
           </AnimatedSection>
 
@@ -265,10 +272,12 @@ export default function LandingPage() {
                     </div>
                   ))}
                 </div>
-                <span>已有 <strong className="text-gray-900 dark:text-white">12,000+</strong> 用户</span>
+                <span>
+                  已有 <strong className="text-gray-900 dark:text-white">12,000+</strong> 用户
+                </span>
               </div>
               <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((i) => (
+                {[1, 2, 3, 4, 5].map(i => (
                   <Star key={i} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
                 ))}
                 <span className="ml-1 font-medium text-gray-900 dark:text-white">4.9</span>
@@ -290,7 +299,7 @@ export default function LandingPage() {
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <AnimatedSection className="mb-16 text-center">
-            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">
               为什么选择 7zi？
             </h2>
             <p className="mx-auto max-w-2xl text-lg text-gray-600 dark:text-gray-400">
@@ -328,10 +337,10 @@ export default function LandingPage() {
       </section>
 
       {/* ===== Screenshot Section ===== */}
-      <section className="bg-gray-100 px-4 py-24 dark:bg-gray-800/50 sm:px-6 lg:px-8">
+      <section className="bg-gray-100 px-4 py-24 sm:px-6 lg:px-8 dark:bg-gray-800/50">
         <div className="mx-auto max-w-7xl">
           <AnimatedSection className="mb-12 text-center">
-            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">
               功能一览
             </h2>
             <p className="mx-auto max-w-2xl text-lg text-gray-600 dark:text-gray-400">
@@ -359,7 +368,7 @@ export default function LandingPage() {
                   {/* Mock sidebar */}
                   <div className="flex h-full">
                     <div className="w-16 border-r border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                      {[1, 2, 3, 4, 5].map((i) => (
+                      {[1, 2, 3, 4, 5].map(i => (
                         <div
                           key={i}
                           className={`mb-2 h-10 w-10 rounded-lg ${i === 1 ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'}`}
@@ -378,7 +387,7 @@ export default function LandingPage() {
                       </div>
                       {/* Cards grid */}
                       <div className="grid grid-cols-3 gap-4">
-                        {[1, 2, 3].map((i) => (
+                        {[1, 2, 3].map(i => (
                           <div
                             key={i}
                             className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
@@ -391,8 +400,11 @@ export default function LandingPage() {
                       {/* Chart area */}
                       <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
                         <div className="mb-3 flex gap-4">
-                          {[1, 2, 3, 4].map((i) => (
-                            <div key={i} className="h-3 w-16 rounded bg-gray-200 dark:bg-gray-700" />
+                          {[1, 2, 3, 4].map(i => (
+                            <div
+                              key={i}
+                              className="h-3 w-16 rounded bg-gray-200 dark:bg-gray-700"
+                            />
                           ))}
                         </div>
                         <div className="flex items-end gap-2">
@@ -409,7 +421,7 @@ export default function LandingPage() {
                   </div>
                 </div>
                 {/* Label */}
-                <div className="absolute right-4 top-4 rounded-lg border border-gray-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-gray-500 backdrop-blur-sm dark:border-gray-700 dark:bg-gray-900/90">
+                <div className="absolute top-4 right-4 rounded-lg border border-gray-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-gray-500 backdrop-blur-sm dark:border-gray-700 dark:bg-gray-900/90">
                   实时仪表盘
                 </div>
               </div>
@@ -422,21 +434,38 @@ export default function LandingPage() {
       <section className="px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <AnimatedSection className="mb-12 text-center">
-            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">
               受全球团队信赖
             </h2>
           </AnimatedSection>
 
           <div className="grid gap-6 sm:grid-cols-3">
             {[
-              { quote: "7zi 让我们的工作流程自动化效率提升了 300%。团队终于可以专注于真正重要的事情。", author: "李明", role: "CTO", company: "科技创新有限公司" },
-              { quote: "这是我用过的最直观的 AI 协作平台。部署简单，团队上手快，效果立竿见影。", author: "王芳", role: "产品负责人", company: "数字传媒集团" },
-              { quote: "企业级的安全性加上灵活的工作流自动化，7zi 完全满足了我们对 AI 平台的所有期待。", author: "张伟", role: "技术总监", company: "金融服务公司" },
+              {
+                quote:
+                  '7zi 让我们的工作流程自动化效率提升了 300%。团队终于可以专注于真正重要的事情。',
+                author: '李明',
+                role: 'CTO',
+                company: '科技创新有限公司',
+              },
+              {
+                quote: '这是我用过的最直观的 AI 协作平台。部署简单，团队上手快，效果立竿见影。',
+                author: '王芳',
+                role: '产品负责人',
+                company: '数字传媒集团',
+              },
+              {
+                quote:
+                  '企业级的安全性加上灵活的工作流自动化，7zi 完全满足了我们对 AI 平台的所有期待。',
+                author: '张伟',
+                role: '技术总监',
+                company: '金融服务公司',
+              },
             ].map((testimonial, i) => (
               <AnimatedSection key={i} delay={i * 100}>
                 <div className="h-full rounded-2xl border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                   <div className="mb-4 flex gap-1">
-                    {[1, 2, 3, 4, 5].map((s) => (
+                    {[1, 2, 3, 4, 5].map(s => (
                       <Star key={s} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
                     ))}
                   </div>
@@ -444,11 +473,13 @@ export default function LandingPage() {
                     &ldquo;{testimonial.quote}&rdquo;
                   </blockquote>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 text-white font-semibold">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 font-semibold text-white">
                       {testimonial.author[0]}
                     </div>
                     <div>
-                      <div className="font-semibold text-gray-900 dark:text-white">{testimonial.author}</div>
+                      <div className="font-semibold text-gray-900 dark:text-white">
+                        {testimonial.author}
+                      </div>
                       <div className="text-sm text-gray-500 dark:text-gray-400">
                         {testimonial.role} · {testimonial.company}
                       </div>
@@ -465,7 +496,7 @@ export default function LandingPage() {
               被以下知名企业采用
             </p>
             <div className="flex flex-wrap items-center justify-center gap-8 opacity-50 grayscale">
-              {['阿里巴巴', '腾讯', '字节跳动', '华为', '小米', '京东'].map((name) => (
+              {['阿里巴巴', '腾讯', '字节跳动', '华为', '小米', '京东'].map(name => (
                 <div key={name} className="text-xl font-bold text-gray-400 dark:text-gray-600">
                   {name}
                 </div>
@@ -476,10 +507,10 @@ export default function LandingPage() {
       </section>
 
       {/* ===== Pricing Section ===== */}
-      <section className="bg-gray-100 px-4 py-24 dark:bg-gray-800/50 sm:px-6 lg:px-8">
+      <section className="bg-gray-100 px-4 py-24 sm:px-6 lg:px-8 dark:bg-gray-800/50">
         <div className="mx-auto max-w-7xl">
           <AnimatedSection className="mb-16 text-center">
-            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+            <h2 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">
               简单透明的定价
             </h2>
             <p className="mx-auto max-w-2xl text-lg text-gray-600 dark:text-gray-400">
@@ -497,14 +528,28 @@ export default function LandingPage() {
             <PricingCard
               name="专业版"
               price="¥199"
-              features={['无限项目', '高级协作功能', '100GB 存储空间', '优先邮件支持', 'API 访问', '自定义工作流']}
+              features={[
+                '无限项目',
+                '高级协作功能',
+                '100GB 存储空间',
+                '优先邮件支持',
+                'API 访问',
+                '自定义工作流',
+              ]}
               highlighted
               delay={100}
             />
             <PricingCard
               name="企业版"
               price="¥999"
-              features={['专业版全部功能', '无限存储空间', '专属客户成功经理', 'SSO & SAML', 'SLA 99.99%', '私有化部署选项']}
+              features={[
+                '专业版全部功能',
+                '无限存储空间',
+                '专属客户成功经理',
+                'SSO & SAML',
+                'SLA 99.99%',
+                '私有化部署选项',
+              ]}
               delay={200}
             />
           </div>
@@ -512,7 +557,7 @@ export default function LandingPage() {
           <AnimatedSection delay={300} className="mt-12 text-center">
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 font-medium"
+              className="inline-flex items-center gap-2 font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               查看完整定价方案
               <ArrowRight className="h-4 w-4" />
@@ -525,7 +570,7 @@ export default function LandingPage() {
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <AnimatedSection>
-            <h2 className="mb-6 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+            <h2 className="mb-6 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl dark:text-white">
               准备好提升团队生产力了吗？
             </h2>
             <p className="mb-10 text-lg text-gray-600 dark:text-gray-400">
@@ -561,9 +606,7 @@ export default function LandingPage() {
                 </div>
                 <span className="text-lg font-bold text-gray-900 dark:text-white">7zi</span>
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                新一代 AI 原生协作平台
-              </p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">新一代 AI 原生协作平台</p>
             </div>
             {[
               {
@@ -578,11 +621,11 @@ export default function LandingPage() {
                 title: '公司',
                 links: ['关于我们', '联系我们', '隐私政策', '服务条款'],
               },
-            ].map((col) => (
+            ].map(col => (
               <div key={col.title}>
                 <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">{col.title}</h3>
                 <ul className="space-y-2">
-                  {col.links.map((link) => (
+                  {col.links.map(link => (
                     <li key={link}>
                       <Link
                         href="#"
@@ -596,12 +639,10 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
-          <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-200 pt-8 dark:border-gray-800 sm:flex-row">
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              © 2026 7zi. 保留所有权利。
-            </p>
+          <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-200 pt-8 sm:flex-row dark:border-gray-800">
+            <p className="text-sm text-gray-500 dark:text-gray-400">© 2026 7zi. 保留所有权利。</p>
             <div className="flex gap-6">
-              {['Twitter', 'GitHub', 'Discord', '微信'].map((social) => (
+              {['Twitter', 'GitHub', 'Discord', '微信'].map(social => (
                 <Link
                   key={social}
                   href="#"

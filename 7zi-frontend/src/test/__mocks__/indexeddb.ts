@@ -17,10 +17,13 @@ export interface IndexedDBConfig {
   /** 版本号 */
   version: number
   /** 存储区定义 */
-  stores?: Record<string, {
-    keyPath: string
-    indexes?: Array<{ name: string; keyPath: string; unique?: boolean }>
-  }>
+  stores?: Record<
+    string,
+    {
+      keyPath: string
+      indexes?: Array<{ name: string; keyPath: string; unique?: boolean }>
+    }
+  >
 }
 
 // 数据库隔离存储
@@ -159,9 +162,7 @@ export const testStoreConfigs: Record<string, IndexedDBConfig> = {
     stores: {
       cache: {
         keyPath: 'key',
-        indexes: [
-          { name: 'by-expiry', keyPath: 'expiresAt' },
-        ],
+        indexes: [{ name: 'by-expiry', keyPath: 'expiresAt' }],
       },
     },
   },

@@ -5,7 +5,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { RateLimiter, RateLimitResult, getClientIP, formatRateLimitHeaders } from './rate-limit/limiter'
+import {
+  RateLimiter,
+  RateLimitResult,
+  getClientIP,
+  formatRateLimitHeaders,
+} from './rate-limit/limiter'
 import { MemoryRateLimitStorage } from './rate-limit/memory-storage'
 import { RateLimitConfig as BaseRateLimitConfig } from './rate-limit/config'
 import { logger } from '@/lib/logger'
@@ -156,10 +161,7 @@ export async function checkRateLimit(
  * @param result - 速率限制结果
  * @returns 带有速率限制头的响应对象
  */
-export function addRateLimitHeaders(
-  response: NextResponse,
-  result: RateLimitResult
-): NextResponse {
+export function addRateLimitHeaders(response: NextResponse, result: RateLimitResult): NextResponse {
   const headers = formatRateLimitHeaders(result)
   headers.forEach((value, name) => {
     response.headers.set(name, value)

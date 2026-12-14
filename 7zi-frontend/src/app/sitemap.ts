@@ -142,10 +142,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }))
   )
 
-  return [
-    ...mainPages,
-    ...demoPages,
-    ...designSystemPages,
-    ...i18nRoutes,
-  ]
+  return [...mainPages, ...demoPages, ...designSystemPages, ...i18nRoutes]
 }

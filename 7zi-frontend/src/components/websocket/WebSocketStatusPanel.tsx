@@ -130,27 +130,30 @@ export function WebSocketStatusPanel({
   /**
    * Get connection quality indicator
    */
-  const getQualityIndicator = useCallback((
-    quality?: ConnectionStats['connectionQuality']
-  ): { icon: string; color: string; label: string } => {
-    if (!quality) {
-      return { icon: '❓', color: 'text-gray-400', label: 'Unknown' }
-    }
-    switch (quality.qualityLevel) {
-      case 'excellent':
-        return { icon: '💎', color: 'text-green-600', label: 'Excellent' }
-      case 'good':
-        return { icon: '✨', color: 'text-green-500', label: 'Good' }
-      case 'fair':
-        return { icon: '👌', color: 'text-yellow-600', label: 'Fair' }
-      case 'poor':
-        return { icon: '⚠️', color: 'text-orange-600', label: 'Poor' }
-      case 'critical':
-        return { icon: '🔴', color: 'text-red-600', label: 'Critical' }
-      default:
+  const getQualityIndicator = useCallback(
+    (
+      quality?: ConnectionStats['connectionQuality']
+    ): { icon: string; color: string; label: string } => {
+      if (!quality) {
         return { icon: '❓', color: 'text-gray-400', label: 'Unknown' }
-    }
-  }, [])
+      }
+      switch (quality.qualityLevel) {
+        case 'excellent':
+          return { icon: '💎', color: 'text-green-600', label: 'Excellent' }
+        case 'good':
+          return { icon: '✨', color: 'text-green-500', label: 'Good' }
+        case 'fair':
+          return { icon: '👌', color: 'text-yellow-600', label: 'Fair' }
+        case 'poor':
+          return { icon: '⚠️', color: 'text-orange-600', label: 'Poor' }
+        case 'critical':
+          return { icon: '🔴', color: 'text-red-600', label: 'Critical' }
+        default:
+          return { icon: '❓', color: 'text-gray-400', label: 'Unknown' }
+      }
+    },
+    []
+  )
 
   /**
    * Get ping latency indicator
@@ -347,8 +350,8 @@ export function WebSocketStatusPanel({
                           stats.connectionQuality.packetLossEstimate < 0.05
                             ? 'bg-green-500'
                             : stats.connectionQuality.packetLossEstimate < 0.1
-                            ? 'bg-yellow-500'
-                            : 'bg-red-500'
+                              ? 'bg-yellow-500'
+                              : 'bg-red-500'
                         }`}
                         style={{ width: `${stats.connectionQuality.packetLossEstimate * 100}%` }}
                       />

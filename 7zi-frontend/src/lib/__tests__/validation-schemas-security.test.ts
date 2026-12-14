@@ -75,7 +75,7 @@ describe('Validation Schemas - Security Tests', () => {
     it('应该处理常见的 NoSQL 注入尝试', () => {
       expect(sanitizeNoSqlString('{"$gt": ""}')).toBe('{}')
       expect(sanitizeNoSqlString('{"$where": "function()"}')).toBe('{}')
-      expect(sanitizeNoSqlString("$ne: 1")).toBe('1')
+      expect(sanitizeNoSqlString('$ne: 1')).toBe('1')
     })
 
     it('应该移除引号和反斜杠', () => {
@@ -102,7 +102,9 @@ describe('Validation Schemas - Security Tests', () => {
     })
 
     it('应该移除 javascript: 协议', () => {
-      expect(sanitizeHtml('<a href="javascript:alert(1)">click</a>')).toBe('<a href="alert(1)">click</a>')
+      expect(sanitizeHtml('<a href="javascript:alert(1)">click</a>')).toBe(
+        '<a href="alert(1)">click</a>'
+      )
       expect(sanitizeHtml('javascript:void(0)')).toBe('void(0)')
     })
 
@@ -113,7 +115,9 @@ describe('Validation Schemas - Security Tests', () => {
     })
 
     it('应该处理常见的 XSS 尝试', () => {
-      expect(sanitizeHtml('<script>alert(String.fromCharCode(49))</script>')).toBe('alert(String.fromCharCode(49))')
+      expect(sanitizeHtml('<script>alert(String.fromCharCode(49))</script>')).toBe(
+        'alert(String.fromCharCode(49))'
+      )
       expect(sanitizeHtml('<img src=x onerror=alert(1)>')).toBe('<img src=x>')
       expect(sanitizeHtml('<svg onload=alert(1)>')).toBe('<svg>')
     })
@@ -175,7 +179,7 @@ describe('Validation Schemas - Security Tests', () => {
     it('应该处理嵌套对象', () => {
       const obj = {
         user: {
-          name: "user; DROP--",
+          name: 'user; DROP--',
           bio: 'normal bio',
         },
       }
@@ -184,7 +188,7 @@ describe('Validation Schemas - Security Tests', () => {
       const result = sanitizeObject(obj, 'sql')
 
       // 嵌套对象不会被清理（保留原样）
-      expect(result.user.name).toBe("user; DROP--")
+      expect(result.user.name).toBe('user; DROP--')
       expect(result.user.bio).toBe('normal bio')
     })
 

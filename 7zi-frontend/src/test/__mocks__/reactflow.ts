@@ -47,11 +47,11 @@ const createMockNodesState = (initialNodes: MockNode[]) => {
     }),
     vi.fn((changes: MockNodeChange[]) => {
       // Handle node changes
-      changes.forEach((change) => {
+      changes.forEach(change => {
         if (change.type === 'remove' && change.id) {
-          nodes = nodes.filter((n) => n.id !== change.id)
+          nodes = nodes.filter(n => n.id !== change.id)
         } else if (change.type === 'position' && change.position && change.id) {
-          const node = nodes.find((n) => n.id === change.id)
+          const node = nodes.find(n => n.id === change.id)
           if (node) {
             node.position = change.position
           }
@@ -75,9 +75,9 @@ const createMockEdgesState = (initialEdges: MockEdge[]) => {
     }),
     vi.fn((changes: MockEdgeChange[]) => {
       // Handle edge changes
-      changes.forEach((change) => {
+      changes.forEach(change => {
         if (change.type === 'remove' && change.id) {
-          edges = edges.filter((e) => e.id !== change.id)
+          edges = edges.filter(e => e.id !== change.id)
         }
       })
     }),
@@ -118,8 +118,21 @@ vi.mock('reactflow', () => {
     Background: () => React.createElement('div', { 'data-testid': 'background' }),
     Controls: () => React.createElement('div', { 'data-testid': 'controls' }),
     MiniMap: () => React.createElement('div', { 'data-testid': 'minimap' }),
-    Handle: ({ type, position, id, className }: { type: string; position: string; id?: string; className?: string }) =>
-      React.createElement('div', { 'data-testid': `handle-${type}-${position}-${id || 'default'}`, className }),
+    Handle: ({
+      type,
+      position,
+      id,
+      className,
+    }: {
+      type: string
+      position: string
+      id?: string
+      className?: string
+    }) =>
+      React.createElement('div', {
+        'data-testid': `handle-${type}-${position}-${id || 'default'}`,
+        className,
+      }),
     Position: {
       Top: 'top',
       Right: 'right',

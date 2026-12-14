@@ -21,18 +21,12 @@ export default async function AnalyticsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">数据分析</h1>
-          <p className="text-muted-foreground mt-1">
-            实时监控工作流执行和系统性能
-          </p>
+          <p className="text-muted-foreground mt-1">实时监控工作流执行和系统性能</p>
         </div>
       </div>
 
       {/* Analytics Dashboard */}
-      <AnalyticsDashboard
-        initialData={initialData}
-        autoRefresh={true}
-        refreshInterval={30000}
-      />
+      <AnalyticsDashboard initialData={initialData} autoRefresh={true} refreshInterval={30000} />
     </div>
   )
 }

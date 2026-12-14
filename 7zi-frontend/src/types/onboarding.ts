@@ -1,35 +1,35 @@
 /**
  * Onboarding Flow Types
- * 
+ *
  * @package 7zi-frontend
  */
 
 export interface OnboardingStep {
-  id: string;
-  title: string;
-  description: string;
-  content?: React.ReactNode;
+  id: string
+  title: string
+  description: string
+  content?: React.ReactNode
 }
 
 export interface OnboardingData {
-  roomName?: string;
-  inviteEmails?: string[];
+  roomName?: string
+  inviteEmails?: string[]
 }
 
 export interface OnboardingFlowProps {
-  isOpen: boolean;
-  onComplete: (data?: OnboardingData) => void;
-  onSkip: () => void;
+  isOpen: boolean
+  onComplete: (data?: OnboardingData) => void
+  onSkip: () => void
 }
 
 export interface OnboardingState {
-  currentStep: number;
-  totalSteps: number;
-  data: OnboardingData;
-  isCompleted: boolean;
+  currentStep: number
+  totalSteps: number
+  data: OnboardingData
+  isCompleted: boolean
 }
 
-export const STORAGE_KEY = 'onboarding_completed';
+export const STORAGE_KEY = 'onboarding_completed'
 
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   {
@@ -52,14 +52,14 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     title: '完成设置',
     description: '您已准备就绪！',
   },
-];
+]
 
 export const isOnboardingCompleted = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(STORAGE_KEY) === 'true';
-};
+  if (typeof window === 'undefined') return false
+  return localStorage.getItem(STORAGE_KEY) === 'true'
+}
 
 export const setOnboardingCompleted = (completed: boolean = true): void => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, completed.toString());
-};
+  if (typeof window === 'undefined') return
+  localStorage.setItem(STORAGE_KEY, completed.toString())
+}

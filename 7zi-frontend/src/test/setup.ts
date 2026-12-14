@@ -82,9 +82,9 @@ if (!cryptoInitialized) {
       randomUUID: vi.fn(() => 'mock-uuid-' + Math.random().toString(36).substring(2, 11)),
       getRandomValues: (array: Uint8Array): Uint8Array => {
         for (let i = 0; i < array.length; i++) {
-          array[i] = Math.floor(Math.random() * 256);
+          array[i] = Math.floor(Math.random() * 256)
         }
-        return array;
+        return array
       },
     },
     configurable: true, // 🚀 允许重新配置

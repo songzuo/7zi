@@ -10,7 +10,9 @@ import React, { useState } from 'react'
 import { RichTextEditor, RichTextEditorSimple, RichTextEditorReadOnly } from '@/components/editor'
 
 export default function RichTextEditorDemoPage() {
-  const [content, setContent] = useState('<p>欢迎使用富文本编辑器！</p><p>这是一个基于 TipTap 的功能完整的编辑器。</p>')
+  const [content, setContent] = useState(
+    '<p>欢迎使用富文本编辑器！</p><p>这是一个基于 TipTap 的功能完整的编辑器。</p>'
+  )
   const [htmlOutput, setHtmlOutput] = useState(content)
 
   const handleChange = (html: string) => {
@@ -21,15 +23,11 @@ export default function RichTextEditorDemoPage() {
   return (
     <div className="min-h-screen bg-gray-50 p-8 dark:bg-gray-900">
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-8 text-3xl font-bold text-gray-900 dark:text-white">
-          富文本编辑器演示
-        </h1>
+        <h1 className="mb-8 text-3xl font-bold text-gray-900 dark:text-white">富文本编辑器演示</h1>
 
         {/* 基础编辑器 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
-            基础编辑器
-          </h2>
+          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">基础编辑器</h2>
           <RichTextEditor
             label="内容"
             required
@@ -44,9 +42,7 @@ export default function RichTextEditorDemoPage() {
 
         {/* HTML 输出 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
-            HTML 输出
-          </h2>
+          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">HTML 输出</h2>
           <pre className="overflow-auto rounded-lg border border-gray-300 bg-gray-100 p-4 text-sm dark:border-gray-700 dark:bg-gray-800">
             {htmlOutput}
           </pre>
@@ -66,12 +62,8 @@ export default function RichTextEditorDemoPage() {
 
         {/* 只读版编辑器 */}
         <section className="mb-8">
-          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
-            只读版编辑器
-          </h2>
-          <RichTextEditorReadOnly
-            content="<h1>标题</h1><p>这是一个<strong>只读</strong>的编辑器，用于预览已保存的内容。</p><ul><li>列表项 1</li><li>列表项 2</li></ul>"
-          />
+          <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">只读版编辑器</h2>
+          <RichTextEditorReadOnly content="<h1>标题</h1><p>这是一个<strong>只读</strong>的编辑器，用于预览已保存的内容。</p><ul><li>列表项 1</li><li>列表项 2</li></ul>" />
         </section>
 
         {/* 邮件编辑器预设 */}

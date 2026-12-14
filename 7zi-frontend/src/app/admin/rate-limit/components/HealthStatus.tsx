@@ -1,8 +1,8 @@
 /**
  * Health Status Component
- * 
+ *
  * Displays the health status of the rate limiting service
- * 
+ *
  * @version 1.12.0
  */
 
@@ -17,8 +17,8 @@ interface HealthStatusProps {
 export function HealthStatus({ health, loading = false }: HealthStatusProps) {
   if (loading) {
     return (
-      <div className="flex items-center space-x-2 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 rounded-full">
-        <div className="h-2 w-2 bg-gray-400 rounded-full animate-pulse" />
+      <div className="flex items-center space-x-2 rounded-full bg-gray-100 px-3 py-1.5 dark:bg-gray-700">
+        <div className="h-2 w-2 animate-pulse rounded-full bg-gray-400" />
         <span className="text-sm text-gray-600 dark:text-gray-300">Checking...</span>
       </div>
     )
@@ -35,36 +35,32 @@ export function HealthStatus({ health, loading = false }: HealthStatusProps) {
     <div className="flex items-center space-x-2">
       {/* Overall Status */}
       <div
-        className={`
-          inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium
-          ${isHealthy
-            ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200'
-            : 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200'
-          }
-        `}
+        className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-medium ${
+          isHealthy
+            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+            : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+        } `}
       >
         {isHealthy ? (
-          <CheckCircle className="h-4 w-4 mr-1.5" />
+          <CheckCircle className="mr-1.5 h-4 w-4" />
         ) : (
-          <XCircle className="h-4 w-4 mr-1.5" />
+          <XCircle className="mr-1.5 h-4 w-4" />
         )}
         {isHealthy ? 'Healthy' : 'Unhealthy'}
       </div>
 
       {/* Storage Status */}
       <div
-        className={`
-          inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium
-          ${storageConnected
-            ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200'
-            : 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200'
-          }
-        `}
+        className={`inline-flex items-center rounded-full px-3 py-1.5 text-sm font-medium ${
+          storageConnected
+            ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+            : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+        } `}
       >
         {storageConnected ? (
-          <CheckCircle className="h-4 w-4 mr-1.5" />
+          <CheckCircle className="mr-1.5 h-4 w-4" />
         ) : (
-          <AlertCircle className="h-4 w-4 mr-1.5" />
+          <AlertCircle className="mr-1.5 h-4 w-4" />
         )}
         <span className="capitalize">{health.storage.type}</span>
       </div>

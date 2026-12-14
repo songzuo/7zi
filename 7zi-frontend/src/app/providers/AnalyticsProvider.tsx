@@ -2,7 +2,7 @@
 
 /**
  * Analytics Provider - Client-side wrapper for GA4
- * 
+ *
  * This provider must be used in a client context.
  * It initializes the GA4 script and provides the analytics context.
  */
@@ -16,10 +16,10 @@ interface AnalyticsProviderProps {
 
 /**
  * Analytics Provider Component
- * 
+ *
  * Renders the GoogleAnalytics component from @next/third-parties
  * which handles script loading and page_view tracking.
- * 
+ *
  * Place this inside a client boundary (e.g., inside a client component wrapper
  * that wraps the children in app/layout.tsx).
  */
@@ -29,9 +29,7 @@ export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
   return (
     <>
       {/* Google Analytics - auto-tracks page_view on route changes */}
-      {isGA4Configured() && gaId && (
-        <GoogleAnalytics gaId={gaId} />
-      )}
+      {isGA4Configured() && gaId && <GoogleAnalytics gaId={gaId} />}
       {children}
     </>
   )

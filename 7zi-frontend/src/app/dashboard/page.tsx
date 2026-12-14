@@ -1,42 +1,42 @@
-'use client';
+'use client'
 
-import { useState, useEffect } from 'react';
-import { Dashboard as DashboardComponent } from '@/features/dashboard/components/Dashboard';
-import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow';
-import type { OnboardingData } from '@/types/onboarding';
+import { useState, useEffect } from 'react'
+import { Dashboard as DashboardComponent } from '@/features/dashboard/components/Dashboard'
+import { OnboardingFlow } from '@/components/onboarding/OnboardingFlow'
+import type { OnboardingData } from '@/types/onboarding'
 import { setOnboardingCompleted } from '@/types/onboarding'
 
-const STORAGE_KEY = 'onboarding_completed';
+const STORAGE_KEY = 'onboarding_completed'
 
 export default function DashboardPage() {
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    setMounted(true);
+    setMounted(true)
     // Check if onboarding has been completed
-    const completed = localStorage.getItem(STORAGE_KEY) === 'true';
+    const completed = localStorage.getItem(STORAGE_KEY) === 'true'
     if (!completed) {
-      setShowOnboarding(true);
+      setShowOnboarding(true)
     }
-  }, []);
+  }, [])
 
   const handleOnboardingComplete = (_data?: OnboardingData) => {
-    setOnboardingCompleted(true);
-    setShowOnboarding(false);
-    
+    setOnboardingCompleted(true)
+    setShowOnboarding(false)
+
     // Handle onboarding data here (e.g., API call to create room)
     // TODO: Call API to create room / send invitations when data is provided.
-  };
+  }
 
   const handleOnboardingSkip = () => {
-    setOnboardingCompleted(true);
-    setShowOnboarding(false);
-  };
+    setOnboardingCompleted(true)
+    setShowOnboarding(false)
+  }
 
   // Avoid hydration mismatch - don't render onboarding until mounted
   if (!mounted) {
-    return <DashboardComponent />;
+    return <DashboardComponent />
   }
 
   return (
@@ -50,5 +50,5 @@ export default function DashboardPage() {
         />
       )}
     </>
-  );
+  )
 }

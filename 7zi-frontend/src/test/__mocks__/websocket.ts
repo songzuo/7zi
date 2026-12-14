@@ -1,6 +1,6 @@
 /**
  * 🚀 增强型 WebSocket Mock
- * 
+ *
  * 支持 connected/disconnected 状态管理
  * 提供事件触发机制
  * 支持连接状态变化回调
@@ -32,27 +32,27 @@ export interface EnhancedWebSocketMock {
   // 连接状态
   connected: boolean
   state: WebSocketState
-  
+
   // 事件回调存储
   _callbacks: WebSocketEventCallbacks
-  
+
   // Socket.IO 基本方法
   on: ReturnType<typeof vi.fn>
   off: ReturnType<typeof vi.fn>
   emit: ReturnType<typeof vi.fn>
   connect: ReturnType<typeof vi.fn>
   disconnect: ReturnType<typeof vi.fn>
-  
+
   // 增强方法：状态管理
   _setState: (state: WebSocketState) => void
   _trigger: (event: string, ...args: unknown[]) => void
-  
+
   // 增强方法：便捷连接模拟
   _simulateConnect: () => void
   _simulateDisconnect: (reason?: string) => void
   _simulateError: (error: Error) => void
   _simulateReconnect: (attempt?: number) => void
-  
+
   // 便捷方法：注册事件（返回取消注册函数）
   _on: (event: string, callback: (...args: unknown[]) => void) => () => void
   _once: (event: string, callback: (...args: unknown[]) => void) => void
@@ -225,10 +225,10 @@ export const createSocketIOExportMock = () => {
     io: vi.fn(() => mockInstance),
     default: vi.fn(() => mockInstance),
     __esModule: true,
-    
+
     // 导出的实例（方便测试访问）
     _mockInstance: mockInstance,
-    
+
     // 便捷方法
     _getLastInstance: () => mockInstance,
     _reset: () => {
@@ -243,15 +243,15 @@ export const createSocketIOExportMock = () => {
 
 export const createVitestWebSocketMock = () => {
   const mockInstance = createWebSocketMock()
-  
+
   // 预设一些常用配置
   mockInstance._setState('disconnected')
-  
+
   return {
     default: vi.fn(() => mockInstance),
     io: vi.fn(() => mockInstance),
     __esModule: true,
-    
+
     // 便捷方法
     mockInstance,
     getMock: () => mockInstance,
@@ -267,11 +267,12 @@ export const createVitestWebSocketMock = () => {
       }
       vi.clearAllMocks()
     },
-    
+
     // 模拟方法
     simulateConnected: () => mockInstance._simulateConnect(),
     simulateDisconnected: (reason?: string) => mockInstance._simulateDisconnect(reason),
-    simulateError: (error?: Error) => mockInstance._simulateError(error || new Error('Connection failed')),
+    simulateError: (error?: Error) =>
+      mockInstance._simulateError(error || new Error('Connection failed')),
     simulateReconnect: (attempt?: number) => mockInstance._simulateReconnect(attempt),
   }
 }

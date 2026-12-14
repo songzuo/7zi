@@ -42,10 +42,7 @@ function makeAlert(overrides: Partial<PerformanceAlert> = {}): PerformanceAlert 
 }
 
 function dispatchPerformanceAlert(detail: unknown) {
-  fireEvent(
-    window,
-    new CustomEvent('performance-alert', { detail })
-  )
+  fireEvent(window, new CustomEvent('performance-alert', { detail }))
 }
 
 describe('PerformanceAlertToastListener', () => {

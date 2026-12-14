@@ -20,7 +20,7 @@ test.describe('PWA Offline Capability Tests', () => {
 
   test.afterEach(async ({ page }) => {
     // Clean up test data
-    await page.evaluate(async (key) => {
+    await page.evaluate(async key => {
       if ('indexedDB' in window) {
         const request = indexedDB.deleteDatabase('7zi-draft-storage')
         await new Promise((resolve, reject) => {
@@ -34,17 +34,20 @@ test.describe('PWA Offline Capability Tests', () => {
   test.describe('1. Service Worker Tests', () => {
     test('should register Service Worker successfully', async ({ page }) => {
       const isRegistered = await page.evaluate(async () => {
-        return new Promise<boolean>((resolve) => {
+        return new Promise<boolean>(resolve => {
           if (!('serviceWorker' in navigator)) {
             resolve(false)
             return
           }
 
-          navigator.serviceWorker.getRegistration().then((registration) => {
-            resolve(!!registration)
-          }).catch(() => {
-            resolve(false)
-          })
+          navigator.serviceWorker
+            .getRegistration()
+            .then(registration => {
+              resolve(!!registration)
+            })
+            .catch(() => {
+              resolve(false)
+            })
         })
       })
 
@@ -193,18 +196,21 @@ test.describe('PWA Offline Capability Tests', () => {
 
     test('should sync data when back online', async ({ page }) => {
       // Store data offline
-      await page.evaluate(async (key) => {
-        localStorage.setItem(key, JSON.stringify({
-          timestamp: Date.now(),
-          data: { test: 'offline_data' }
-        }))
+      await page.evaluate(async key => {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            timestamp: Date.now(),
+            data: { test: 'offline_data' },
+          })
+        )
       }, TEST_DATA_KEY)
 
       // Go offline
       await page.context().setOffline(true)
 
       // Verify data exists
-      const storedDataOffline = await page.evaluate((key) => {
+      const storedDataOffline = await page.evaluate(key => {
         return JSON.parse(localStorage.getItem(key) || '{}')
       }, TEST_DATA_KEY)
 
@@ -216,7 +222,7 @@ test.describe('PWA Offline Capability Tests', () => {
       // Reload and verify data persists
       await page.reload()
 
-      const storedDataOnline = await page.evaluate((key) => {
+      const storedDataOnline = await page.evaluate(key => {
         return JSON.parse(localStorage.getItem(key) || '{}')
       }, TEST_DATA_KEY)
 
@@ -227,7 +233,7 @@ test.describe('PWA Offline Capability Tests', () => {
   test.describe('3. IndexedDB Tests', () => {
     test('should open IndexedDB successfully', async ({ page }) => {
       const dbOpened = await page.evaluate(async () => {
-        return new Promise<boolean>((resolve) => {
+        return new Promise<boolean>(resolve => {
           if (!('indexedDB' in window)) {
             resolve(false)
             return
@@ -251,11 +257,11 @@ test.describe('PWA Offline Capability Tests', () => {
     test('should store data in IndexedDB', async ({ page }) => {
       const testData = { id: 1, content: 'Test content', timestamp: Date.now() }
 
-      const stored = await page.evaluate(async (data) => {
-        return new Promise<boolean>((resolve) => {
+      const stored = await page.evaluate(async data => {
+        return new Promise<boolean>(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readwrite')
             const store = transaction.objectStore('drafts')
@@ -276,11 +282,11 @@ test.describe('PWA Offline Capability Tests', () => {
       const testData = { id: 2, content: 'Read test', timestamp: Date.now() }
 
       // First store the data
-      await page.evaluate(async (data) => {
-        return new Promise((resolve) => {
+      await page.evaluate(async data => {
+        return new Promise(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readwrite')
             const store = transaction.objectStore('drafts')
@@ -290,11 +296,11 @@ test.describe('PWA Offline Capability Tests', () => {
       }, testData)
 
       // Now read it back
-      const retrieved = await page.evaluate(async (id) => {
-        return new Promise<any>((resolve) => {
+      const retrieved = await page.evaluate(async id => {
+        return new Promise<any>(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readonly')
             const store = transaction.objectStore('drafts')
@@ -317,11 +323,11 @@ test.describe('PWA Offline Capability Tests', () => {
       const testData = { id: 3, content: 'Persistence test', timestamp: Date.now() }
 
       // Store data
-      await page.evaluate(async (data) => {
-        return new Promise((resolve) => {
+      await page.evaluate(async data => {
+        return new Promise(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readwrite')
             const store = transaction.objectStore('drafts')
@@ -334,15 +340,15 @@ test.describe('PWA Offline Capability Tests', () => {
       await page.reload()
 
       // Verify data persists
-      const retrieved = await page.evaluate(async (id) => {
-        return new Promise<any>((resolve) => {
+      const retrieved = await page.evaluate(async id => {
+        return new Promise<any>(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readonly')
             const store = transaction.objectStore('drafts')
-            store.get(id).onsuccess = (event) => {
+            store.get(id).onsuccess = event => {
               resolve((event.target as IDBRequest).result)
             }
           }
@@ -360,11 +366,11 @@ test.describe('PWA Offline Capability Tests', () => {
       await page.context().setOffline(true)
 
       // Store data in IndexedDB (should work offline)
-      const storedOffline = await page.evaluate(async (data) => {
-        return new Promise<boolean>((resolve) => {
+      const storedOffline = await page.evaluate(async data => {
+        return new Promise<boolean>(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readwrite')
             const store = transaction.objectStore('drafts')
@@ -382,15 +388,15 @@ test.describe('PWA Offline Capability Tests', () => {
       await page.context().setOffline(false)
 
       // Verify data persists
-      const retrieved = await page.evaluate(async (id) => {
-        return new Promise<any>((resolve) => {
+      const retrieved = await page.evaluate(async id => {
+        return new Promise<any>(resolve => {
           const request = indexedDB.open('7zi-draft-storage', 1)
 
-          request.onsuccess = (event) => {
+          request.onsuccess = event => {
             const db = (event.target as IDBOpenDBRequest).result
             const transaction = db.transaction(['drafts'], 'readonly')
             const store = transaction.objectStore('drafts')
-            store.get(id).onsuccess = (event) => {
+            store.get(id).onsuccess = event => {
               resolve((event.target as IDBRequest).result)
             }
           }
@@ -540,7 +546,7 @@ test.describe('PWA Offline Capability Tests', () => {
           const response = await fetch('/api/health')
           return {
             ok: response.ok,
-            fromCache: response.headers.get('X-Cache') || 'none'
+            fromCache: response.headers.get('X-Cache') || 'none',
           }
         } catch {
           return { ok: false, fromCache: 'error' }

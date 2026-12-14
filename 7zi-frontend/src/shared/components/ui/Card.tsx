@@ -21,7 +21,17 @@ export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'o
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   (
-    { children, shadow = 'md', clickable = false, className, onClick, onKeyDown, tabIndex, role, ...props },
+    {
+      children,
+      shadow = 'md',
+      clickable = false,
+      className,
+      onClick,
+      onKeyDown,
+      tabIndex,
+      role,
+      ...props
+    },
     ref
   ) => {
     const shadowStyles = {

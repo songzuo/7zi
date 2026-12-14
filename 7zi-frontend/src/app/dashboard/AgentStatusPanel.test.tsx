@@ -190,7 +190,7 @@ describe('AgentStatusPanel', () => {
       const developerElements = screen.getAllByText('Developer')
       const testerElements = screen.getAllByText('Tester')
       const managerElements = screen.getAllByText('Manager')
-      
+
       // 每个 agent 应该在卡片标题中出现一次
       expect(designerElements.length).toBeGreaterThanOrEqual(1)
       expect(developerElements.length).toBeGreaterThanOrEqual(1)
@@ -344,18 +344,21 @@ describe('AgentStatusPanel', () => {
       )
 
       const searchInput = screen.getByPlaceholderText('Search agents...')
-      
+
       await act(async () => {
         fireEvent.change(searchInput, { target: { value: 'Designer' } })
       })
 
       // 验证搜索功能可以工作（使用 getAllByText 因为可能有多个匹配）
-      const designerElements = await waitFor(() => {
-        const elements = screen.getAllByText('Designer')
-        expect(elements.length).toBeGreaterThanOrEqual(1)
-        return elements
-      }, { timeout: 3000 })
-      
+      const designerElements = await waitFor(
+        () => {
+          const elements = screen.getAllByText('Designer')
+          expect(elements.length).toBeGreaterThanOrEqual(1)
+          return elements
+        },
+        { timeout: 3000 }
+      )
+
       expect(designerElements.length).toBeGreaterThanOrEqual(1)
     })
 
@@ -372,13 +375,13 @@ describe('AgentStatusPanel', () => {
       // 找到筛选按钮
       const filterButtons = screen.getAllByRole('button')
       const activeButton = filterButtons.find(btn => btn.textContent?.includes('Active'))
-      
+
       if (activeButton) {
         await act(async () => {
           fireEvent.click(activeButton)
         })
       }
-      
+
       // 验证组件仍然正常工作
       expect(screen.getByText('AI Agents')).toBeInTheDocument()
     })

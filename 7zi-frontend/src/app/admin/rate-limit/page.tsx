@@ -6,7 +6,7 @@
  * @version 1.12.0
  */
 
-"use client"
+'use client'
 
 import { useState, useEffect } from 'react'
 import { Shield, Activity, Key, Globe, FileText, RefreshCw, AlertTriangle } from 'lucide-react'
@@ -29,14 +29,10 @@ export default function RateLimitAdminPage() {
     stats,
     loading: statsLoading,
     error: statsError,
-    refresh: refreshStats
+    refresh: refreshStats,
   } = useRateLimitStats()
 
-  const {
-    health,
-    loading: healthLoading,
-    refresh: refreshHealth
-  } = useRateLimitHealth()
+  const { health, loading: healthLoading, refresh: refreshHealth } = useRateLimitHealth()
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
@@ -65,37 +61,32 @@ export default function RateLimitAdminPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <div className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div className="border-b border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
+              <div className="rounded-lg bg-blue-100 p-2 dark:bg-blue-900">
                 <Shield className="h-6 w-6 text-blue-600 dark:text-blue-400" />
               </div>
               <div>
                 <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
                   {t('title')}
                 </h1>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {t('subtitle')}
-                </p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t('subtitle')}</p>
               </div>
             </div>
 
             <div className="flex items-center space-x-3">
               {/* Health Status Badge */}
-              <HealthStatus
-                health={health?.data}
-                loading={healthLoading}
-              />
+              <HealthStatus health={health?.data} loading={healthLoading} />
 
               {/* Refresh Button */}
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing || isLoading}
-                className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
               >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                 {t('refresh')}
               </button>
             </div>
@@ -104,25 +95,23 @@ export default function RateLimitAdminPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <nav className="flex space-x-8">
-            {tabs.map((tab) => {
+            {tabs.map(tab => {
               const Icon = tab.icon
               const isActive = activeTab === tab.id
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`
-                    flex items-center py-4 px-1 border-b-2 font-medium text-sm transition-colors
-                    ${isActive
+                  className={`flex items-center border-b-2 px-1 py-4 text-sm font-medium transition-colors ${
+                    isActive
                       ? 'border-blue-500 text-blue-600 dark:text-blue-400'
                       : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
-                    }
-                  `}
+                  } `}
                 >
-                  <Icon className="h-4 w-4 mr-2" />
+                  <Icon className="mr-2 h-4 w-4" />
                   {tab.label}
                 </button>
               )
@@ -132,36 +121,26 @@ export default function RateLimitAdminPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {statsError && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center">
-            <AlertTriangle className="h-5 w-5 text-red-500 mr-3" />
+          <div className="mb-6 flex items-center rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
+            <AlertTriangle className="mr-3 h-5 w-5 text-red-500" />
             <div>
               <p className="text-sm font-medium text-red-800 dark:text-red-200">
                 {t('errors.statsLoadFailed')}
               </p>
-              <p className="text-sm text-red-600 dark:text-red-300">
-                {statsError.message}
-              </p>
+              <p className="text-sm text-red-600 dark:text-red-300">{statsError.message}</p>
             </div>
           </div>
         )}
 
-        {activeTab === 'dashboard' && (
-          <RateLimitStats stats={stats?.data} loading={statsLoading} />
-        )}
+        {activeTab === 'dashboard' && <RateLimitStats stats={stats?.data} loading={statsLoading} />}
 
-        {activeTab === 'apikeys' && (
-          <ApiKeyConfig />
-        )}
+        {activeTab === 'apikeys' && <ApiKeyConfig />}
 
-        {activeTab === 'whitelist' && (
-          <WhitelistManager />
-        )}
+        {activeTab === 'whitelist' && <WhitelistManager />}
 
-        {activeTab === 'logs' && (
-          <RequestLogs />
-        )}
+        {activeTab === 'logs' && <RequestLogs />}
       </div>
     </div>
   )

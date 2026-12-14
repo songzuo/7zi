@@ -15,7 +15,10 @@ function serializeJsonLd(data: unknown): string {
 
 function JsonLdScript({ data }: { data: unknown }) {
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }} />
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
+    />
   )
 }
 
@@ -46,9 +49,7 @@ export function OrganizationJsonLd({ name, url, logo, description }: Organizatio
     data.description = description
   }
 
-  return (
-    <JsonLdScript data={data} />
-  )
+  return <JsonLdScript data={data} />
 }
 
 interface WebSiteJsonLdProps {
@@ -81,9 +82,7 @@ export function WebSiteJsonLd({ name, url, description, potentialAction }: WebSi
     }
   }
 
-  return (
-    <JsonLdScript data={data} />
-  )
+  return <JsonLdScript data={data} />
 }
 
 interface BreadcrumbJsonLdProps {
@@ -105,9 +104,7 @@ export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {
     })),
   }
 
-  return (
-    <JsonLdScript data={data} />
-  )
+  return <JsonLdScript data={data} />
 }
 
 interface SoftwareApplicationJsonLdProps {
@@ -145,7 +142,5 @@ export function SoftwareApplicationJsonLd({
     },
   }
 
-  return (
-    <JsonLdScript data={data} />
-  )
+  return <JsonLdScript data={data} />
 }

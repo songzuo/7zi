@@ -1,8 +1,8 @@
 /**
  * Request Logs Component
- * 
+ *
  * Display and filter rate limit request logs
- * 
+ *
  * @version 1.12.0
  */
 
@@ -20,7 +20,7 @@ import {
   Clock,
   Globe,
   User,
-  Key
+  Key,
 } from 'lucide-react'
 import { useRequestLogs, type RateLimitLog } from '../hooks/useRateLimitApi'
 import { formatDate } from '../hooks/useRateLimitApi'
@@ -37,10 +37,12 @@ export function RequestLogs() {
     // Search filter
     if (searchQuery) {
       const query = searchQuery.toLowerCase()
-      if (!log.ip.toLowerCase().includes(query) &&
-          !log.path.toLowerCase().includes(query) &&
-          !log.apiKey?.toLowerCase().includes(query) &&
-          !log.userId?.toLowerCase().includes(query)) {
+      if (
+        !log.ip.toLowerCase().includes(query) &&
+        !log.path.toLowerCase().includes(query) &&
+        !log.apiKey?.toLowerCase().includes(query) &&
+        !log.userId?.toLowerCase().includes(query)
+      ) {
         return false
       }
     }
@@ -56,10 +58,7 @@ export function RequestLogs() {
   })
 
   const totalPages = Math.ceil(filteredLogs.length / pageSize)
-  const paginatedLogs = filteredLogs.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  )
+  const paginatedLogs = filteredLogs.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const handleRefresh = () => {
     refresh()
@@ -85,45 +84,43 @@ export function RequestLogs() {
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
           <FileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Request Logs
-          </h2>
-          <span className="px-2.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded-full text-xs font-medium text-gray-600 dark:text-gray-300">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Request Logs</h2>
+          <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
             {filteredLogs.length} entries
           </span>
         </div>
         <button
           onClick={handleRefresh}
           disabled={loading}
-          className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 transition-colors"
+          className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
         >
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
 
       {/* Error Display */}
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-center">
-          <AlertTriangle className="h-5 w-5 text-red-500 mr-3" />
+        <div className="flex items-center rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
+          <AlertTriangle className="mr-3 h-5 w-5 text-red-500" />
           <span className="text-sm text-red-600 dark:text-red-300">{error.message}</span>
         </div>
       )}
 
       {/* Filters */}
-      <div className="flex flex-col lg:flex-row gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row">
         {/* Search */}
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+        <div className="relative flex-1">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => {
+            onChange={e => {
               setSearchQuery(e.target.value)
               setCurrentPage(1)
             }}
             placeholder="Search by IP, path, API key, or user ID..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full rounded-md border border-gray-300 bg-white py-2 pr-4 pl-10 text-gray-900 placeholder-gray-400 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         </div>
 
@@ -132,11 +129,11 @@ export function RequestLogs() {
           <Filter className="h-4 w-4 text-gray-400" />
           <select
             value={filterAllowed}
-            onChange={(e) => {
+            onChange={e => {
               setFilterAllowed(e.target.value as typeof filterAllowed)
               setCurrentPage(1)
             }}
-            className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
             <option value="all">All Status</option>
             <option value="allowed">Allowed</option>
@@ -145,11 +142,11 @@ export function RequestLogs() {
 
           <select
             value={filterLayer}
-            onChange={(e) => {
+            onChange={e => {
               setFilterLayer(e.target.value)
               setCurrentPage(1)
             }}
-            className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
             <option value="all">All Layers</option>
             <option value="global">Global</option>
@@ -161,10 +158,10 @@ export function RequestLogs() {
       </div>
 
       {/* Logs Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
         {loading ? (
           <div className="p-12 text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
           </div>
         ) : paginatedLogs.length > 0 ? (
           <>
@@ -172,28 +169,28 @@ export function RequestLogs() {
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead className="bg-gray-50 dark:bg-gray-900">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Timestamp
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Layer
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Client
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Request
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                       Usage
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  {paginatedLogs.map((log) => (
+                <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
+                  {paginatedLogs.map(log => (
                     <LogRow key={log.id} log={log} getLayerIcon={getLayerIcon} />
                   ))}
                 </tbody>
@@ -202,15 +199,17 @@ export function RequestLogs() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4 dark:border-gray-700">
                 <div className="text-sm text-gray-500 dark:text-gray-400">
-                  Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, filteredLogs.length)} of {filteredLogs.length} entries
+                  Showing {(currentPage - 1) * pageSize + 1} to{' '}
+                  {Math.min(currentPage * pageSize, filteredLogs.length)} of {filteredLogs.length}{' '}
+                  entries
                 </div>
                 <div className="flex items-center space-x-2">
                   <button
                     onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                     disabled={currentPage === 1}
-                    className="p-2 border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700"
+                    className="rounded-md border border-gray-300 p-2 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -220,7 +219,7 @@ export function RequestLogs() {
                   <button
                     onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                     disabled={currentPage === totalPages}
-                    className="p-2 border border-gray-300 dark:border-gray-600 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700"
+                    className="rounded-md border border-gray-300 p-2 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -230,7 +229,7 @@ export function RequestLogs() {
           </>
         ) : (
           <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-            <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <FileText className="mx-auto mb-4 h-12 w-12 opacity-50" />
             <p className="text-lg font-medium">No log entries found</p>
             <p className="text-sm">Try adjusting your filters or wait for new requests</p>
           </div>
@@ -251,29 +250,29 @@ function LogRow({ log, getLayerIcon }: LogRowProps) {
       {/* Status */}
       <td className="px-6 py-4 whitespace-nowrap">
         {log.allowed ? (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
-            <CheckCircle className="h-3 w-3 mr-1" />
+          <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-200">
+            <CheckCircle className="mr-1 h-3 w-3" />
             Allowed
           </span>
         ) : (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200">
-            <XCircle className="h-3 w-3 mr-1" />
+          <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900 dark:text-red-200">
+            <XCircle className="mr-1 h-3 w-3" />
             Rejected
           </span>
         )}
       </td>
 
       {/* Timestamp */}
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+      <td className="px-6 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
         <div className="flex items-center">
-          <Clock className="h-4 w-4 mr-2" />
+          <Clock className="mr-2 h-4 w-4" />
           {formatDate(log.timestamp)}
         </div>
       </td>
 
       {/* Layer */}
       <td className="px-6 py-4 whitespace-nowrap">
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-200">
           {getLayerIcon(log.layer)}
           <span className="ml-1 capitalize">{log.layer}</span>
         </span>
@@ -282,18 +281,14 @@ function LogRow({ log, getLayerIcon }: LogRowProps) {
       {/* Client */}
       <td className="px-6 py-4">
         <div className="text-sm">
-          <div className="font-medium text-gray-900 dark:text-white font-mono">
-            {log.ip}
-          </div>
+          <div className="font-mono font-medium text-gray-900 dark:text-white">{log.ip}</div>
           {log.apiKey && (
-            <div className="text-gray-500 dark:text-gray-400 font-mono text-xs">
+            <div className="font-mono text-xs text-gray-500 dark:text-gray-400">
               Key: {log.apiKey}
             </div>
           )}
           {log.userId && (
-            <div className="text-gray-500 dark:text-gray-400 text-xs">
-              User: {log.userId}
-            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">User: {log.userId}</div>
           )}
         </div>
       </td>
@@ -301,46 +296,48 @@ function LogRow({ log, getLayerIcon }: LogRowProps) {
       {/* Request */}
       <td className="px-6 py-4">
         <div className="text-sm">
-          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mr-2 ${
-            log.method === 'GET' ? 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200' :
-            log.method === 'POST' ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200' :
-            log.method === 'PUT' ? 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200' :
-            log.method === 'DELETE' ? 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200' :
-            'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
-          }`}>
+          <span
+            className={`mr-2 inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${
+              log.method === 'GET'
+                ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+                : log.method === 'POST'
+                  ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
+                  : log.method === 'PUT'
+                    ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+                    : log.method === 'DELETE'
+                      ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                      : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+            }`}
+          >
             {log.method}
           </span>
-          <span className="text-gray-600 dark:text-gray-300 font-mono text-xs">
-            {log.path}
-          </span>
+          <span className="font-mono text-xs text-gray-600 dark:text-gray-300">{log.path}</span>
         </div>
       </td>
 
       {/* Usage */}
       <td className="px-6 py-4 whitespace-nowrap">
         <div className="flex items-center space-x-3">
-          <div className="flex-1 max-w-[100px]">
-            <div className="flex justify-between text-xs mb-1">
+          <div className="max-w-[100px] flex-1">
+            <div className="mb-1 flex justify-between text-xs">
               <span className="text-gray-500 dark:text-gray-400">
                 {log.remaining}/{log.limit}
               </span>
             </div>
-            <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
+            <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
               <div
                 className={`h-1.5 rounded-full ${
-                  log.remaining / log.limit < 0.2 ? 'bg-red-500' :
-                  log.remaining / log.limit < 0.5 ? 'bg-yellow-500' :
-                  'bg-green-500'
+                  log.remaining / log.limit < 0.2
+                    ? 'bg-red-500'
+                    : log.remaining / log.limit < 0.5
+                      ? 'bg-yellow-500'
+                      : 'bg-green-500'
                 }`}
                 style={{ width: `${(log.remaining / log.limit) * 100}%` }}
               />
             </div>
           </div>
-          {log.retryAfter && (
-            <span className="text-xs text-red-500">
-              Retry: {log.retryAfter}s
-            </span>
-          )}
+          {log.retryAfter && <span className="text-xs text-red-500">Retry: {log.retryAfter}s</span>}
         </div>
       </td>
     </tr>

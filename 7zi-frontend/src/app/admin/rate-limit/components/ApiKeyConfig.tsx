@@ -1,8 +1,8 @@
 /**
  * API Key Configuration Component
- * 
+ *
  * Manage API key rate limiting rules and tier configurations
- * 
+ *
  * @version 1.12.0
  */
 
@@ -14,7 +14,7 @@ import type { ApiKeyTierConfig } from '../hooks/useRateLimitApi'
 export function ApiKeyConfig() {
   const { tiers, loading: tiersLoading, updateTier } = useApiKeyTiers()
   const { keys, loading: keysLoading } = useRateLimitKeys()
-  
+
   const [editingTier, setEditingTier] = useState<string | null>(null)
   const [editForm, setEditForm] = useState<Partial<ApiKeyTierConfig>>({})
 
@@ -54,8 +54,8 @@ export function ApiKeyConfig() {
   return (
     <div className="space-y-6">
       {/* Tier Configuration */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 border border-gray-200 dark:border-gray-700">
-        <div className="flex items-center justify-between mb-6">
+      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <Key className="h-6 w-6 text-blue-600 dark:text-blue-400" />
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -67,7 +67,7 @@ export function ApiKeyConfig() {
         {tiersLoading ? (
           <div className="animate-pulse space-y-4">
             {[1, 2, 3, 4].map(i => (
-              <div key={i} className="h-24 bg-gray-200 dark:bg-gray-700 rounded" />
+              <div key={i} className="h-24 rounded bg-gray-200 dark:bg-gray-700" />
             ))}
           </div>
         ) : (
@@ -91,15 +91,15 @@ export function ApiKeyConfig() {
       </div>
 
       {/* Active API Keys */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 border border-gray-200 dark:border-gray-700">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">
+      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <h2 className="mb-6 text-lg font-semibold text-gray-900 dark:text-white">
           Active API Keys
         </h2>
 
         {keysLoading ? (
           <div className="animate-pulse space-y-3">
             {[1, 2, 3, 4, 5].map(i => (
-              <div key={i} className="h-12 bg-gray-200 dark:bg-gray-700 rounded" />
+              <div key={i} className="h-12 rounded bg-gray-200 dark:bg-gray-700" />
             ))}
           </div>
         ) : keys.length > 0 ? (
@@ -107,49 +107,47 @@ export function ApiKeyConfig() {
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Key
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Layer
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Current Count
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Remaining
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                     Algorithm
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                 {keys.map((key, index) => (
                   <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                    <td className="px-6 py-4 text-sm font-medium whitespace-nowrap text-gray-900 dark:text-white">
                       {key.key}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 capitalize">
+                    <td className="px-6 py-4 text-sm whitespace-nowrap text-gray-500 capitalize dark:text-gray-400">
                       {key.layer}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                    <td className="px-6 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
                       {key.currentCount}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    <td className="px-6 py-4 text-sm whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="w-16 bg-gray-200 dark:bg-gray-700 rounded-full h-2 mr-2">
+                        <div className="mr-2 h-2 w-16 rounded-full bg-gray-200 dark:bg-gray-700">
                           <div
-                            className="bg-blue-500 h-2 rounded-full"
+                            className="h-2 rounded-full bg-blue-500"
                             style={{ width: `${(key.remaining / key.limit) * 100}%` }}
                           />
                         </div>
-                        <span className="text-gray-700 dark:text-gray-300">
-                          {key.remaining}
-                        </span>
+                        <span className="text-gray-700 dark:text-gray-300">{key.remaining}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                    <td className="px-6 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
                       {key.algorithm}
                     </td>
                   </tr>
@@ -158,8 +156,8 @@ export function ApiKeyConfig() {
             </table>
           </div>
         ) : (
-          <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-            <Key className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+            <Key className="mx-auto mb-4 h-12 w-12 opacity-50" />
             <p>No active API keys found</p>
           </div>
         )}
@@ -189,29 +187,29 @@ function TierCard({
   onSave,
   onCancel,
   onChange,
-  getTierColor
+  getTierColor,
 }: TierCardProps) {
   const currentForm = isEditing ? editForm : tier
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-300 dark:hover:border-blue-600 transition-colors">
+    <div className="rounded-lg border border-gray-200 p-4 transition-colors hover:border-blue-300 dark:border-gray-700 dark:hover:border-blue-600">
       <div className="flex items-start justify-between">
         <div className="flex-1">
-          <div className="flex items-center space-x-3 mb-4">
-            <span className={`px-3 py-1 rounded-full text-sm font-medium ${getTierColor(tierId)}`}>
+          <div className="mb-4 flex items-center space-x-3">
+            <span className={`rounded-full px-3 py-1 text-sm font-medium ${getTierColor(tierId)}`}>
               {tier.name}
             </span>
             {!isEditing && (
               <button
                 onClick={() => onEdit(tierId)}
-                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                className="p-1 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300"
               >
                 <Edit className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Rate */}
             <MetricCard
               icon={Zap}
@@ -219,7 +217,7 @@ function TierCard({
               value={currentForm.rate || 0}
               unit="req/s"
               editing={isEditing}
-              onChange={(value) => onChange({ ...currentForm, rate: value })}
+              onChange={value => onChange({ ...currentForm, rate: value })}
             />
 
             {/* Burst */}
@@ -229,7 +227,7 @@ function TierCard({
               value={currentForm.burst || 0}
               unit="requests"
               editing={isEditing}
-              onChange={(value) => onChange({ ...currentForm, burst: value })}
+              onChange={value => onChange({ ...currentForm, burst: value })}
             />
 
             {/* Daily Limit */}
@@ -239,26 +237,26 @@ function TierCard({
               value={currentForm.dailyLimit || 0}
               unit="requests/day"
               editing={isEditing}
-              onChange={(value) => onChange({ ...currentForm, dailyLimit: value })}
+              onChange={value => onChange({ ...currentForm, dailyLimit: value })}
             />
           </div>
         </div>
 
         {/* Action Buttons */}
         {isEditing && (
-          <div className="flex items-start space-x-2 ml-4">
+          <div className="ml-4 flex items-start space-x-2">
             <button
               onClick={onSave}
-              className="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors"
+              className="inline-flex items-center rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
             >
-              <Save className="h-4 w-4 mr-1.5" />
+              <Save className="mr-1.5 h-4 w-4" />
               Save
             </button>
             <button
               onClick={onCancel}
-              className="inline-flex items-center px-3 py-1.5 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-md transition-colors"
+              className="inline-flex items-center rounded-md bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
             >
-              <X className="h-4 w-4 mr-1.5" />
+              <X className="mr-1.5 h-4 w-4" />
               Cancel
             </button>
           </div>
@@ -279,7 +277,7 @@ interface MetricCardProps {
 
 function MetricCard({ icon: Icon, label, value, unit, editing, onChange }: MetricCardProps) {
   return (
-    <div className="flex items-center space-x-3 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+    <div className="flex items-center space-x-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-900">
       <Icon className="h-5 w-5 text-gray-400" />
       <div className="flex-1">
         <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
@@ -287,12 +285,13 @@ function MetricCard({ icon: Icon, label, value, unit, editing, onChange }: Metri
           <input
             type="number"
             value={value}
-            onChange={(e) => onChange(parseInt(e.target.value) || 0)}
-            className="mt-1 w-full px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            onChange={e => onChange(parseInt(e.target.value) || 0)}
+            className="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 focus:border-transparent focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         ) : (
           <p className="text-lg font-semibold text-gray-900 dark:text-white">
-            {value.toLocaleString()} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{unit}</span>
+            {value.toLocaleString()}{' '}
+            <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{unit}</span>
           </p>
         )}
       </div>

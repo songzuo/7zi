@@ -33,9 +33,7 @@ function DemoEditor() {
           <h1 className="mb-2 text-3xl font-bold text-gray-900 dark:text-white">
             协作光标同步演示
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            v1.12.3 - 实时协作编辑中的光标位置同步
-          </p>
+          <p className="text-gray-600 dark:text-gray-400">v1.12.3 - 实时协作编辑中的光标位置同步</p>
         </div>
 
         {/* Connection Status */}
@@ -43,9 +41,7 @@ function DemoEditor() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div
-                className={`h-3 w-3 rounded-full ${
-                  isConnected ? 'bg-green-500' : 'bg-red-500'
-                }`}
+                className={`h-3 w-3 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`}
               />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {isConnected ? '已连接' : '未连接'}
@@ -65,7 +61,7 @@ function DemoEditor() {
         >
           <textarea
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={e => setContent(e.target.value)}
             placeholder="在此输入内容，移动鼠标查看光标同步效果..."
             className="h-full w-full resize-none border-none bg-transparent text-gray-900 outline-none dark:text-white"
             style={{ minHeight: '450px' }}
@@ -73,7 +69,7 @@ function DemoEditor() {
 
           {/* Remote Cursors Info */}
           {remoteCursors.size > 0 && (
-            <div className="absolute bottom-4 right-4 rounded-lg bg-white p-3 shadow-lg dark:bg-gray-800">
+            <div className="absolute right-4 bottom-4 rounded-lg bg-white p-3 shadow-lg dark:bg-gray-800">
               <div className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
                 远程光标
               </div>
@@ -99,9 +95,7 @@ function DemoEditor() {
         {/* Features List */}
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <div className="rounded-lg bg-white p-4 shadow-sm dark:bg-gray-800">
-            <h3 className="mb-2 font-semibold text-gray-900 dark:text-white">
-              ✨ 核心功能
-            </h3>
+            <h3 className="mb-2 font-semibold text-gray-900 dark:text-white">✨ 核心功能</h3>
             <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
               <li>• 实时光标位置同步</li>
               <li>• 用户颜色区分</li>
@@ -111,9 +105,7 @@ function DemoEditor() {
           </div>
 
           <div className="rounded-lg bg-white p-4 shadow-sm dark:bg-gray-800">
-            <h3 className="mb-2 font-semibold text-gray-900 dark:text-white">
-              🚀 性能优化
-            </h3>
+            <h3 className="mb-2 font-semibold text-gray-900 dark:text-white">🚀 性能优化</h3>
             <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
               <li>• 50ms 节流发送</li>
               <li>• React.memo 优化</li>

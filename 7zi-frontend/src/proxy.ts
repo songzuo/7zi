@@ -116,21 +116,23 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // 如果超出限流，返回 429
     if (!result.allowed) {
       const rateLimitHeaders = formatRateLimitHeaders(result)
-      return finish(new NextResponse(
-        JSON.stringify({
-          error: 'Too Many Requests',
-          message: 'Rate limit exceeded. Please try again later.',
-          retryAfter: result.resetAfter,
-        }),
-        {
-          status: 429,
-          statusText: 'Too Many Requests',
-          headers: {
-            'Content-Type': 'application/json',
-            ...Object.fromEntries(rateLimitHeaders),
-          },
-        }
-      ))
+      return finish(
+        new NextResponse(
+          JSON.stringify({
+            error: 'Too Many Requests',
+            message: 'Rate limit exceeded. Please try again later.',
+            retryAfter: result.resetAfter,
+          }),
+          {
+            status: 429,
+            statusText: 'Too Many Requests',
+            headers: {
+              'Content-Type': 'application/json',
+              ...Object.fromEntries(rateLimitHeaders),
+            },
+          }
+        )
+      )
     }
 
     // 添加限流头到响应
