@@ -54,6 +54,17 @@ interface ErrorBody {
 }
 
 /** 构造一个 NextRequest（真实实现） */
+/**
+ * 收窄为失败分支（ok: false）。MultimodalAuthResult 是可辨识联合，
+ * 成功分支没有 status/response 字段，必须先判别再取值。
+ */
+function expectAuthFailure(
+  result: Awaited<ReturnType<typeof requireMultimodalAuth>>
+): asserts result is { ok: false; status: 401 | 403; response: NextResponse } {
+  expect(result.ok).toBe(false)
+  if (result.ok) throw new Error('期望鉴权失败，但结果为成功')
+}
+
 function makeRequest(authHeader?: string): NextRequest {
   const headers = new Headers()
   if (authHeader !== undefined) headers.set('authorization', authHeader)
@@ -126,26 +137,30 @@ describe('T1119 多模态路由鉴权助手', () => {
         undefined as unknown as NextRequest,
         '/api/multimodal/image'
       )
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('request 为 null → 401（!request 短路）', async () => {
       const result = await requireMultimodalAuth(null as unknown as NextRequest, '/api/multimodal/audio')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('request 为空对象 {}（无 headers）→ 401，fail-closed', async () => {
       const result = await requireMultimodalAuth({} as unknown as NextRequest, '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
     })
 
     it('request.headers.get 不是函数 → 401，不调用 headers.get 之外的任何东西', async () => {
       const fake = { headers: { get: 'not-a-function' } } as unknown as NextRequest
       const result = await requireMultimodalAuth(fake, '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
@@ -153,6 +168,7 @@ describe('T1119 多模态路由鉴权助手', () => {
     it('request.headers 为 null → 401（可选链兜住）', async () => {
       const fake = { headers: null } as unknown as NextRequest
       const result = await requireMultimodalAuth(fake, '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
     })
 
@@ -171,43 +187,50 @@ describe('T1119 多模态路由鉴权助手', () => {
   describe('401：凭证缺失或格式错误', () => {
     it('完全不带 Authorization 头 → 401，且不调用 verify', async () => {
       const result = await requireMultimodalAuth(makeRequest(), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('Authorization 为空字符串 → 401（视为缺失，不调用 verify）', async () => {
       const result = await requireMultimodalAuth(makeRequest(''), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('Basic 前缀 → 401，verify 不被调用', async () => {
       const result = await requireMultimodalAuth(makeRequest('Basic dXNlcjpwYXNz'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('小写 bearer 前缀 → 401（startsWith 大小写敏感）', async () => {
       const result = await requireMultimodalAuth(makeRequest('bearer token'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('"Bearer" 无空格无 token → 401（不以 "Bearer " 开头）', async () => {
       const result = await requireMultimodalAuth(makeRequest('Bearer'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('"Bearer " 后为空串 → 401，verify 不被调用', async () => {
       const result = await requireMultimodalAuth(makeRequest('Bearer '), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
 
     it('"Bearer " 后只有空白字符 → trim 后为空 → 401', async () => {
       const result = await requireMultimodalAuth(makeRequest('Bearer    '), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
@@ -216,6 +239,7 @@ describe('T1119 多模态路由鉴权助手', () => {
       // 注意：'Bearer\ntok' 这类含控制字符的头值会被标准 Headers 直接拒绝
       // （Headers.set 抛 TypeError），构造不出合法 NextRequest，故用无空格变体覆盖同分支。
       const result = await requireMultimodalAuth(makeRequest('BearerXtoken'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       expect(mockedVerify).not.toHaveBeenCalled()
     })
@@ -236,13 +260,15 @@ describe('T1119 多模态路由鉴权助手', () => {
     it('verify 返回 {valid:false}（无 error）→ 401', async () => {
       setVerifyResult({ valid: false })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
     })
 
     it('verify 返回 {valid:false, error:"Token expired"} → 401，且错误原因只进日志', async () => {
       setVerifyResult({ valid: false, error: 'Token expired' })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       const body = await readErrorBody(result.ok ? new NextResponse() : result.response)
       expect(body.error.message).toBe('Authentication required')
@@ -252,6 +278,7 @@ describe('T1119 多模态路由鉴权助手', () => {
     it('verify 返回 {valid:false, error:"Invalid signature"} → 401，响应体不含签名错误原文', async () => {
       setVerifyResult({ valid: false, error: 'Invalid signature' })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
       const body = await readErrorBody(result.ok ? new NextResponse() : result.response)
       expect(JSON.stringify(body)).not.toContain('Invalid signature')
@@ -260,7 +287,8 @@ describe('T1119 多模态路由鉴权助手', () => {
     it('verify 返回 {valid:true} 但没有 payload → 401（fail-closed）', async () => {
       setVerifyResult({ valid: true })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(401)
     })
 
@@ -331,27 +359,31 @@ describe('T1119 多模态路由鉴权助手', () => {
       })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
       // 只读角色优先：guest 在并集里 → 403（见下方只读优先级用例）
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
     it('payload.role = guest → 403', async () => {
       setVerifyResult({ valid: true, payload: makePayload({ role: 'guest' }) })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
     it('payload.role = viewer → 403', async () => {
       setVerifyResult({ valid: true, payload: makePayload({ role: 'viewer' }) })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
     it('payload.role = guest 且 payload.type = user → 仍 403（只读角色优先于 type）', async () => {
       setVerifyResult({ valid: true, payload: makePayload({ role: 'guest', type: 'user' }) })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
@@ -361,6 +393,7 @@ describe('T1119 多模态路由鉴权助手', () => {
         payload: makePayload({ role: '', roles: ['viewer'], type: 'user' }),
       })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
@@ -370,7 +403,8 @@ describe('T1119 多模态路由鉴权助手', () => {
         payload: makePayload({ role: 'admin', roles: ['viewer'] }),
       })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
@@ -394,19 +428,21 @@ describe('T1119 多模态路由鉴权助手', () => {
       expect(result.ok).toBe(true)
     })
 
-    it('payload.role = guest 之外的未知角色（如 hacker）+ type = user → 通过（type 命中允许列表）', async () => {
+    it('payload.role = guest 之外的未知角色（如 hacker）+ type = user → 403（T1126：token 带角色时不得用 type 兜底放行）', async () => {
       setVerifyResult({ valid: true, payload: makePayload({ role: 'hacker', type: 'user' }) })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      // 真实行为：允许判定会把 payload.type 一并算进去，未知 role 不构成拒绝理由
-      expect(result.ok).toBe(true)
-      if (!result.ok) throw new Error('unreachable')
-      expect(result.role).toBe('hacker')
+      // 修复后语义（T1126）：token 携带了角色 → 只能按角色判定，
+      // payload.type（主体类型 user/agent/api）不得再作为放行依据，
+      // 否则 role:'hacker' 的 token 能绕过鉴权烧 provider 额度。
+      expectAuthFailure(result)
+      expect(result.status).toBe(403)
     })
 
     it('payload.role 为空字符串、type 为空字符串、roles 为空数组 → 403（无任何可用身份）', async () => {
       setVerifyResult({ valid: true, payload: makePayload({ role: '', type: '', roles: [] }) })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
-      expect(result.ok).toBe(false)
+      expectAuthFailure(result)
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 
@@ -417,6 +453,7 @@ describe('T1119 多模态路由鉴权助手', () => {
       })
       const result = await requireMultimodalAuth(makeRequest('Bearer tok'), '/api/multimodal/image')
       // 真实行为：roles 只接受数组，字符串被 Array.isArray 过滤掉
+      expectAuthFailure(result)
       expect(result.status).toBe(403)
     })
 

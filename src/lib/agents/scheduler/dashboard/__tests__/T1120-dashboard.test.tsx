@@ -12,6 +12,7 @@
 
 import React, { useSyncExternalStore } from 'react'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import type { Mock } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
 
@@ -29,9 +30,14 @@ import type { ScheduleDecision } from '../../models/schedule-decision'
 interface MockState {
   isLoading: boolean
   error: string | null
-  refresh: () => void
-  scheduleNextBatch: () => Promise<void>
-  clearError: () => void
+  /**
+   * T1125 修复后：Dashboard 挂载时先 initialize() 再 refresh()。
+   * store 的 initialize() 是幂等的（已有 scheduler 时直接返回），组件层不做短路。
+   */
+  initialize: Mock<() => void>
+  refresh: Mock<() => void>
+  scheduleNextBatch: Mock<() => Promise<void>>
+  clearError: Mock<() => void>
   pendingTasks: Task[]
   stats: {
     totalTasks: number
@@ -53,6 +59,9 @@ const flags = {
   batchThrows: false,
 }
 
+// 注意：真实 store 的 initialize() 内部自带 try/catch，不会向外抛。
+// 这里 mock 的 initialize 也不抛，语义与生产一致。
+const initializeMock = vi.fn()
 const refreshMock = vi.fn(() => {
   if (flags.refreshThrows) throw new Error('boom')
 })
@@ -64,6 +73,7 @@ const clearErrorMock = vi.fn()
 const mockState: MockState = {
   isLoading: false,
   error: null,
+  initialize: initializeMock,
   refresh: refreshMock,
   scheduleNextBatch: scheduleNextBatchMock,
   clearError: clearErrorMock,
@@ -161,7 +171,7 @@ function makeAgent(overrides: Partial<AgentCapability> & { agentId: string }): A
     },
     currentLoad: 0,
     availability: true,
-    lastActiveAt: BASE,
+    lastActiveTime: BASE,
     ...overrides,
   }
 }
@@ -176,6 +186,7 @@ function makeTask(id: string): Task {
     dependencies: [],
     status: 'pending',
     createdAt: BASE,
+    title: `任务 ${id}`,
   }
 }
 
@@ -235,6 +246,7 @@ describe('T1120 Dashboard 直测', () => {
     }
     flags.refreshThrows = false
     flags.batchThrows = false
+    initializeMock.mockClear()
     refreshMock.mockClear()
     scheduleNextBatchMock.mockClear()
     clearErrorMock.mockClear()
@@ -259,6 +271,15 @@ describe('T1120 Dashboard 直测', () => {
   it('初次挂载即调用一次 refresh()（useEffect 依赖 [refresh]）', () => {
     // 挂载副作用触发 store 初始化刷新
     expect(mockState.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('初次挂载先调用 initialize() 再调用 refresh()（T1125 修复后的语义）', () => {
+    // 修复前：Dashboard 只调 refresh()，从不 initialize() → 总览页恒为空。
+    // 修复后：挂载时先 initialize() 建 scheduler，再 refresh() 拉数据。
+    expect(mockState.initialize).toHaveBeenCalledTimes(1)
+    const initOrder = mockState.initialize.mock.invocationCallOrder[0]
+    const refreshOrder = mockState.refresh.mock.invocationCallOrder[0]
+    expect(initOrder).toBeLessThan(refreshOrder)
   })
 
   it('默认选中 overview tab 并渲染「系统总览」标题', () => {
