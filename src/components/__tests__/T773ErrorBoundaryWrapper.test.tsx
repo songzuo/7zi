@@ -54,7 +54,7 @@ function Boom({
 }: {
   message?: string
   statusCode?: number
-}) {
+}): never {
   const err = new Error(message) as Error & { statusCode?: number }
   if (statusCode !== undefined) err.statusCode = statusCode
   throw err
