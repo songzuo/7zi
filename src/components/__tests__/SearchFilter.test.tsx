@@ -4,7 +4,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { SearchFilter } from '../SearchFilter'
+import { SearchFilter as SearchFilterBase } from '../SearchFilter'
+import type { SearchFilterProps } from '../SearchFilter'
+
+// memo() 包裹后的泛型组件无法在 JSX 里写显式类型参（TS2558），用带泛型的别名收口
+const SearchFilter = SearchFilterBase as <T extends object>(props: SearchFilterProps<T>) => import('react').ReactNode
 import type { FilterConfig, SortConfig, SearchFilterResult } from '@/types/search-filter'
 import { clearAllCaches } from '@/lib/search-filter'
 
