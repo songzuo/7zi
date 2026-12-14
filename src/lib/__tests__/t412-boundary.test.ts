@@ -211,7 +211,7 @@ describe('T412 边界回归', () => {
   describe('memoize 边界', () => {
     it('不同参数分别缓存', () => {
       const fn = vi.fn((x: number) => x * 2)
-      const memoized = memoize(fn)
+      const memoized = memoize(fn as (...args: unknown[]) => number)
 
       expect(memoized(5)).toBe(10)
       expect(memoized(10)).toBe(20)
@@ -221,7 +221,7 @@ describe('T412 边界回归', () => {
 
     it('clear 清空缓存', () => {
       const fn = vi.fn((x: number) => x * 2)
-      const memoized = memoize(fn)
+      const memoized = memoize(fn as (...args: unknown[]) => number)
 
       memoized(5)
       memoized.clear()
@@ -232,7 +232,7 @@ describe('T412 边界回归', () => {
 
     it('has 判断是否命中缓存', () => {
       const fn = vi.fn((x: number) => x * 2)
-      const memoized = memoize(fn)
+      const memoized = memoize(fn as (...args: unknown[]) => number)
 
       memoized(5)
       expect(memoized.has(5)).toBe(true)
@@ -241,7 +241,7 @@ describe('T412 边界回归', () => {
 
     it('delete 删除指定缓存', () => {
       const fn = vi.fn((x: number) => x * 2)
-      const memoized = memoize(fn)
+      const memoized = memoize(fn as (...args: unknown[]) => number)
 
       memoized(5)
       memoized.delete(5)
