@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @fileoverview Enhanced Sort and Filter Tests
  * @description Tests for advanced sorting and filtering functionality
@@ -16,10 +15,17 @@ import {
   type SortConfig,
   type AdvancedFilter,
 } from '@/lib/search/sort-filter'
-import type { UnifiedEntity } from './types'
+import type { UnifiedEntity, TaskEntity } from '@/lib/search/types'
+import type { SearchResult } from '@/types/search-filter'
+
+/** 本文件夹具均为 task 类型实体，用 TaskEntity 收窄避免联合类型属性不可访问 */
+type TaskSearchResult = SearchResult<TaskEntity>
+
+/** UnifiedEntity 是联合类型，过滤回调里收窄到 TaskEntity */
+const asTask = (item: UnifiedEntity): TaskEntity => item as TaskEntity
 
 describe('Sort Results', () => {
-  let testResults: any[]
+  let testResults: TaskSearchResult[]
 
   beforeEach(() => {
     testResults = [
@@ -35,6 +41,7 @@ describe('Sort Results', () => {
           priority: 'high',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.8,
       },
       {
@@ -49,6 +56,7 @@ describe('Sort Results', () => {
           priority: 'low',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.95,
       },
       {
@@ -63,6 +71,7 @@ describe('Sort Results', () => {
           priority: 'medium',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.9,
       },
     ]
@@ -143,6 +152,43 @@ describe('Sort Results', () => {
     })
 
     it('should allow custom hybrid weight', () => {
+      // 需用「近期」的 updatedAt：recency 分超过 90 天会衰减到 0，
+      // 此时 relevance/recency 权重变化不会反映到排序结果上。
+      const daysAgo = (days: number) =>
+        new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+      const recentResults: TaskSearchResult[] = [
+        {
+          item: {
+            id: 'old',
+            type: 'task',
+            name: 'Old but relevant',
+            title: 'Old but relevant',
+            status: 'open',
+            priority: 'high',
+            createdAt: daysAgo(120),
+            updatedAt: daysAgo(120),
+          },
+          matchedFields: ['title'],
+          highlights: [],
+          score: 0.9,
+        },
+        {
+          item: {
+            id: 'new',
+            type: 'task',
+            name: 'New but less relevant',
+            title: 'New but less relevant',
+            status: 'open',
+            priority: 'low',
+            createdAt: daysAgo(1),
+            updatedAt: daysAgo(1),
+          },
+          matchedFields: ['title'],
+          highlights: [],
+          score: 0.65,
+        },
+      ]
+
       const configHighRelevance: SortConfig = {
         field: 'hybrid',
         hybridWeight: 0.1, // Mostly relevance
@@ -152,17 +198,19 @@ describe('Sort Results', () => {
         hybridWeight: 0.9, // Mostly recency
       }
 
-      const sortedHighRelevance = sortResults(testResults, configHighRelevance)
-      const sortedHighRecency = sortResults(testResults, configHighRecency)
+      const sortedHighRelevance = sortResults(recentResults, configHighRelevance)
+      const sortedHighRecency = sortResults(recentResults, configHighRecency)
 
-      // Results should differ based on weight
+      // 高相关度权重 → 相关分高的排前面；高时效权重 → 新的排前面
+      expect(sortedHighRelevance[0].item.id).toBe('old')
+      expect(sortedHighRecency[0].item.id).toBe('new')
       expect(sortedHighRelevance).not.toEqual(sortedHighRecency)
     })
   })
 })
 
 describe('Apply Advanced Filters', () => {
-  let testResults: any[]
+  let testResults: TaskSearchResult[]
 
   beforeEach(() => {
     testResults = [
@@ -171,14 +219,19 @@ describe('Apply Advanced Filters', () => {
           id: '1',
           type: 'task',
           name: 'Open Task',
+          title: 'Open Task',
           status: 'open',
           priority: 'high',
           assignee: 'johndoe',
-          labels: [{ name: 'bug' }, { name: 'urgent' }],
+          labels: [
+            { name: 'bug', color: 'red' },
+            { name: 'urgent', color: 'orange' },
+          ],
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-05T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.9,
       },
       {
@@ -186,14 +239,16 @@ describe('Apply Advanced Filters', () => {
           id: '2',
           type: 'task',
           name: 'Closed Task',
+          title: 'Closed Task',
           status: 'closed',
           priority: 'medium',
           assignee: 'janedoe',
-          labels: [{ name: 'feature' }],
+          labels: [{ name: 'feature', color: 'blue' }],
           createdAt: '2024-01-02T00:00:00Z',
           updatedAt: '2024-01-06T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.8,
       },
       {
@@ -201,14 +256,16 @@ describe('Apply Advanced Filters', () => {
           id: '3',
           type: 'task',
           name: 'Another Open Task',
+          title: 'Another Open Task',
           status: 'open',
           priority: 'low',
           assignee: 'johndoe',
-          labels: [{ name: 'documentation' }],
+          labels: [{ name: 'documentation', color: 'green' }],
           createdAt: '2024-01-03T00:00:00Z',
           updatedAt: '2024-01-07T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.7,
       },
     ]
@@ -234,8 +291,9 @@ describe('Apply Advanced Filters', () => {
 
       const filtered = applyAdvancedFilters(testResults, filters)
 
-      expect(filtered).toHaveLength(1)
-      expect(filtered[0].item.id).toBe('1')
+      // 夹具里 id1 与 id3 同时满足 status=open 且 assignee=johndoe
+      expect(filtered).toHaveLength(2)
+      expect(filtered.map(r => r.item.id)).toEqual(['1', '3'])
     })
   })
 
@@ -296,7 +354,7 @@ describe('Apply Advanced Filters', () => {
           values: ['open'],
           mode: 'and',
           filterFn: (item: UnifiedEntity, value: unknown) => {
-            return item.status === value
+            return asTask(item).status === value
           },
         },
       ]
@@ -319,7 +377,7 @@ describe('Apply Advanced Filters', () => {
           mode: 'and',
           filterFn: (item: UnifiedEntity, value: unknown) => {
             const range = value as { start?: string; end?: string }
-            const date = new Date(item.createdAt).getTime()
+            const date = new Date(asTask(item).createdAt).getTime()
 
             if (range.start && date < new Date(range.start).getTime()) {
               return false
@@ -334,8 +392,9 @@ describe('Apply Advanced Filters', () => {
 
       const filtered = applyAdvancedFilters(testResults, filters)
 
-      expect(filtered).toHaveLength(1)
-      expect(filtered[0].item.id).toBe('2')
+      // 区间为闭区间 [start, end]：id2(01-02) 与 id3(01-03) 都应命中
+      expect(filtered).toHaveLength(2)
+      expect(filtered.map(r => r.item.id)).toEqual(['2', '3'])
     })
   })
 
@@ -452,23 +511,53 @@ describe('Parse Sort Option', () => {
 })
 
 describe('Extract Field Values', () => {
-  let testResults: any[]
+  let testResults: TaskSearchResult[]
 
   beforeEach(() => {
     testResults = [
       {
-        item: { id: '1', status: 'open', priority: 'high' },
+        item: {
+          id: '1',
+          type: 'task',
+          name: 'Task A',
+          title: 'Task A',
+          status: 'open',
+          priority: 'high',
+          createdAt: '2024-01-01T00:00:00Z',
+          updatedAt: '2024-01-05T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.9,
       },
       {
-        item: { id: '2', status: 'closed', priority: 'medium' },
+        item: {
+          id: '2',
+          type: 'task',
+          name: 'Task B',
+          title: 'Task B',
+          status: 'closed',
+          priority: 'medium',
+          createdAt: '2024-01-02T00:00:00Z',
+          updatedAt: '2024-01-06T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.8,
       },
       {
-        item: { id: '3', status: 'open', priority: 'low' },
+        item: {
+          id: '3',
+          type: 'task',
+          name: 'Task C',
+          title: 'Task C',
+          status: 'open',
+          priority: 'low',
+          createdAt: '2024-01-03T00:00:00Z',
+          updatedAt: '2024-01-07T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.7,
       },
     ]
@@ -493,23 +582,53 @@ describe('Extract Field Values', () => {
 })
 
 describe('Group Results by Field', () => {
-  let testResults: any[]
+  let testResults: TaskSearchResult[]
 
   beforeEach(() => {
     testResults = [
       {
-        item: { id: '1', status: 'open', name: 'Task 1' },
+        item: {
+          id: '1',
+          type: 'task',
+          name: 'Task 1',
+          title: 'Task 1',
+          status: 'open',
+          priority: 'high',
+          createdAt: '2024-01-01T00:00:00Z',
+          updatedAt: '2024-01-05T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.9,
       },
       {
-        item: { id: '2', status: 'closed', name: 'Task 2' },
+        item: {
+          id: '2',
+          type: 'task',
+          name: 'Task 2',
+          title: 'Task 2',
+          status: 'closed',
+          priority: 'medium',
+          createdAt: '2024-01-02T00:00:00Z',
+          updatedAt: '2024-01-06T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.8,
       },
       {
-        item: { id: '3', status: 'open', name: 'Task 3' },
+        item: {
+          id: '3',
+          type: 'task',
+          name: 'Task 3',
+          title: 'Task 3',
+          status: 'open',
+          priority: 'low',
+          createdAt: '2024-01-03T00:00:00Z',
+          updatedAt: '2024-01-07T00:00:00Z',
+        },
         matchedFields: [],
+        highlights: [],
         score: 0.7,
       },
     ]
@@ -525,7 +644,7 @@ describe('Group Results by Field', () => {
 })
 
 describe('Execute Search Pipeline', () => {
-  let testResults: any[]
+  let testResults: TaskSearchResult[]
 
   beforeEach(() => {
     testResults = [
@@ -541,6 +660,7 @@ describe('Execute Search Pipeline', () => {
           updatedAt: '2024-01-05T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.8,
       },
       {
@@ -555,6 +675,7 @@ describe('Execute Search Pipeline', () => {
           updatedAt: '2024-01-10T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.95,
       },
       {
@@ -569,6 +690,7 @@ describe('Execute Search Pipeline', () => {
           updatedAt: '2024-01-07T00:00:00Z',
         },
         matchedFields: ['title'],
+        highlights: [],
         score: 0.9,
       },
     ]

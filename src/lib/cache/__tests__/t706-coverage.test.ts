@@ -21,6 +21,7 @@ import { CacheManager, getCacheManager, CachePresets } from '../CacheManager'
 import { CacheAside } from '../cache-aside/cache-aside'
 import { MemoryCacheStore } from '../cache-aside/memory-store'
 import { jitteredTtl } from '../cache-aside/types'
+import type { IEvictionStrategy } from '../strategies'
 import {
   FIFOStrategy,
   LFUStrategy,
@@ -383,7 +384,8 @@ describe('T706 eviction strategies', () => {
   it('FIFO 按插入序选淘汰目标，访问不改变顺序', () => {
     const s = new FIFOStrategy(); s.init({ ...CONFIG, type: 'fifo' })
     s.onAdd(entry('a')); s.onAdd(entry('b')); s.onAdd(entry('a'))
-    s.onAccess?.(entry('a'))
+    // FIFO 策略本身不实现 onAccess（只有 LRU/LFU 有），这里锁定「访问不改变插入序」
+    expect((s as IEvictionStrategy).onAccess).toBeUndefined()
     expect(s.selectForEviction(new Map(), 1)).toEqual(['a'])
     s.onRemove('a')
     expect(s.selectForEviction(new Map(), 1)).toEqual(['b'])

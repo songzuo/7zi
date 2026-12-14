@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T555 新增覆盖：breakpoints / perf / math / ui / clone / format / async 边界
  * 真实引用生产实现；时间相关一律 fake timers。
@@ -217,7 +216,8 @@ describe('T555 deepClone 边界', () => {
     const src = { nested: { arr: [1, 2] } }
     const c = deepClone(src)
     c.nested.arr.push(3)
-    c.nested.extra = 9 as never
+    // 克隆体上新增一个原对象没有的键，验证深拷贝隔离
+    Object.assign(c.nested, { extra: 9 })
     expect(src.nested.arr).toEqual([1, 2])
     expect('extra' in src.nested).toBe(false)
   })

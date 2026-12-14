@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
 // @ts-expect-error - Mock type compatibility issues
  * RBAC System Tests

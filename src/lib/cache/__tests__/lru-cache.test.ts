@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
 // @ts-expect-error - Mock type compatibility issues
  * LRU Cache Tests
@@ -163,8 +162,10 @@ describe('LRUCache', () => {
     })
 
     it('should handle null and undefined values', () => {
-      cache.set('null', null)
-      expect(cache.get('null')).toBeNull()
+      // cache 的值类型是 string，null 值需用 LRUCache<string | null> 单独承载
+      const nullCache = new LRUCache<string | null>(3)
+      nullCache.set('null', null)
+      expect(nullCache.get('null')).toBeNull()
 
       const unknownCache = new LRUCache<unknown>(3)
       unknownCache.set('undefined', undefined)

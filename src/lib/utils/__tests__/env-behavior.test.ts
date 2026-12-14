@@ -57,7 +57,7 @@ function setTouch(maxTouchPoints: number, ontouchstart: boolean) {
   if (ontouchstart) {
     Object.defineProperty(window, 'ontouchstart', { value: null, configurable: true })
   } else {
-    // @ts-expect-error removing stubbed touch marker
+    // 删除 stub 出来的 touch 标记（window 上该属性本就可选，无需 @ts-expect-error）
     delete (window as unknown as Record<string, unknown>).ontouchstart
   }
 }

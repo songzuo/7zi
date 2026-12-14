@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T830 — src/lib/utils/dom.ts
  * Real jsdom elements. Documented stubs ONLY for layout-level globals jsdom lacks:
@@ -81,8 +80,12 @@ describe('scrollToElement (stubbed scrollIntoView per element)',()=>{
     const e=document.createElement('div'); e.scrollIntoView=vi.fn(); document.body.appendChild(e)
     scrollToElement(e,true); expect(e.scrollIntoView).toHaveBeenCalledWith({behavior:'smooth',block:'center'}) })
   it('center=false explicitly -> block:start',()=>{
-    const e=document.createElement('div'); e.scrollIntoView=vi.fn(); document.body.appendChild(e)
-    scrollToElement(e,false); expect(e.scrollIntoView.mock.calls[0][0].block).toBe('start') })
+    const e=document.createElement('div')
+    const scrollMock=vi.fn()
+    e.scrollIntoView=scrollMock as unknown as HTMLElement['scrollIntoView']
+    document.body.appendChild(e)
+    scrollToElement(e,false)
+    expect(scrollMock.mock.calls[0][0]).toMatchObject({block:'start'}) })
 })
 
 describe('addEventListener unsubscribe semantics',()=>{

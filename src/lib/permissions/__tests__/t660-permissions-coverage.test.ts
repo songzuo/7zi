@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T660 权限覆盖补齐：RBAC 越权边界 + v2 继承模式/审计开关
  * 真实引用 rbac.ts / v2/inheritance.ts / v2/audit.ts；仅 mock DB 边界。
@@ -23,6 +22,7 @@ import {
 import { InheritanceManager, createInheritanceManager, defaultInheritanceManager } from '../v2/inheritance'
 import { AuditLogManager, createAuditLogManager, defaultAuditLogManager } from '../v2/audit'
 import { PermissionChangeType, ActionType, ResourceType } from '../v2/types'
+import type { FineGrainedPermission } from '../v2/types'
 import * as permIndex from '../index'
 
 const role = (id: string, permissions: string[], inheritsFrom: string[] = [], policies?: string[]) =>
@@ -167,7 +167,15 @@ describe('T660 权限字符串解析/匹配/按资源动作筛选', () => {
 })
 
 describe('T660 v2 InheritanceManager 模式与图算法', () => {
-  const perms = () => new Map([['p1', {}], ['p2', {}], ['p3', {}]].map(([id]) => [id, { id, name: id, resourceType: ResourceType.TASK, action: ActionType.READ } as any]))
+  // 构造 FineGrainedPermission Map：显式标注 Map<string, FineGrainedPermission>，
+  // 避免 map() 推导成 Map<{}, any> 导致 computeRolePermissions 参数不匹配。
+  const perms = (): Map<string, FineGrainedPermission> =>
+    new Map(
+      (['p1', 'p2', 'p3'] as const).map(id => [
+        id,
+        { id, name: id, resourceType: ResourceType.TASK, action: ActionType.READ } satisfies FineGrainedPermission,
+      ])
+    )
 
   it('extend 模式：子角色权限与父角色并集', async () => {
     const m = new InheritanceManager(); m.addInheritance('child', 'parent', 'extend')
@@ -205,7 +213,7 @@ describe('T660 v2 InheritanceManager 模式与图算法', () => {
   })
   it('策略附加权限按 metadata.policyId 并入', async () => {
     const m = new InheritanceManager()
-    const ps = perms(); ps.set('p9', { id: 'p9', name: 'x', resourceType: ResourceType.TASK, action: ActionType.READ, metadata: { policyId: 'pol1' } } as any)
+    const ps = perms(); ps.set('p9', { id: 'p9', name: 'x', resourceType: ResourceType.TASK, action: ActionType.READ, metadata: { policyId: 'pol1' } })
     const roles = new Map([['r1', role('r1', ['p1'], [], ['pol1'])]])
     expect([...await m.computeRolePermissions('r1', roles, ps)].sort()).toEqual(['p1', 'p9'])
   })

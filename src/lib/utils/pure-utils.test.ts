@@ -162,11 +162,18 @@ describe('array.pick / omit', () => {
 
 describe('object.deepMerge', () => {
   it('merges shallow keys, source wins', () => {
-    expect(deepMerge({ a: 1, b: 2 }, { b: 99, c: 3 })).toEqual({ a: 1, b: 99, c: 3 })
+    // 用 Record<string, number> 泛型放宽 source 的键限制（生产签名 source: Partial<T>）
+    expect(deepMerge<Record<string, number>>({ a: 1, b: 2 }, { b: 99, c: 3 })).toEqual({
+      a: 1,
+      b: 99,
+      c: 3,
+    })
   })
   it('recursively merges nested plain objects without mutating target', () => {
     const target = { n: { x: 1, y: 2 } }
-    expect(deepMerge(target, { n: { y: 20, z: 3 } })).toEqual({ n: { x: 1, y: 20, z: 3 } })
+    expect(deepMerge<{ n: Record<string, number> }>(target, { n: { y: 20, z: 3 } })).toEqual({
+      n: { x: 1, y: 20, z: 3 },
+    })
     expect(target).toEqual({ n: { x: 1, y: 2 } })
   })
   it('arrays and null are replaced, not merged', () => {

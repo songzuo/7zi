@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview Advanced search tests
  * @description Tests for the advanced search functionality
@@ -28,6 +27,10 @@ describe('AdvancedSearchManager', () => {
         title: 'Fix login bug',
         description: 'Users cannot login to the system',
         keywords: ['bug', 'login', 'urgent'],
+        status: 'open',
+        priority: 'high',
+        createdAt: '2024-01-01T00:00:00Z',
+        updatedAt: '2024-01-02T00:00:00Z',
       },
       {
         id: '2',
@@ -36,6 +39,10 @@ describe('AdvancedSearchManager', () => {
         title: 'Update documentation',
         description: 'Add new API endpoints to docs',
         keywords: ['docs', 'api'],
+        status: 'open',
+        priority: 'medium',
+        createdAt: '2024-01-03T00:00:00Z',
+        updatedAt: '2024-01-04T00:00:00Z',
       },
       {
         id: '3',
@@ -44,6 +51,11 @@ describe('AdvancedSearchManager', () => {
         title: 'Website redesign',
         description: 'Complete overhaul of the company website',
         keywords: ['design', 'ui', 'ux'],
+        status: 'active',
+        owner: 'johndoe',
+        members: ['johndoe'],
+        createdAt: '2024-01-05T00:00:00Z',
+        updatedAt: '2024-01-06T00:00:00Z',
       },
       {
         id: '4',
@@ -61,6 +73,7 @@ describe('AdvancedSearchManager', () => {
         description: 'Automated code review assistant',
         agentType: 'bot',
         capabilities: ['review', 'code-analysis'],
+        status: 'active',
       },
     ]
   })

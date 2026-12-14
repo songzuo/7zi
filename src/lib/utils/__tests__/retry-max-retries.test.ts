@@ -124,7 +124,7 @@ describe('retry() — 可重试性判定与上限的关系', () => {
 
   it('显式传入的 shouldRetry 收到当前错误与尝试序号', async () => {
     const fn = makeFailingFn('network error')
-    const shouldRetry = vi.fn(() => true)
+    const shouldRetry = vi.fn((_error: unknown, _attempt: number) => true)
 
     await expect(retry(fn, { maxRetries: 2, ...FAST, shouldRetry })).rejects.toThrow()
 

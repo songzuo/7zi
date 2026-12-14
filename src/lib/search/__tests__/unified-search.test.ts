@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @fileoverview Unified Search Manager Tests
  * @description Tests for the unified search manager that integrates all search components
@@ -309,7 +308,9 @@ describe('UnifiedSearchManager', () => {
 
       expect(results.length).toBeGreaterThan(0)
       for (const result of results) {
-        const date = new Date(result.item.createdAt).getTime()
+        const createdAt = result.item.createdAt
+        expect(createdAt).toBeDefined()
+        const date = new Date(createdAt ?? 0).getTime()
         expect(date).toBeGreaterThanOrEqual(new Date('2024-01-05T00:00:00Z').getTime())
         expect(date).toBeLessThanOrEqual(new Date('2024-01-15T00:00:00Z').getTime())
       }
@@ -394,8 +395,8 @@ describe('UnifiedSearchManager', () => {
       })
 
       for (let i = 1; i < results.length; i++) {
-        const prevName = results[i - 1].item.name || results[i - 1].item.title || ''
-        const currName = results[i].item.name || results[i].item.title || ''
+        const prevName = String(results[i - 1].item.name ?? results[i - 1].item.title ?? '')
+        const currName = String(results[i].item.name ?? results[i].item.title ?? '')
         expect(prevName.localeCompare(currName)).toBeLessThanOrEqual(0)
       }
     })

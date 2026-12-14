@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @fileoverview SQLite FTS Manager Tests
  * @description Tests for SQLite full-text search functionality
@@ -188,8 +187,10 @@ describe('SQLiteFTSManager', () => {
 
       // Results should be sorted by updatedAt
       for (let i = 1; i < resultsDesc.length; i++) {
-        const prevDate = new Date(resultsDesc[i - 1].item.updatedAt || resultsDesc[i - 1].item.createdAt).getTime()
-        const currDate = new Date(resultsDesc[i].item.updatedAt || resultsDesc[i].item.createdAt).getTime()
+        const prevItem = resultsDesc[i - 1].item
+        const currItem = resultsDesc[i].item
+        const prevDate = new Date(prevItem.updatedAt ?? prevItem.createdAt ?? 0).getTime()
+        const currDate = new Date(currItem.updatedAt ?? currItem.createdAt ?? 0).getTime()
         expect(prevDate).toBeGreaterThanOrEqual(currDate)
       }
     })

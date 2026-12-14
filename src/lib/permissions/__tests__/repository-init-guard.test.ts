@@ -54,7 +54,13 @@ describe('initializeRbacTables 一次性守卫 (T631)', () => {
     // 用带 query 的路径强制新模块实例：vi.resetModules 对已被其他用例
     // import 过的模块并不总是生效（promise 已 resolved 会让失败注入失效，
     // 表现为单独跑通过、与上一条一起跑时 resolved）。
-    const { initializeRbacTables } = await import('../repository?retry-case')
+    //
+    // TS 侧：字面量 '../repository?retry-case' 会被当成真实路径解析并报
+    // TS2307。改为「变量 + 运行时 query」的动态 import，TS 不做静态解析，
+    // 类型则由 `typeof import('../repository')` 精确给出（非 any 兜底）。
+    const freshModuleSpecifier = '../repository?retry-case'
+    const freshModule: typeof import('../repository') = await import(freshModuleSpecifier)
+    const { initializeRbacTables } = freshModule
 
     await expect(initializeRbacTables()).rejects.toThrow('disk I/O error')
 

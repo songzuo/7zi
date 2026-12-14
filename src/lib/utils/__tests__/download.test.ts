@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for download utility functions
  */
@@ -25,8 +24,8 @@ const mockDocument = {
 
 const mockWindow = {
   URL: {
-    createObjectURL: vi.fn(() => 'blob:mock-url'),
-    revokeObjectURL: vi.fn(),
+    createObjectURL: vi.fn((_blob: Blob) => 'blob:mock-url'),
+    revokeObjectURL: vi.fn((_url: string) => void 0),
   },
   location: {
     origin: 'https://example.com',
@@ -57,6 +56,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -77,6 +77,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -94,6 +95,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -107,7 +109,7 @@ describe('download utilities', () => {
 
       // Verify JSON content was created
       const callArgs = mockWindow.URL.createObjectURL.mock.calls[0]
-      const blob = callArgs[0] as Blob
+      const blob = callArgs[0]
       expect(blob.type).toBe('application/json')
     })
   })
@@ -117,6 +119,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -130,7 +133,7 @@ describe('download utilities', () => {
 
       // Verify CSV content was created with correct MIME type
       const callArgs = mockWindow.URL.createObjectURL.mock.calls[0]
-      const blob = callArgs[0] as Blob
+      const blob = callArgs[0]
       expect(blob.type).toBe('text/csv; charset=utf-8')
     })
   })
@@ -140,6 +143,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -158,6 +162,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -175,6 +180,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -202,6 +208,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }
@@ -232,6 +239,7 @@ describe('download utilities', () => {
       const mockLink = {
         href: '',
         download: '',
+        target: '',
         click: vi.fn(),
         style: {},
       }

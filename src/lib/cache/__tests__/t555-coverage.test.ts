@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T555 新增覆盖 + 真实 bug 回归：
  * 1) LRUCache maxSize=0/负数 写入不落地（bug 修复）

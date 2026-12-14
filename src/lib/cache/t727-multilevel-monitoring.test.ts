@@ -198,7 +198,7 @@ describe('T727 MultiLevelCache / L1', () => {
   it('20 事件订阅 hit/miss/set/delete/clear 与取消订阅', async () => {
     const c = new MultiLevelCache()
     const types: string[] = []
-    const unsub = c.subscribe((e) => types.push(e.type))
+    const unsub = c.subscribe((e) => { types.push(e.type) })
     await c.set('k', 'v'); await c.get('k'); await c.get('miss')
     await c.delete('k'); await c.clear()
     expect(types).toEqual(['set', 'hit', 'miss', 'delete', 'clear'])
@@ -459,7 +459,7 @@ describe('T727 CacheMonitor', () => {
   it('48 订阅收到告警 error 事件，取消订阅后不再收到，抛错监听不中断 record', () => {
     const m = new CacheMonitor()
     const events: string[] = []
-    const unsub = m.subscribe((e) => events.push(e.type))
+    const unsub = m.subscribe((e) => { events.push(e.type) })
     m.subscribe(() => { throw new Error('boom') })
     m.recordStats('L1', stats({ errors: 60 }))
     expect(events).toEqual(['error'])
