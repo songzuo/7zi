@@ -770,3 +770,17 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `ad41094fe6`（本线）：R269-B auth refreshSession 毫秒竞态（假时钟钉死、delta=125min 严格断言）与 notification-system 分组排序（实现按 updatedAt 倒序、SUCCESS 居首；假时钟 0/10/20ms 消除同毫秒并列）两例时序 flaky 修复，主管复跑两文件 86/86。R268-A/R269-B 报告一并归档。子代理声称 `src/lib+src/hooks` 三轮 4175/4175，本线仅复跑改动范围（全量 4175 约 104–149s，未重复全量，记为子代理自证）。
 - 未入库在制品（并行 worker 进行中）：HEARTBEAT.md、PerformanceDashboard.tsx、根仓 websocket 一批测试、7zi-frontend api-integration 测试、type-check 分片脚本（scripts/type-check-tests.mjs、reports/type-check-shards/）、DEV_TASKS R268/R269/R270 记录、未跟踪 memory 与 url-query-params 测试。有并行主线在持续提交（R268-A/C），本机 HEAD ahead 情形已统一推送至 ad41094fe6。
 - R269-A 已入库 `a64ec3d695`：摘除 websocket 7 个测试文件的整文件 `@ts-nocheck`（permissions 7 个已随 R268-C 入库）。**注意并发撞车实况**：R268-C 提交（a2fb5c2dd7）卷入了本任务在 permissions 上的未提交改动，两个子代理在同一目录并行编辑、靠提交边界错开才未覆盖——后续并行派单须按目录互斥划界。主管复核：七文件 294/294，分片类型检查 websocket 27 文件 pass/0 错误。剩余 `@ts-nocheck` 测试文件 **119** 个；分片脚本 `scripts/type-check-tests.mjs` + `reports/type-check-shards/` 仍未跟踪入库（并行 worker 在制品）。另有 3 个既存失败文件（collaboration/integration/message-store.e2e）与本批无关，基线同红。
+
+### R271 全量在制品收口（2026-12-15 07:00）
+- 按 R271-C 只读盘点结论分片入库，**工作区已干净**：
+  - `7eb62e603b` R271-A websocket 剩余 15 例对齐已锁定生产契约（composeActualOps 语义、integration harness 自组真实组合、message-store newest-first）→ websocket+collaboration 1192/1192；附 R271-C 盘点报告。
+  - `e95d834a25` 文档归档：DEV_TASKS R268–R271 四份任务书 + 6 份 bot6 巡检 memory。
+  - `e5dda1877b` 分片门禁脚本 `scripts/type-check-tests.mjs` 入库（JSON 快照另行，见 gitignore 片）。
+  - `231e48659c` R270-C api-integration 五件套（helpers 被引用须同片）176/176。
+  - `70f4677445` PerformanceDashboard 幽灵重连守卫（disposed）+ 常量抽取 + url-query-params 测试 73/73；**教训：提交信息以 diff 实况为准，巡检记录漏记守卫**。
+  - `a6cccd5fc5` R270-B vi-mocks 三 OT 纯函数透传真实实现（依赖的 15 例已由 R271-A 转绿后单独入库）1192/1192。
+  - `0821a351b3` R271-B middleware 6 文件摘 @ts-nocheck（88→0 类型错误，无新增兜底，1 处 wrapDb 单点转换），201/201 + 分片类型检查 0 错误。
+  - `10fb7b6b87` HEARTBEAT §66 OOM cgroup 连带根治沉淀（元教训编号 1–10 连续无乱序，已当面复核更正此前 disorder 误判）。
+  - `88d597f0b6` .gitignore 忽略分片运行产物（reports/type-check-shards/、.tsc-shards/）。
+- `@ts-nocheck` 残存继续下降：150 → 119（R267-D）→ 本轮 middleware 6 个后 **约 113**（以最终 grep 为准的原因：R271-B 摘 6，R268-C 已含 permissions 7）。
+- 协作教训（重申）：并行派单须按目录互斥；先备份 patch 再删文件（rooms 266 行版、R269-A/R271-A/R271-B 均有 /tmp 备份）；提交信息须以 diff 为准逐项核。
