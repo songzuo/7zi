@@ -227,7 +227,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
     global.fetch = failingFetch() as any
     const checker = new HealthChecker(makeCheckConfig({
       retry: { enabled: true, maxAttempts: 3, initialDelayMs: 1000, maxDelayMs: 10000, backoffMultiplier: 2, jitterFactor: 0 },
-      circuitBreaker: { enabled: false },
+      circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 },
     }))
     const inst = createMockInstance('retry-1')
     checker.registerInstance(inst)
@@ -252,7 +252,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
     }) as any
     const checker = new HealthChecker(makeCheckConfig({
       retry: { enabled: true, maxAttempts: 3, initialDelayMs: 1000, maxDelayMs: 10000, backoffMultiplier: 2, jitterFactor: 0 },
-      circuitBreaker: { enabled: false },
+      circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 },
     }))
     const inst = createMockInstance('retry-ok')
     checker.registerInstance(inst)
@@ -266,7 +266,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
 
   it('B3 HTTP 500 with healthy body: success=false (ok gate) but executeCheck result returned, attempt=1, no error field', async () => {
     global.fetch = okFetch({ status: 'healthy', components: [] }, false) as any
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     const inst = createMockInstance('http500')
     checker.registerInstance(inst)
     const res = await checker.checkHealth(inst)
@@ -286,7 +286,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
     ]
     for (const [body, expected, success] of cases) {
       global.fetch = okFetch({ status: body, components: [] }) as any
-      const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+      const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
       const inst = createMockInstance('map-' + String(body))
       checker.registerInstance(inst)
       const res = await checker.checkHealth(inst)
@@ -298,7 +298,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
   it('B5 request headers carry check id/type and URL is endpoint+healthPath', async () => {
     const f = okFetch({ status: 'healthy', components: [{ name: 'db', status: 'up', type: 'database' }], version: '2.1' })
     global.fetch = f as any
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     const inst = createMockInstance('hdr', 'svc-x', { endpoint: 'http://h:9', healthPath: '/ready' })
     checker.registerInstance(inst)
     const res = await checker.checkHealth(inst, 'readiness')
@@ -318,7 +318,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
       : { ok: false, json: async () => ({ status: 'healthy', components: [] }) }) as any
     const checker = new HealthChecker(makeCheckConfig({
       failureThreshold: 2, successThreshold: 2,
-      retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false },
+      retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 },
     }))
     const inst = createMockInstance('trans')
     checker.registerInstance(inst)
@@ -340,7 +340,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
 
   it('B7 checkHistory limit slice + unknown instance empty; responseTimeHistory cap 5 verified via avg', async () => {
     global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ status: 'healthy', components: [] }) })) as any
-    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     const inst = createMockInstance('hist')
     checker.registerInstance(inst)
     for (let i = 0; i < 3; i++) await checker.checkHealth(inst)
@@ -355,7 +355,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
 
   it('B8 getAllInstanceHealth returns copy map; unregister removes all traces', async () => {
     global.fetch = okFetch({ status: 'healthy', components: [] }) as any
-    const checker = new HealthChecker(makeCheckConfig({ circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     checker.registerInstance(createMockInstance('cp-1'))
     const all = checker.getAllInstanceHealth()
     expect(all.size).toBe(1)
@@ -368,7 +368,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
 
   it('B9 checkAll parallel honours maxConcurrent batches shape: 3 instances all checked', async () => {
     global.fetch = okFetch({ status: 'healthy', components: [] }) as any
-    const checker = new HealthChecker(makeCheckConfig({ parallel: true, maxConcurrent: 2, retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ parallel: true, maxConcurrent: 2, retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     for (const id of ['p1', 'p2', 'p3']) checker.registerInstance(createMockInstance(id))
     const res = await checker.checkAll()
     expect(res.size).toBe(3)
@@ -378,7 +378,7 @@ describe('T681-A HealthChecker retry/backoff/parse extras', () => {
 
   it('B10 scheduled periodic check fires after intervalMs via fake timers only when running', async () => {
     global.fetch = okFetch({ status: 'healthy', components: [] }) as any
-    const checker = new HealthChecker(makeCheckConfig({ intervalMs: 5000, retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }))
+    const checker = new HealthChecker(makeCheckConfig({ intervalMs: 5000, retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }))
     const inst = createMockInstance('sched')
     checker.registerInstance(inst)
     checker.start()
