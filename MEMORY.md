@@ -574,3 +574,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 实测（当前 HEAD）：`validation-schemas-security.test.ts` + `WorkflowEditor/__tests__/Toolbar.test.tsx` 共 **13 failed / 58 passed**（11 + 2），与 r5 报告逐条一致。
 - **基线对照（主代理亲自复核）**：将这两个测试文件回退到 R239 父提交 `150bb4f3e7` 版本后复跑，失败数与用例**完全相同（13 failed / 58 passed）** → 证明 R239–R241 未引入新回归，既有失败为存量债。（注：临时 worktree 因 pnpm store 软链在 /tmp 下无法解析 vitest，改用原地回退方式对照，完成后已恢复并 `git worktree prune`。）
 - **口径修正**：R239 提交自述「16 例存量失败」与可复现结果不符（按目录全量 `--retry=0` 实为 **51 例 / 18 文件**；WorkflowEditor「2 例」与实测吻合）。后续基线记录统一改用 51/18 + 2 的口径。存量失败集中在 `validation-schemas-security`（11 例，消毒实现与测试期望系统性不一致，需单独排期判断是实现收紧还是期望过时）、web-push-service（7，jsdom Push API）、health/server-actions（7，依赖构建产物）、AI dialogue（7）、validators（4）等。
+
+### R249 lint warning 清理 + health 测试去依赖化（2026-12-14 21:10，已 push a3b10e96d8）
+- `75a276b1dc fix(lint): 移除 ReportExporter 中未使用的 safeName 转义副本`：`safeName` 是 A3 全量转义改造（`7e92ff280f`）留下的冗余——报表名真实出口只有 `safeTitle = escapeHtml(options.title || name)`（喂 `<title>` 与 `<h1>`），删后输出字节级不变并补注释防误加回。实测 `pnpm run lint` 0 error/0 warning（13.7s，缓存生效），导出器两测试文件 80 项全绿。
+- `8da8a069ea test(health): server-actions 用例改为桩接 route handler`：原用例直接 `fetch('http://localhost:3000/api/health')` 打真实 HTTP，而单测环境无运行中的 Next 服务，且 `src/test/setup.ts` 中 `global.fetch = vi.fn()` 无返回值 → `await` 得 undefined → 读 `.status/.json()` 抛 TypeError。改为本文件内把 `global.fetch` 打桩为直接调用 route handler `GET`，返回真正的 NextResponse，不再依赖外部服务/构建产物。实测该文件 **7/7 全绿**（属 51 例存量失败中的 7 例，本次消除）。仅改测试，未动业务逻辑。
+- `HEARTBEAT.md` 追加 §67 巡检记录（60 行：同 cgroup 连带 oom-kill 机制、五台 `OOMScoreAdjust=-500` drop-in 落地、bot5 堆上限 800→2000MB 与 bot2→1400MB 的风暴教训），单独成提。
+- 口径：子项目 `7zi-frontend` 全量 `tsc --noEmit` 存在 6 个预存错误（`src/lib/performance/index.ts` 三个 `./alerting`/`./anomaly-detection`/`./root-cause-analysis` 模块解析失败 + `optimizer.ts` 的 `initLazyImages` 与两处 `../../src/lib/performance-optimization` 解析失败），源自 `f039c35974` 分片且本次未触碰，非本轮引入；根仓 `tsc --noEmit` 通过。
