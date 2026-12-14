@@ -13,6 +13,22 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { Server as SocketIOServer } from 'socket.io'
 import { io as ioClient, Socket as ClientSocket } from 'socket.io-client'
 import { createServer } from '../server'
+import { setIO } from '../broadcast'
+import { RoomManager, resetRoomManager } from '../rooms'
+import { PermissionManager, resetPermissionManager } from '../permissions'
+import { getMessageStore, resetMessageStore } from '../message-store'
+import { broadcastToRoom } from '../broadcast'
+import {
+  setupDocumentHandlers,
+  setRoomManager as setDocRoomManager,
+  setPermissionManager as setDocPermissionManager,
+} from '../handlers/doc-handlers'
+import {
+  setupRoomHandlers,
+  setRoomManager as setRoomRoomManager,
+  setPermissionManager as setRoomPermissionManager,
+} from '../handlers/room-handlers'
+import type { AuthenticatedSocket } from '../types'
 import type {
   CursorUpdate,
   SelectionUpdate,
@@ -53,12 +69,60 @@ describe('WebSocket Collaboration Integration', () => {
   const TEST_DOCUMENT_ID = 'doc-1'
 
   beforeEach(async () => {
-    // This is a simplified test setup
-    // In a real scenario, you'd set up a proper Socket.IO server
+    // R271-A harness 复用生产 handlers：server.ts 的 setupServer/setupSocketHandlers
+    // 未导出（属改生产代码，任务书禁止），故在测试内按其组合方式自组：
+    // setIO(broadcast) + 桩 auth 中间件（置 socket.data.user/rooms，同 auth.ts
+    // authenticateSocket 的成功路径）+ setupDocumentHandlers/setupRoomHandlers
+    // （均已导出）+ 真实 RoomManager/PermissionManager 单例与 room 回调
+    // （镜像 server.ts initializeCoreModules 的 onUserJoined/onUserLeft）。
+    resetRoomManager()
+    resetPermissionManager()
+    resetMessageStore()
+    const permissionManager = new PermissionManager()
+    let roomManager!: RoomManager
+    roomManager = new RoomManager(permissionManager, getMessageStore(), {
+      onUserJoined: (room, participant) =>
+        broadcastToRoom(room.id, 'room:user_joined', {
+          user: participant,
+          userCount: room.participants.size,
+        }),
+      onUserLeft: (room, participant) =>
+        broadcastToRoom(room.id, 'room:user_left', {
+          userId: participant.id,
+          userCount: room.participants.size,
+        }),
+    })
+    // @ts-expect-error - handler 接口与真实类结构兼容但类型不完全一致（既有迁移标记模式）
+    setDocRoomManager(roomManager)
+    setDocPermissionManager(permissionManager)
+    // @ts-expect-error - 同上
+    setRoomRoomManager(roomManager)
+    setRoomPermissionManager(permissionManager)
+
     ioServer = new SocketIOServer(TEST_PORT, {
       cors: {
         origin: '*',
       },
+    })
+    setIO(ioServer)
+
+    const stubAuth = (socket: AuthenticatedSocket, next: (err?: Error) => void) => {
+      const token = (socket.handshake.auth?.token as string) || ''
+      const user =
+        token === user2.token
+          ? { id: user2.id, name: user2.name, email: user2.email }
+          : { id: user1.id, name: user1.name, email: user1.email }
+      socket.data.user = { id: user.id, name: user.name, email: user.email, avatar: undefined }
+      socket.data.rooms = new Set<string>()
+      socket.data.lastHeartbeat = Date.now()
+      socket.join(`user:${user.id}`)
+      next()
+    }
+    ioServer.use(stubAuth as never)
+    ioServer.on('connection', socket => {
+      const authSocket = socket as unknown as AuthenticatedSocket
+      setupDocumentHandlers(authSocket)
+      setupRoomHandlers(authSocket)
     })
 
     // Create client sockets
@@ -78,6 +142,17 @@ describe('WebSocket Collaboration Integration', () => {
         clientSocket2.on('connect', resolve)
       }),
     ])
+
+    // 预置房间并让两端在 socket.io 层加入（doc/cursor/typing 广播走房间频道；
+    // participant 记录由真实 RoomManager.join 写入，镜像 room:join 成功路径）。
+    const roomPreJoin = (socket: ClientSocket, user: typeof user1) =>
+      new Promise<void>(resolve => {
+        socket.emit('room:join', { roomId: TEST_ROOM_ID, type: 'document', documentId: TEST_DOCUMENT_ID }, () => resolve())
+        // room:join 无 ack 回执，固定等待兜底
+        setTimeout(resolve, 120)
+      })
+    await roomPreJoin(clientSocket, user1)
+    await roomPreJoin(clientSocket2, user2)
   })
 
   afterEach(() => {
@@ -359,7 +434,9 @@ describe('WebSocket Collaboration Integration', () => {
       }
 
       const afterDelete = applyOperationToContent(content, deleteOp)
-      expect(afterDelete).toBe('Helloworld')
+      // R271-A: applyOperationToContent slice 语义 (manager.ts:355+)：
+      // 删 pos5 len10 于 'Hello world'(11 字符) → 'Hello'+'' = 'Hello'
+      expect(afterDelete).toBe('Hello')
     })
   })
 
@@ -471,12 +548,16 @@ describe('WebSocket Collaboration Integration', () => {
     it('should handle multiple users editing simultaneously', async () => {
       const operationsByUser = new Map<string, DocumentOperation[]>()
 
-      clientSocket2.on('doc:operation_applied', data => {
+      // R271-A: doc:operation_applied 由 broadcastToRoom 广播至房间内全体
+      // （含发送者）；用例断言两用户均被收到，故此处双向监听聚合。
+      const recordOp = (data: { userId: string; operation: DocumentOperation }) => {
         if (!operationsByUser.has(data.userId)) {
           operationsByUser.set(data.userId, [])
         }
         operationsByUser.get(data.userId)!.push(data.operation)
-      })
+      }
+      clientSocket2.on('doc:operation_applied', recordOp)
+      clientSocket.on('doc:operation_applied', recordOp)
 
       // User 1 inserts at position 0
       clientSocket.emit('doc:operation', {
@@ -506,9 +587,16 @@ describe('WebSocket Collaboration Integration', () => {
       const joinedUsers: string[] = []
       const leftUsers: string[] = []
 
+      // R271-A: beforeEach 已预加入两端，故此处先清空记录基线，仅观测测试内新事件；
+      // 需由 user2 观察到 user1 的加入 —— user1 已在房中，改由 user2 重新加入触发回调。
       clientSocket2.on('room:user_joined', data => {
         joinedUsers.push(data.user.id)
       })
+      // user1 离房再加入，使已在房内的 user2 能收到 user_joined
+      clientSocket.emit('room:leave', { roomId: TEST_ROOM_ID })
+      await new Promise(resolve => setTimeout(resolve, 50))
+      joinedUsers.length = 0
+      leftUsers.length = 0
 
       clientSocket2.on('room:user_left', data => {
         leftUsers.push(data.userId)

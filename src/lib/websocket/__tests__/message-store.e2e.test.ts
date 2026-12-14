@@ -775,13 +775,16 @@ describe('Message Store E2E Tests', () => {
       // 获取前5条
       const page1 = store.getHistory({ roomId, limit: 5, offset: 0 })
       expect(page1).toHaveLength(5)
-      // getHistory 按旧到新排序，但这里是按插入时间顺序，所以是 msg0-msg4
-      expect(page1[0].id).toBe('msg0') // 最旧的在前
+      // R271-A: getHistory 契约 newest-first（message-store.ts:getHistory 排序注释
+      // + message-store.test.ts:335「Newest first」断言 msg9）；同毫秒按插入序倒序。
+      expect(page1[0].id).toBe('msg19') // 最新在前
+      expect(page1[4].id).toBe('msg15')
 
-      // 获取第6-10条
+      // 获取第6-10条（newest-first 的下一页）
       const page2 = store.getHistory({ roomId, limit: 5, offset: 5 })
       expect(page2).toHaveLength(5)
-      expect(page2[0].id).toBe('msg5')
+      expect(page2[0].id).toBe('msg14')
+      expect(page2[4].id).toBe('msg10')
     })
   })
 
