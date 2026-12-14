@@ -71,7 +71,11 @@ export function hashToken(token: string): string {
 }
 
 /**
- * Add token to blacklist
+ * Add token to blacklist.
+ *
+ * Public contract (unchanged): blacklisting an already-blacklisted token
+ * throws `Error('Token is already blacklisted')`. Batch flows that need
+ * idempotency use the internal `blacklistTokenIdempotent` helper instead.
  */
 export async function blacklistToken(params: {
   token: string
@@ -83,53 +87,11 @@ export async function blacklistToken(params: {
 }): Promise<BlacklistedToken> {
   await initializeBlacklistTable()
 
-  const db = await getDatabaseAsync()
-  const tokenHash = hashToken(params.token)
-  
-  // Check if token is already blacklisted
-  const existingStmt = db.prepare('SELECT id FROM token_blacklist WHERE token_hash = ?')
-  const existing = existingStmt.get(tokenHash)
-  
-  if (existing) {
+  const entry = await blacklistTokenIdempotent(params)
+  if (!entry) {
     throw new Error('Token is already blacklisted')
   }
-  
-  const id = `bl_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-
-  const stmt = db.prepare(`
-    INSERT INTO token_blacklist (
-      id, token_hash, user_id, reason, 
-      blacklisted_at, expires_at, ip_address, user_agent
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `)
-
-  stmt.run(
-    id,
-    tokenHash,
-    params.userId,
-    params.reason,
-    new Date().toISOString(),
-    params.expiresAt.toISOString(),
-    params.ipAddress || null,
-    params.userAgent || null
-  )
-
-  logger.info('Token blacklisted', {
-    userId: params.userId,
-    reason: params.reason,
-    category: 'auth',
-  })
-
-  return {
-    id,
-    tokenHash,
-    userId: params.userId,
-    reason: params.reason,
-    blacklistedAt: new Date(),
-    expiresAt: params.expiresAt,
-    ipAddress: params.ipAddress,
-    userAgent: params.userAgent,
-  }
+  return entry
 }
 
 /**
@@ -179,7 +141,82 @@ export async function getUserBlacklistedTokens(userId: string): Promise<Blacklis
 }
 
 /**
- * Revoke all tokens for a user
+ * Internal: insert one row into the blacklist, returning false when the
+ * token is already blacklisted instead of throwing.
+ *
+ * `blacklistToken` keeps its public contract (duplicate → throw); the
+ * batch path in `revokeAllUserTokens` uses this helper so a single
+ * already-blacklisted token does not abort the whole batch (idempotent).
+ */
+async function blacklistTokenIdempotent(params: {
+  token: string
+  userId: string
+  reason: BlacklistReason | string
+  expiresAt: Date
+  ipAddress?: string
+  userAgent?: string
+}): Promise<BlacklistedToken | null> {
+  await initializeBlacklistTable()
+
+  const db = await getDatabaseAsync()
+  const tokenHash = hashToken(params.token)
+
+  const existing = db
+    .prepare('SELECT id FROM token_blacklist WHERE token_hash = ?')
+    .get(tokenHash)
+  if (existing) {
+    return null
+  }
+
+  const id = `bl_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+  db.prepare(`
+    INSERT INTO token_blacklist (
+      id, token_hash, user_id, reason,
+      blacklisted_at, expires_at, ip_address, user_agent
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    tokenHash,
+    params.userId,
+    params.reason,
+    new Date().toISOString(),
+    params.expiresAt.toISOString(),
+    params.ipAddress || null,
+    params.userAgent || null
+  )
+
+  logger.info('Token blacklisted', {
+    userId: params.userId,
+    reason: params.reason,
+    category: 'auth',
+  })
+  return {
+    id,
+    tokenHash,
+    userId: params.userId,
+    reason: params.reason,
+    blacklistedAt: new Date(),
+    expiresAt: params.expiresAt,
+    ipAddress: params.ipAddress,
+    userAgent: params.userAgent,
+  }
+}
+
+/**
+ * Revoke all tokens for a user (real implementation).
+ *
+ * Reads the user's not-yet-expired tokens from `user_tokens` (owned by
+ * `repository.ts` — this module never creates that table) and writes each
+ * one to the blacklist, returning the number of newly blacklisted tokens.
+ *
+ * Safety properties:
+ * - Idempotent: tokens already in the blacklist are skipped, not thrown
+ *   on (the public `blacklistToken` still throws on duplicates).
+ * - Already-expired tokens are skipped (the blacklist itself is pruned by
+ *   `cleanupExpiredBlacklistEntries`).
+ * - If `user_tokens` does not exist yet (schema not initialized) or cannot
+ *   be read, this degrades gracefully: logs a warning and returns 0
+ *   instead of throwing into callers such as the password-change flow.
  */
 export async function revokeAllUserTokens(params: {
   userId: string
@@ -187,19 +224,72 @@ export async function revokeAllUserTokens(params: {
   ipAddress?: string
   userAgent?: string
 }): Promise<number> {
-  // This is a soft implementation - in production, you'd want to:
-  // 1. Get all active tokens from the tokens table
-  // 2. Add each to blacklist
-  // 3. Mark user as needing re-authentication
+  const db = await getDatabaseAsync()
+  const nowIso = new Date().toISOString()
+
+  let rows: Record<string, unknown>[] = []
+  try {
+    const table = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'user_tokens'")
+      .get()
+    if (!table) {
+      logger.warn('user_tokens table missing; skipping token revocation', {
+        userId: params.userId,
+        category: 'auth',
+      })
+      logger.info('All tokens revoked for user', {
+        userId: params.userId,
+        reason: params.reason,
+        count: 0,
+        category: 'auth',
+      })
+      return 0
+    }
+
+    rows = db
+      .prepare(
+        'SELECT token, expires_at FROM user_tokens WHERE user_id = ? AND expires_at > ?'
+      )
+      .all(params.userId, nowIso) as Record<string, unknown>[]
+  } catch (error) {
+    logger.warn('Failed to read user_tokens for revocation; returning 0', {
+      userId: params.userId,
+      category: 'auth',
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return 0
+  }
+
+  let revoked = 0
+  for (const row of rows) {
+    const token = row.token as string
+    const expiresAtRaw = row.expires_at as string
+    const expiresAt = new Date(expiresAtRaw)
+    // Belt-and-braces expiry recheck (SQL already filters, but stored
+    // values could be unparseable).
+    if (!token || Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()) {
+      continue
+    }
+
+    const inserted = await blacklistTokenIdempotent({
+      token,
+      userId: params.userId,
+      reason: params.reason,
+      expiresAt,
+      ipAddress: params.ipAddress,
+      userAgent: params.userAgent,
+    })
+    if (inserted) revoked++
+  }
 
   logger.info('All tokens revoked for user', {
     userId: params.userId,
     reason: params.reason,
+    count: revoked,
     category: 'auth',
   })
 
-  // Return count of revoked tokens (placeholder)
-  return 0
+  return revoked
 }
 
 /**

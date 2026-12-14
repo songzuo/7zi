@@ -8,7 +8,7 @@
  *   会返回一个 isAnomaly=false 的 detection（不是 null）。
  * - 复合检测结果按 severity 降序取首个（稳定排序，同级保持原序：statistical > trend > sudden-change > correlation）。
  * - IncrementalStats 用「总体标准差」（除以 n），且 p50 对偶数样本取上中位数。
- * - IncrementalStats 分位数有「自适应采样」：超过 maxValues 后每 10 个才留一个。
+ * - IncrementalStats 分位数基于固定容量环形窗口（最近 maxValues 个值，T1142 修复内存泄漏后口径）。
  * - 告警冷却按 metric 维度生效（lastAlertTime），冷却期内不再产生 anomaly event。
  * - minSeverity 过滤发生在产生 event 之前，但 detection 本身照样返回。
  */
@@ -754,13 +754,18 @@ describe('T1021 optimized-anomaly-detector', () => {
       expect(stats.getMean()).toBe(7)
     })
 
-    it('超过 maxValues 后每 10 个样本才留一个（自适应采样）', () => {
+    it('超过 maxValues 后环形覆盖最旧值（T1142：替代旧自适应采样口径）', () => {
       const stats = new IncrementalStats(2)
       for (let i = 1; i <= 12; i++) stats.add(i)
 
-      // 保留 [1, 2]，第 10 个样本再次被保留 → [1, 2, 10]
-      expect(stats.getPercentile(100)).toBe(10)
-      expect(stats.getPercentile(50)).toBe(2)
+      // 旧实现满后仍无界 push 并每 10 个留一个 → [1, 2, 10]（内存泄漏，T1142/D1）。
+      // 修复后为固定容量环形缓冲，窗口恒为最近 2 个值 → [11, 12]，
+      // 上中位数 p50 取排序后第 1 个 = 11，p100 = 12。
+      expect(stats.getPercentile(100)).toBe(12)
+      expect(stats.getPercentile(50)).toBe(11)
+      // 全量计数口径不受窗口影响（T1142/D3）
+      expect(stats.getCount()).toBe(12)
+      expect(stats.getMean()).toBeCloseTo(6.5, 10)
     })
 
     it('reset 清空所有统计量', () => {

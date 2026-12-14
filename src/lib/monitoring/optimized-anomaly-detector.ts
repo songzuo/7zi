@@ -251,15 +251,39 @@ class MetricHistoryBuffer {
 // Incremental Statistics Calculator
 // ========================================
 
+/**
+ * Incremental statistics with a fixed-capacity ring buffer for percentiles.
+ *
+ * Statistical scope (explicit, T1142/D3):
+ * - `getMean()` / `getStdDev()` / `getMin()` / `getMax()` / `getCount()` are
+ *   computed over **all** values ever added since construction/`reset()`
+ *   (full-history counters `count`/`sum`/`sumSquares`). `getStdDev()` uses
+ *   the **population** variance (divides by `count`), matching the exported
+ *   `calculateStdDev()` helper.
+ * - `getPercentile()` is computed only over the most recent
+ *   `maxValues` values held in the ring buffer (a sliding window sample).
+ *   Once the buffer is full, each new value overwrites the oldest one, so
+ *   memory stays O(maxValues) and percentiles always reflect the recent
+ *   window — by design they may therefore differ from full-history stats.
+ */
 export class IncrementalStats {
   private count: number = 0
   private sum: number = 0
   private sumSquares: number = 0
   private min: number = Infinity
   private max: number = -Infinity
-  private values: number[] = [] // For percentiles (with sampling)
+  /** Ring-buffer storage for percentiles; `values.length <= maxValues` always. */
+  private values: number[] = []
+  /** Index of the oldest value in `values` once the buffer is full. */
+  private head: number = 0
+  /** Cached sorted snapshot of the window; invalidated on every `add()`. */
+  private sortedCache: number[] | null = null
 
-  constructor(private maxValues: number = 1000) {}
+  constructor(private maxValues: number = 1000) {
+    this.maxValues = Number.isFinite(maxValues)
+      ? Math.max(0, Math.floor(maxValues))
+      : 1000
+  }
 
   add(value: number): void {
     this.count++
@@ -269,13 +293,30 @@ export class IncrementalStats {
     if (value < this.min) this.min = value
     if (value > this.max) this.max = value
 
-    // Adaptive sampling for percentiles
-    if (this.values.length < this.maxValues) {
-      this.values.push(value)
-    } else if (this.count % 10 === 0) {
-      // Keep every 10th value after reaching max
-      this.values.push(value)
+    // Fixed-capacity ring buffer: never grows past maxValues (T1142/D1).
+    if (this.maxValues > 0) {
+      if (this.values.length < this.maxValues) {
+        this.values.push(value)
+      } else {
+        // Buffer full: overwrite the oldest slot and advance the head.
+        this.values[this.head] = value
+        this.head = (this.head + 1) % this.maxValues
+      }
     }
+    this.sortedCache = null
+  }
+
+  /** Number of values currently retained in the percentile window. */
+  getWindowSize(): number {
+    return this.values.length
+  }
+
+  /** Chronological (oldest→newest) copy of the percentile window. */
+  getWindowValues(): number[] {
+    if (this.values.length < this.maxValues) {
+      return [...this.values]
+    }
+    return [...this.values.slice(this.head), ...this.values.slice(0, this.head)]
   }
 
   getMean(): number {
@@ -300,10 +341,13 @@ export class IncrementalStats {
   getPercentile(p: number): number {
     if (this.values.length === 0) return 0
 
-    // Sort only when needed
-    this.values.sort((a, b) => a - b)
-    const index = Math.ceil((p / 100) * this.values.length) - 1
-    return this.values[Math.max(0, Math.min(index, this.values.length - 1))]
+    // Cached sorted snapshot (T1142/D2): sorted at most once per batch of
+    // writes, and sorting a *copy* keeps the ring buffer's time order intact.
+    if (this.sortedCache === null) {
+      this.sortedCache = [...this.values].sort((a, b) => a - b)
+    }
+    const index = Math.ceil((p / 100) * this.sortedCache.length) - 1
+    return this.sortedCache[Math.max(0, Math.min(index, this.sortedCache.length - 1))]
   }
 
   getCount(): number {
@@ -317,6 +361,8 @@ export class IncrementalStats {
     this.min = Infinity
     this.max = -Infinity
     this.values = []
+    this.head = 0
+    this.sortedCache = null
   }
 }
 
