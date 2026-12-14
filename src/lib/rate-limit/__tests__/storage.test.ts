@@ -23,7 +23,7 @@ vi.mock('ioredis', () => {
     constructor(...args: unknown[]) {
       hoisted.ctorArgs.push(args)
       const self = this as unknown as Record<string, unknown>
-      const mk = (fn: (...a: unknown[]) => unknown) => vi.fn(fn)
+      const mk = (fn: (...a: any[]) => any) => vi.fn(fn)
       self.get = mk(async (k: string) => hoisted.store.get(k) ?? null)
       self.set = mk(async (k: string, v: string) => {
         hoisted.store.set(k, v)
@@ -79,12 +79,12 @@ describe('RateLimitStorage 构造与键前缀', () => {
 
   it('传入 url 时以 url 形式构造 Redis', () => {
     new RateLimitStorage({ url: 'redis://localhost:6380/2' })
-    expect(hoisted.ctorArgs[0]?.[0]).toBe('redis://localhost:6380/2')
+    expect((hoisted.ctorArgs[0] as unknown[])[0]).toBe('redis://localhost:6380/2')
   })
 
   it('未传 url 时以 host/port 对象构造，默认 localhost:6379', () => {
     new RateLimitStorage()
-    const opts = hoisted.ctorArgs[0]?.[0] as Record<string, unknown>
+    const opts = (hoisted.ctorArgs[0] as unknown[])[0] as Record<string, unknown>
     expect(opts.host).toBe('localhost')
     expect(opts.port).toBe(6379)
   })
