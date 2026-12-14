@@ -213,10 +213,10 @@ describe('AudioRecorder', () => {
 
       const recorder = new AudioRecorder()
       await recorder.startRecording()
-      
+
       // cancelRecording should not throw
       expect(() => recorder.cancelRecording()).not.toThrow()
-      
+
       recorder.destroy()
     })
   })

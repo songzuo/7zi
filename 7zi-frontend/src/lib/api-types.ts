@@ -1,6 +1,6 @@
 /**
  * API Context Types
- * 
+ *
  * Type definitions for API route contexts
  */
 

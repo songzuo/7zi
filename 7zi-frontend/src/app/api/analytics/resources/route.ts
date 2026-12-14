@@ -16,7 +16,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   if (!authResult.authenticated) {
     return createUnauthorizedError('Authentication required')
   }
-  
+
   const { searchParams } = new URL(request.url)
   const hours = Number(searchParams.get('hours')) || 24
 

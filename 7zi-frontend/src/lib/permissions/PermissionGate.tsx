@@ -1,6 +1,6 @@
 /**
  * PermissionGate - 权限门组件
- * 
+ *
  * 根据用户权限条件渲染子组件或显示替代内容
  */
 
@@ -8,11 +8,11 @@ import { ReactNode } from 'react'
 import { Permission } from './types'
 import { usePermissions } from './usePermissions'
 
-export type PermissionCondition = 
-  | Permission                    // 单个权限
-  | Permission[]                 // 多个权限（AND 关系）
-  | { any?: Permission[] }       // 多个权限（OR 关系）
-  | { level?: number }          // 角色等级
+export type PermissionCondition =
+  | Permission // 单个权限
+  | Permission[] // 多个权限（AND 关系）
+  | { any?: Permission[] } // 多个权限（OR 关系）
+  | { level?: number } // 角色等级
 
 interface PermissionGateProps {
   /** 权限条件 */
@@ -31,31 +31,31 @@ interface PermissionGateProps {
 
 /**
  * 权限门组件
- * 
+ *
  * @example
  * ```tsx
  * // 单个权限
  * <PermissionGate permission="user:create">
  *   <CreateUserButton />
  * </PermissionGate>
- * 
+ *
  * // 多个权限（AND）
  * <PermissionGate permission={['user:create', 'team:create']}>
  *   <AdminPanel />
  * </PermissionGate>
- * 
+ *
  * // 多个权限（OR）
  * <PermissionGate permission={{ any: ['user:create', 'team:create'] }}>
  *   <CreatorPanel />
  * </PermissionGate>
- * 
+ *
  * // 角色等级
  * <PermissionGate permission={{ level: 80 }}>
  *   <AdminPanel />
  * </PermissionGate>
- * 
+ *
  * // 自定义检查
- * <PermissionGate 
+ * <PermissionGate
  *   permission="user:delete"
  *   checkPermission={(p) => isAdmin}
  * >
@@ -127,7 +127,7 @@ export function PermissionGate({
 
 /**
  * 权限包装器组件 - 简化版
- * 
+ *
  * @example
  * ```tsx
  * <WithPermission permission="user:create">
@@ -153,7 +153,7 @@ export function WithPermission({
 
 /**
  * 角色等级门组件
- * 
+ *
  * @example
  * ```tsx
  * <RoleLevelGate minLevel={80}>

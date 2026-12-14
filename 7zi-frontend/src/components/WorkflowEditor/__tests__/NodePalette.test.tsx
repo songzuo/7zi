@@ -45,7 +45,7 @@ import { NodePalette } from '../NodePalette'
 
 describe('NodePalette', () => {
   const mockOnNodeDragStart = vi.fn()
-  
+
   const defaultProps = {
     onNodeDragStart: mockOnNodeDragStart,
     disabled: false,
@@ -135,7 +135,7 @@ describe('NodePalette', () => {
 
       const searchInput = screen.getByPlaceholderText('搜索节点...')
       await userEvent.type(searchInput, '智能')
-      
+
       // 清空搜索
       await userEvent.clear(searchInput)
 
@@ -197,7 +197,7 @@ describe('NodePalette', () => {
       // 折叠
       const basicCategory = screen.getAllByText('基础节点')[0]
       await userEvent.click(basicCategory)
-      
+
       // 展开
       await userEvent.click(basicCategory)
 

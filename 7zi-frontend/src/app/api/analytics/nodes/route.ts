@@ -16,7 +16,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   if (!authResult.authenticated) {
     return createUnauthorizedError('Authentication required')
   }
-  
+
   const { searchParams } = new URL(request.url)
   const workflowId = searchParams.get('workflowId') || undefined
 

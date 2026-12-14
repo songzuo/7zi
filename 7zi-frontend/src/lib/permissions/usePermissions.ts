@@ -1,6 +1,6 @@
 /**
  * usePermissions Hook - 权限检查 React Hook
- * 
+ *
  * 注意: 此 Hook 简化实现，完整版需与 auth-store 的 User 类型对齐
  */
 
@@ -36,7 +36,7 @@ export interface UsePermissionsReturn {
  */
 export function usePermissions(): UsePermissionsReturn {
   const user = useAuthStore(state => state.user)
-  
+
   const isLoaded = useMemo(() => !!user, [user])
 
   // 从 user 对象提取角色
@@ -52,7 +52,7 @@ export function usePermissions(): UsePermissionsReturn {
     const userRoles = roleIds
       .map(id => permissionManager.getRoleById(id))
       .filter((r): r is RoleDefinition => r !== undefined)
-    
+
     const role = (user.role as UserRole) ?? UserRole.GUEST
 
     return {
@@ -119,7 +119,7 @@ export function usePermissions(): UsePermissionsReturn {
 
 /**
  * 简化版权限检查 Hook - 用于只需要基础功能时
- * 
+ *
  * @example
  * ```tsx
  * const canCreateUser = usePermission('user:create')
@@ -132,7 +132,7 @@ export function usePermission(permission: Permission): boolean {
 
 /**
  * 检查多个权限（任一）- Hook 版本
- * 
+ *
  * @example
  * ```tsx
  * const canEdit = useAnyPermission(['user:update', 'team:update'])
@@ -145,7 +145,7 @@ export function useAnyPermission(permissions: Permission[]): boolean {
 
 /**
  * 检查多个权限（所有）- Hook 版本
- * 
+ *
  * @example
  * ```tsx
  * const isAdmin = useAllPermissions(['user:create', 'user:delete'])
@@ -158,7 +158,7 @@ export function useAllPermissions(permissions: Permission[]): boolean {
 
 /**
  * 检查角色等级 - Hook 版本
- * 
+ *
  * @example
  * ```tsx
  * const isManager = useRoleLevel(60)

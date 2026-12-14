@@ -108,10 +108,10 @@ describe('CollaborationStateManager', () => {
 
       // Lock should still be held
       expect(stateManager.isNodeLocked('node-1')).toBe(true)
-      
+
       // Manually release lock to simulate current user leaving
       stateManager.releaseLock('node-1')
-      
+
       // Lock should be released
       expect(stateManager.isNodeLocked('node-1')).toBe(false)
     })

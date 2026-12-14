@@ -18,11 +18,11 @@ export type AudioFormat = 'wav' | 'mp3' | 'ogg' | 'webm' | 'flac'
 /**
  * Whisper 模型大小
  */
-export type WhisperModelSize = 
-  | 'tiny' 
-  | 'base' 
-  | 'small' 
-  | 'medium' 
+export type WhisperModelSize =
+  | 'tiny'
+  | 'base'
+  | 'small'
+  | 'medium'
   | 'large'
   | 'large-v2'
   | 'large-v3'

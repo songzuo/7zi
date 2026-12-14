@@ -1,6 +1,6 @@
 /**
  * Validation Types
- * 
+ *
  * Core type definitions for the form validation system
  */
 

@@ -2,10 +2,10 @@
 
 /**
  * GA4Init - Client-side GA4 initialization for app/layout.tsx
- * 
+ *
  * This is a client component that initializes Google Analytics 4.
  * It should be placed in the body of the root layout.
- * 
+ *
  * @next/third-parties GoogleAnalytics component:
  * - Loads gtag.js with the configured GA ID
  * - Automatically tracks page_view on route changes

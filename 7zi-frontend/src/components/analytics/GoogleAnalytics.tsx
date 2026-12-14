@@ -2,12 +2,12 @@
 
 /**
  * Google Analytics 4 Component
- * 
+ *
  * Uses @next/third-parties for proper GA4 integration with Next.js.
  * Loads the GA4 script and enables automatic page_view tracking.
- * 
+ *
  * Usage: Add to app/layout.tsx inside <body>
- * 
+ *
  * Note: This component only renders on the client side.
  * The GA_ID is read from NEXT_PUBLIC_GA_ID environment variable.
  */

@@ -44,7 +44,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({ isOpen, onClos
       })
 
       onCreated(response.room)
-      
+
       // Track room creation event
       trackRoomCreate(response.room.id, visibility)
 

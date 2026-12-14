@@ -258,11 +258,11 @@ export interface MemoryAnalysisDetails {
 /**
  * Union type for all root cause details
  */
-export type RootCauseDetails = 
-  | DatabaseRootCauseDetails 
-  | APIRootCauseDetails 
-  | RenderingRootCauseDetails 
-  | MemoryRootCauseDetails 
+export type RootCauseDetails =
+  | DatabaseRootCauseDetails
+  | APIRootCauseDetails
+  | RenderingRootCauseDetails
+  | MemoryRootCauseDetails
   | NetworkRootCauseDetails
   | DatabaseAnalysisDetails
   | APIAnalysisDetails

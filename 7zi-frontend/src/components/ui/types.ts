@@ -1,8 +1,8 @@
 /**
  * @fileoverview 7zi UI 组件库类型定义
- * 
+ *
  * 统一导出所有 UI 组件的类型定义，便于在其他地方引用和使用。
- * 
+ *
  * 任务标签: T604-frontend-component-library
  */
 
