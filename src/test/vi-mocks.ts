@@ -1361,7 +1361,16 @@ vi.mock('../lib/collaboration/rooms', () => ({
 let mockCollaborationManagerSingleton: ReturnType<typeof vi.fn> | ((...args: unknown[]) => unknown) | null = null
 
 // Mock collaboration/manager
-vi.mock('../lib/collaboration/manager', () => ({
+// R270-B: this stub's hand-rolled `transform`/`composeOperations` did not
+// mirror the real OT implementation (src/lib/collaboration/manager.ts), so
+// websocket OT tests silently exercised wrong logic (delete/delete and
+// insert/delete fell through to the no-op branch). Delegate those pure
+// functions to the real implementation via importOriginal; the stateful
+// collaborators below keep their lightweight stubs (their shapes differ
+// from the real classes and are consumed by component tests).
+vi.mock('../lib/collaboration/manager', async importOriginal => {
+  const actual = await importOriginal<typeof import('../lib/collaboration/manager')>()
+  return {
   applyOperation: vi.fn(
     (state: CollaborationState, operation: Operation, userId?: string, userName?: string) => {
       let newContent = state.content
@@ -1393,68 +1402,9 @@ vi.mock('../lib/collaboration/manager', () => ({
   // importing it from '@/lib/collaboration/manager' failed with
   // 'No "applyOperationToContent" export is defined on the mock'.
   // Mirrors the real implementation in src/lib/collaboration/manager.ts.
-  applyOperationToContent: vi.fn((content: string, operation: Operation): string => {
-    switch (operation.type) {
-      case 'insert':
-        if (operation.content !== undefined) {
-          return content.slice(0, operation.position) + operation.content + content.slice(operation.position)
-        }
-        return content
-      case 'delete':
-        if (operation.length !== undefined && operation.length > 0) {
-          return content.slice(0, operation.position) + content.slice(operation.position + operation.length)
-        }
-        return content
-      case 'retain':
-        return content
-      default:
-        return content
-    }
-  }),
-  transform: vi.fn((op1: Operation, op2: Operation) => {
-    // Simple transformation logic based on test expectations
-    if (op2.type === 'retain' && op1.type === 'insert') {
-      // Insert at position 5, retain at position 10 should shift retain to 11
-      if ((op1.position ?? 0) <= (op2.position ?? 0)) {
-        return {
-          op1,
-          op2: { ...op2, position: (op2.position ?? 0) + (op1.content?.length || 0) },
-        }
-      }
-    }
-    // If op2 is insert and position >= op1.position, shift it
-    if (op2.type === 'insert' && (op2.position ?? 0) >= (op1.position ?? 0)) {
-      return {
-        op1,
-        op2: { ...op2, position: (op2.position ?? 0) + (op1.content?.length || 0) },
-      }
-    }
-    return { op1, op2 }
-  }),
-  composeOperations: vi.fn((...ops: Operation[]) => {
-    // Handle operation composition based on test expectations
-    if (ops.length === 2) {
-      const [op1, op2] = ops
-      // If first is retain and second is insert, combine them
-      if (op1.type === 'retain' && op2.type === 'insert') {
-        return {
-          type: 'insert',
-          position: (op1.position || 0) + (op2.position || 0),
-          content: op2.content || '',
-        }
-      }
-      // If both are insert, return the second with combined position
-      if (op1.type === 'insert' && op2.type === 'insert') {
-        return {
-          type: 'insert',
-          position: (op1.content?.length || 0) + (op2.position || 0),
-          content: op2.content || '',
-        }
-      }
-    }
-    // Fallback: return the first operation
-    return ops[0]
-  }),
+  applyOperationToContent: actual.applyOperationToContent,
+  transform: actual.transform,
+  composeOperations: actual.composeOperations,
   getCollaborationManager: vi.fn(() => {
     if (!mockCollaborationManagerSingleton) {
       mockCollaborationManagerSingleton = vi.fn(() => ({
@@ -1475,7 +1425,8 @@ vi.mock('../lib/collaboration/manager', () => ({
   resetCollaborationManager: vi.fn(() => {
     mockCollaborationManagerSingleton = null
   }),
-}))
+  }
+})
 
 // Mock collaboration/server
 vi.mock('../lib/collaboration/server', () => ({
