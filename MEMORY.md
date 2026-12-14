@@ -712,3 +712,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `fix(test)` SEO 类型修复：R262-D 入库漏跑 tsc，seo-robots.test.ts:44 在 rules 单条|数组联合上直接取 .length 报 TS2339；由 R263-B 复测暴露、主管收窄为 unknown[] 修复。子项目 tsc 现 exit 0、seo 11/11。
 - R263-A（根仓 realtime-dashboard 解封定性）仍在跑，探针文件 tests/integration/monitoring/__probe_r263a.test.ts 尚在工作区（预授权落盘，收尾删除）。
 - 待裁决清单不变：D-5 文案；notification A（推荐）/B；权限语义 D-1~D-4 立项（另含 ErrorStatistics.reset() 是否补实现）；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；状态码重试契约（第 10 例）。
+
+### R263-A 定性收口 + R264 探针汇总（2026-12-15 03:12，已归档待推）
+- **R263-A 定性（报告 reports/r263-a-realtime-dashboard-probe.md）**：串行也失败，未解封、零改动、探针已删净。根因=数据源断连+事件竞态：`realtime-dashboard.ts` 只读 `performanceCollector`（L13/276/281/404/452），测试全程写 `enhancedMetricsCollector`，告警通道从未接线（broadcastAlert 只转发 performanceCollector）；多处用例「先 recordMetric 后 clientSocket.on」错过连接即发事件。超测试侧授权，需实现侧接线（a 转发/同步写入 或 b dashboard 改读 enhanced 聚合）+测试侧监听前置，二选一属设计决策，待主人/另单。
+- **R264-C 复测**：R263-B（bad4f69d3b）与 R262-D（ecb02b90a7+ea82760db9）复跑全绿 66 passed/1 skipped，入库真实。
+- **R264-B 全仓 skip/todo 扫描**：命中 25 文件/104 处；真可动根仓项 P0-1 base-alert-channel 4 例、P0-2 batch-request 3 例（均为 fake-timer 误判，断言已写完）、P1 conflict-resolver 零断言空壳 1 例（API 现成 autoResolveTimeout 可补真断言）、P1 webhook-alert timeout 1 例；vendor 64 处冻结副本不逐个改（应同步上游修复，待策略确认）；条件门控/真环境/e2e 运行时 skip 不动；websocket-manager 空壳需真 WS 服务不属单测解封；realtime P2 已定性见上。
+- 已派 R264-D：P0 双单（base-alert-channel 4+batch-request 3）解封，纯测试侧。
+- 待裁决更新：第1项 D-5 流式空结果文案；第2项权限语义 D-1~D-4 立项；第3项 notification 选项 A（推荐）/B；第4项全局 clearMocks；第5项 websocket 默认上限 D-8；第6项 robots 双实现统一口径；新增：realtime 数据源接线方案 a/b、ErrorStatistics.reset() 是否补实现、状态码重试契约（error-handling 第10例）、vendor 冻结副本处置策略。
