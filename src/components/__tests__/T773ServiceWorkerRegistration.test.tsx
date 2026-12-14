@@ -74,7 +74,7 @@ function makeRegistration(options: { scriptURL?: string; waiting?: boolean } = {
   const waiting = options.waiting ? makeWorker('installed') : null
   const listeners: Record<string, Array<() => void>> = {}
   return {
-    active: { ...active, scriptURL: options.scriptURL ?? 'http://localhost/sw.js' } as unknown,
+    active: { ...active, scriptURL: options.scriptURL ?? 'http://localhost/sw.js' } as ReturnType<typeof makeWorker> & { scriptURL: string },
     installing: installing as unknown,
     waiting: waiting as unknown,
     unregister: vi.fn().mockResolvedValue(true),
@@ -237,9 +237,9 @@ describe('T773 ServiceWorkerRegistration', () => {
       expect(errorSpy).toHaveBeenCalled()
     })
     expect(
-      errorSpy.mock.calls.some(c => String(c[0]).includes('Service Worker registration failed'))
+      errorSpy.mock.calls.some((c: unknown[]) => String(c[0]).includes('Service Worker registration failed'))
     ).toBe(true)
-    expect(errorSpy.mock.calls.some(c => String(c[1]).includes('注册炸了'))).toBe(true)
+    expect(errorSpy.mock.calls.some((c: unknown[]) => String(c[1]).includes('注册炸了'))).toBe(true)
     await waitFor(() => {
       expect(onError).toHaveBeenCalled()
     })
