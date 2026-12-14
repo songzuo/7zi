@@ -11,6 +11,7 @@
  * - 错误响应头细节（Content-Type 等）
  */
 import { describe, it, expect, vi } from 'vitest'
+import type { NextRequest, NextResponse } from 'next/server'
 import * as errorsIndex from '../index'
 import {
   AppError,
@@ -220,7 +221,7 @@ describe('unified-response 快捷响应与响应头', () => {
 
 describe('withUnifiedErrorHandling 边界', () => {
   it('抛 UnifiedAppError 时保留其类型与状态码', async () => {
-    const handler = withUnifiedErrorHandling(async () => {
+    const handler = withUnifiedErrorHandling(async (_req: NextRequest): Promise<NextResponse> => {
       throw UnifiedAppError.notFound('gone')
     })
     const res = await handler({} as never)
@@ -231,7 +232,7 @@ describe('withUnifiedErrorHandling 边界', () => {
   })
 
   it('抛非 Error 字符串时包成 Error 再统一', async () => {
-    const handler = withUnifiedErrorHandling(async () => {
+    const handler = withUnifiedErrorHandling(async (_req: NextRequest): Promise<NextResponse> => {
       // eslint-disable-next-line @typescript-eslint/no-throw-literal
       throw 'plain string failure'
     })
@@ -242,7 +243,7 @@ describe('withUnifiedErrorHandling 边界', () => {
   })
 
   it('抛 rate-limit 语义的普通 Error 时推断为 429', async () => {
-    const handler = withUnifiedErrorHandling(async () => {
+    const handler = withUnifiedErrorHandling(async (_req: NextRequest): Promise<NextResponse> => {
       throw new Error('rate limit exceeded, slow down')
     })
     const res = await handler({} as never)
