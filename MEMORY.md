@@ -706,3 +706,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 已派 **R263-B**：子项目 `tests/api/error-handling.test.ts` 9 例解封（mock 改 importActual 走真实 logApiError/ErrorStatistics；断言数值不变；第 10 例状态码重试保持 skip 单列待契约决策）。两单分属根仓/子项目、文件零重叠。
 - R262-C 五单进度：单3 SEO（R262-D）已完成；单1 components 20 例、单2 api-integration helpers+55 例待与并行在途路对账后再派；单4/单5 即本批。
 - 待主人裁决（不变）：D-5 流式空结果文案；权限语义 D-1~D-4 立项；notification 选项 A（推荐）/B；全局 clearMocks；websocket 默认上限 D-8；新增 robots 双实现漂移统一口径。
+
+### R263-B 收口 + SEO tsc 修复（2026-12-15 03:05，已 push ea82760db9）
+- `test(api)` R263-B：子项目 error-handling 10 skip → 9 解封（55 passed/1 skipped，主管复跑一致）。文件头 error-logger 空 stub 改 importActual 真实直通+spy，logger sink 仍 mock。断言数值未改。与真实实现不符的假设做了 4 处最小适配（均有注释）：统计映射 getStats()[type]；例2 warn 断言改为 error 恰 5 次（真实 logApiError 恒走 error，更强非弱化）；createApiContext 改传字符串 requestId；**例8 reset 例改新实例隔离——期望不变但「并发调用 reset()」未被覆盖，非等价语义，需实现层先补 reset() API 另单**。第 10 例（状态码重试）保持 skip：retryableErrors:string[] 按 error.name 匹配、状态码路径读 error.response.status+内置默认列表，属响应元数据契约决策。
+- `fix(test)` SEO 类型修复：R262-D 入库漏跑 tsc，seo-robots.test.ts:44 在 rules 单条|数组联合上直接取 .length 报 TS2339；由 R263-B 复测暴露、主管收窄为 unknown[] 修复。子项目 tsc 现 exit 0、seo 11/11。
+- R263-A（根仓 realtime-dashboard 解封定性）仍在跑，探针文件 tests/integration/monitoring/__probe_r263a.test.ts 尚在工作区（预授权落盘，收尾删除）。
+- 待裁决清单不变：D-5 文案；notification A（推荐）/B；权限语义 D-1~D-4 立项（另含 ErrorStatistics.reset() 是否补实现）；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；状态码重试契约（第 10 例）。
