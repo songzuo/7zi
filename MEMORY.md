@@ -745,3 +745,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `docs(readme)` R265-B：两处 skip-worktree 旧表述按 AGENTS 正本订正（无标记、仅 .gitignore；实测 `git ls-files -v` 无 S）。**复核发现并清理**：子代理误写在 README 尾部追加了损坏的重复页脚（半行 `zuo/7zi/fork)` + 整段 Star/Made-with 重复），已按 HEAD 基线删除该尾巴；L37 的 2026-12-15 巡检复核注记一行予以保留并在提交说明注明。
 - 巡检在制品（双份 rooms 测试 +305/+302、docs/INDEX R265 头部、HEARTBEAT、PerformanceDashboard、`src/lib/url-query-params.test.ts` 未跟踪、memory 未跟踪若干）仍未触碰，其归属/去重待对应 worker 收口或主人指示。
 - 待主人裁决（更新）：**P0 历史 env 密钥轮换 + 是否重写历史（e47cb7c2a5 旧 blob 经多分支/标签可达，须协调多副本）**；D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略；CORS 通配收窄；csrf 硬编码待审；rooms 三副本去重。
+
+### R266 只读审计收口（2026-12-15 04:50，已 push 至 reports 提交）
+- `reports/r266-audit-merge-20261215.md`：R266-A rooms 三副本——工作区 `__tests__/` 与 `tests/` 两份逐字相同（266 行，md5 `d5dd63ce…f1999`，他 worker 在制品未触碰），`__tests__/` 不在 vitest include 内永不执行；`src/` 版 509 行干净、47 例为超集。**建议删两留一留 src**，执行前须先备份 patch、等在制品收工、并查 CI 路径引用与 `tsconfig.test.json` 是否收录 `__tests__/`（未验）。
+- R266-B CORS/CSRF——① `lib/middleware/cors.ts` 真生产挂载（health/auth 四路由经 `security.ts`，`enableCORS` 默认 true）但生产默认白名单为空数组、通配仅显式配置触发，风险低；② `src/middleware/cors.ts` 的 `*` 预设未挂载；③ `message-queue/rest-api.ts:89` 写死通配仅示例启用；④ `notification.ts:100` Socket.IO 通配在 `src/` 内零调用。CSRF 命中为误报：开发回退占位符，生产缺密钥/短密钥 fail-closed，已有专门测试。
+- 待主人裁决（更新）：**P0 历史 env 密钥轮换/是否重写历史**；rooms 去重执行时机（等在制品收工）；③④ 写死通配择期清理；其余契约项不变（D-5、notification A/B、权限语义、clearMocks、websocket 上限、robots 口径、realtime a/b、reset()、重试契约、vendor、`getOriginHeader` 回退 `*` 误用面、csrf 占位符扫描豁免）。
