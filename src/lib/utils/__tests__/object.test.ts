@@ -19,8 +19,13 @@ describe('deepMerge', () => {
   it('recursively merges nested plain objects', () => {
     const target = { cfg: { host: 'a', port: 80, opts: { tls: false, retry: 1 } } }
     const source = { cfg: { port: 443, opts: { tls: true } } }
-    // source 只提供部分子字段：deepMerge 要求 Partial<T>，嵌套层按真实契约补齐类型
-    expect(deepMerge(target, source)).toEqual({
+    // deepMerge 的 Partial<T> 是浅层的：嵌套 cfg 需完整形状，source 只给部分子字段，
+    // 故此处按真实契约补齐类型（运行时不受影响，仍只覆盖给定键）。
+    const merged = deepMerge(
+      target,
+      source as unknown as Partial<{ cfg: { host: string; port: number; opts: { tls: boolean; retry: number } } }>
+    )
+    expect(merged).toEqual({
       cfg: { host: 'a', port: 443, opts: { tls: true, retry: 1 } },
     })
   })
