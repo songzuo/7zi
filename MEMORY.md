@@ -555,3 +555,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 ### R245 INDEX 顶层目录登记与报告计数刷新（2026-12-14 19:50，已 push）
 - `docs/INDEX.md` 最小修正：①根 `reports/` 计数字句改为“216 篇为 R185-C 时点；2026-12-14 实测 tracked 310 个、其中 `.md/.yaml` 304 个（以 `git ls-files reports` 为准）”，消除过期定值；②文档维护区最后审查日期 12-13→12-14（R244/R245）；③顶层目录登记表补登此前缺失目录：源码/受维护类（`7zi-frontend/`、`7zi-backend/`、`prisma/`、`scripts/`、`monitoring/`、`e2e/`、`tests/`、`__tests__/`、`test/`、`public/`、`server/`、`deploy/`、`tools/`、`.github/`）、归档/数据/运营类（`archive/`、`data/`、`state/`、`promotion/`、`project-log/`、`commander/`、`xunshi-inspector/`）、运行时/生成物类（`exports/`、`backups/`、`logs/`、`coverage/`、`dist/`、`cron-reports/`、`playwright-report/`、`test-results/`、`mem9/`、`WORKSPACE/`、`.local-archive/`、`.clawhub/`、`.openclaw/`、`.tasks/`、`.vercel/`、`.next/`、`node_modules/`）并标注“产物目录，不索引”。
 - 复验：`node scripts/gen-docs-index.mjs --check` 通过；仅改 docs/INDEX.md（5+/2-），未动 AUTO 区块与 botmem。
+
+### R246 botmem 子模块漂移处置（2026-12-14 20:12，已 push）
+- 漂移点审阅结论：本地 detached `57603e507f`（12-14 08:39 同步）仅存于本地，父提交 `dccf9a4c9f` 已在远端主线；该提交含远端主线**没有**的内容（`CI-GATE-REGISTRY.json/.md`、`tsconfig.tests.json`、T957/T958/T959 与 T1111–T1118 报告、`DEV_TASKS_20261213_1014_R179`/`20261214_0613_R220`/`20261214_0704_R221`、多个 `memory/` 巡检快照，以及 AGENTS.md/CHANGELOG.md/MEMORY.md/README.md/package.json/seo 脚本修改），凭据扫描（私钥/AKIA/ghp_/sk_live）命中 0。
+- 处置（按多副本铁律）：① 在 botmem 建留档分支 `server-local-archive-20261214`（空提交写明保存了什么、为什么不回灌）并推送该仓远端保存；② 本地 botmem `main` 快进至 `origin/main` 尖端 `f1fb521c02`（由原记录指针 `e8f0f30df5` 快进可达，未强推）；③ 主仓子模块指针更新为 `f1fb521c02` 并提交 `chore(botmem): 子模块指针对齐远端 main 尖端 f1fb521c02（R246）`。
+- 同时并入 r5 补登的 `docs/INDEX.md` 顶层 `src/`、`reports/` 两行（此前正文引用但首列未登记）；`gen-docs-index --check` 通过。
+- 至此主仓工作区干净，HEAD 与 origin 一致。
