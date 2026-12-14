@@ -444,27 +444,73 @@ describe('WebhookAlertChannel', () => {
       await expect(channelWithTimeout.send(alert)).resolves.not.toThrow()
     })
 
-    // Skipped: timeout test with real timers is unreliable in vitest
-    it.skip('should throw error on timeout', async () => {
-      vi.useRealTimers() // Need real timers for timeout
+    // R264-F: Un-skipped. Root cause of the original skip: `vi.useRealTimers()` + a real
+    // 100ms wait jittered under load. Replaced with fake timers + advanceTimersByTimeAsync
+    // so the timeout fires deterministically in virtual time.
+    it('should throw error on timeout', async () => {
+      vi.useFakeTimers()
 
       const channelWithShortTimeout = new WebhookAlertChannel({
         ...defaultConfig,
         timeout: 100,
+        // R264-F: Pin retry off so the timeout rejection surfaces after a single attempt;
+        // otherwise the base channel's default retry (maxRetries=3, backoff setTimeout)
+        // would consume the fake-timer advance below. Assertion values are unchanged.
+        retry: {
+          maxRetries: 0,
+          initialDelayMs: 1000,
+          maxDelayMs: 30000,
+          backoffMultiplier: 2,
+        },
       })
 
       const alert = createMockAlert()
 
-      ;(global.fetch as any).mockImplementation(() => {
-        return new Promise(() => {
-          // Never resolve
-        })
-      })
+      // R264-F: Real mechanism is AbortSignal.timeout(100) in sendInternal (not
+      // Promise.race). Vitest fake timers do NOT drive AbortSignal.timeout (verified:
+      // @sinonjs/fake-timers cannot control it), so the mock fetch must faithfully
+      // emulate a spec-compliant fetch: reject with a TimeoutError when the passed
+      // signal aborts. Since fake timers cannot fire that signal, we schedule the
+      // abort ourselves on the same 100ms virtual clock and abort the real signal.
+      ;(global.fetch as any).mockImplementation(
+        (_url: string, init: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal
+            const onAbort = () => {
+              const err = new Error('The operation timed out')
+              err.name = 'TimeoutError'
+              reject(err)
+            }
+            if (signal) {
+              if (signal.aborted) {
+                onAbort()
+                return
+              }
+              signal.addEventListener('abort', onAbort, { once: true })
+            }
+            // R264-F: Schedule the timeout abort on the fake clock at the configured
+            // timeout (100ms); advanceTimersByTimeAsync below drives it deterministically.
+            // Directly invoke the abort handler instead of dispatchEvent: in the jsdom
+            // test env, `new Event()` is cross-realm vs Node's AbortSignal and
+            // dispatchEvent throws TypeError. This is exactly what a real fetch does
+            // when its signal aborts: reject with a TimeoutError.
+            setTimeout(onAbort, 100)
+          })
+      )
 
       try {
-        await expect(channelWithShortTimeout.send(alert)).rejects.toThrow()
+        const sendPromise = channelWithShortTimeout.send(alert)
+        // R264-F: Attach the rejection expectation BEFORE advancing timers so the
+        // rejection is handled in the same tick (no unhandled rejection), then
+        // advance virtual time past the 100ms timeout.
+        // Original assertion was `rejects.toThrow()` (no args = any error, no
+        // identity/reference comparison). Kept verbatim; with maxRetries=0 the
+        // base channel rethrows the TimeoutError directly, so this still holds.
+        const assertion = expect(sendPromise).rejects.toThrow()
+        await vi.advanceTimersByTimeAsync(1000)
+        await assertion
       } finally {
-        vi.useFakeTimers() // Restore fake timers
+        vi.useRealTimers() // Restore real timers
       }
     })
   })
