@@ -165,8 +165,8 @@ vi.mock('ioredis', () => ({
   Cluster: MockCluster
 }))
 
-const { RedisAdapter, createRedisAdapterFromEnv } = await import('../storage/redis-adapter')
-const { StorageError } = await import('../types')
+const { RedisAdapter, createRedisAdapterFromEnv } = await import('../storage/redis-adapter') as typeof import('../storage/redis-adapter')
+const { StorageError } = await import('../types') as typeof import('../types')
 
 describe('RedisAdapter - 构造与配置', () => {
   beforeEach(() => {
