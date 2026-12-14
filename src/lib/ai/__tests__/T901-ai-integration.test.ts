@@ -2,9 +2,9 @@
  * T901: src/lib/ai/integration.ts 直测（R170-C）
  * 只锁现状；不改源码。外部依赖：假路由 + 假底层 AIService，无 sleep。
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { SmartRoutingAIService, AgentWithSmartRouting, exampleUsage, advancedUsage, integrateWithExistingAgents, monitoringExample, modelRouterCompat } from '../integration'
-import { TaskType, RoutingStrategy, TaskComplexity, ModelCapability, type RouteDecision, type ModelConfig, type RouteRequest, type RoutingStats } from '../routing/types'
+import { TaskType, RoutingStrategy, TaskComplexity, ModelCapability, ModelStatus, type RouteDecision, type ModelConfig, type RouteRequest, type RoutingStats } from '../routing/types'
 import type { ModelRouter } from '../routing/model-router'
 
 type AIServiceLike = {
@@ -12,13 +12,13 @@ type AIServiceLike = {
   generateStream: (prompt: string, model: string) => AsyncGenerator<string>
 }
 type FakeRouter = Pick<ModelRouter, 'route' | 'getStats' | 'getVisualization'> & {
-  route: ReturnType<typeof vi.fn<RouteDecision, [RouteRequest]>>
+  route: Mock<(request: RouteRequest) => RouteDecision>
 }
 function modelConfig(overrides: Partial<ModelConfig>): ModelConfig {
   return {
     id: 'primary', name: 'Primary', provider: 'test', model: 'primary-model', displayName: 'Primary',
     capabilities: [ModelCapability.TEXT], maxTokens: 100, contextWindow: 1000,
-    inputPricePerM: 1, outputPricePerM: 1, priority: 0, enabled: true, status: 0 as ModelConfig['status'],
+    inputPricePerM: 1, outputPricePerM: 1, priority: 0, enabled: true, status: ModelStatus.AVAILABLE,
     ...overrides,
   }
 }
@@ -63,7 +63,7 @@ describe('T901 SmartRoutingAIService.generate', () => {
   })
   it('底层抛错时 generate 直接向上抛（无 try/catch 兜底）', async () => {
     const svc = fakeService(async () => { throw new Error('boom') })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(s.generate('x')).rejects.toThrow('boom')
   })
   it('router.route 抛错时 generate 失败且不调底层', async () => {
@@ -75,25 +75,25 @@ describe('T901 SmartRoutingAIService.generate', () => {
   })
   it('decision.selectedModel 缺失时读 .model 抛 TypeError', async () => {
     const svc = fakeService()
-    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ selectedModel: undefined })))
+    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ selectedModel: undefined })) as unknown as ModelRouter)
     await expect(s.generate('x')).rejects.toThrow()
   })
 })
 
 describe('T901 generateStream', () => {
   it('流式：按选中模型透传全部 chunk', async () => {
-    const svc = fakeService(); const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const svc = fakeService(); const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(collect(s.generateStream('yo'))).resolves.toEqual(['[primary-model] a', '[primary-model] b'])
     expect(svc.generateStream).toHaveBeenCalledWith('yo', 'primary-model')
   })
   it('空流：底层无 chunk 则结果为空数组', async () => {
     const svc = fakeService(undefined, async function* () { /* empty */ })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(collect(s.generateStream('x'))).resolves.toEqual([])
   })
   it('流中途抛错：已 yield 部分保留，错误向上抛', async () => {
     const svc = fakeService(undefined, async function* () { yield 'one'; throw new Error('stream-boom') })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     const seen: string[] = []
     await expect((async () => { for await (const c of s.generateStream('x')) seen.push(c) })()).rejects.toThrow('stream-boom')
     expect(seen).toEqual(['one'])
@@ -124,7 +124,7 @@ describe('T901 generateWithRouting', () => {
   })
   it('底层抛错向上抛，不走 fallback', async () => {
     const svc = fakeService(async () => { throw new Error('gen-fail') })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(s.generateWithRouting({ prompt: 'p' })).rejects.toThrow('gen-fail')
     expect(svc.generate).toHaveBeenCalledTimes(1)
   })
@@ -133,38 +133,38 @@ describe('T901 generateWithRouting', () => {
 describe('T901 generateWithFallback', () => {
   it('主模型成功：retries=0，不试 fallback', async () => {
     const svc = fakeService()
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(s.generateWithFallback('p')).resolves.toEqual({ response: '[primary-model] p', model: 'primary-model', retries: 0 })
     expect(svc.generate).toHaveBeenCalledTimes(1)
   })
   it('主模型失败、首个 fallback 成功：retries=1 且 model 为 fallback', async () => {
     let n = 0
     const svc = fakeService(async (p, m) => { n++; if (n === 1) throw new Error('primary-down'); return `[${m}] ${p}` })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(s.generateWithFallback('p')).resolves.toEqual({ response: '[fb-1] p', model: 'fb-1', retries: 1 })
   })
   it('主+fb1 失败、fb2 成功：retries=2', async () => {
     let n = 0
     const svc = fakeService(async (p, m) => { n++; if (n < 3) throw new Error(`e${n}`); return `[${m}] ${p}` })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     const r = await s.generateWithFallback('p'); expect(r).toMatchObject({ model: 'fb-2', retries: 2 })
   })
   it('全部失败：抛最后一次错误（怪癖：错误是 fb2 而非主模型）', async () => {
     let n = 0
     const svc = fakeService(async () => { n++; throw new Error(`fail-${n}`) })
-    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter)
+    const s = new SmartRoutingAIService(svc, fakeRouter() as unknown as ModelRouter as unknown as ModelRouter)
     await expect(s.generateWithFallback('p')).rejects.toThrow('fail-3')
     expect(svc.generate).toHaveBeenCalledTimes(3)
   })
   it('fallbackModels 为空且主模型失败：抛主模型错误，无额外重试', async () => {
     const svc = fakeService(async () => { throw new Error('only') })
-    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ fallbackModels: [] })))
+    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ fallbackModels: [] })) as unknown as ModelRouter)
     await expect(s.generateWithFallback('p')).rejects.toThrow('only')
     expect(svc.generate).toHaveBeenCalledTimes(1)
   })
   it('错误是非 Error 值时 lastError 强转，rejects 时原值透传？仅断言被抛为该值', async () => {
     const svc = fakeService(async () => { throw 'string-err' }) // eslint-disable-line
-    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ fallbackModels: [] })))
+    const s = new SmartRoutingAIService(svc, fakeRouter(decision({ fallbackModels: [] })) as unknown as ModelRouter)
     await expect(s.generateWithFallback('p')).rejects.toBe('string-err')
   })
 })
@@ -224,7 +224,7 @@ describe('T901 fake timers 边界（无 sleep）', () => {
   it('vi.useFakeTimers 下 generate 立即 resolved 不依赖真实定时器', async () => {
     vi.useFakeTimers()
     try {
-      const s = new SmartRoutingAIService(fakeService(), fakeRouter())
+      const s = new SmartRoutingAIService(fakeService(), fakeRouter() as unknown as ModelRouter)
       await expect(s.generate('t')).resolves.toContain('t')
     } finally { vi.useRealTimers() }
   })
