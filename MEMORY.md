@@ -641,3 +641,15 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 根仓配置已知坑（`vitest.config.mts` 注释）：`retry: 0` 已去掉 CI 重试（避免 draft-storage 的 fake IDBRequest 吃满 timeout）；`fileTimeout` 是无效选项已删；Playwright 的 `*.spec.ts` 已按目录排除。
 - 后续策略：根仓 123 失败文件需按目录分片跑（`vitest run <dir>`）而非全量；权限模块契约（角色名/导出签名）须先定性再改，参照 `DEV_TASKS_20261214_R253_T2_PERMISSIONS_AUDIT.md` 的三副本对账结论。
 - 报告：`reports/r255-test-baseline.md`（含 123 失败文件分组清单与 Top 榜）。
+
+### R257-E 根仓 src/lib+hooks 复测（2026-12-15 00:50）
+- 口径：`npx vitest run src/lib src/hooks --retry=0`（根仓）149 文件/1617 套件/4173 用例，**4157 通过 / 7 失败** / 9 pending，单次跑完未超时无需分片。R255 口径的 9 例降至 7 例（2 例已不复现；「services 2 例」实为 1 例）。
+- 分类：A 测试期望过时 0｜B 桩缺失 4｜C 实现 bug 1｜D 需决策 1。
+- **5 例低风险可派单（均不改断言）**：
+  - `useWorkflowTemplate` 加载错误：templateManager 为模块级单例（`template-system.ts:690` 构造即 loadTemplates），localStorage 读取早于用例 mock，getAllTemplates(:569) 只读内存 Map → hook catch 不可达；改 mock `getAllTemplates` 抛错。
+  - `STTRouter` ×2：`transcribeWithBrowser`(`STTRouter.ts:208`) 依赖 `audio.onended` 才调 recognition.start()，jsdom 不派发 → Promise 永不 settle；补 Audio/onended/speech-start 桩（仅补 createObjectURL 仍 HANG）。
+  - `audio-utils` getMetadata：`Vitest cannot read the bytes of a jsdom Blob`（vitest 5.1.2+jsdom 兼容层）致 `URL.createObjectURL` 抛错；stub createObjectURL/revokeObjectURL。
+  - `i18n` client：**vitest v5 默认 `clearMocks:true`**（node_modules/.pnpm/vitest@5.1.2/dist/chunks/defaults.B1FCaFfh.js:57）在 beforeAll 动态 import 后清掉 mock 历史；实测 `clearMocks:false` 单跑 2/2 全绿 → 改 import 进用例体。**禁止全局改 clearMocks**（影响 149 文件 mock 隔离，须主管拍板）。
+  - `webhook` 超时（C 类实现缺陷）：`delivery.ts:174` 仅认 `error.name==='AbortError'` 才映射 'timeout'，自研超时与外部超时无法区分 → 应加 timedOut 标记抛 TimeoutError 并映射 'timeout'，AbortError 路径保持不变。
+- **需决策 2 项**：①通知分组排序口径——实现 `client-notification-manager.ts:294` 按 updatedAt 倒序，测试假设插入/类型序，设计文档 `REPORT_NOTIFICATION_CENTER_v1122_20260404.md §5.2` 明定「紧急>高>中>低、同优先级按时间倒序」；方向 (a) 实现改优先级序 (b) 测试改顺序无关断言；后端 `notification-manager.ts:430` 同为纯 updatedAt 倒序，两端需一起定。②是否全局关闭 clearMocks（一劳永逸 vs 影响 149 文件 mock 语义）。
+- 产物在 /tmp/r257e/（triage.json、all.json、9 个探针），仓库零改动。
