@@ -445,3 +445,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   5. **`new Map()` 泛型推断选错重载**（TS2769）：期望值 `new Map([['a', 1], ['b', 'two']])` 被推断成 `Map<string, number>` 而实际值是混合类型 → 显式 `new Map<string, string | number>(...)`。
   6. **组件 props 缺 children**（TS2322 `Property 'children' does not exist`）：`ErrorBoundaryProps` 根本不声明 children，组件也不渲染子内容——测试却传 children 验证「错误态不渲染」。测试层收口：`const XWithChildren = X as ComponentType<Props & {children?: ReactNode}>`，不动生产类型；是生产类型与调用方预期不符的真实缺口，长期应给 ErrorBoundaryProps 补 `children?: ReactNode`。
 - 旁路审计（别的 session，只读）：docs-audit 断链 0、命令 0 失效（4 处计数过期：INDEX 1062/216/504 与 README v1.14.1 日期冲突）；security-audit 真实 .env 未被跟踪（0600）、`.gitignore` 覆盖完整，1 处低风险（`docs/cicd-pipeline.md:1055` 私钥模板 base64 行待 gitleaks 复扫）；deps-audit 称工作区 665 个未提交改动、根/src 与 7zi-frontend/src 双树分叉——属在制品，未触碰。
+
+### R229 收口（2026-12-14 17:22，测试类型债第五批 6 份，已 push 30ea5d6170）
+- 6 份清零隔离提交：`1b3f40f3f7` t681-health-b / `a0e6d40319` rate-limit storage / `d7bf303c27` T870-AlertManager / `d277fb5360` t651b-parser-helpers / `cac9aac99c` t748-permission-dashboard / `30ea5d6170` FeedbackManagementPanel。复验：**215 例全绿**，定向 tsc 0 错误，生产源码 0 改动。
+- 本批根因多为前几批已见类型的复现（再次验证可复用）：Partial 配置缺必填字段（health-b 同 health-a）；`vi.fn` 工厂参数约束（`(k:string)=>Promise<...>` 不满足 `(...a:unknown[])=>unknown`，改 `(...a:any[])=>any`）；spy 回调参数隐式 any 给显式 `(c: unknown[])`/`(t: string)`；`throttle(fn as never)` 让返回值变 never→`vi.fn<(...args: unknown[]) => unknown>()`；`find(...)[n]`、`calls.at(-1)[0]`、裸数组索引 `[0]` 需 `!` 或 `as unknown[]` 收窄。
+- 进度：五批累计清掉约 190 处（481→约 290 中间估算；工作区有他人改动，全量以定向计数为准）。剩余大头在 audit-log storage（'auth' 非 AuditEventCategory）、T820-log-storage、multi-agent-resource-cleanup（T1138 未跟踪在制品，勿碰）。
