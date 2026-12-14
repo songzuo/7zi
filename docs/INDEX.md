@@ -1251,6 +1251,8 @@ docs/
 | `blog/` | 博客文章（product-story、quick-start、use-cases） | ✅ 可改 | 站点内容源文件；发布流程以外部渠道为准 |
 | `DailyDevelopmentReports/` | 按日期归档的开发日报 | ✅ 可改 | 历史日报存档，可查阅但不必全部纳入 `docs/` 索引 |
 | `7zi-frontend/`、`7zi-backend/`、`prisma/`、`scripts/`、`monitoring/`、`e2e/`、`tests/`、`__tests__/`、`test/`、`public/`、`server/`、`deploy/`、`tools/`、`.github/` | 源码/受维护目录：主前端与后端、数据库 schema、仓库脚本、监控、端到端与单元测试、静态资产、服务端、部署配置、内部工具与 CI 配置 | ✅ 可改（仍遵守 AGENTS.md 铁律） | 已在 README 结构树/正文或自动清单相关章节登记；本行用于补全“顶层目录登记表”权威清单，避免被误判为未登记残留 |
+| `src/` | 主仓源码（App Router 页面/组件/lib/hooks/stores 等；与上述 `7zi-frontend/`、`7zi-backend/` 并存） | ✅ 可改（仍遵守 AGENTS.md 铁律） | 2026-12-14 r5 补登：此前仅在正文以 `src/lib/...` 引用、未在首列登记；源码以 `src/` 为主仓实现，子项目目录为并行/历史实现，勿混淆引用方 |
+| `reports/` | 顶层报告归档（审查/审计/巡检与历史阶段报告；与 `docs/reports/` 为不同目录） | ✅ 可改 | 2026-12-14 r5 补登：目录自带 `README.md`；注意本表首列此前未登记该顶层目录，勿误判为残留；`docs/reports/` 仍为现行唯一文档报告归档目录（见上「文档收录规则」R187-D），新增报告应入 `docs/reports/`，勿往顶层 `reports/` 放新流水账 |
 | `archive/`、`data/`、`state/`、`promotion/`、`project-log/`、`commander/`、`xunshi-inspector/` | 归档/数据/状态/运营辅助类目录 | ⚠️ 谨慎 | 历史归档与运行状态混存；改动前先确认用途与引用方，不作为正式文档索引逐文件登记 |
 | `exports/`、`backups/`、`logs/`、`coverage/`、`dist/`、`cron-reports/`、`playwright-report/`、`test-results/`、`mem9/`、`WORKSPACE/`、`.local-archive/`、`.clawhub/`、`.openclaw/`、`.tasks/`、`.vercel/`、`.next/`、`node_modules/` | 运行时/生成物/缓存/本地状态目录 | ⚠️ 谨慎 | 产物目录，不索引；`.local-archive/` 为本地 patch 备份（已在 `.gitignore` 忽略）。勿将生成物误判为源码残留，也勿手改构建产物 |
 
