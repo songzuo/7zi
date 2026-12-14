@@ -108,8 +108,8 @@ export async function GET(request: NextRequest) {
   const page = parseInt(searchParams.get('page') || '1')
   const limit = parseInt(searchParams.get('limit') || '20')
 
-  // 验证分页参数
-  if (page < 1 || limit < 1 || limit > 100) {
+  // 验证分页参数（有限值守卫：NaN 比较恒为 false，原检查会让非数字参数穿透）
+  if (!Number.isFinite(page) || !Number.isFinite(limit) || page < 1 || limit < 1 || limit > 100) {
     return createBadRequestError('分页参数无效')
   }
 

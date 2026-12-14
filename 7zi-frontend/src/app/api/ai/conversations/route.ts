@@ -20,9 +20,14 @@ import { conversationsStore, type AIConversation } from '@/lib/ai/conversations/
 export async function GET(request: NextRequest) {
   try {
     const url = new URL(request.url)
-    const status = url.searchParams.get('status') as 'active' | 'archived' | null
-    const limit = parseInt(url.searchParams.get('limit') || '20', 10)
-    const offset = parseInt(url.searchParams.get('offset') || '0', 10)
+    // 状态枚举白名单：合法值取自 store 中 AIConversation.status 定义，非法回落「不筛选」
+    const rawStatus = url.searchParams.get('status')
+    const status =
+      rawStatus === 'active' || rawStatus === 'archived' ? rawStatus : null
+    const rawLimit = parseInt(url.searchParams.get('limit') || '20', 10)
+    const rawOffset = parseInt(url.searchParams.get('offset') || '0', 10)
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0
 
     let conversations = Array.from(conversationsStore.values())
 

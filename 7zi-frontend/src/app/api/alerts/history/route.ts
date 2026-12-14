@@ -115,11 +115,23 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    const page = parseInt(searchParams.get('page') || '1')
-    const pageSize = parseInt(searchParams.get('pageSize') || '10')
+    const rawPage = parseInt(searchParams.get('page') || '1')
+    const rawPageSize = parseInt(searchParams.get('pageSize') || '10')
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const pageSize =
+      Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 100) : 10
     const ruleId = searchParams.get('ruleId') || undefined
-    const severity = searchParams.get('severity') || undefined
-    const status = searchParams.get('status') || undefined
+    // 枚举白名单取自 types/alerts（Severity / AlertHistory.status），非法回落「不筛选」
+    const rawSeverity = searchParams.get('severity')
+    const severity: Severity | undefined =
+      rawSeverity === 'info' || rawSeverity === 'warning' || rawSeverity === 'critical'
+        ? rawSeverity
+        : undefined
+    const rawStatus = searchParams.get('status')
+    const status: AlertHistory['status'] | undefined =
+      rawStatus === 'active' || rawStatus === 'resolved' || rawStatus === 'acknowledged'
+        ? rawStatus
+        : undefined
     const startDate = searchParams.get('startDate') || undefined
     const endDate = searchParams.get('endDate') || undefined
 

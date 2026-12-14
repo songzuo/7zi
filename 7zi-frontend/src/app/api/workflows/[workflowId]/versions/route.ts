@@ -240,9 +240,17 @@ export async function GET(
     const { workflowId } = await params
     const { searchParams } = new URL(request.url)
 
-    const page = parseInt(searchParams.get('page') || '1')
-    const pageSize = parseInt(searchParams.get('pageSize') || '10')
-    const changeType = searchParams.get('changeType') || undefined
+    const rawPage = parseInt(searchParams.get('page') || '1')
+    const rawPageSize = parseInt(searchParams.get('pageSize') || '10')
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const pageSize =
+      Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 100) : 10
+    // 枚举白名单取自 types/workflow-version（metadata.changeType），非法回落「不筛选」
+    const rawChangeType = searchParams.get('changeType')
+    const changeType =
+      rawChangeType === 'create' || rawChangeType === 'update' || rawChangeType === 'rollback'
+        ? rawChangeType
+        : undefined
     const startDate = searchParams.get('startDate') || undefined
     const endDate = searchParams.get('endDate') || undefined
 

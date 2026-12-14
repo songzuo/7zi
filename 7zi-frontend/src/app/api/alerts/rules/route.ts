@@ -156,11 +156,29 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    const page = parseInt(searchParams.get('page') || '1')
-    const pageSize = parseInt(searchParams.get('pageSize') || '10')
+    const rawPage = parseInt(searchParams.get('page') || '1')
+    const rawPageSize = parseInt(searchParams.get('pageSize') || '10')
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
+    const pageSize =
+      Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 100) : 10
     const enabled = searchParams.get('enabled')
-    const severity = searchParams.get('severity')
-    const metricType = searchParams.get('metricType')
+    // 枚举白名单取自 types/alerts 与本文件 validateAlertRule，非法回落「不筛选」
+    const rawSeverity = searchParams.get('severity')
+    const severity: Severity | null =
+      rawSeverity === 'info' || rawSeverity === 'warning' || rawSeverity === 'critical'
+        ? rawSeverity
+        : null
+    const rawMetricType = searchParams.get('metricType')
+    const validMetricTypes: MetricType[] = [
+      'CPU',
+      'Memory',
+      'ResponseTime',
+      'ErrorRate',
+      'Throughput',
+    ]
+    const metricType = validMetricTypes.includes(rawMetricType as MetricType)
+      ? (rawMetricType as MetricType)
+      : null
 
     let filteredRules = [...alertRules]
 
