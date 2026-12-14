@@ -1,6 +1,6 @@
 /**
  * PermissionContext Tests
- * 
+ *
  * Tests for permission context features:
  * - User authentication state
  * - Permission checking (single and multiple)
@@ -28,11 +28,12 @@ vi.mock('@/contexts/PermissionContext/utils', () => ({
     return { allowed: permissions.some((p: string) => user?.permissions.includes(p) ?? false) }
   }),
   checkRole: vi.fn((user, role) => user?.role === role),
-  checkIsAdmin: vi.fn((user) => user?.role === Role.ADMIN),
+  checkIsAdmin: vi.fn(user => user?.role === Role.ADMIN),
   checkResourceAccess: vi.fn((user, resourceOwnerId, requiredPermission) => ({
-    allowed: (user?.id === resourceOwnerId) || (user?.permissions.includes(requiredPermission) ?? false),
+    allowed:
+      user?.id === resourceOwnerId || (user?.permissions.includes(requiredPermission) ?? false),
   })),
-  createUserFromPayload: vi.fn((payload) => payload),
+  createUserFromPayload: vi.fn(payload => payload),
 }))
 
 const mockUser = {
@@ -116,7 +117,9 @@ describe('PermissionProvider', () => {
 
       const { result } = renderHook(() => usePermission(), { wrapper: wrapperWithUser })
 
-      expect(result.current.hasPermissions([Permission.READ, Permission.WRITE], { requireAll: true })).toBe(true)
+      expect(
+        result.current.hasPermissions([Permission.READ, Permission.WRITE], { requireAll: true })
+      ).toBe(true)
     })
 
     it('should return false when user lacks any permission (requireAll=true)', () => {
@@ -126,7 +129,9 @@ describe('PermissionProvider', () => {
 
       const { result } = renderHook(() => usePermission(), { wrapper: wrapperWithUser })
 
-      expect(result.current.hasPermissions([Permission.READ, Permission.DELETE], { requireAll: true })).toBe(false)
+      expect(
+        result.current.hasPermissions([Permission.READ, Permission.DELETE], { requireAll: true })
+      ).toBe(false)
     })
 
     it('should return true when user has any permission (requireAll=false)', () => {
@@ -136,7 +141,9 @@ describe('PermissionProvider', () => {
 
       const { result } = renderHook(() => usePermission(), { wrapper: wrapperWithUser })
 
-      expect(result.current.hasPermissions([Permission.READ, Permission.DELETE], { requireAll: false })).toBe(true)
+      expect(
+        result.current.hasPermissions([Permission.READ, Permission.DELETE], { requireAll: false })
+      ).toBe(true)
     })
   })
 

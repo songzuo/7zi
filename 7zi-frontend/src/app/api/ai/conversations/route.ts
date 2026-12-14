@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     // 过滤状态
     if (status) {
-      conversations = conversations.filter((c) => c.status === status)
+      conversations = conversations.filter(c => c.status === status)
     }
 
     // 排序（最新优先）
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     const paginatedConversations = conversations.slice(offset, offset + limit)
 
     // 返回摘要（不含完整消息）
-    const summaries = paginatedConversations.map((c) => ({
+    const summaries = paginatedConversations.map(c => ({
       id: c.id,
       title: c.title,
       messageCount: c.messages.length,

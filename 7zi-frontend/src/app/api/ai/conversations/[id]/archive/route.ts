@@ -14,10 +14,7 @@ import {
 } from '@/lib/api/error-handler'
 import { conversationsStore } from '@/lib/ai/conversations/store'
 
-export async function POST(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const conversation = conversationsStore.get(id)

@@ -52,9 +52,7 @@ describe('T952 /api/ai/conversations/:id', () => {
 
   it('list route and [id] route share the same store', async () => {
     seed('c2')
-    const listRes = await LIST(
-      new NextRequest('http://localhost/api/ai/conversations')
-    )
+    const listRes = await LIST(new NextRequest('http://localhost/api/ai/conversations'))
     const list = await listRes.json()
     expect(list.data.conversations.map((c: { id: string }) => c.id)).toContain('c2')
     const detail = await GET(req() as never, ctx('c2'))

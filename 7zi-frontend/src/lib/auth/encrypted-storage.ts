@@ -19,13 +19,9 @@ async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey>
   const encoder = new TextEncoder()
   const passwordBuffer = encoder.encode(password)
 
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    passwordBuffer,
-    'PBKDF2',
-    false,
-    ['deriveKey']
-  )
+  const baseKey = await crypto.subtle.importKey('raw', passwordBuffer, 'PBKDF2', false, [
+    'deriveKey',
+  ])
 
   return crypto.subtle.deriveKey(
     {
@@ -73,11 +69,7 @@ export async function decryptData(ciphertext: string, secretKey: string): Promis
 
   const key = await deriveKey(secretKey, iv.slice(0, 16))
 
-  const decrypted = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    data
-  )
+  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data)
 
   return new TextDecoder().decode(decrypted)
 }
@@ -125,7 +117,9 @@ export const encryptedStorage = {
       try {
         return await decryptData(encrypted, getSessionKey())
       } catch {
-        console.error('[EncryptedStorage] Decryption failed - data may be corrupted or from a different session')
+        console.error(
+          '[EncryptedStorage] Decryption failed - data may be corrupted or from a different session'
+        )
         return null
       }
     } else {

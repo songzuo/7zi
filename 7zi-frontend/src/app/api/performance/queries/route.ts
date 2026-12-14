@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
     const logs = optimizer.getQueryLogs({
       type: searchParams.get('type') as any,
       isN1: searchParams.get('isN1') === 'true',
-      minDuration: searchParams.get('minDuration') ? parseInt(searchParams.get('minDuration')!) : undefined,
+      minDuration: searchParams.get('minDuration')
+        ? parseInt(searchParams.get('minDuration')!)
+        : undefined,
       limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined,
     })
 
@@ -122,12 +124,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 执行优化后的查询
-    const result = await optimizer.executeQuery(
-      queryFn,
-      query,
-      params,
-      options
-    )
+    const result = await optimizer.executeQuery(queryFn, query, params, options)
 
     return NextResponse.json({
       success: true,

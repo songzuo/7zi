@@ -6,7 +6,11 @@
 
 import { NextRequest } from 'next/server'
 import { roomStore } from '@/lib/api/rooms/store'
-import { createSuccessResponse, createNotFoundError, createBadRequestError } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createNotFoundError,
+  createBadRequestError,
+} from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
 import { withCSRF } from '@/lib/middleware/csrf'
 

@@ -15,7 +15,7 @@ describe('Alert History API', () => {
   describe('GET /api/alerts/history', () => {
     it('should return alert history list', async () => {
       const { GET } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history')
       const response = await GET(request)
       const data = await response.json()
@@ -29,7 +29,7 @@ describe('Alert History API', () => {
 
     it('should support pagination', async () => {
       const { GET } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history?page=1&pageSize=5')
       const response = await GET(request)
       const data = await response.json()
@@ -41,7 +41,7 @@ describe('Alert History API', () => {
 
     it('should filter by status', async () => {
       const { GET } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history?status=active')
       const response = await GET(request)
       const data = await response.json()
@@ -54,7 +54,7 @@ describe('Alert History API', () => {
 
     it('should filter by severity', async () => {
       const { GET } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history?severity=critical')
       const response = await GET(request)
       const data = await response.json()
@@ -67,7 +67,7 @@ describe('Alert History API', () => {
 
     it('should filter by rule ID', async () => {
       const { GET } = await import('../route')
-      
+
       // First get all alerts to get a ruleId
       const allRequest = new NextRequest('http://localhost:3000/api/alerts/history')
       const allResponse = await GET(allRequest)
@@ -75,7 +75,7 @@ describe('Alert History API', () => {
 
       if (allData.data.alerts.length > 0) {
         const ruleId = allData.data.alerts[0].ruleId
-        
+
         const request = new NextRequest(`http://localhost:3000/api/alerts/history?ruleId=${ruleId}`)
         const response = await GET(request)
         const data = await response.json()
@@ -89,7 +89,7 @@ describe('Alert History API', () => {
 
     it('should filter by date range', async () => {
       const { GET } = await import('../route')
-      
+
       const today = new Date().toISOString().split('T')[0]
       const request = new NextRequest(`http://localhost:3000/api/alerts/history?startDate=${today}`)
       const response = await GET(request)
@@ -106,7 +106,7 @@ describe('Alert History API', () => {
   describe('POST /api/alerts/history', () => {
     it('should acknowledge an alert with valid data', async () => {
       const { POST } = await import('../route')
-      
+
       // First get an alert to acknowledge
       const getRequest = new NextRequest('http://localhost:3000/api/alerts/history')
       const getResponse = await import('../route').then(m => m.GET(getRequest))
@@ -114,15 +114,15 @@ describe('Alert History API', () => {
 
       if (getData.data.alerts.length > 0) {
         const alertId = getData.data.alerts[0].id
-        
+
         const acknowledgeRequest = new NextRequest('http://localhost:3000/api/alerts/history', {
           method: 'POST',
           body: JSON.stringify({
             alertId,
-            acknowledgedBy: 'test@example.com'
-          })
+            acknowledgedBy: 'test@example.com',
+          }),
         })
-        
+
         const response = await POST(acknowledgeRequest)
         const data = await response.json()
 
@@ -135,14 +135,14 @@ describe('Alert History API', () => {
 
     it('should reject acknowledge without alertId', async () => {
       const { POST } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history', {
         method: 'POST',
         body: JSON.stringify({
-          acknowledgedBy: 'test@example.com'
-        })
+          acknowledgedBy: 'test@example.com',
+        }),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -153,14 +153,14 @@ describe('Alert History API', () => {
 
     it('should reject acknowledge without acknowledgedBy', async () => {
       const { POST } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history', {
         method: 'POST',
         body: JSON.stringify({
-          alertId: 'test-id'
-        })
+          alertId: 'test-id',
+        }),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -171,15 +171,15 @@ describe('Alert History API', () => {
 
     it('should reject acknowledge for non-existent alert', async () => {
       const { POST } = await import('../route')
-      
+
       const request = new NextRequest('http://localhost:3000/api/alerts/history', {
         method: 'POST',
         body: JSON.stringify({
           alertId: 'non-existent-id',
-          acknowledgedBy: 'test@example.com'
-        })
+          acknowledgedBy: 'test@example.com',
+        }),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 

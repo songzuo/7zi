@@ -6,7 +6,11 @@
 
 import { NextRequest } from 'next/server'
 import { feedbackStorage } from '@/lib/db/feedback-storage'
-import { createSuccessResponse, createForbiddenError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createForbiddenError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 
 /**
  * Initialize feedback storage

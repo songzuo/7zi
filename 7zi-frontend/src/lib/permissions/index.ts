@@ -1,26 +1,23 @@
 /**
  * Permission Core - 权限核心模块
- * 
+ *
  * 提供细粒度的权限控制系统，包括：
  * - 角色（Role）、权限（Permission）、资源（Resource）模型
  * - 权限检查中间件
  * - API 路由权限装饰器
  */
 
-import { 
-  Permission, 
-  PermissionDefinition, 
-  RoleDefinition, 
+import {
+  Permission,
+  PermissionDefinition,
+  RoleDefinition,
   PermissionCheckResult,
   PermissionContext,
   UserWithRoles,
   ResourceType,
-  ActionType
+  ActionType,
 } from './types'
-import { 
-  SYSTEM_PERMISSIONS, 
-  SYSTEM_ROLES 
-} from './constants'
+import { SYSTEM_PERMISSIONS, SYSTEM_ROLES } from './constants'
 import type { User } from '../auth'
 
 /**

@@ -64,7 +64,8 @@ export const basicEditorPreset = [
   Link.configure({
     openOnClick: false,
     HTMLAttributes: {
-      class: 'text-blue-600 underline hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300',
+      class:
+        'text-blue-600 underline hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300',
     },
   }),
   CodeBlockLowlight.configure({
@@ -178,13 +179,4 @@ export function getPresetExtensions(preset: EditorPreset = 'basic') {
 /**
  * 导出所有扩展
  */
-export {
-  StarterKit,
-  Underline,
-  TextAlign,
-  Placeholder,
-  Link,
-  Image,
-  CodeBlockLowlight,
-  lowlight,
-}
+export { StarterKit, Underline, TextAlign, Placeholder, Link, Image, CodeBlockLowlight, lowlight }

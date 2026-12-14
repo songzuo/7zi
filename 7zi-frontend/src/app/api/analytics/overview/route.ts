@@ -1,8 +1,8 @@
 /**
  * GET /api/analytics/overview
- * 
+ *
  * Returns overview metrics for the analytics dashboard.
- * 
+ *
  * @openapi
  *   /api/analytics/overview:
  *     get:
@@ -23,7 +23,11 @@
 
 import { NextRequest } from 'next/server'
 import { analyticsService } from '@/lib/analytics/service'
-import { createSuccessResponse, createErrorResponse, createUnauthorizedError } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createErrorResponse,
+  createUnauthorizedError,
+} from '@/lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 
 /**
@@ -35,7 +39,7 @@ export async function GET(request: NextRequest) {
   if (!authResult.authenticated) {
     return createUnauthorizedError('Authentication required')
   }
-  
+
   try {
     const metrics = await analyticsService.getOverviewMetrics()
 
@@ -43,9 +47,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('[Analytics API] Overview error:', error)
 
-    return createErrorResponse(
-      error instanceof Error ? error : new Error(String(error)),
-      500
-    )
+    return createErrorResponse(error instanceof Error ? error : new Error(String(error)), 500)
   }
 }

@@ -46,7 +46,9 @@ export const POST = withCSRF(async (request: NextRequest) => {
         { status: 400 }
       )
 
-    const prevStats: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(body.agentId) as AgentLearningStats | undefined
+    const prevStats: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(
+      body.agentId
+    ) as AgentLearningStats | undefined
     const prevScore = prevStats?.capabilityScores.get(body.taskType)?.successRate || 0.5
 
     adaptiveLearner.adjustWeight({
@@ -56,7 +58,9 @@ export const POST = withCSRF(async (request: NextRequest) => {
       reason: body.reason || 'Manual adjustment',
     })
 
-    const newStats: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(body.agentId) as AgentLearningStats | undefined
+    const newStats: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(
+      body.agentId
+    ) as AgentLearningStats | undefined
     const newScore = newStats?.capabilityScores.get(body.taskType)?.successRate || 0.5
 
     return createSuccessResponse({

@@ -5,7 +5,13 @@
  */
 
 import { NextRequest } from 'next/server'
-import { loginSchema, registerSchema, passwordResetSchema, createValidationErrorResponse, validateAndSanitizeBody } from '@/lib/validation-schemas'
+import {
+  loginSchema,
+  registerSchema,
+  passwordResetSchema,
+  createValidationErrorResponse,
+  validateAndSanitizeBody,
+} from '@/lib/validation-schemas'
 import { AuditLogger } from '@/lib/audit/logger'
 import { AuditEventType } from '@/lib/audit/types'
 import { getClientIP } from '@/lib/rate-limit/limiter'
@@ -53,10 +59,7 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Nex
       error: 'Authentication not configured',
     })
 
-    return createErrorResponse(
-      new Error('Authentication system not yet configured'),
-      501
-    )
+    return createErrorResponse(new Error('Authentication system not yet configured'), 501)
   } catch (error) {
     // 记录 API 错误
     await AuditLogger.logApiAccess({
@@ -77,49 +80,49 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Nex
  * 速率限制：5 请求/分钟
  * 需要 CSRF 保护
  */
-export const PUT = withRateLimit(RATE_LIMIT_PRESETS.strict, withCSRF(async (request: NextRequest) => {
-  const ipAddress = getClientIP(request)
+export const PUT = withRateLimit(
+  RATE_LIMIT_PRESETS.strict,
+  withCSRF(async (request: NextRequest) => {
+    const ipAddress = getClientIP(request)
 
-  try {
-    const body = await request.json()
+    try {
+      const body = await request.json()
 
-    // 使用 nosql 清理类型
-    const validationResult = await validateAndSanitizeBody(body, registerSchema, 'nosql')
+      // 使用 nosql 清理类型
+      const validationResult = await validateAndSanitizeBody(body, registerSchema, 'nosql')
 
-    if (!validationResult.success) {
-      return createValidationErrorResponse(validationResult.errors)
+      if (!validationResult.success) {
+        return createValidationErrorResponse(validationResult.errors)
+      }
+
+      const { username: _username, email: _email, password: _password } = validationResult.data
+
+      // 🔒 SECURITY FIX (2026-04-23):
+      // Registration not yet implemented - return 501
+      console.error('[Auth] Registration attempted but system not configured')
+
+      await AuditLogger.logApiAccess({
+        ipAddress,
+        path: '/api/auth/register',
+        method: 'PUT',
+        success: false,
+        error: 'Registration not configured',
+      })
+
+      return createErrorResponse(new Error('Registration system not yet configured'), 501)
+    } catch (error) {
+      await AuditLogger.logApiAccess({
+        ipAddress,
+        path: '/api/auth/register',
+        method: 'PUT',
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+      })
+
+      return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
     }
-
-    const { username: _username, email: _email, password: _password } = validationResult.data
-
-    // 🔒 SECURITY FIX (2026-04-23):
-    // Registration not yet implemented - return 501
-    console.error('[Auth] Registration attempted but system not configured')
-
-    await AuditLogger.logApiAccess({
-      ipAddress,
-      path: '/api/auth/register',
-      method: 'PUT',
-      success: false,
-      error: 'Registration not configured',
-    })
-
-    return createErrorResponse(
-      new Error('Registration system not yet configured'),
-      501
-    )
-  } catch (error) {
-    await AuditLogger.logApiAccess({
-      ipAddress,
-      path: '/api/auth/register',
-      method: 'PUT',
-      success: false,
-      error: error instanceof Error ? error.message : String(error),
-    })
-
-    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
-  }
-}))
+  })
+)
 
 /**
  * POST /api/auth/reset-password - 重置密码
@@ -144,10 +147,7 @@ export const PATCH = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Ne
     // Password reset not yet implemented - return 501
     console.error('[Auth] Password reset attempted but system not configured')
 
-    return createErrorResponse(
-      new Error('Password reset system not yet configured'),
-      501
-    )
+    return createErrorResponse(new Error('Password reset system not yet configured'), 501)
   } catch (error) {
     await AuditLogger.logApiAccess({
       ipAddress,

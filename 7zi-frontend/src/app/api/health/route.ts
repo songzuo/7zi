@@ -187,9 +187,7 @@ export async function GET(_request: Request) {
     })
   } catch (error) {
     // 错误处理
-    return createServiceUnavailableError(
-      error instanceof Error ? error.message : 'Unknown error'
-    )
+    return createServiceUnavailableError(error instanceof Error ? error.message : 'Unknown error')
   }
 }
 

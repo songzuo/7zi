@@ -61,9 +61,10 @@ interface SendRequestBody {
  * 从环境变量读取 SMTP 配置。
  * 缺失的必需项会记录在 missing 数组中。
  */
-export function resolveSmtpConfig(
-  env: NodeJS.ProcessEnv = process.env
-): { config: SmtpConfig | null; missing: string[] } {
+export function resolveSmtpConfig(env: NodeJS.ProcessEnv = process.env): {
+  config: SmtpConfig | null
+  missing: string[]
+} {
   const host = (env.SMTP_HOST || env.EMAIL_SMTP_HOST || '').trim()
   const portRaw = env.SMTP_PORT || env.EMAIL_SMTP_PORT || ''
   const user = (env.SMTP_USER || env.EMAIL_SMTP_USER || '').trim()
@@ -101,7 +102,7 @@ function normalizeRecipients(to?: string | string[] | unknown): string[] {
   if (!to) return []
   const list = Array.isArray(to) ? to : String(to).split(',')
   return list
-    .map((item) => {
+    .map(item => {
       if (typeof item === 'string') return item.trim()
       if (item && typeof item === 'object' && 'address' in item) {
         return String((item as { address?: unknown }).address ?? '').trim()

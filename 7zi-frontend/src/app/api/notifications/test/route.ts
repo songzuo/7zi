@@ -42,8 +42,10 @@ export const POST = withCSRF(async (request: NextRequest) => {
       typeof body.priority === 'string' && body.priority
         ? body.priority
         : NotificationPriority.MEDIUM
-    if (!VALID_TYPES.includes(type)) return createValidationError(`Invalid notification type: ${type}`)
-    if (!VALID_PRIORITIES.includes(priority)) return createValidationError(`Invalid priority: ${priority}`)
+    if (!VALID_TYPES.includes(type))
+      return createValidationError(`Invalid notification type: ${type}`)
+    if (!VALID_PRIORITIES.includes(priority))
+      return createValidationError(`Invalid priority: ${priority}`)
 
     const userId = typeof body.userId === 'string' && body.userId ? body.userId : undefined
     // 非管理员只能给自己发测试通知（与 GET 列表的归属过滤同口径）
@@ -55,7 +57,10 @@ export const POST = withCSRF(async (request: NextRequest) => {
       type: type as NotificationType,
       priority: priority as NotificationPriority,
       title: typeof body.title === 'string' && body.title ? body.title : 'Test Notification',
-      message: typeof body.message === 'string' && body.message ? body.message : 'This is a test notification',
+      message:
+        typeof body.message === 'string' && body.message
+          ? body.message
+          : 'This is a test notification',
       data: (body.data as Record<string, unknown> | undefined) ?? { test: true },
       userId,
       teamId: typeof body.teamId === 'string' ? body.teamId : undefined,

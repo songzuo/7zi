@@ -3,7 +3,7 @@
  *
  * POST /api/rooms - 创建房间
  * GET /api/rooms - 获取房间列表
- * 
+ *
  * @openapi
  *   /api/rooms:
  *     post:
@@ -77,14 +77,14 @@ import {
   createSuccessResponse,
   createErrorResponse,
   createUnauthorizedError,
-  createBadRequestError
+  createBadRequestError,
 } from '@/lib/api/error-handler'
 import type {
   CreateRoomRequest,
   CreateRoomResponse,
   GetRoomsRequest,
   GetRoomsResponse,
-  RoomPublicInfo
+  RoomPublicInfo,
 } from './types'
 import { withCSRF } from '@/lib/middleware/csrf'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
@@ -169,7 +169,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = getCurrentUser(request)
     const { searchParams } = new URL(request.url)
-    
+
     const queryParams: GetRoomsRequest = {
       search: searchParams.get('search') || undefined,
       page: searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1,
@@ -214,9 +214,10 @@ export async function GET(request: NextRequest) {
     let filteredRooms = publicRooms
     if (queryParams.search) {
       const searchLower = queryParams.search.toLowerCase()
-      filteredRooms = publicRooms.filter(room =>
-        room.name.toLowerCase().includes(searchLower) ||
-        (room.description && room.description.toLowerCase().includes(searchLower))
+      filteredRooms = publicRooms.filter(
+        room =>
+          room.name.toLowerCase().includes(searchLower) ||
+          (room.description && room.description.toLowerCase().includes(searchLower))
       )
     }
 
@@ -224,17 +225,15 @@ export async function GET(request: NextRequest) {
     filteredRooms.sort((a, b) => {
       const aVal = a[queryParams.sortBy as keyof RoomPublicInfo]
       const bVal = b[queryParams.sortBy as keyof RoomPublicInfo]
-      
+
       if (typeof aVal === 'string' && typeof bVal === 'string') {
-        return queryParams.sortOrder === 'asc' 
-          ? aVal.localeCompare(bVal)
-          : bVal.localeCompare(aVal)
+        return queryParams.sortOrder === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal)
       }
-      
+
       if (typeof aVal === 'number' && typeof bVal === 'number') {
         return queryParams.sortOrder === 'asc' ? aVal - bVal : bVal - aVal
       }
-      
+
       return 0
     })
 

@@ -11,7 +11,7 @@ vi.mock('@/lib/audit/logger', () => ({
   },
 }))
 
-vi.mock('@/lib/rate-limit/limiter', async (importOriginal) => {
+vi.mock('@/lib/rate-limit/limiter', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit/limiter')>()
   return {
     ...actual,

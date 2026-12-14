@@ -60,44 +60,46 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  * Requires JWT authentication and user ownership
  * Requires CSRF protection
  */
-export const PATCH = withCSRF(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
-  // Authenticate user
-  const authResult = await authenticateJWT(request)
+export const PATCH = withCSRF(
+  async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    // Authenticate user
+    const authResult = await authenticateJWT(request)
 
-  if (!authResult.authenticated) {
-    return createUnauthorizedError(authResult.error || 'Authentication required')
+    if (!authResult.authenticated) {
+      return createUnauthorizedError(authResult.error || 'Authentication required')
+    }
+
+    try {
+      const { id: notificationId } = await params
+
+      // Get notification to verify ownership
+      const allNotifications = notificationService.getNotifications()
+      const notification = allNotifications.find(n => n.id === notificationId)
+
+      if (!notification) {
+        return createNotFoundError('Notification not found')
+      }
+
+      // Verify ownership
+      if (authResult.role !== 'admin' && notification.userId !== authResult.userId) {
+        return createForbiddenError('You do not have permission to modify this notification')
+      }
+
+      const body = await request.json()
+
+      if (body.read !== undefined && body.read === true) {
+        notificationService.markAsRead(notificationId)
+      }
+
+      return createSuccessResponse({
+        id: notificationId,
+        message: 'Notification updated',
+      })
+    } catch (error) {
+      return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
+    }
   }
-
-  try {
-    const { id: notificationId } = await params
-
-    // Get notification to verify ownership
-    const allNotifications = notificationService.getNotifications()
-    const notification = allNotifications.find(n => n.id === notificationId)
-
-    if (!notification) {
-      return createNotFoundError('Notification not found')
-    }
-
-    // Verify ownership
-    if (authResult.role !== 'admin' && notification.userId !== authResult.userId) {
-      return createForbiddenError('You do not have permission to modify this notification')
-    }
-
-    const body = await request.json()
-
-    if (body.read !== undefined && body.read === true) {
-      notificationService.markAsRead(notificationId)
-    }
-
-    return createSuccessResponse({
-      id: notificationId,
-      message: 'Notification updated',
-    })
-  } catch (error) {
-    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
-  }
-})
+)
 
 /**
  * DELETE /api/notifications/[id]
@@ -106,37 +108,39 @@ export const PATCH = withCSRF(async (request: NextRequest, { params }: { params:
  * Requires JWT authentication and user ownership
  * Requires CSRF protection
  */
-export const DELETE = withCSRF(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
-  // Authenticate user
-  const authResult = await authenticateJWT(request)
+export const DELETE = withCSRF(
+  async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    // Authenticate user
+    const authResult = await authenticateJWT(request)
 
-  if (!authResult.authenticated) {
-    return createUnauthorizedError(authResult.error || 'Authentication required')
-  }
-
-  try {
-    const { id: notificationId } = await params
-
-    // Get notification to verify ownership
-    const allNotifications = notificationService.getNotifications()
-    const notification = allNotifications.find(n => n.id === notificationId)
-
-    if (!notification) {
-      return createNotFoundError('Notification not found')
+    if (!authResult.authenticated) {
+      return createUnauthorizedError(authResult.error || 'Authentication required')
     }
 
-    // Verify ownership
-    if (authResult.role !== 'admin' && notification.userId !== authResult.userId) {
-      return createForbiddenError('You do not have permission to delete this notification')
+    try {
+      const { id: notificationId } = await params
+
+      // Get notification to verify ownership
+      const allNotifications = notificationService.getNotifications()
+      const notification = allNotifications.find(n => n.id === notificationId)
+
+      if (!notification) {
+        return createNotFoundError('Notification not found')
+      }
+
+      // Verify ownership
+      if (authResult.role !== 'admin' && notification.userId !== authResult.userId) {
+        return createForbiddenError('You do not have permission to delete this notification')
+      }
+
+      notificationService.deleteNotification(notificationId)
+
+      return createSuccessResponse({
+        id: notificationId,
+        message: 'Notification deleted',
+      })
+    } catch (error) {
+      return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
     }
-
-    notificationService.deleteNotification(notificationId)
-
-    return createSuccessResponse({
-      id: notificationId,
-      message: 'Notification deleted',
-    })
-  } catch (error) {
-    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
   }
-})
+)

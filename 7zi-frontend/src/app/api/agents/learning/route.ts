@@ -1,7 +1,11 @@
 import { NextRequest } from 'next/server'
 import { adaptiveLearner } from '@/lib/agents/learning/adaptive-learner'
 import { agentScheduler } from '@/lib/agents/scheduler/scheduler'
-import { createSuccessResponse, createErrorResponse, createUnauthorizedError } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createErrorResponse,
+  createUnauthorizedError,
+} from '@/lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
 
@@ -10,8 +14,7 @@ const agentLearningCache = createHotDataCache<unknown>(CachePresets.MEDIUM)
 
 export async function GET(request: NextRequest) {
   const auth = await authenticateJWT(request)
-  if (!auth.authenticated)
-    return createUnauthorizedError('Authentication required')
+  if (!auth.authenticated) return createUnauthorizedError('Authentication required')
 
   try {
     const { searchParams } = new URL(request.url)

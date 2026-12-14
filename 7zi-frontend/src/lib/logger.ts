@@ -77,9 +77,7 @@ function toError(value: unknown): Error {
   }
   if (value && typeof value === 'object') {
     const obj = value as { name?: unknown; message?: unknown; stack?: unknown }
-    const err = new Error(
-      typeof obj.message === 'string' ? obj.message : JSON.stringify(value)
-    )
+    const err = new Error(typeof obj.message === 'string' ? obj.message : JSON.stringify(value))
     if (typeof obj.name === 'string') {
       err.name = obj.name
     }
@@ -138,15 +136,16 @@ export class Logger {
     const timestamp = new Date().toISOString()
     const logData = this.config.sanitizeSensitiveData ? sanitizeData(data) : data
 
-    const errorInfo = error !== undefined
-      ? {
-          error: {
-            name: toError(error).name,
-            message: toError(error).message,
-            stack: toError(error).stack,
-          },
-        }
-      : {}
+    const errorInfo =
+      error !== undefined
+        ? {
+            error: {
+              name: toError(error).name,
+              message: toError(error).message,
+              stack: toError(error).stack,
+            },
+          }
+        : {}
 
     const prodInfo =
       process.env.NODE_ENV === 'production'

@@ -8,7 +8,13 @@
 
 import { NextRequest } from 'next/server'
 import { roomStore } from '@/lib/api/rooms/store'
-import { createSuccessResponse, createNotFoundError, createForbiddenError, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createNotFoundError,
+  createForbiddenError,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
 
 // Cache for room details (short TTL due to frequent updates)

@@ -14,10 +14,7 @@ import { NextRequest } from 'next/server'
 import { authMiddleware } from '@/middleware/auth.middleware'
 import { validateAndSanitizeBody } from '@/shared/lib/validation-schemas'
 import { z } from 'zod'
-import {
-  createBadRequestError,
-  createErrorResponse,
-} from '@/lib/api/error-handler'
+import { createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
 
 function createNotImplementedResponse(message: string) {
   // 7zi-frontend 子项目尚未接入真实导入存储层；在接通前明确返回 501，
@@ -30,14 +27,19 @@ function createNotImplementedResponse(message: string) {
  * 数据字段可以是字符串、数字、布尔值、null 或嵌套对象/数组
  */
 const importDataSchema = z.object({
-  data: z.array(z.record(z.string(), z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.record(z.string(), z.unknown()),
-    z.array(z.unknown()),
-  ]))),
+  data: z.array(
+    z.record(
+      z.string(),
+      z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.null(),
+        z.record(z.string(), z.unknown()),
+        z.array(z.unknown()),
+      ])
+    )
+  ),
   format: z.enum(['json', 'csv', 'xlsx']).default('json'),
   options: z
     .object({

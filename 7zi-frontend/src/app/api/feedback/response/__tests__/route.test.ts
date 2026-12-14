@@ -15,7 +15,7 @@ vi.mock('@/middleware/auth.middleware', () => ({
 
 // Mock CSRF middleware to bypass CSRF checks in tests
 vi.mock('@/lib/middleware/csrf', () => ({
-  withCSRF: vi.fn((handler) => handler),
+  withCSRF: vi.fn(handler => handler),
 }))
 
 describe('Feedback Response API - POST /api/feedback/response', () => {
@@ -31,7 +31,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该为管理员成功添加回复', async () => {
     const { POST } = await import('../route')
-    
+
     // First create a feedback to respond to
     const feedback = feedbackStorage.createFeedback({
       userId: 'user-1',
@@ -73,7 +73,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该拒绝普通用户的回复请求', async () => {
     const { POST } = await import('../route')
-    
+
     // Create a feedback first
     const feedback = feedbackStorage.createFeedback({
       userId: 'user-1',
@@ -115,7 +115,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该验证回复内容', async () => {
     const { POST } = await import('../route')
-    
+
     // Create a feedback first
     const feedback = feedbackStorage.createFeedback({
       userId: 'user-1',
@@ -155,7 +155,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该验证必填字段', async () => {
     const { POST } = await import('../route')
-    
+
     const request = new NextRequest('http://localhost:3000/api/feedback/response', {
       method: 'POST',
       headers: {
@@ -178,7 +178,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该清理回复内容（XSS防护）', async () => {
     const { POST } = await import('../route')
-    
+
     // Create a feedback first
     const feedback = feedbackStorage.createFeedback({
       userId: 'user-1',
@@ -218,7 +218,7 @@ describe('Feedback Response API - POST /api/feedback/response', () => {
 
   it('应该返回404如果反馈不存在', async () => {
     const { POST } = await import('../route')
-    
+
     const request = new NextRequest('http://localhost:3000/api/feedback/response', {
       method: 'POST',
       headers: {

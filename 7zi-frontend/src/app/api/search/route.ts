@@ -114,7 +114,7 @@ export async function SUGGESTIONS(request: NextRequest) {
 
   return createSuccessResponse({
     query: sanitizedQuery,
-    suggestions: suggestions.map((suggestion) => ({
+    suggestions: suggestions.map(suggestion => ({
       text: suggestion.text,
       type: suggestion.type,
       score: suggestion.score,

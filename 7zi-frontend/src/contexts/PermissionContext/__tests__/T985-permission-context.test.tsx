@@ -17,16 +17,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 
-import {
-  PermissionProvider,
-  usePermission,
-  createUserFromPayload,
-} from '../index'
-import {
-  PermissionGuard,
-  AdminGuard,
-  RoleGuard,
-} from '../components'
+import { PermissionProvider, usePermission, createUserFromPayload } from '../index'
+import { PermissionGuard, AdminGuard, RoleGuard } from '../components'
 import {
   getDefaultPermissions,
   checkPermission,
@@ -59,7 +51,11 @@ describe('T985 · PermissionContext utils · getDefaultPermissions', () => {
   })
 
   it('user 默认 read/write/delete；guest 默认只有 read', () => {
-    expect(getDefaultPermissions(Role.USER)).toEqual([Permission.READ, Permission.WRITE, Permission.DELETE])
+    expect(getDefaultPermissions(Role.USER)).toEqual([
+      Permission.READ,
+      Permission.WRITE,
+      Permission.DELETE,
+    ])
     expect(getDefaultPermissions(Role.GUEST)).toEqual([Permission.READ])
   })
 
@@ -115,7 +111,9 @@ describe('T985 · PermissionContext utils · checkAnyPermission / checkAllPermis
   })
 
   it('checkAnyPermission: 管理员 → 允许', () => {
-    expect(checkAnyPermission(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed).toBe(true)
+    expect(
+      checkAnyPermission(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed
+    ).toBe(true)
   })
 
   it('checkAnyPermission: 任一命中 → 允许；全不命中 → 拒绝', () => {
@@ -128,7 +126,9 @@ describe('T985 · PermissionContext utils · checkAnyPermission / checkAllPermis
   })
 
   it('checkAllPermissions: 管理员 → 允许', () => {
-    expect(checkAllPermissions(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed).toBe(true)
+    expect(
+      checkAllPermissions(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed
+    ).toBe(true)
   })
 
   it('checkAllPermissions: 全部命中 → 允许；缺一 → 拒绝', () => {
@@ -164,9 +164,10 @@ describe('T985 · PermissionContext utils · checkResourceAccess', () => {
   })
 
   it('管理员 → 允许访问他人资源', () => {
-    expect(checkResourceAccess(user({ role: Role.ADMIN, permissions: [] }), 'other', Permission.DELETE).allowed).toBe(
-      true
-    )
+    expect(
+      checkResourceAccess(user({ role: Role.ADMIN, permissions: [] }), 'other', Permission.DELETE)
+        .allowed
+    ).toBe(true)
   })
 
   it('资源所有者即使无该权限 → 允许（所有者优先，怪癖）', () => {
@@ -192,7 +193,9 @@ describe('T985 · PermissionContext utils · checkPermissions', () => {
   })
 
   it('管理员 → 允许', () => {
-    expect(checkPermissions(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed).toBe(true)
+    expect(
+      checkPermissions(user({ role: Role.ADMIN, permissions: [] }), [Permission.AUDIT]).allowed
+    ).toBe(true)
   })
 
   it('资源所有者 → 允许（即使权限不足）', () => {
@@ -203,7 +206,9 @@ describe('T985 · PermissionContext utils · checkPermissions', () => {
 
   it('非资源所有者 → 走权限检查', () => {
     const g = user({ role: Role.GUEST, permissions: [Permission.READ] })
-    expect(checkPermissions(g, [Permission.DELETE], { resourceOwnerId: 'other' }).allowed).toBe(false)
+    expect(checkPermissions(g, [Permission.DELETE], { resourceOwnerId: 'other' }).allowed).toBe(
+      false
+    )
   })
 
   it('空权限列表 → 允许', () => {
@@ -211,8 +216,12 @@ describe('T985 · PermissionContext utils · checkPermissions', () => {
   })
 
   it('requireAll=true → 要求全部权限', () => {
-    expect(checkPermissions(user(), [Permission.READ, Permission.WRITE], { requireAll: true }).allowed).toBe(true)
-    expect(checkPermissions(user(), [Permission.READ, Permission.DELETE], { requireAll: true }).allowed).toBe(false)
+    expect(
+      checkPermissions(user(), [Permission.READ, Permission.WRITE], { requireAll: true }).allowed
+    ).toBe(true)
+    expect(
+      checkPermissions(user(), [Permission.READ, Permission.DELETE], { requireAll: true }).allowed
+    ).toBe(false)
   })
 
   it('requireAll=false（默认）→ 任一权限即可', () => {
@@ -376,7 +385,9 @@ describe('T985 · PermissionContext · PermissionProvider / usePermission', () =
       usePermission()
       return null
     }
-    expect(() => render(<Orphan />)).toThrow('usePermission must be used within a PermissionProvider')
+    expect(() => render(<Orphan />)).toThrow(
+      'usePermission must be used within a PermissionProvider'
+    )
     spy.mockRestore()
   })
 })
@@ -419,7 +430,11 @@ describe('T985 · PermissionContext · 守卫组件', () => {
 
   it('PermissionGuard: 角色不匹配 → 优先返回 fallback（角色检查先于权限检查）', () => {
     wrap(
-      <PermissionGuard role={Role.ADMIN} permissions={[Permission.READ]} fallback={<div>denied</div>}>
+      <PermissionGuard
+        role={Role.ADMIN}
+        permissions={[Permission.READ]}
+        fallback={<div>denied</div>}
+      >
         <div>ok</div>
       </PermissionGuard>,
       user({ role: Role.USER })

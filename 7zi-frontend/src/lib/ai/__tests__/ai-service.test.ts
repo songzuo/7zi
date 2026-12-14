@@ -70,10 +70,10 @@ class AIService {
           type: 'complexity',
           severity: 'medium',
           message: 'Function complexity is high',
-          line: 10
-        }
+          line: 10,
+        },
       ],
-      suggestions: ['Consider breaking down the function']
+      suggestions: ['Consider breaking down the function'],
     }
   }
 
@@ -84,14 +84,14 @@ class AIService {
         {
           text: 'function',
           confidence: 0.95,
-          type: 'keyword'
+          type: 'keyword',
         },
         {
           text: 'const',
-          confidence: 0.90,
-          type: 'keyword'
-        }
-      ]
+          confidence: 0.9,
+          type: 'keyword',
+        },
+      ],
     }
   }
 
@@ -104,10 +104,10 @@ class AIService {
           category: 'style',
           severity: 'warning',
           message: 'Missing semicolon',
-          suggestion: 'Add semicolon at end of line'
-        }
+          suggestion: 'Add semicolon at end of line',
+        },
       ],
-      summary: 'Code is generally good with minor style issues'
+      summary: 'Code is generally good with minor style issues',
     }
   }
 
@@ -245,7 +245,7 @@ describe('AIService - 代码补全功能', () => {
     const request: CodeCompletionRequest = {
       code: 'function ',
       cursorPosition: 9,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.completeCode(request)
@@ -258,7 +258,7 @@ describe('AIService - 代码补全功能', () => {
     const request: CodeCompletionRequest = {
       code: 'const ',
       cursorPosition: 6,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.completeCode(request)
@@ -274,7 +274,7 @@ describe('AIService - 代码补全功能', () => {
     const request: CodeCompletionRequest = {
       code: '',
       cursorPosition: 0,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.completeCode(request)
@@ -289,8 +289,8 @@ describe('AIService - 代码补全功能', () => {
       language: 'javascript',
       context: {
         functionName: 'test',
-        variables: ['x', 'y']
-      }
+        variables: ['x', 'y'],
+      },
     }
 
     const result = await aiService.completeCode(request)
@@ -302,7 +302,7 @@ describe('AIService - 代码补全功能', () => {
     const request: CodeCompletionRequest = {
       code: 'test',
       cursorPosition: 4,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.completeCode(request)
@@ -315,7 +315,7 @@ describe('AIService - 代码补全功能', () => {
     const request: CodeCompletionRequest = {
       code: 'test',
       cursorPosition: 4,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.completeCode(request)
@@ -338,7 +338,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该审查代码并返回评分', async () => {
     const request: CodeReviewRequest = {
       code: 'function test() { return true; }',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -351,7 +351,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该返回有效的评分范围', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -363,7 +363,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该识别代码问题', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -374,7 +374,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该提供问题分类', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -389,7 +389,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该提供改进建议', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -406,7 +406,7 @@ describe('AIService - 代码审查功能', () => {
     const request: CodeReviewRequest = {
       code: 'test code',
       language: 'javascript',
-      rules: ['no-console', 'prefer-const']
+      rules: ['no-console', 'prefer-const'],
     }
 
     const result = await aiService.reviewCode(request)
@@ -417,7 +417,7 @@ describe('AIService - 代码审查功能', () => {
   it('应该提供审查摘要', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const result = await aiService.reviewCode(request)
@@ -505,7 +505,7 @@ describe('AIService - 性能测试', () => {
     const request: CodeCompletionRequest = {
       code: 'test',
       cursorPosition: 4,
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const startTime = Date.now()
@@ -518,7 +518,7 @@ describe('AIService - 性能测试', () => {
   it('应该在合理时间内完成代码审查', async () => {
     const request: CodeReviewRequest = {
       code: 'test code',
-      language: 'javascript'
+      language: 'javascript',
     }
 
     const startTime = Date.now()

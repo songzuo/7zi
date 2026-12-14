@@ -128,7 +128,11 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.relaxed, async (request: Ne
             input: (body.params?.payload as Record<string, unknown>) || {},
             timeout: body.params?.timeout as number | undefined,
           })
-          result = { taskId: taskResult.taskId, success: taskResult.success, error: taskResult.error }
+          result = {
+            taskId: taskResult.taskId,
+            success: taskResult.success,
+            error: taskResult.error,
+          }
         }
         break
 
@@ -138,17 +142,19 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.relaxed, async (request: Ne
         } else {
           const task = agentScheduler.getTask(body.params.taskId as string)
           result = {
-            task: task ? {
-              id: task.id,
-              type: task.type,
-              status: task.status,
-              input: task.input,
-              output: task.output,
-              error: task.error,
-              createdAt: task.createdAt,
-              startedAt: task.startedAt,
-              completedAt: task.completedAt,
-            } : null,
+            task: task
+              ? {
+                  id: task.id,
+                  type: task.type,
+                  status: task.status,
+                  input: task.input,
+                  output: task.output,
+                  error: task.error,
+                  createdAt: task.createdAt,
+                  startedAt: task.startedAt,
+                  completedAt: task.completedAt,
+                }
+              : null,
           }
         }
         break

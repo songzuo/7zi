@@ -21,7 +21,16 @@
 
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { Permission, ResourceType, ActionType, RoleDefinition, PermissionCheckResult, permissionManager, PermissionContext, createUserWithRoles } from '@/lib/permissions'
+import {
+  Permission,
+  ResourceType,
+  ActionType,
+  RoleDefinition,
+  PermissionCheckResult,
+  permissionManager,
+  PermissionContext,
+  createUserWithRoles,
+} from '@/lib/permissions'
 import { User as AuthStoreUser } from './auth-store'
 import { User, UserRole } from '@/lib/auth'
 
@@ -111,9 +120,7 @@ function getPermissionCheckKey(
   action: ActionType,
   context?: Partial<PermissionContext>
 ): string {
-  const contextKey = context
-    ? `${context.resourceOwnerId || ''}-${context.userId || ''}`
-    : ''
+  const contextKey = context ? `${context.resourceOwnerId || ''}-${context.userId || ''}` : ''
   return `${resourceType}:${action}:${contextKey}`
 }
 

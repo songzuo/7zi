@@ -8,11 +8,7 @@
 export * from './hot-data-cache'
 export { createHotDataCache, CachePresets } from './hot-data-cache'
 
-export type {
-  CacheKeyConfig,
-  CacheConfig,
-  CacheStats,
-} from './hot-data-cache'
+export type { CacheKeyConfig, CacheConfig, CacheStats } from './hot-data-cache'
 
 // Query Optimizer (from db directory)
 // Note: This is imported from @/lib/db/query-optimizer directly

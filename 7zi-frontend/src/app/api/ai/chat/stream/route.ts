@@ -60,7 +60,11 @@ async function* generateStreamResponse(
 需要我详细解释某个步骤吗？`
   }
   // 代码相关
-  else if (lowerMessage.includes('代码') || lowerMessage.includes('code') || lowerMessage.includes('function')) {
+  else if (
+    lowerMessage.includes('代码') ||
+    lowerMessage.includes('code') ||
+    lowerMessage.includes('function')
+  ) {
     response = `当然可以帮你分析代码！
 
 请提供具体的代码片段，我可以帮你：
@@ -80,7 +84,11 @@ async function fetchData(url) {
 请粘贴你想要分析的代码，我会给出详细建议。`
   }
   // 数据分析
-  else if (lowerMessage.includes('数据') || lowerMessage.includes('分析') || lowerMessage.includes('统计')) {
+  else if (
+    lowerMessage.includes('数据') ||
+    lowerMessage.includes('分析') ||
+    lowerMessage.includes('统计')
+  ) {
     response = `数据分析功能可以帮助你：
 
 **支持的分析类型**：
@@ -97,7 +105,11 @@ async function fetchData(url) {
 你想要分析什么类型的数据？`
   }
   // 调试
-  else if (lowerMessage.includes('bug') || lowerMessage.includes('错误') || lowerMessage.includes('调试')) {
+  else if (
+    lowerMessage.includes('bug') ||
+    lowerMessage.includes('错误') ||
+    lowerMessage.includes('调试')
+  ) {
     response = `好的，让我帮你调试问题！
 
 **请提供以下信息**：
@@ -130,7 +142,11 @@ async function fetchData(url) {
 有什么我可以帮你的吗？`
   }
   // 问候
-  else if (lowerMessage.includes('你好') || lowerMessage.includes('hi') || lowerMessage.includes('hello')) {
+  else if (
+    lowerMessage.includes('你好') ||
+    lowerMessage.includes('hi') ||
+    lowerMessage.includes('hello')
+  ) {
     response = `你好！👋
 
 我是 7zi 助手，很高兴为你服务！
@@ -163,7 +179,7 @@ async function fetchData(url) {
 
   for (const chunk of chunks) {
     // 模拟打字延迟（10-30ms）
-    await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 20))
+    await new Promise(resolve => setTimeout(resolve, 10 + Math.random() * 20))
     yield chunk
   }
 }
@@ -177,10 +193,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as ChatRequest
 
     if (!body.content?.trim()) {
-      return NextResponse.json(
-        { error: '消息内容不能为空' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: '消息内容不能为空' }, { status: 400 })
     }
 
     logger.info(`[AI Chat Stream] User: ${body.content.substring(0, 50)}...`)
@@ -206,16 +219,19 @@ export async function POST(request: NextRequest) {
 
             // 每100个chunk发送一次心跳
             if (chunkCount % 100 === 0) {
-              await new Promise((resolve) => setTimeout(resolve, 0))
+              await new Promise(resolve => setTimeout(resolve, 0))
             }
           }
 
           // 发送完成
-          const doneData = JSON.stringify({ done: true, usage: {
-            promptTokens: Math.ceil(body.content.length / 4),
-            completionTokens: chunkCount,
-            totalTokens: Math.ceil(body.content.length / 4) + chunkCount,
-          }})
+          const doneData = JSON.stringify({
+            done: true,
+            usage: {
+              promptTokens: Math.ceil(body.content.length / 4),
+              completionTokens: chunkCount,
+              totalTokens: Math.ceil(body.content.length / 4) + chunkCount,
+            },
+          })
           controller.enqueue(encoder.encode(`data: ${doneData}\n\n`))
           controller.enqueue(encoder.encode('data: [DONE]\n\n'))
         } catch (error) {
@@ -238,10 +254,7 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     logger.error('[AI Chat Stream] Error:', error instanceof Error ? error : undefined)
-    return NextResponse.json(
-      { error: '处理消息失败，请重试' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: '处理消息失败，请重试' }, { status: 500 })
   }
 }
 

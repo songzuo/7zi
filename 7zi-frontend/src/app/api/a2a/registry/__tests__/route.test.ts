@@ -82,7 +82,11 @@ describe('Authentication - All Methods', () => {
 describe('GET /api/a2a/registry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authenticateJWT).mockResolvedValue({ authenticated: true, userId: 'u1', role: 'admin' })
+    vi.mocked(authenticateJWT).mockResolvedValue({
+      authenticated: true,
+      userId: 'u1',
+      role: 'admin',
+    })
   })
 
   it('返回全部 Agent 列表', async () => {
@@ -147,11 +151,24 @@ describe('GET /api/a2a/registry', () => {
 describe('POST /api/a2a/registry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authenticateJWT).mockResolvedValue({ authenticated: true, userId: 'u1', role: 'admin' })
+    vi.mocked(authenticateJWT).mockResolvedValue({
+      authenticated: true,
+      userId: 'u1',
+      role: 'admin',
+    })
   })
 
   it('有效请求 - 注册新 Agent (201)', async () => {
-    const mockAgent = { id: 'agent_123_xyz', name: 'New Agent', type: 'task', status: 'idle', capabilities: ['search'], createdAt: Date.now(), updatedAt: Date.now(), lastHeartbeat: Date.now() }
+    const mockAgent = {
+      id: 'agent_123_xyz',
+      name: 'New Agent',
+      type: 'task',
+      status: 'idle',
+      capabilities: ['search'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      lastHeartbeat: Date.now(),
+    }
     vi.mocked(agentScheduler.registerAgent).mockReturnValue(mockAgent as any)
 
     const req = new NextRequest('http://localhost:3000/api/a2a/registry', {
@@ -200,7 +217,11 @@ describe('POST /api/a2a/registry', () => {
 describe('PUT /api/a2a/registry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authenticateJWT).mockResolvedValue({ authenticated: true, userId: 'u1', role: 'admin' })
+    vi.mocked(authenticateJWT).mockResolvedValue({
+      authenticated: true,
+      userId: 'u1',
+      role: 'admin',
+    })
   })
 
   it('缺 agentId 或 status - 返回 400', async () => {
@@ -266,7 +287,11 @@ describe('PUT /api/a2a/registry', () => {
 describe('DELETE /api/a2a/registry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authenticateJWT).mockResolvedValue({ authenticated: true, userId: 'u1', role: 'admin' })
+    vi.mocked(authenticateJWT).mockResolvedValue({
+      authenticated: true,
+      userId: 'u1',
+      role: 'admin',
+    })
   })
 
   it('缺 id 参数 - 返回 400', async () => {

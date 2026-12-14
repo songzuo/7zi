@@ -24,7 +24,12 @@ import { validateAndSanitizeBody, sanitizeHtml } from '@/lib/validation-schemas'
 import { z } from 'zod'
 import { withAdmin, withAuth, type AuthResult } from '@/lib/auth/api-auth'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
-import { createSuccessResponse, createBadRequestError, createNotFoundError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createNotFoundError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 import { withCSRF } from '@/lib/middleware/csrf'
 
 /**
@@ -261,7 +266,14 @@ async function handlePATCH(request: NextRequest, context: { user: AuthResult }) 
 
     // Add comment if admin response is provided
     if (adminResponse && adminId && adminName) {
-      feedbackStorage.addComment(feedbackId, adminId, adminName, `${adminId}@example.com`, adminResponse, true)
+      feedbackStorage.addComment(
+        feedbackId,
+        adminId,
+        adminName,
+        `${adminId}@example.com`,
+        adminResponse,
+        true
+      )
     }
 
     return createSuccessResponse({
@@ -360,7 +372,14 @@ async function handlePOST_RESPONSE(request: NextRequest, context: { user: AuthRe
     }
 
     // Add comment
-    feedbackStorage.addComment(feedbackId, adminId, adminName, `${adminId}@example.com`, response, true)
+    feedbackStorage.addComment(
+      feedbackId,
+      adminId,
+      adminName,
+      `${adminId}@example.com`,
+      response,
+      true
+    )
 
     return createSuccessResponse({
       message: '回复已发送',

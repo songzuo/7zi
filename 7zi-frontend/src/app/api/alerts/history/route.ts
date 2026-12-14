@@ -1,7 +1,7 @@
 /**
  * Alert History API Route
  * GET /api/alerts/history - Get alert history
- * 
+ *
  * @version 1.0.0
  * @date 2026-04-03
  */
@@ -9,7 +9,12 @@
 import { NextRequest } from 'next/server'
 import { v4 as uuidv4 } from 'uuid'
 import { AlertHistory, AlertHistoryResponse, Severity, MetricType, Condition } from '@/types/alerts'
-import { createSuccessResponse, createBadRequestError, createNotFoundError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createNotFoundError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 
 // ============================================
 // In-Memory Store (Replace with database in production)
@@ -19,7 +24,7 @@ import { createSuccessResponse, createBadRequestError, createNotFoundError, crea
 const generateSampleHistory = (): AlertHistory[] => {
   const histories: AlertHistory[] = []
   const now = Date.now()
-  
+
   const sampleAlerts = [
     {
       ruleName: 'High CPU Usage',
@@ -28,7 +33,7 @@ const generateSampleHistory = (): AlertHistory[] => {
       value: 85,
       threshold: 80,
       condition: '>' as Condition,
-      hoursAgo: 2
+      hoursAgo: 2,
     },
     {
       ruleName: 'Memory Critical',
@@ -37,7 +42,7 @@ const generateSampleHistory = (): AlertHistory[] => {
       value: 92,
       threshold: 90,
       condition: '>' as Condition,
-      hoursAgo: 5
+      hoursAgo: 5,
     },
     {
       ruleName: 'High Response Time',
@@ -46,7 +51,7 @@ const generateSampleHistory = (): AlertHistory[] => {
       value: 2500,
       threshold: 2000,
       condition: '>' as Condition,
-      hoursAgo: 12
+      hoursAgo: 12,
     },
     {
       ruleName: 'Error Rate Alert',
@@ -55,7 +60,7 @@ const generateSampleHistory = (): AlertHistory[] => {
       value: 5,
       threshold: 3,
       condition: '>' as Condition,
-      hoursAgo: 24
+      hoursAgo: 24,
     },
     {
       ruleName: 'Throughput Drop',
@@ -64,14 +69,14 @@ const generateSampleHistory = (): AlertHistory[] => {
       value: 500,
       threshold: 1000,
       condition: '<' as Condition,
-      hoursAgo: 48
-    }
+      hoursAgo: 48,
+    },
   ]
 
   sampleAlerts.forEach((alert, index) => {
     const triggeredAt = new Date(now - alert.hoursAgo * 60 * 60 * 1000)
     const isResolved = index % 2 === 0 // Some are resolved, some are active
-    
+
     histories.push({
       id: uuidv4(),
       ruleId: uuidv4(),
@@ -82,14 +87,18 @@ const generateSampleHistory = (): AlertHistory[] => {
       threshold: alert.threshold,
       condition: alert.condition,
       triggeredAt: triggeredAt.toISOString(),
-      resolvedAt: isResolved ? new Date(triggeredAt.getTime() + 30 * 60 * 1000).toISOString() : undefined,
+      resolvedAt: isResolved
+        ? new Date(triggeredAt.getTime() + 30 * 60 * 1000).toISOString()
+        : undefined,
       status: isResolved ? 'resolved' : 'active',
       acknowledgedBy: isResolved ? 'admin@example.com' : undefined,
-      acknowledgedAt: isResolved ? new Date(triggeredAt.getTime() + 5 * 60 * 1000).toISOString() : undefined,
+      acknowledgedAt: isResolved
+        ? new Date(triggeredAt.getTime() + 5 * 60 * 1000).toISOString()
+        : undefined,
       metadata: {
         source: 'system',
-        environment: 'production'
-      }
+        environment: 'production',
+      },
     })
   })
 
@@ -105,7 +114,7 @@ const alertHistory: AlertHistory[] = generateSampleHistory()
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    
+
     const page = parseInt(searchParams.get('page') || '1')
     const pageSize = parseInt(searchParams.get('pageSize') || '10')
     const ruleId = searchParams.get('ruleId') || undefined
@@ -127,13 +136,13 @@ export async function GET(request: NextRequest) {
       filteredHistory = filteredHistory.filter(alert => alert.status === status)
     }
     if (startDate) {
-      filteredHistory = filteredHistory.filter(alert => 
-        new Date(alert.triggeredAt) >= new Date(startDate)
+      filteredHistory = filteredHistory.filter(
+        alert => new Date(alert.triggeredAt) >= new Date(startDate)
       )
     }
     if (endDate) {
-      filteredHistory = filteredHistory.filter(alert => 
-        new Date(alert.triggeredAt) <= new Date(endDate)
+      filteredHistory = filteredHistory.filter(
+        alert => new Date(alert.triggeredAt) <= new Date(endDate)
       )
     }
 
@@ -144,15 +153,15 @@ export async function GET(request: NextRequest) {
     const paginatedHistory = filteredHistory.slice(startIndex, endIndex)
 
     // Sort by triggeredAt descending
-    paginatedHistory.sort((a, b) => 
-      new Date(b.triggeredAt).getTime() - new Date(a.triggeredAt).getTime()
+    paginatedHistory.sort(
+      (a, b) => new Date(b.triggeredAt).getTime() - new Date(a.triggeredAt).getTime()
     )
 
     const response: AlertHistoryResponse = {
       alerts: paginatedHistory,
       total,
       page,
-      pageSize
+      pageSize,
     }
 
     return createSuccessResponse(response)
@@ -185,7 +194,7 @@ export async function POST(request: NextRequest) {
       ...alert,
       status: 'acknowledged',
       acknowledgedBy,
-      acknowledgedAt: new Date().toISOString()
+      acknowledgedAt: new Date().toISOString(),
     }
 
     return createSuccessResponse(alertHistory[alertIndex])

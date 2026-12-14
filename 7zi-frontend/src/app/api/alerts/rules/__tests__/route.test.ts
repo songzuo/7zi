@@ -9,7 +9,7 @@ import { NextRequest } from 'next/server'
 
 // Mock uuid
 vi.mock('uuid', () => ({
-  v4: () => 'test-uuid-1234'
+  v4: () => 'test-uuid-1234',
 }))
 
 // Mock CSRF middleware to bypass token validation in tests
@@ -97,14 +97,14 @@ describe('Alert Rules API', () => {
         severity: 'warning',
         channels: ['email', 'slack'],
         enabled: true,
-        description: 'Test description'
+        description: 'Test description',
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(newRule)
+        body: JSON.stringify(newRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -122,14 +122,14 @@ describe('Alert Rules API', () => {
         threshold: 80,
         duration: 300,
         severity: 'warning',
-        channels: ['email']
+        channels: ['email'],
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(invalidRule)
+        body: JSON.stringify(invalidRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -145,14 +145,14 @@ describe('Alert Rules API', () => {
         threshold: 80,
         duration: 300,
         severity: 'warning',
-        channels: ['email']
+        channels: ['email'],
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(invalidRule)
+        body: JSON.stringify(invalidRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -167,14 +167,14 @@ describe('Alert Rules API', () => {
         threshold: 80,
         duration: 300,
         severity: 'warning',
-        channels: ['email']
+        channels: ['email'],
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(invalidRule)
+        body: JSON.stringify(invalidRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -191,14 +191,14 @@ describe('Alert Rules API', () => {
         threshold: -10,
         duration: 300,
         severity: 'warning',
-        channels: ['email']
+        channels: ['email'],
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(invalidRule)
+        body: JSON.stringify(invalidRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 
@@ -213,14 +213,14 @@ describe('Alert Rules API', () => {
         threshold: 80,
         duration: 300,
         severity: 'warning',
-        channels: []
+        channels: [],
       }
 
       const request = new NextRequest('http://localhost:3000/api/alerts/rules', {
         method: 'POST',
-        body: JSON.stringify(invalidRule)
+        body: JSON.stringify(invalidRule),
       })
-      
+
       const response = await POST(request)
       const data = await response.json()
 

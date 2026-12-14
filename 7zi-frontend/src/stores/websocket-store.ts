@@ -183,7 +183,10 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
         get()._updateStats({
           reconnectAttempts: attempts,
         })
-        logger.error('[WebSocket] Connection error:', error instanceof Error ? error : new Error(String(error)))
+        logger.error(
+          '[WebSocket] Connection error:',
+          error instanceof Error ? error : new Error(String(error))
+        )
       })
 
       // 接收消息
@@ -213,7 +216,10 @@ export const useWebSocketStore = create<WebSocketState>((set, get) => ({
       externalSocket = socket
     } catch (error) {
       set({ status: 'error' })
-      logger.error('[WebSocket] Failed to connect:', error instanceof Error ? error : new Error(String(error)))
+      logger.error(
+        '[WebSocket] Failed to connect:',
+        error instanceof Error ? error : new Error(String(error))
+      )
       throw error
     }
   },

@@ -92,7 +92,7 @@ class AIWorkflowOrchestrator implements AIWorkflowIntegration {
       complexity: Math.random() * 100,
       maintainability: Math.random() * 100,
       issues: [],
-      suggestions: ['Mock suggestion']
+      suggestions: ['Mock suggestion'],
     }
   }
 
@@ -100,15 +100,13 @@ class AIWorkflowOrchestrator implements AIWorkflowIntegration {
     return {
       score: 85,
       findings: [],
-      summary: 'Mock review'
+      summary: 'Mock review',
     }
   }
 
   private async completeCode(request: unknown): Promise<Record<string, unknown>> {
     return {
-      completions: [
-        { text: 'mock completion', confidence: 0.9, type: 'snippet' }
-      ]
+      completions: [{ text: 'mock completion', confidence: 0.9, type: 'snippet' }],
     }
   }
 
@@ -130,9 +128,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('工作流注册', () => {
     it('应该成功注册工作流', () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'node-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'node-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('test-workflow', nodes)
 
@@ -141,12 +137,8 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     })
 
     it('应该注册多个工作流', () => {
-      const workflow1: WorkflowNode[] = [
-        { id: 'node-1', type: 'ai-analysis', data: {} }
-      ]
-      const workflow2: WorkflowNode[] = [
-        { id: 'node-2', type: 'ai-review', data: {} }
-      ]
+      const workflow1: WorkflowNode[] = [{ id: 'node-1', type: 'ai-analysis', data: {} }]
+      const workflow2: WorkflowNode[] = [{ id: 'node-2', type: 'ai-review', data: {} }]
 
       orchestrator.registerWorkflow('workflow-1', workflow1)
       orchestrator.registerWorkflow('workflow-2', workflow2)
@@ -157,9 +149,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('AI 分析工作流', () => {
     it('应该执行代码分析工作流', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('analysis-workflow', nodes)
 
@@ -173,7 +163,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
       const nodes: WorkflowNode[] = [
         { id: 'analysis-1', type: 'ai-analysis', data: {} },
         { id: 'analysis-2', type: 'ai-analysis', data: {} },
-        { id: 'analysis-3', type: 'ai-analysis', data: {} }
+        { id: 'analysis-3', type: 'ai-analysis', data: {} },
       ]
 
       orchestrator.registerWorkflow('multi-analysis-workflow', nodes)
@@ -187,9 +177,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     })
 
     it('应该存储分析结果', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('analysis-workflow', nodes)
       await orchestrator.executeAnalysis('analysis-workflow', 'test code')
@@ -202,9 +190,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('AI 代码审查工作流', () => {
     it('应该执行代码审查工作流', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'review-1', type: 'ai-review', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'review-1', type: 'ai-review', data: {} }]
 
       orchestrator.registerWorkflow('review-workflow', nodes)
 
@@ -217,7 +203,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     it('应该处理多个审查节点', async () => {
       const nodes: WorkflowNode[] = [
         { id: 'review-1', type: 'ai-review', data: {} },
-        { id: 'review-2', type: 'ai-review', data: {} }
+        { id: 'review-2', type: 'ai-review', data: {} },
       ]
 
       orchestrator.registerWorkflow('multi-review-workflow', nodes)
@@ -230,16 +216,14 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('AI 代码补全工作流', () => {
     it('应该执行代码补全工作流', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'completion-1', type: 'ai-completion', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'completion-1', type: 'ai-completion', data: {} }]
 
       orchestrator.registerWorkflow('completion-workflow', nodes)
 
       const request = {
         code: 'function ',
         cursorPosition: 9,
-        language: 'javascript'
+        language: 'javascript',
       }
 
       const result = await orchestrator.executeCompletion('completion-workflow', request)
@@ -251,14 +235,10 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('混合 AI 工作流', () => {
     it('应该执行包含多种 AI 节点的工作流', async () => {
-      const analysisNodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
-      const reviewNodes: WorkflowNode[] = [
-        { id: 'review-1', type: 'ai-review', data: {} }
-      ]
+      const analysisNodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
+      const reviewNodes: WorkflowNode[] = [{ id: 'review-1', type: 'ai-review', data: {} }]
       const completionNodes: WorkflowNode[] = [
-        { id: 'completion-1', type: 'ai-completion', data: {} }
+        { id: 'completion-1', type: 'ai-completion', data: {} },
       ]
 
       orchestrator.registerWorkflow('analysis-workflow', analysisNodes)
@@ -283,9 +263,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     })
 
     it('应该处理空代码输入', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('empty-code-workflow', nodes)
 
@@ -295,9 +273,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     })
 
     it('应该处理特殊字符代码', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('special-chars-workflow', nodes)
 
@@ -310,15 +286,9 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('并发执行', () => {
     it('应该支持并发执行多个工作流', async () => {
-      const nodes1: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
-      const nodes2: WorkflowNode[] = [
-        { id: 'review-1', type: 'ai-review', data: {} }
-      ]
-      const nodes3: WorkflowNode[] = [
-        { id: 'completion-1', type: 'ai-completion', data: {} }
-      ]
+      const nodes1: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
+      const nodes2: WorkflowNode[] = [{ id: 'review-1', type: 'ai-review', data: {} }]
+      const nodes3: WorkflowNode[] = [{ id: 'completion-1', type: 'ai-completion', data: {} }]
 
       orchestrator.registerWorkflow('workflow-1', nodes1)
       orchestrator.registerWorkflow('workflow-2', nodes2)
@@ -327,7 +297,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
       const results = await Promise.all([
         orchestrator.executeAnalysis('workflow-1', 'code 1'),
         orchestrator.executeReview('workflow-2', 'code 2'),
-        orchestrator.executeCompletion('workflow-3', {})
+        orchestrator.executeCompletion('workflow-3', {}),
       ])
 
       expect(results).toHaveLength(3)
@@ -339,9 +309,7 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
 
   describe('结果管理', () => {
     it('应该正确存储工作流结果', async () => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
       orchestrator.registerWorkflow('result-workflow', nodes)
       await orchestrator.executeAnalysis('result-workflow', 'test code')
@@ -357,12 +325,8 @@ describe('AI Workflow Integration - 工作流集成测试', () => {
     })
 
     it('应该能够获取多个工作流的结果', async () => {
-      const nodes1: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
-      const nodes2: WorkflowNode[] = [
-        { id: 'review-1', type: 'ai-review', data: {} }
-      ]
+      const nodes1: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
+      const nodes2: WorkflowNode[] = [{ id: 'review-1', type: 'ai-review', data: {} }]
 
       orchestrator.registerWorkflow('workflow-1', nodes1)
       orchestrator.registerWorkflow('workflow-2', nodes2)
@@ -387,9 +351,7 @@ describe('AI Integration - 性能测试', () => {
   })
 
   it('应该在合理时间内执行简单工作流', async () => {
-    const nodes: WorkflowNode[] = [
-      { id: 'analysis-1', type: 'ai-analysis', data: {} }
-    ]
+    const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
 
     orchestrator.registerWorkflow('perf-workflow', nodes)
 
@@ -404,7 +366,7 @@ describe('AI Integration - 性能测试', () => {
     const nodes: WorkflowNode[] = Array.from({ length: 10 }, (_, i) => ({
       id: `node-${i}`,
       type: 'ai-analysis',
-      data: {}
+      data: {},
     }))
 
     orchestrator.registerWorkflow('complex-perf-workflow', nodes)
@@ -420,9 +382,7 @@ describe('AI Integration - 性能测试', () => {
     const workflowIds = Array.from({ length: 5 }, (_, i) => `batch-workflow-${i}`)
 
     workflowIds.forEach(id => {
-      const nodes: WorkflowNode[] = [
-        { id: 'analysis-1', type: 'ai-analysis', data: {} }
-      ]
+      const nodes: WorkflowNode[] = [{ id: 'analysis-1', type: 'ai-analysis', data: {} }]
       orchestrator.registerWorkflow(id, nodes)
     })
 
@@ -446,16 +406,12 @@ describe('AI Integration - 端到端场景', () => {
 
   it('应该支持完整的代码审查流程', async () => {
     // Step 1: Analyze code
-    const analysisNodes: WorkflowNode[] = [
-      { id: 'analyze', type: 'ai-analysis', data: {} }
-    ]
+    const analysisNodes: WorkflowNode[] = [{ id: 'analyze', type: 'ai-analysis', data: {} }]
     orchestrator.registerWorkflow('analysis', analysisNodes)
     const analysisResult = await orchestrator.executeAnalysis('analysis', 'function test() {}')
 
     // Step 2: Review code
-    const reviewNodes: WorkflowNode[] = [
-      { id: 'review', type: 'ai-review', data: {} }
-    ]
+    const reviewNodes: WorkflowNode[] = [{ id: 'review', type: 'ai-review', data: {} }]
     orchestrator.registerWorkflow('review', reviewNodes)
     const reviewResult = await orchestrator.executeReview('review', 'function test() {}')
 
@@ -468,15 +424,13 @@ describe('AI Integration - 端到端场景', () => {
     const code = 'function '
 
     // Get completion
-    const completionNodes: WorkflowNode[] = [
-      { id: 'complete', type: 'ai-completion', data: {} }
-    ]
+    const completionNodes: WorkflowNode[] = [{ id: 'complete', type: 'ai-completion', data: {} }]
     orchestrator.registerWorkflow('completion', completionNodes)
 
     const completionResult = await orchestrator.executeCompletion('completion', {
       code,
       cursorPosition: code.length,
-      language: 'javascript'
+      language: 'javascript',
     })
 
     expect(completionResult['complete']).toBeDefined()
@@ -486,16 +440,12 @@ describe('AI Integration - 端到端场景', () => {
     const code = 'function test() { return true; }'
 
     // Stage 1: Analysis
-    const analysisNodes: WorkflowNode[] = [
-      { id: 'analyze', type: 'ai-analysis', data: {} }
-    ]
+    const analysisNodes: WorkflowNode[] = [{ id: 'analyze', type: 'ai-analysis', data: {} }]
     orchestrator.registerWorkflow('stage-1-analysis', analysisNodes)
     const analysisResult = await orchestrator.executeAnalysis('stage-1-analysis', code)
 
     // Stage 2: Review
-    const reviewNodes: WorkflowNode[] = [
-      { id: 'review', type: 'ai-review', data: {} }
-    ]
+    const reviewNodes: WorkflowNode[] = [{ id: 'review', type: 'ai-review', data: {} }]
     orchestrator.registerWorkflow('stage-2-review', reviewNodes)
     const reviewResult = await orchestrator.executeReview('stage-2-review', code)
 

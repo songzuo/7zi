@@ -251,25 +251,19 @@ export async function GET(
 
     // Apply filters
     if (changeType) {
-      versions = versions.filter((v) => v.metadata?.changeType === changeType)
+      versions = versions.filter(v => v.metadata?.changeType === changeType)
     }
 
     if (startDate) {
-      versions = versions.filter(
-        (v) => new Date(v.createdAt) >= new Date(startDate)
-      )
+      versions = versions.filter(v => new Date(v.createdAt) >= new Date(startDate))
     }
 
     if (endDate) {
-      versions = versions.filter(
-        (v) => new Date(v.createdAt) <= new Date(endDate)
-      )
+      versions = versions.filter(v => new Date(v.createdAt) <= new Date(endDate))
     }
 
     // Sort by createdAt descending (newest first)
-    versions.sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    )
+    versions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
     // Calculate pagination
     const total = versions.length
@@ -286,9 +280,6 @@ export async function GET(
     return NextResponse.json(response)
   } catch (error) {
     console.error('Error fetching workflow version history:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch workflow version history' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to fetch workflow version history' }, { status: 500 })
   }
 }

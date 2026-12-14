@@ -7,7 +7,11 @@
 import { NextRequest } from 'next/server'
 import webpush from 'web-push'
 import { logger } from '@/lib/logger'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 
 // VAPID keys (should be in environment variables in production)
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ''
@@ -110,7 +114,7 @@ export async function POST(request: NextRequest) {
       })
 
       const results = await Promise.allSettled(
-        Array.from(subscriptions.values()).map((subscription) =>
+        Array.from(subscriptions.values()).map(subscription =>
           webpush.sendNotification(subscription, payload).catch((error: unknown) => {
             const err = error as { statusCode?: number; endpoint?: string }
             logger.error('Failed to send notification', error instanceof Error ? error : undefined)
@@ -123,8 +127,8 @@ export async function POST(request: NextRequest) {
         )
       )
 
-      const successful = results.filter((r) => r.status === 'fulfilled').length
-      const failed = results.filter((r) => r.status === 'rejected').length
+      const successful = results.filter(r => r.status === 'fulfilled').length
+      const failed = results.filter(r => r.status === 'rejected').length
 
       return createSuccessResponse({
         sent: successful,

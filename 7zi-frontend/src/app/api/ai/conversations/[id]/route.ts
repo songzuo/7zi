@@ -18,10 +18,7 @@ import {
 } from '@/lib/api/error-handler'
 import { conversationsStore } from '@/lib/ai/conversations/store'
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const conversation = conversationsStore.get(id)
@@ -35,10 +32,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const conversation = conversationsStore.get(id)

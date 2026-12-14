@@ -7,7 +7,11 @@
 
 import { NextRequest } from 'next/server'
 import type { AISuggestion } from '@/components/ui/ai-chat/types'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 
 // ============================================
 // Types
@@ -184,11 +188,16 @@ function getSuggestions(request: SuggestionRequest): AISuggestion[] {
       pool = [...DATA_SUGGESTIONS, ...GENERAL_SUGGESTIONS]
       break
     default:
-      pool = [...GENERAL_SUGGESTIONS, ...WORKFLOW_SUGGESTIONS, ...DATA_SUGGESTIONS, ...CODE_SUGGESTIONS]
+      pool = [
+        ...GENERAL_SUGGESTIONS,
+        ...WORKFLOW_SUGGESTIONS,
+        ...DATA_SUGGESTIONS,
+        ...CODE_SUGGESTIONS,
+      ]
   }
 
   // 基于用户输入过滤相关建议
-  const scoredSuggestions = pool.map((suggestion) => {
+  const scoredSuggestions = pool.map(suggestion => {
     let score = 0
 
     // 检查上下文关键词匹配
@@ -216,10 +225,10 @@ function getSuggestions(request: SuggestionRequest): AISuggestion[] {
 
   // 排序并返回前 limit 个
   return scoredSuggestions
-    .filter((item) => item.score > 0)
+    .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map((item) => ({ ...item.suggestion, id: `${item.suggestion.id}_${Date.now()}` }))
+    .map(item => ({ ...item.suggestion, id: `${item.suggestion.id}_${Date.now()}` }))
 }
 
 // ============================================

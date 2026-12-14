@@ -5,9 +5,25 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { UserWithRoles, createUserWithRoles, RequirePermission, RequireRoleLevel, ResourceType, ActionType, PermissionDeniedError, PermissionContext, canAccessResource } from '@/lib/permissions'
+import {
+  UserWithRoles,
+  createUserWithRoles,
+  RequirePermission,
+  RequireRoleLevel,
+  ResourceType,
+  ActionType,
+  PermissionDeniedError,
+  PermissionContext,
+  canAccessResource,
+} from '@/lib/permissions'
 import { UserRole } from '@/lib/auth'
-import { createSuccessResponse, createUnauthorizedError, createForbiddenError, createNotFoundError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createUnauthorizedError,
+  createForbiddenError,
+  createNotFoundError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
 import { withCSRF } from '@/lib/middleware/csrf'
 
@@ -133,48 +149,51 @@ export async function GET(request: NextRequest) {
  * 速率限制：100 请求/分钟
  * Requires CSRF protection
  */
-export const POST = withRateLimit(RATE_LIMIT_PRESETS.relaxed, withCSRF(async (request: NextRequest) => {
-  try {
-    const userId = request.headers.get('x-user-id') || 'user-3'
-    const user = users[userId]
-
-    if (!user) {
-      return createUnauthorizedError('User not found')
-    }
-
-    const ctx: ApiContext = { user, request }
-    const projectController = new ProjectController()
-
-    let body: unknown
+export const POST = withRateLimit(
+  RATE_LIMIT_PRESETS.relaxed,
+  withCSRF(async (request: NextRequest) => {
     try {
-      body = await request.json()
-    } catch (_error) {
-      return createErrorResponse(new Error('Invalid JSON'), 400, {})
+      const userId = request.headers.get('x-user-id') || 'user-3'
+      const user = users[userId]
+
+      if (!user) {
+        return createUnauthorizedError('User not found')
+      }
+
+      const ctx: ApiContext = { user, request }
+      const projectController = new ProjectController()
+
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch (_error) {
+        return createErrorResponse(new Error('Invalid JSON'), 400, {})
+      }
+
+      // Validate required fields
+      if (!body || typeof body !== 'object') {
+        return createErrorResponse(new Error('Invalid request body'), 400, {})
+      }
+
+      const data = body as ProjectCreateData
+
+      if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
+        return createErrorResponse(new Error('Project name is required'), 400, {})
+      }
+
+      return await projectController.createProject(ctx, data)
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        return createForbiddenError(error.message, {
+          requiredPermissions: error.requiredPermissions,
+          missingPermissions: error.missingPermissions,
+        })
+      }
+
+      return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
     }
-
-    // Validate required fields
-    if (!body || typeof body !== 'object') {
-      return createErrorResponse(new Error('Invalid request body'), 400, {})
-    }
-
-    const data = body as ProjectCreateData
-
-    if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
-      return createErrorResponse(new Error('Project name is required'), 400, {})
-    }
-
-    return await projectController.createProject(ctx, data)
-  } catch (error) {
-    if (error instanceof PermissionDeniedError) {
-      return createForbiddenError(error.message, {
-        requiredPermissions: error.requiredPermissions,
-        missingPermissions: error.missingPermissions,
-      })
-    }
-
-    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
-  }
-}))
+  })
+)
 
 /**
  * 项目控制器类

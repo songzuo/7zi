@@ -30,8 +30,10 @@ function getJWTSecret(): Uint8Array {
     }
 
     // 开发环境使用临时密钥，但记录警告
-    logger.warn('[JWT] WARNING: JWT_SECRET is not set. Using temporary development key. ' +
-        'This is NOT secure for production! Set JWT_SECRET environment variable.')
+    logger.warn(
+      '[JWT] WARNING: JWT_SECRET is not set. Using temporary development key. ' +
+        'This is NOT secure for production! Set JWT_SECRET environment variable.'
+    )
 
     // 开发环境使用固定的开发密钥（仅用于本地开发）
     return new TextEncoder().encode('dev-secret-key-not-for-production-use-' + 'x'.repeat(32))
@@ -110,7 +112,10 @@ export async function generateJWT(payload: Omit<JWTPayload, 'iat' | 'exp'>): Pro
 
     return token
   } catch (error) {
-    logger.error('[JWT] Failed to generate token', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[JWT] Failed to generate token',
+      error instanceof Error ? error : new Error(String(error))
+    )
     throw new Error('Token generation failed')
   }
 }
@@ -123,7 +128,10 @@ export async function verifyJWT(token: string): Promise<JWTPayload> {
     const { payload } = await jwtVerify(token, JWT_SECRET)
     return payload as unknown as JWTPayload
   } catch (error) {
-    logger.error('[JWT] Token verification failed', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[JWT] Token verification failed',
+      error instanceof Error ? error : new Error(String(error))
+    )
     throw new Error('Invalid or expired token')
   }
 }
@@ -142,7 +150,10 @@ export function decodeJWT(token: string): JWTPayload | null {
 
     return payload as JWTPayload
   } catch (error) {
-    logger.error('[JWT] Failed to decode token', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[JWT] Failed to decode token',
+      error instanceof Error ? error : new Error(String(error))
+    )
     return null
   }
 }
@@ -162,7 +173,10 @@ export async function generateRefreshToken(
 
     return token
   } catch (error) {
-    logger.error('[JWT] Failed to generate refresh token', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[JWT] Failed to generate refresh token',
+      error instanceof Error ? error : new Error(String(error))
+    )
     throw new Error('Refresh token generation failed')
   }
 }
@@ -175,7 +189,10 @@ export async function verifyRefreshToken(token: string): Promise<{ userId: strin
     const { payload } = await jwtVerify(token, JWT_SECRET)
     return payload as { userId: string }
   } catch (error) {
-    logger.error('[JWT] Refresh token verification failed', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[JWT] Refresh token verification failed',
+      error instanceof Error ? error : new Error(String(error))
+    )
     throw new Error('Invalid or expired refresh token')
   }
 }

@@ -2,15 +2,26 @@
  * Alert Rules API Route
  * GET /api/alerts/rules - Get all alert rules
  * POST /api/alerts/rules - Create a new alert rule
- * 
+ *
  * @version 1.0.0
  * @date 2026-04-03
  */
 
 import { NextRequest } from 'next/server'
 import { v4 as uuidv4 } from 'uuid'
-import { AlertRule, AlertRulesResponse, MetricType, Condition, Severity, NotificationChannel } from '@/types/alerts'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  AlertRule,
+  AlertRulesResponse,
+  MetricType,
+  Condition,
+  Severity,
+  NotificationChannel,
+} from '@/types/alerts'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 import { withCSRF } from '@/lib/middleware/csrf'
 
 // ============================================
@@ -31,7 +42,7 @@ const initialRules: AlertRule[] = [
     enabled: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    description: 'Alert when CPU usage exceeds 80% for 5 minutes'
+    description: 'Alert when CPU usage exceeds 80% for 5 minutes',
   },
   {
     id: uuidv4(),
@@ -45,7 +56,7 @@ const initialRules: AlertRule[] = [
     enabled: true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    description: 'Critical alert when memory usage exceeds 90%'
+    description: 'Critical alert when memory usage exceeds 90%',
   },
   {
     id: uuidv4(),
@@ -59,8 +70,8 @@ const initialRules: AlertRule[] = [
     enabled: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    description: 'Alert when response time exceeds 2 seconds'
-  }
+    description: 'Alert when response time exceeds 2 seconds',
+  },
 ]
 
 const alertRules: AlertRule[] = [...initialRules]
@@ -71,7 +82,7 @@ const alertRules: AlertRule[] = [...initialRules]
 
 function validateAlertRule(data: unknown): { valid: boolean; errors: string[] } {
   const errors: string[] = []
-  
+
   if (!data || typeof data !== 'object') {
     return { valid: false, errors: ['Invalid request body'] }
   }
@@ -86,7 +97,13 @@ function validateAlertRule(data: unknown): { valid: boolean; errors: string[] } 
   }
 
   // Metric type validation
-  const validMetricTypes: MetricType[] = ['CPU', 'Memory', 'ResponseTime', 'ErrorRate', 'Throughput']
+  const validMetricTypes: MetricType[] = [
+    'CPU',
+    'Memory',
+    'ResponseTime',
+    'ErrorRate',
+    'Throughput',
+  ]
   if (!rule.metricType || !validMetricTypes.includes(rule.metricType as MetricType)) {
     errors.push(`Invalid metricType. Must be one of: ${validMetricTypes.join(', ')}`)
   }
@@ -118,11 +135,13 @@ function validateAlertRule(data: unknown): { valid: boolean; errors: string[] } 
   if (!rule.channels || !Array.isArray(rule.channels) || rule.channels.length === 0) {
     errors.push('At least one notification channel is required')
   } else {
-    const invalidChannels = rule.channels.filter((ch: unknown) => 
-      !validChannels.includes(ch as NotificationChannel)
+    const invalidChannels = rule.channels.filter(
+      (ch: unknown) => !validChannels.includes(ch as NotificationChannel)
     )
     if (invalidChannels.length > 0) {
-      errors.push(`Invalid channels: ${invalidChannels.join(', ')}. Must be one of: ${validChannels.join(', ')}`)
+      errors.push(
+        `Invalid channels: ${invalidChannels.join(', ')}. Must be one of: ${validChannels.join(', ')}`
+      )
     }
   }
 
@@ -136,7 +155,7 @@ function validateAlertRule(data: unknown): { valid: boolean; errors: string[] } 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    
+
     const page = parseInt(searchParams.get('page') || '1')
     const pageSize = parseInt(searchParams.get('pageSize') || '10')
     const enabled = searchParams.get('enabled')
@@ -163,15 +182,13 @@ export async function GET(request: NextRequest) {
     const paginatedRules = filteredRules.slice(startIndex, endIndex)
 
     // Sort by updatedAt descending
-    paginatedRules.sort((a, b) => 
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-    )
+    paginatedRules.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
 
     const response: AlertRulesResponse = {
       rules: paginatedRules,
       total,
       page,
-      pageSize
+      pageSize,
     }
 
     return createSuccessResponse(response)
@@ -209,7 +226,7 @@ export const POST = withCSRF(async (request: NextRequest) => {
       enabled: body.enabled ?? true,
       description: body.description,
       createdAt: now,
-      updatedAt: now
+      updatedAt: now,
     }
 
     alertRules.push(newRule)

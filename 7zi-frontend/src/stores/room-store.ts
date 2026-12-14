@@ -151,9 +151,10 @@ export const useRoomStore = create<RoomState>((set, get) => ({
       const roomMessages = state.messages[roomId] || []
       // 限制每个房间最多保留 1000 条消息，防止内存无限增长
       const MAX_MESSAGES_PER_ROOM = 1000
-      const newMessages = roomMessages.length >= MAX_MESSAGES_PER_ROOM
-        ? [...roomMessages.slice(-MAX_MESSAGES_PER_ROOM + 1), message]
-        : [...roomMessages, message]
+      const newMessages =
+        roomMessages.length >= MAX_MESSAGES_PER_ROOM
+          ? [...roomMessages.slice(-MAX_MESSAGES_PER_ROOM + 1), message]
+          : [...roomMessages, message]
 
       return {
         messages: {
@@ -246,8 +247,10 @@ export const selectError = (state: RoomState) => state.error
 /**
  * 房间消息选择器
  */
-export const selectRoomMessages = (roomId: string) => (state: RoomState) => state.messages[roomId] || []
-export const selectUnreadCount = (roomId: string) => (state: RoomState) => state.unreadCounts[roomId] || 0
+export const selectRoomMessages = (roomId: string) => (state: RoomState) =>
+  state.messages[roomId] || []
+export const selectUnreadCount = (roomId: string) => (state: RoomState) =>
+  state.unreadCounts[roomId] || 0
 
 /**
  * 复合选择器 - 房间操作方法

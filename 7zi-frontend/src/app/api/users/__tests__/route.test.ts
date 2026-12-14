@@ -27,7 +27,11 @@ vi.mock('@/lib/permissions', async () => {
 
           if (!userHasPermission) {
             const { PermissionDeniedError } = await import('@/lib/permissions')
-            const error = new PermissionDeniedError([requiredPermission], [requiredPermission], `Permission denied: ${requiredPermission}`)
+            const error = new PermissionDeniedError(
+              [requiredPermission],
+              [requiredPermission],
+              `Permission denied: ${requiredPermission}`
+            )
             throw error
           }
 
@@ -65,7 +69,11 @@ vi.mock('@/lib/permissions', async () => {
 
           if (userMaxLevel < level) {
             const { PermissionDeniedError } = await import('@/lib/permissions')
-            const error = new PermissionDeniedError([`role:${level}`], [`role:${level}`], `Role level required: ${level}`)
+            const error = new PermissionDeniedError(
+              [`role:${level}`],
+              [`role:${level}`],
+              `Role level required: ${level}`
+            )
             throw error
           }
 
@@ -90,7 +98,9 @@ vi.mock('@/lib/rate-limit/limiter', () => {
   return {
     getClientIP: vi.fn(() => '127.0.0.1'),
     RateLimiter: vi.fn().mockImplementation(() => ({
-      checkLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 5, resetTime: Date.now() + 60000 }),
+      checkLimit: vi
+        .fn()
+        .mockResolvedValue({ allowed: true, remaining: 5, resetTime: Date.now() + 60000 }),
     })),
     formatRateLimitHeaders: vi.fn().mockReturnValue(new Headers()),
   }

@@ -26,7 +26,9 @@ vi.mock('@/lib/rate-limit/limiter', () => {
   return {
     getClientIP: vi.fn(() => '127.0.0.1'),
     RateLimiter: vi.fn().mockImplementation(() => ({
-      checkLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 5, resetTime: Date.now() + 60000 }),
+      checkLimit: vi
+        .fn()
+        .mockResolvedValue({ allowed: true, remaining: 5, resetTime: Date.now() + 60000 }),
     })),
     formatRateLimitHeaders: vi.fn().mockReturnValue(new Headers()),
   }

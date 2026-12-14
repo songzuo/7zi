@@ -7,7 +7,11 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import type { RollbackWorkflowDTO, RollbackResponse, WorkflowVersion } from '@/types/workflow-version'
+import type {
+  RollbackWorkflowDTO,
+  RollbackResponse,
+  WorkflowVersion,
+} from '@/types/workflow-version'
 
 // ============================================
 // In-Memory Store (Replace with database in production)
@@ -181,8 +185,9 @@ function getLatestVersion(workflowId: string) {
   }
 
   // Sort by createdAt descending and return the first one
-  return versions
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+  return versions.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  )[0]
 }
 
 /**
@@ -211,37 +216,25 @@ export async function POST(
 
     // Validation
     if (!versionId) {
-      return NextResponse.json(
-        { error: 'versionId is required' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'versionId is required' }, { status: 400 })
     }
 
     if (!rollbackBy) {
-      return NextResponse.json(
-        { error: 'rollbackBy is required' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'rollbackBy is required' }, { status: 400 })
     }
 
     // Get all versions for this workflow
     const versions = versionHistoryStore.get(workflowId) || []
 
     if (versions.length === 0) {
-      return NextResponse.json(
-        { error: 'Workflow not found' },
-        { status: 404 }
-      )
+      return NextResponse.json({ error: 'Workflow not found' }, { status: 404 })
     }
 
     // Find the target version
-    const targetVersion = versions.find((v) => v.id === versionId)
+    const targetVersion = versions.find(v => v.id === versionId)
 
     if (!targetVersion) {
-      return NextResponse.json(
-        { error: 'Version not found' },
-        { status: 404 }
-      )
+      return NextResponse.json({ error: 'Version not found' }, { status: 404 })
     }
 
     if (targetVersion.workflowId !== workflowId) {
@@ -255,18 +248,12 @@ export async function POST(
     const currentVersion = getLatestVersion(workflowId)
 
     if (!currentVersion) {
-      return NextResponse.json(
-        { error: 'No current version found' },
-        { status: 404 }
-      )
+      return NextResponse.json({ error: 'No current version found' }, { status: 404 })
     }
 
     // Check if already on this version
     if (currentVersion.id === versionId) {
-      return NextResponse.json(
-        { error: 'Already on this version' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'Already on this version' }, { status: 400 })
     }
 
     // Generate new version number
@@ -302,9 +289,6 @@ export async function POST(
     return NextResponse.json(response)
   } catch (error) {
     console.error('Error rolling back workflow:', error)
-    return NextResponse.json(
-      { error: 'Failed to rollback workflow' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to rollback workflow' }, { status: 500 })
   }
 }

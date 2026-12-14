@@ -73,7 +73,10 @@ export class WebSocketInstanceManager {
    * @returns WebSocketManager 实例
    * @throws 如果实例名称已存在
    */
-  register(name: string, options: ConstructorParameters<typeof WebSocketManager>[0]): WebSocketManager {
+  register(
+    name: string,
+    options: ConstructorParameters<typeof WebSocketManager>[0]
+  ): WebSocketManager {
     if (this.instances.has(name)) {
       throw new Error(`WebSocket instance '${name}' already exists`)
     }
@@ -98,7 +101,10 @@ export class WebSocketInstanceManager {
           type: 'connected',
           timestamp: Date.now(),
         })
-      } else if (newState === ConnectionState.DISCONNECTED && previousState === ConnectionState.CONNECTED) {
+      } else if (
+        newState === ConnectionState.DISCONNECTED &&
+        previousState === ConnectionState.CONNECTED
+      ) {
         this.notifyListeners({
           name,
           manager,

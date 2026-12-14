@@ -4,21 +4,9 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import {
-  ReportDataAggregator,
-  createTimeRange,
-  TimeRange,
-} from '@/lib/reporting/data-aggregator'
-import {
-  ReportGenerator,
-  ReportType,
-  ReportOptions,
-} from '@/lib/reporting/report-generator'
-import {
-  NLGProcessor,
-  ToneStyle,
-  Language,
-} from '@/lib/reporting/nlg-processor'
+import { ReportDataAggregator, createTimeRange, TimeRange } from '@/lib/reporting/data-aggregator'
+import { ReportGenerator, ReportType, ReportOptions } from '@/lib/reporting/report-generator'
+import { NLGProcessor, ToneStyle, Language } from '@/lib/reporting/nlg-processor'
 
 /**
  * 报表生成请求体
@@ -83,7 +71,14 @@ export async function POST(request: NextRequest) {
     } = body
 
     // 验证报表类型
-    const validTypes: ReportType[] = ['summary', 'detailed', 'trend', 'comparison', 'analytics', 'export']
+    const validTypes: ReportType[] = [
+      'summary',
+      'detailed',
+      'trend',
+      'comparison',
+      'analytics',
+      'export',
+    ]
     if (!validTypes.includes(type)) {
       return NextResponse.json(
         { error: `Invalid report type. Valid types: ${validTypes.join(', ')}` },
@@ -109,7 +104,8 @@ export async function POST(request: NextRequest) {
     // 添加示例数据源（如果没有）
     if (agg.getDataSources().length === 0) {
       // 添加默认数据源
-      const { UserActivityDataSource, PerformanceDataSource } = await import('@/lib/reporting/data-aggregator')
+      const { UserActivityDataSource, PerformanceDataSource } =
+        await import('@/lib/reporting/data-aggregator')
       agg.addDataSource(new UserActivityDataSource())
       agg.addDataSource(new PerformanceDataSource())
     }
@@ -179,10 +175,16 @@ export async function GET(request: NextRequest) {
     const templates = generator.getTemplates()
 
     // 过滤特定类型
-    const validTypes: ReportType[] = ['summary', 'detailed', 'trend', 'comparison', 'analytics', 'export']
-    const filteredTemplates = type && validTypes.includes(type)
-      ? templates.filter(t => t.type === type)
-      : templates
+    const validTypes: ReportType[] = [
+      'summary',
+      'detailed',
+      'trend',
+      'comparison',
+      'analytics',
+      'export',
+    ]
+    const filteredTemplates =
+      type && validTypes.includes(type) ? templates.filter(t => t.type === type) : templates
 
     // 返回模板列表和元数据
     return NextResponse.json({

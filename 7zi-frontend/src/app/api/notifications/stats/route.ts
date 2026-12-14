@@ -7,7 +7,12 @@
 
 import { NextRequest } from 'next/server'
 import { enhancedNotificationService } from '@/lib/services/notification-enhanced'
-import { createSuccessResponse, createErrorResponse, createUnauthorizedError, createForbiddenError } from '../../../../lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createErrorResponse,
+  createUnauthorizedError,
+  createForbiddenError,
+} from '../../../../lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 
 /**

@@ -32,10 +32,14 @@ function generateSecureRandomString(length: number): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     const array = new Uint8Array(length)
     crypto.getRandomValues(array)
-    return Array.from(array, byte => byte.toString(36).padStart(2, '0')).join('').slice(0, length)
+    return Array.from(array, byte => byte.toString(36).padStart(2, '0'))
+      .join('')
+      .slice(0, length)
   }
   // Fallback for older environments
-  return Math.random().toString(36).substring(2, 2 + length)
+  return Math.random()
+    .toString(36)
+    .substring(2, 2 + length)
 }
 
 /**

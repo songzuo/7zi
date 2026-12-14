@@ -8,7 +8,11 @@
 
 import { NextRequest } from 'next/server'
 import { logger } from '@/lib/logger'
-import { createSuccessResponse, createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createBadRequestError,
+  createErrorResponse,
+} from '@/lib/api/error-handler'
 
 // ============================================
 // Types
@@ -60,7 +64,11 @@ function generateAIResponse(userMessage: string, _systemPrompt?: string): string
   }
 
   // 代码相关
-  if (lowerMessage.includes('代码') || lowerMessage.includes('code') || lowerMessage.includes('function')) {
+  if (
+    lowerMessage.includes('代码') ||
+    lowerMessage.includes('code') ||
+    lowerMessage.includes('function')
+  ) {
     return `当然可以帮你分析代码！
 
 请提供具体的代码片段，我可以帮你：
@@ -81,7 +89,11 @@ async function fetchData(url) {
   }
 
   // 数据分析
-  if (lowerMessage.includes('数据') || lowerMessage.includes('分析') || lowerMessage.includes('统计')) {
+  if (
+    lowerMessage.includes('数据') ||
+    lowerMessage.includes('分析') ||
+    lowerMessage.includes('统计')
+  ) {
     return `数据分析功能可以帮助你：
 
 **支持的分析类型**：
@@ -99,7 +111,11 @@ async function fetchData(url) {
   }
 
   // 调试
-  if (lowerMessage.includes('bug') || lowerMessage.includes('错误') || lowerMessage.includes('调试')) {
+  if (
+    lowerMessage.includes('bug') ||
+    lowerMessage.includes('错误') ||
+    lowerMessage.includes('调试')
+  ) {
     return `好的，让我帮你调试问题！
 
 **请提供以下信息**：
@@ -144,7 +160,7 @@ async function* generateStreamResponse(
 
   for (const chunk of chunks) {
     // 模拟打字延迟
-    await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 20))
+    await new Promise(resolve => setTimeout(resolve, 10 + Math.random() * 20))
     yield chunk
   }
 }

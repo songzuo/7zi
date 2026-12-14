@@ -30,7 +30,10 @@ const asUser = (over: Record<string, unknown> = {}) =>
   authenticateJWT.mockResolvedValue({ authenticated: true, userId: 'u1', role: 'user', ...over })
 
 describe('T951 POST /api/notifications/test', () => {
-  beforeEach(() => { vi.clearAllMocks(); notify.mockReturnValue('n1') })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    notify.mockReturnValue('n1')
+  })
 
   it('rejects unauthenticated requests with 401', async () => {
     authenticateJWT.mockResolvedValue({ authenticated: false, error: 'no token' })
@@ -43,18 +46,43 @@ describe('T951 POST /api/notifications/test', () => {
     asUser()
     const res = await POST(req({}))
     expect(res.status).toBe(201)
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({
-      title: 'Test Notification', message: 'This is a test notification', type: 'info', priority: 'medium',
-    }))
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Test Notification',
+        message: 'This is a test notification',
+        type: 'info',
+        priority: 'medium',
+      })
+    )
   })
 
   it('passes explicit fields through and returns the created id', async () => {
     asUser()
-    const res = await POST(req({ title: 'T', message: 'M', type: 'warning', priority: 'high', userId: 'u1', teamId: 'tm', taskId: 'tk', expiresAt: 999 }))
+    const res = await POST(
+      req({
+        title: 'T',
+        message: 'M',
+        type: 'warning',
+        priority: 'high',
+        userId: 'u1',
+        teamId: 'tm',
+        taskId: 'tk',
+        expiresAt: 999,
+      })
+    )
     expect(res.status).toBe(201)
     const body = await res.json()
     expect(body.data).toMatchObject({ id: 'n1', test: true })
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning', priority: 'high', userId: 'u1', teamId: 'tm', taskId: 'tk', expiresAt: 999 }))
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'warning',
+        priority: 'high',
+        userId: 'u1',
+        teamId: 'tm',
+        taskId: 'tk',
+        expiresAt: 999,
+      })
+    )
   })
 
   it('rejects invalid type/priority with 400', async () => {

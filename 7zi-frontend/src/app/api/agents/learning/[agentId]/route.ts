@@ -18,7 +18,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
   try {
     const sa = agentScheduler.getAgent(agentId)
-    const ls: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(agentId) as AgentLearningStats | undefined
+    const ls: AgentLearningStats | undefined = adaptiveLearner.getAgentLearningStats(agentId) as
+      | AgentLearningStats
+      | undefined
 
     const rating = (sr: number, sc: number): string =>
       sc < 5
@@ -51,21 +53,23 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         speed: ls ? Math.round(ls.speedScore * 100) / 100 : 0,
         quality: ls ? Math.round(ls.qualityScore * 100) / 100 : 0,
       },
-      capabilities: ls ? Object.fromEntries(
-        Array.from(ls.capabilityScores.entries()).map(
-          ([type, cap]: [string, CapabilityScore]) => [
-            type,
-            {
-              avgCompletionTime: Math.round(cap.avgCompletionTime),
-              successRate: Math.round(cap.successRate * 100) / 100,
-              sampleCount: cap.sampleCount,
-              lastTaskTime: cap.lastTaskTime,
-              trend: cap.trend,
-              performance: rating(cap.successRate, cap.sampleCount),
-            },
-          ]
-        )
-      ) : {},
+      capabilities: ls
+        ? Object.fromEntries(
+            Array.from(ls.capabilityScores.entries()).map(
+              ([type, cap]: [string, CapabilityScore]) => [
+                type,
+                {
+                  avgCompletionTime: Math.round(cap.avgCompletionTime),
+                  successRate: Math.round(cap.successRate * 100) / 100,
+                  sampleCount: cap.sampleCount,
+                  lastTaskTime: cap.lastTaskTime,
+                  trend: cap.trend,
+                  performance: rating(cap.successRate, cap.sampleCount),
+                },
+              ]
+            )
+          )
+        : {},
       current: {
         load: ls?.currentLoad ?? 0,
         avgResponseTime: ls ? Math.round(ls.avgResponseTime) : 0,

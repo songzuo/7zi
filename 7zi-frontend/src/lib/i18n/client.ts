@@ -87,7 +87,7 @@ i18n
   })
 
 // 初始化后加载默认语言
-getTranslations('zh').then((zh) => {
+getTranslations('zh').then(zh => {
   i18n.addResourceBundle('zh', 'translation', zh, true)
 })
 
