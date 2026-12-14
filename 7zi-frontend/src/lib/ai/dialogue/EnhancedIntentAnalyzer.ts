@@ -87,7 +87,7 @@ export class EnhancedIntentAnalyzer {
    * 模式匹配
    */
   private matchPatterns(content: string): IntentResult {
-    const normalizedContent = content.toLowerCase().trim()
+    const normalizedContent = content.toLowerCase().replace(/\s+/g, ' ').trim()
     let bestMatch: IntentResult = {
       category: 'unknown',
       confidence: 0,
@@ -95,37 +95,32 @@ export class EnhancedIntentAnalyzer {
 
     // 先进行精确匹配（高优先级）
     for (const pattern of this.intentPatterns) {
-      // 检查精确模式匹配
       for (const patternStr of pattern.patterns) {
-        if (normalizedContent === patternStr.toLowerCase()) {
-          bestMatch = {
+        if (normalizedContent === patternStr.toLowerCase().trim()) {
+          return {
             category: pattern.category,
             confidence: 0.9,
           }
-          return bestMatch // 精确匹配直接返回
         }
       }
     }
 
-    // 然后进行模糊匹配
+    // 模糊匹配：词边界 + 短语具体性加权
     for (const pattern of this.intentPatterns) {
-      let patternScore = 0
+      let totalScore = 0
       for (const patternStr of pattern.patterns) {
-        if (normalizedContent.includes(patternStr.toLowerCase())) {
-          patternScore += 0.5
+        if (this.matchesPhrase(normalizedContent, patternStr)) {
+          totalScore += this.phraseScore(patternStr)
         }
       }
-
-      // 检查关键词匹配
-      let keywordScore = 0
       for (const keyword of pattern.keywords) {
-        if (normalizedContent.includes(keyword.toLowerCase())) {
-          keywordScore += 0.4
+        if (this.matchesPhrase(normalizedContent, keyword)) {
+          totalScore += this.phraseScore(keyword)
         }
       }
-
-      const totalScore = Math.min(patternScore + keywordScore, 1)
-
+      totalScore = Math.min(totalScore, 1)
+      // 严格大于：平局时保留先序类别（如 request 先于 command）——
+      // 旧实现是 >，因此顺序即决胜规则；具体性加权让更长/多词短语胜出。
       if (totalScore > bestMatch.confidence) {
         bestMatch = {
           category: pattern.category,
@@ -135,6 +130,37 @@ export class EnhancedIntentAnalyzer {
     }
 
     return bestMatch
+  }
+
+  /**
+   * 短语匹配：纯 ASCII 英文用词边界（防 `hi` 在 `this`、`no` 在 `know` 里误命中）；
+   * 中文 / 标点用子串包含。
+   */
+  private matchesPhrase(content: string, phrase: string): boolean {
+    const p = phrase.toLowerCase().trim()
+    if (!p) return false
+    if (/^[a-z0-9 ]+$/.test(p)) {
+      const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+      return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`).test(content)
+    }
+    return content.includes(p)
+  }
+
+  /**
+   * 短语具体性打分：英文多词短语 0.7，英文单词 0.5；
+   * 中文 3+ 字短语 0.7，中文 2 字 0.5，单字词 0.4（单字最易泛滥）。
+   * 这样 '什么意思'(3+) 能压过泛化的 '?'/'什么'，'好的' 能压过单字 compliment '好'。
+   */
+  private phraseScore(phrase: string): number {
+    const p = phrase.trim()
+    if (/^[\u4e00-\u9fff]+$/.test(p)) {
+      const len = [...p].length
+      if (len >= 3) return 0.7
+      if (len === 2) return 0.5
+      return 0.4
+    }
+    const words = p.split(/\s+/).filter(Boolean)
+    return words.length >= 2 ? 0.7 : 0.5
   }
 
   /**
@@ -265,11 +291,16 @@ export class EnhancedIntentAnalyzer {
     if (normalized.includes('how') || normalized.includes('如何')) {
       return 'how_to'
     }
-    if (normalized.includes('what') || normalized.includes('什么') || normalized.includes('啥')) {
-      return 'what'
-    }
+    // 'why'/'为什么' 必须先于 'what'/'什么'：'为什么会出现错误？' 里包含子串 '什么'，
+    // 若先查 what 会误判为 what（R251-T6 根因之一）。
     if (normalized.includes('why') || normalized.includes('为什么')) {
       return 'why'
+    }
+    if (
+      (normalized.includes('what') || normalized.includes('什么') || normalized.includes('啥')) &&
+      !normalized.includes('为什么')
+    ) {
+      return 'what'
     }
     if (normalized.includes('where') || normalized.includes('哪里')) {
       return 'where'
@@ -346,7 +377,15 @@ export class EnhancedIntentAnalyzer {
     return [
       {
         category: 'greeting',
-        patterns: ['hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening'],
+        patterns: [
+          'hello',
+          'hi',
+          'hey',
+          'how are you',
+          'good morning',
+          'good afternoon',
+          'good evening',
+        ],
         keywords: ['你好', '您好', '早上好', '下午好', '晚上好', '哈喽', '嗨'],
         priority: 1,
       },
@@ -358,19 +397,10 @@ export class EnhancedIntentAnalyzer {
       },
       {
         category: 'question',
-        patterns: [
-          'what',
-          'how',
-          'why',
-          'where',
-          'when',
-          'who',
-          'which',
-          'can you',
-          'could you',
-          '?',
-          '？',
-        ],
+        // 注意：去掉 '?'/ '？' 这类“只要带问号就得分”的泛化模式——
+        // 旧实现会让 “Can you explain that?”（澄清）和 “Hello, how are you?”（问候）
+        // 都被 question 白嫖高分误判。疑问动作词本身即足够信号。
+        patterns: ['what', 'how', 'why', 'where', 'when', 'who', 'which'],
         keywords: [
           '什么',
           '怎么',
@@ -379,7 +409,7 @@ export class EnhancedIntentAnalyzer {
           '什么时候',
           '谁',
           '哪个',
-          '能',
+          '能不能',
           '可以',
           '吗',
           '如何',
@@ -398,37 +428,44 @@ export class EnhancedIntentAnalyzer {
       {
         category: 'command',
         patterns: ['stop', 'start', 'pause', 'resume', 'cancel', 'delete'],
-        keywords: ['停止', '开始', '暂停', '继续', '取消', '删除', '执行'],
+        keywords: ['停止', '开始', '暂停', '继续', '取消', '删除', '执行', '停下', '停下来'],
         priority: 3,
       },
       {
         category: 'complaint',
         patterns: ['problem', 'issue', 'wrong', 'error', 'broken', 'not working'],
-        keywords: ['问题', '错误', '不对', '坏了', '不能用', '有问题'],
+        keywords: ['问题', '错误', '坏了', '不能用', '有问题'],
         priority: 2,
       },
       {
         category: 'compliment',
         patterns: ['great', 'good', 'excellent', 'thanks', 'thank you', 'appreciate'],
-        keywords: ['好', '棒', '优秀', '谢谢', '感谢', '不错'],
+        keywords: ['很好', '非常好', '棒', '非常棒', '优秀', '谢谢', '感谢', '不错'],
         priority: 2,
       },
       {
         category: 'clarification',
-        patterns: ['what do you mean', 'explain', 'clarify', 'not sure', 'confused'],
-        keywords: ['什么意思', '解释', '说明', '不清楚', '不明白', '搞不懂'],
+        patterns: [
+          'what do you mean',
+          'can you explain',
+          'explain',
+          'clarify',
+          'not sure',
+          'confused',
+        ],
+        keywords: ['什么意思', '解释', '说明', '不清楚', '不明白', '不太明白', '不太懂', '搞不懂'],
         priority: 2,
       },
       {
         category: 'confirmation',
         patterns: ['yes', 'correct', 'right', 'exactly', 'agree'],
-        keywords: ['是的', '对', '正确', '没错', '同意', '好的'],
+        keywords: ['是的', '对的', '对', '正确', '没错', '同意', '好的'],
         priority: 2,
       },
       {
         category: 'negation',
         patterns: ['no', 'not', 'never', 'disagree', 'wrong'],
-        keywords: ['不', '不是', '没有', '不同意', '不对'],
+        keywords: ['不', '不是', '没有', '不同意', '不对', '没问题'],
         priority: 2,
       },
     ]
