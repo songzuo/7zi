@@ -660,3 +660,11 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `5e27477131`/`0024bc2e12` 报告归档：R258-C 权限验证、R257/R258 任务书、R258-B 子项目存量分诊（39 例/11 文件：A 期望对齐 13 零风险快修、B 桩缺失/jsdom 4，余见报告；与 R256 逐例一致无新增）。
 - **存量进度（子项目侧）**：lib+hooks 7 例 → 剩 2（notification 分组排序 D 待决策 + webhook 超时 C）；components 20 例、tests 非 api-integration 31 例、api-integration 55 例待处理；根仓主体 885 例下限待 R257-A 分片口径校准。
 - 已派 R259-B 修 webhook 超时映射（`delivery.ts` 只认 AbortError 致自研超时误判 retrying）。HEARTBEAT.md 有并行 worker 的编号错乱在制品（4,5,6,7,9,10,8 乱序），未提交、待其自行修。
+
+### R259-B webhook 超时修复 + R258-B 分诊关键增量（2026-12-15 01:45，已 push 7911283905）
+- `7911283905` **webhook 超时状态映射修复**：原 `fetchWithTimeout` 只 abort 不设标，忽略 AbortSignal 的 fetch 抛普通 Error 落入 shouldRetry 得 `retrying`（期望 `timeout`）。新增 `TimeoutError`（timedOut 标记）+ `Promise.race` 保证自研超时点判定；`send()` 映射扩为 `AbortError || isTimeoutError`，原分支语义不变。重试策略未改（timeout 在 WebhookManager 既定契约为终态、仅 retrying 自动重投递），新增 2 例回归（AbortError 仍 timeout、ECONNRESET 仍 retrying）。实测 19/19、tsc exit 0。
+- R258-B 分诊报告（`reports/r258-b-frontend-triage-excl-components-api.md`，已于 0024bc2e12 归档）关键增量细节，派单时已用：
+  - **C 类 22 例先定性勿直改期望**：automation-advanced 15 例 `triggerRule` 系统性 success=false（引擎动作疑似未执行/错误被吞，先查引擎）；knowledge-rag 3 例（retrievalTime 未填充等）；workflow-orchestrator cancel 竞态 1 例（状态停 completed 非 cancelled，疑真 bug，优先于改测试）；websocket 成员上限 1 例（期望 101 实现 maxMembers=100，room-manager.ts:156）；webhook 超时 1 例（R259-B 已修）、notification-system 分组 1 例。
+  - 附带：`tests/api-integration/{agents,collab}.test.ts` 套件级加载失败（缺 `./helpers`，0 用例计入），属 R257-D 范围。
+- 已派 R259-C 修 A 类 13 + B 类 4（纯测试侧、断言零弱化）；C 类 22 例待定性后再派。
+- 存量进度（子项目）：lib+hooks 7→剩 1（notification 分组排序 D）；新增 R258-B 范围 39 例中 A/B 17 例在修、C 类 22 例待定性；components 20 例在 R257-C 手上。
