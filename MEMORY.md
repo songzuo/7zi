@@ -399,3 +399,13 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - T1113：`RoomView.tsx`（608 行）此前**无任何测试直接 import**，`RoomManager.test.tsx` 把整个 RoomView mock 掉 → 房间主视图 UI 零覆盖。补 111 例，源码改动 0 行。
 - 锁定怪癖摘要（只锁不改）：RealtimeService 单例事件监听不可解绑、getStats 的 workflowSubscriptions/executionSubscriptions 计的是**订阅维度数（workflowId 数）而非客户端数**（多客户端订阅同一 workflow 该值不增）、重复 registerClient 同 id 覆盖（Map.set）、send 抛错自动摘除客户端、相对 import './index' 可被别名 mock 命中；RoomView 的 `onLeaveRoom` 是**不可达死 prop**（全文件仅接口声明+解构，无调用点，RoomManager 也未传）、`formatTime` 对**未来时间返回「刚刚」**（负差值）、7 天边界为 `days < 7`（不含 7）、超 7 天走 `toLocaleDateString` **不含年份**、房间类型标签仅三档（chat→聊天/task→任务/**其余全→项目**）但图标 6 种齐全、**头部成员/设置按钮把 React 事件对象当布尔参数传给 store 的 `toggle*Panel(show?)`**（后果：面板只能开不能关）、reactions 每个 reaction 一个按钮且各自重复渲染聚合计数（同 emoji 可重复加）、回复引用不渲染被回复内容、房间缺 `lastActivity` / 消息缺 `timestamp` **render 阶段直接抛 TypeError**（无判空）、`MessageItem` 的 `currentUserName` 被解构为 `_currentUserName` 未使用。
 - 部署树：未同步 —— `/root/7zi-project` 最后提交为 2026-10-19 旧快照，`7zi-frontend/src/app/api/issues/` 目录**根本不存在**，T1111 改动的 `src/lib/api/issues-write.ts` 在部署树无对应文件。
+
+### R222-B 类型债收口（2026-12-14 15:10，T1119-B1~B6，已 push f7e5022540）
+- 6 份测试文件类型债全部清零，隔离提交并已推 origin/main：`f011759e36`(B2 t681-health-a) / `6118868341`(B3 t654-keyboard-shortcuts) / `337d34e9f4`(B4 T814-memory-optimizer) / `dfea25bd13`(B5 T773ErrorBoundaryWrapper) / `50f9622218`(B6 t659-api-coverage) / `f7e5022540`(B1 mcp-registry-coverage)。基线 `9b816e1a15`。
+- 主管复验：**6 files / 192 tests 全绿**（mcp 41 / t814 52 / t659 30 / T773 25 / t681 24 / t654 20）；全量 `tsc -p tsconfig.test.json` 错误 **481 → 388（-93）**，六份目标文件各自 0 错误；未新增 any / @ts-ignore / @ts-expect-error；生产源码改动 0 行。
+- 四类根因与修法（可复用于后续类型债批次）：
+  1. **Partial 配置字面量当完整配置用**（t681）：`RetryConfig`/`CircuitBreakerConfig` 字段全为必填，测试只写 `{enabled:false}` → 补齐全部必填字段（禁用分支下运行时无害）。
+  2. **`(x as never)['privateMethod']()` 不可调用**（t654）：`never` 索引访问结果不可调用 → 改用显式签名的窄化辅助函数 `invokeHandler(mgr, ev)`，内部 `as unknown as { handleKeyDown: (e: KeyboardEvent) => void }`。
+  3. **泛型类少给类型参数**（T814）：`MemoryAwareLRUCache<string>` → `<string, unknown>`（TS2558 Expected 2 type arguments）。
+  4. **抛错组件被当 JSX 组件**（T773）：`function Boom(...): never` —— 显式标注返回类型 `never` 后 TS 2786 消除（`Boom` 总是抛错，可用作 JSX 组件）。
+- **重要教训（编排层）**：本轮首批 6 个子代理中 **4 个因 API 限流零产出失败**、2 个跑满 26 分钟零落盘被判定卡死；主管改为「自己动手 + 精确错误清单 + 预先给出根因假设」后，4 份文件（22+17+13+13=65 处错误）在主线程一轮内全部收口。另两个子代理（T1125/T1126）报「完成」但产出为截断空话、文件未动——**子代理完成事件必须以落盘文件/提交为准，不采信叙述**。
