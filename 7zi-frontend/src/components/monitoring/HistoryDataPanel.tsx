@@ -142,26 +142,15 @@ export function HistoryDataPanel(): React.ReactElement {
                 <Database className="h-5 w-5" />
                 History Data
               </CardTitle>
-              <CardDescription>
-                Query and analyze historical performance metrics
-              </CardDescription>
+              <CardDescription>Query and analyze historical performance metrics</CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={loadData}
-                disabled={isLoading}
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+              <Button variant="outline" size="sm" onClick={loadData} disabled={isLoading}>
+                <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
                 Refresh
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowExport(!showExport)}
-              >
-                <Download className="h-4 w-4 mr-2" />
+              <Button variant="outline" size="sm" onClick={() => setShowExport(!showExport)}>
+                <Download className="mr-2 h-4 w-4" />
                 Export
               </Button>
             </div>
@@ -171,12 +160,12 @@ export function HistoryDataPanel(): React.ReactElement {
           <div className="flex gap-4">
             <div className="flex-1">
               <Label>Time Range</Label>
-              <Select value={timeRange.toString()} onValueChange={(v) => setTimeRange(parseInt(v))}>
+              <Select value={timeRange.toString()} onValueChange={v => setTimeRange(parseInt(v))}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TIME_RANGES.map((range) => (
+                  {TIME_RANGES.map(range => (
                     <SelectItem key={range.value} value={range.value.toString()}>
                       {range.label}
                     </SelectItem>
@@ -209,7 +198,7 @@ export function HistoryDataPanel(): React.ReactElement {
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
                 <Activity className="h-4 w-4 text-blue-500" />
                 API Requests
               </CardTitle>
@@ -255,7 +244,7 @@ export function HistoryDataPanel(): React.ReactElement {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
                 <Clock className="h-4 w-4 text-green-500" />
                 Operations
               </CardTitle>
@@ -291,7 +280,7 @@ export function HistoryDataPanel(): React.ReactElement {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
                 <Activity className="h-4 w-4 text-red-500" />
                 Errors
               </CardTitle>
@@ -365,24 +354,22 @@ export function HistoryDataPanel(): React.ReactElement {
       <Card>
         <CardHeader>
           <CardTitle>Raw Metrics</CardTitle>
-          <CardDescription>
-            {metrics.length} records found
-          </CardDescription>
+          <CardDescription>{metrics.length} records found</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="max-h-96 overflow-y-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-white dark:bg-gray-800">
                 <tr>
-                  <th className="text-left p-2">Timestamp</th>
-                  <th className="text-left p-2">Type</th>
-                  <th className="text-left p-2">Name</th>
-                  <th className="text-right p-2">Value</th>
-                  <th className="text-left p-2">Unit</th>
+                  <th className="p-2 text-left">Timestamp</th>
+                  <th className="p-2 text-left">Type</th>
+                  <th className="p-2 text-left">Name</th>
+                  <th className="p-2 text-right">Value</th>
+                  <th className="p-2 text-left">Unit</th>
                 </tr>
               </thead>
               <tbody>
-                {metrics.slice(-100).map((metric) => (
+                {metrics.slice(-100).map(metric => (
                   <tr key={metric.id} className="border-b dark:border-gray-700">
                     <td className="p-2">{formatTimestamp(metric.timestamp)}</td>
                     <td className="p-2">
@@ -398,7 +385,7 @@ export function HistoryDataPanel(): React.ReactElement {
                         {metric.type}
                       </Badge>
                     </td>
-                    <td className="p-2 max-w-xs truncate">{metric.name}</td>
+                    <td className="max-w-xs truncate p-2">{metric.name}</td>
                     <td className="p-2 text-right font-medium">{metric.value.toFixed(2)}</td>
                     <td className="p-2 text-gray-500">{metric.unit}</td>
                   </tr>
@@ -414,14 +401,12 @@ export function HistoryDataPanel(): React.ReactElement {
         <Card>
           <CardHeader>
             <CardTitle>Export Data</CardTitle>
-            <CardDescription>
-              Download metrics as CSV file
-            </CardDescription>
+            <CardDescription>Download metrics as CSV file</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex gap-4">
               <Button onClick={handleExport} disabled={!exportData}>
-                <Download className="h-4 w-4 mr-2" />
+                <Download className="mr-2 h-4 w-4" />
                 Download CSV
               </Button>
               <div className="flex-1">
@@ -429,7 +414,7 @@ export function HistoryDataPanel(): React.ReactElement {
                 <textarea
                   value={exportData}
                   readOnly
-                  className="w-full h-32 mt-1 p-2 text-xs font-mono border rounded"
+                  className="mt-1 h-32 w-full rounded border p-2 font-mono text-xs"
                 />
               </div>
             </div>

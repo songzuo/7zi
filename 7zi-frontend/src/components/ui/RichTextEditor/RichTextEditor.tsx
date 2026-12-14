@@ -70,7 +70,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'bold',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 4h8a4 4 0 014 4 4 4 0 01-4 4H6V4zM6 12h9a4 4 0 014 4 4 4 0 01-4 4H6v-8z" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M6 4h8a4 4 0 014 4 4 4 0 01-4 4H6V4zM6 12h9a4 4 0 014 4 4 4 0 01-4 4H6v-8z"
+        />
       </svg>
     ),
     command: 'bold',
@@ -81,7 +86,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'italic',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 4h4m-2 0v16m-4 0h8" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M10 4h4m-2 0v16m-4 0h8"
+        />
       </svg>
     ),
     command: 'italic',
@@ -92,7 +102,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'underline',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v7a5 5 0 0010 0V4M5 20h14" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M7 4v7a5 5 0 0010 0V4M5 20h14"
+        />
       </svg>
     ),
     command: 'underline',
@@ -103,7 +118,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'strikethrough',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 12H7m10 0a4 4 0 01-4 4H7m10-4a4 4 0 00-4-4H7m10 8H7" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M17 12H7m10 0a4 4 0 01-4 4H7m10-4a4 4 0 00-4-4H7m10 8H7"
+        />
       </svg>
     ),
     command: 'strikeThrough',
@@ -119,7 +139,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'h1',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h8M4 6v12m8-12v12M18 6v8" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 6h8M4 6v12m8-12v12M18 6v8"
+        />
       </svg>
     ),
     command: 'formatBlock',
@@ -130,7 +155,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'h2',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h6M4 8v8m6-8v8M16 8v5" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 8h6M4 8v8m6-8v8M16 8v5"
+        />
       </svg>
     ),
     command: 'formatBlock',
@@ -141,7 +171,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'h3',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 10h4M4 10v4m4-4v4M14 10v3" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 10h4M4 10v4m4-4v4M14 10v3"
+        />
       </svg>
     ),
     command: 'formatBlock',
@@ -158,7 +193,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'ul',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16M2 6h1m-1 6h1m-1 6h1" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M4 6h16M4 12h16M4 18h16M2 6h1m-1 6h1m-1 6h1"
+        />
       </svg>
     ),
     command: 'insertUnorderedList',
@@ -169,7 +209,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'ol',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
+        />
       </svg>
     ),
     command: 'insertOrderedList',
@@ -186,7 +231,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'link',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+        />
       </svg>
     ),
     command: 'createLink',
@@ -204,7 +254,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'undo',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
+        />
       </svg>
     ),
     command: 'undo',
@@ -215,7 +270,12 @@ const TOOLBAR_BUTTONS: ToolbarButton[] = [
     name: 'redo',
     icon: (
       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 10H11a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M21 10H11a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"
+        />
       </svg>
     ),
     command: 'redo',
@@ -272,12 +332,20 @@ class MarkdownConverter {
     // 转换列表
     markdown = markdown.replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, (match, content) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gi) || []
-      return items.map((item: string) => `- ${item.replace(/<[^>]*>/g, '').trim()}`).join('\n') + '\n\n'
+      return (
+        items.map((item: string) => `- ${item.replace(/<[^>]*>/g, '').trim()}`).join('\n') + '\n\n'
+      )
     })
 
     markdown = markdown.replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, (match, content) => {
       const items = content.match(/<li[^>]*>(.*?)<\/li>/gi) || []
-      return items.map((item: string, index: number) => `${index + 1}. ${item.replace(/<[^>]*>/g, '').trim()}`).join('\n') + '\n\n'
+      return (
+        items
+          .map(
+            (item: string, index: number) => `${index + 1}. ${item.replace(/<[^>]*>/g, '').trim()}`
+          )
+          .join('\n') + '\n\n'
+      )
     })
 
     // 转换换行
@@ -321,7 +389,10 @@ class MarkdownConverter {
     html = html.replace(/~~(.*?)~~/g, '<s>$1</s>')
 
     // 转换链接
-    html = html.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    html = html.replace(
+      /\[(.*?)\]\((.*?)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    )
 
     // 转换代码
     html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
@@ -370,9 +441,7 @@ export function RichTextEditor({
   const [isFocused, setIsFocused] = useState(false)
 
   // 历史记录（撤销/重做）
-  const [history, setHistory] = useState<HistoryEntry[]>([
-    { html: value, cursorPosition: null },
-  ])
+  const [history, setHistory] = useState<HistoryEntry[]>([{ html: value, cursorPosition: null }])
   const [historyIndex, setHistoryIndex] = useState(0)
   const historyRef = useRef<HistoryEntry[]>(history)
   const historyIndexRef = useRef(historyIndex)
@@ -390,8 +459,12 @@ export function RichTextEditor({
 
     // 获取实际光标位置
     const selection = window.getSelection()
-    const actualCursorPosition = cursorPosition !== null ? cursorPosition :
-      (selection?.rangeCount || 0) > 0 ? selection!.getRangeAt(0).startOffset : null
+    const actualCursorPosition =
+      cursorPosition !== null
+        ? cursorPosition
+        : (selection?.rangeCount || 0) > 0
+          ? selection!.getRangeAt(0).startOffset
+          : null
 
     // 如果不是在历史记录中间，删除后面的记录
     const newHistory = currentHistory.slice(0, currentIndex + 1)
@@ -424,115 +497,125 @@ export function RichTextEditor({
   }, [readOnly, enableMarkdown, onChange])
 
   // 执行编辑命令
-  const executeCommand = useCallback((command: string, value?: string) => {
-    if (!editorRef.current || readOnly) return
+  const executeCommand = useCallback(
+    (command: string, value?: string) => {
+      if (!editorRef.current || readOnly) return
 
-    // 保存当前状态
+      // 保存当前状态
 
-    const selection = window.getSelection()
-    const cursorPosition = (selection?.rangeCount || 0) > 0 ? selection!.getRangeAt(0).startOffset : null
+      const selection = window.getSelection()
+      const cursorPosition =
+        (selection?.rangeCount || 0) > 0 ? selection!.getRangeAt(0).startOffset : null
 
-    // 执行撤销/重做
-    if (command === 'undo') {
-      const newHistory = historyRef.current
-      const newIndex = historyIndexRef.current
-      if (newIndex > 0) {
-        const previousState = newHistory[newIndex - 1]
-        editorRef.current.innerHTML = previousState.html
-        setHistoryIndex(newIndex - 1)
-        handleChange()
+      // 执行撤销/重做
+      if (command === 'undo') {
+        const newHistory = historyRef.current
+        const newIndex = historyIndexRef.current
+        if (newIndex > 0) {
+          const previousState = newHistory[newIndex - 1]
+          editorRef.current.innerHTML = previousState.html
+          setHistoryIndex(newIndex - 1)
+          handleChange()
+        }
+        return
       }
-      return
-    }
 
-    if (command === 'redo') {
-      const newHistory = historyRef.current
-      const newIndex = historyIndexRef.current
-      if (newIndex < newHistory.length - 1) {
-        const nextState = newHistory[newIndex + 1]
-        editorRef.current.innerHTML = nextState.html
-        setHistoryIndex(newIndex + 1)
-        handleChange()
+      if (command === 'redo') {
+        const newHistory = historyRef.current
+        const newIndex = historyIndexRef.current
+        if (newIndex < newHistory.length - 1) {
+          const nextState = newHistory[newIndex + 1]
+          editorRef.current.innerHTML = nextState.html
+          setHistoryIndex(newIndex + 1)
+          handleChange()
+        }
+        return
       }
-      return
-    }
 
-    // 特殊处理链接
-    if (command === 'createLink') {
-      const url = prompt('请输入链接地址:', value || 'https://')
-      if (url) {
-        document.execCommand(command, false, url)
+      // 特殊处理链接
+      if (command === 'createLink') {
+        const url = prompt('请输入链接地址:', value || 'https://')
+        if (url) {
+          document.execCommand(command, false, url)
+        }
+        return
       }
-      return
-    }
 
-    // 执行其他命令
-    document.execCommand(command, false, value || '')
+      // 执行其他命令
+      document.execCommand(command, false, value || '')
 
-    // 保存新状态
-    updateHistory(editorRef.current.innerHTML, cursorPosition)
+      // 保存新状态
+      updateHistory(editorRef.current.innerHTML, cursorPosition)
 
-    // 触发变化回调
-    handleChange()
-  }, [readOnly, updateHistory, handleChange])
+      // 触发变化回调
+      handleChange()
+    },
+    [readOnly, updateHistory, handleChange]
+  )
 
   // 处理粘贴事件
-  const handlePaste = useCallback((e: React.ClipboardEvent) => {
-    if (readOnly) return
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (readOnly) return
 
-    e.preventDefault()
-    const text = e.clipboardData.getData('text/plain')
+      e.preventDefault()
+      const text = e.clipboardData.getData('text/plain')
 
-    if (enableMarkdown) {
-      const html = MarkdownConverter.markdownToHtml(text)
-      document.execCommand('insertHTML', false, html)
-    } else {
-      document.execCommand('insertText', false, text)
-    }
+      if (enableMarkdown) {
+        const html = MarkdownConverter.markdownToHtml(text)
+        document.execCommand('insertHTML', false, html)
+      } else {
+        document.execCommand('insertText', false, text)
+      }
 
-    handleChange()
-  }, [readOnly, enableMarkdown, handleChange])
+      handleChange()
+    },
+    [readOnly, enableMarkdown, handleChange]
+  )
 
   // 处理键盘事件
-  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
-    if (readOnly) return
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      if (readOnly) return
 
-    // 快捷键
-    if (e.ctrlKey || e.metaKey) {
-      switch (e.key.toLowerCase()) {
-        case 'b':
-          e.preventDefault()
-          executeCommand('bold')
-          break
-        case 'i':
-          e.preventDefault()
-          executeCommand('italic')
-          break
-        case 'u':
-          e.preventDefault()
-          executeCommand('underline')
-          break
-        case 'k':
-          e.preventDefault()
-          executeCommand('createLink')
-          break
-        case 'z':
-          e.preventDefault()
-          executeCommand(e.shiftKey ? 'redo' : 'undo')
-          break
-        case 'y':
-          e.preventDefault()
-          executeCommand('redo')
-          break
+      // 快捷键
+      if (e.ctrlKey || e.metaKey) {
+        switch (e.key.toLowerCase()) {
+          case 'b':
+            e.preventDefault()
+            executeCommand('bold')
+            break
+          case 'i':
+            e.preventDefault()
+            executeCommand('italic')
+            break
+          case 'u':
+            e.preventDefault()
+            executeCommand('underline')
+            break
+          case 'k':
+            e.preventDefault()
+            executeCommand('createLink')
+            break
+          case 'z':
+            e.preventDefault()
+            executeCommand(e.shiftKey ? 'redo' : 'undo')
+            break
+          case 'y':
+            e.preventDefault()
+            executeCommand('redo')
+            break
+        }
       }
-    }
 
-    // Tab 键插入空格
-    if (e.key === 'Tab') {
-      e.preventDefault()
-      document.execCommand('insertText', false, '  ')
-    }
-  }, [readOnly, executeCommand])
+      // Tab 键插入空格
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        document.execCommand('insertText', false, '  ')
+      }
+    },
+    [readOnly, executeCommand]
+  )
 
   // 处理输入事件
   const handleInput = useCallback(() => {
@@ -544,7 +627,8 @@ export function RichTextEditor({
     // 只在内容真正变化时更新历史
     if (lastHistory && lastHistory.html !== currentHtml) {
       const selection = window.getSelection()
-      const cursorPosition = (selection?.rangeCount || 0) > 0 ? selection!.getRangeAt(0).startOffset : null
+      const cursorPosition =
+        (selection?.rangeCount || 0) > 0 ? selection!.getRangeAt(0).startOffset : null
       updateHistory(currentHtml, cursorPosition)
     }
 
@@ -582,7 +666,11 @@ export function RichTextEditor({
       >
         {TOOLBAR_BUTTONS.map((button, index) => {
           if (button.name === 'divider') {
-            return <div key={`divider-${index}`} className="mx-1">{button.icon}</div>
+            return (
+              <div key={`divider-${index}`} className="mx-1">
+                {button.icon}
+              </div>
+            )
           }
 
           return (
@@ -592,10 +680,10 @@ export function RichTextEditor({
               onClick={() => executeCommand(button.command, button.value)}
               disabled={readOnly}
               className={cn(
-                'rounded p-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
+                'rounded p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                 isDark
-                  ? 'hover:bg-gray-700 focus:bg-gray-700 text-gray-300'
-                  : 'hover:bg-gray-200 focus:bg-gray-200 text-gray-600'
+                  ? 'text-gray-300 hover:bg-gray-700 focus:bg-gray-700'
+                  : 'text-gray-600 hover:bg-gray-200 focus:bg-gray-200'
               )}
               title={`${button.title}${button.shortcut ? ` (${button.shortcut})` : ''}`}
             >
@@ -634,7 +722,7 @@ export function RichTextEditor({
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         className={cn(
-          'w-full overflow-y-auto p-4 outline-none empty:before:content-[attr(placeholder)] empty:before:text-gray-400',
+          'w-full overflow-y-auto p-4 outline-none empty:before:text-gray-400 empty:before:content-[attr(placeholder)]',
           isDark ? 'text-gray-100' : 'text-gray-900'
         )}
         style={{
@@ -650,9 +738,7 @@ export function RichTextEditor({
       {toolbarPosition === 'bottom' && renderToolbar()}
 
       {/* 错误信息 */}
-      {error && (
-        <p className="mt-1 text-sm text-red-500">{error}</p>
-      )}
+      {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
 
       {/* 帮助文本 */}
       {helperText && !error && (
@@ -662,14 +748,10 @@ export function RichTextEditor({
       {/* 快捷键提示 */}
       {!readOnly && showToolbar && (
         <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          快捷键: <kbd className="rounded border px-1">Ctrl+B</kbd> 粗体
-          {' '}
-          <kbd className="rounded border px-1">Ctrl+I</kbd> 斜体
-          {' '}
-          <kbd className="rounded border px-1">Ctrl+K</kbd> 链接
-          {' '}
-          <kbd className="rounded border px-1">Ctrl+Z</kbd> 撤销
-          {' '}
+          快捷键: <kbd className="rounded border px-1">Ctrl+B</kbd> 粗体{' '}
+          <kbd className="rounded border px-1">Ctrl+I</kbd> 斜体{' '}
+          <kbd className="rounded border px-1">Ctrl+K</kbd> 链接{' '}
+          <kbd className="rounded border px-1">Ctrl+Z</kbd> 撤销{' '}
           <kbd className="rounded border px-1">Ctrl+Y</kbd> 重做
         </div>
       )}

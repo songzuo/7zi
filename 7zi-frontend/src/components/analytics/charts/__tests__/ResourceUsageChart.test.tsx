@@ -51,26 +51,20 @@ describe('ResourceUsageChart', () => {
   })
 
   it('className 透传到根节点', () => {
-    const { container } = render(
-      <ResourceUsageChart data={usageData} className="resource-chart" />
-    )
+    const { container } = render(<ResourceUsageChart data={usageData} className="resource-chart" />)
     expect(container.querySelector('.resource-chart')).not.toBeNull()
   })
 })
 
 describe('MiniResourceChart', () => {
   it('渲染图表容器', () => {
-    const { container } = render(
-      <MiniResourceChart data={usageData} type="cpu" />
-    )
+    const { container } = render(<MiniResourceChart data={usageData} type="cpu" />)
     expect(hasChartContainer(container)).toBe(true)
   })
 
   it('四种资源类型均可渲染', () => {
     for (const type of ['cpu', 'memory', 'disk', 'network'] as const) {
-      const { container, unmount } = render(
-        <MiniResourceChart data={usageData} type={type} />
-      )
+      const { container, unmount } = render(<MiniResourceChart data={usageData} type={type} />)
       expect(hasChartContainer(container)).toBe(true)
       unmount()
     }

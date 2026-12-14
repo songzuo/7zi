@@ -116,7 +116,7 @@ export function AnalyticsDashboard({
   // Error state
   if (!metrics) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex h-64 items-center justify-center">
         <p className="text-muted-foreground">无法加载分析数据</p>
       </div>
     )
@@ -144,25 +144,13 @@ export function AnalyticsDashboard({
           chartType="area"
           height={320}
         />
-        <NodePerformanceChart
-          data={metrics.nodePerformance}
-          title="节点性能分析"
-          height={320}
-        />
+        <NodePerformanceChart data={metrics.nodePerformance} title="节点性能分析" height={320} />
       </section>
 
       {/* Middle Row: Resource Usage & Anomalies */}
       <section className="grid gap-6 lg:grid-cols-2">
-        <ResourceUsageChart
-          data={metrics.resourceUsage}
-          title="资源使用情况"
-          height={320}
-        />
-        <AnomalyChart
-          data={metrics.anomalies}
-          title="异常检测"
-          height={320}
-        />
+        <ResourceUsageChart data={metrics.resourceUsage} title="资源使用情况" height={320} />
+        <AnomalyChart data={metrics.anomalies} title="异常检测" height={320} />
       </section>
 
       {/* Bottom Row: Success Rate Trend */}

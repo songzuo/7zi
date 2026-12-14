@@ -15,7 +15,17 @@
 'use client'
 
 import React, { memo, useState } from 'react'
-import { AlertTriangle, RefreshCw, Home, Bug, FileText, Copy, Check, RotateCcw, ArrowLeft } from 'lucide-react'
+import {
+  AlertTriangle,
+  RefreshCw,
+  Home,
+  Bug,
+  FileText,
+  Copy,
+  Check,
+  RotateCcw,
+  ArrowLeft,
+} from 'lucide-react'
 import type { ErrorFallbackProps } from './ErrorBoundary'
 import { withRetry } from '@/lib/error-reporting/retry'
 import { logger } from '@/lib/logger'
@@ -192,7 +202,10 @@ ${errorInfo?.componentStack || 'N/A'}
         logger.info('Error boundary retry succeeded', { attempt: result.attempts })
       } else {
         setRetryError(result.error)
-        logger.warn('Error boundary retry failed', { attempts: result.attempts, error: result.error })
+        logger.warn('Error boundary retry failed', {
+          attempts: result.attempts,
+          error: result.error,
+        })
       }
     } catch (e) {
       // 成功重置时会抛出 'Success' 错误，这是预期的
@@ -326,7 +339,7 @@ ${errorInfo?.componentStack || 'N/A'}
             <button
               onClick={handleRetry}
               disabled={isRetrying}
-              className="flex w-full items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition-colors hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:focus:ring-offset-gray-800"
+              className="flex w-full items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition-colors hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-800"
             >
               {isRetrying ? (
                 <>
@@ -344,7 +357,7 @@ ${errorInfo?.componentStack || 'N/A'}
             <button
               onClick={handleRefresh}
               disabled={isRetrying}
-              className="flex w-full items-center justify-center rounded-lg bg-gray-200 px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-300 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 dark:focus:ring-offset-gray-800"
+              className="flex w-full items-center justify-center rounded-lg bg-gray-200 px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-300 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600 dark:focus:ring-offset-gray-800"
             >
               <RefreshCw className="mr-2 h-5 w-5" />
               Refresh Page
@@ -353,7 +366,7 @@ ${errorInfo?.componentStack || 'N/A'}
             <button
               onClick={handleGoBack}
               disabled={isRetrying}
-              className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
+              className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
             >
               <ArrowLeft className="mr-2 h-5 w-5" />
               Go Back
@@ -362,7 +375,7 @@ ${errorInfo?.componentStack || 'N/A'}
             <button
               onClick={() => (window.location.href = '/')}
               disabled={isRetrying}
-              className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
+              className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
             >
               <Home className="mr-2 h-5 w-5" />
               Go to Home
@@ -373,7 +386,7 @@ ${errorInfo?.componentStack || 'N/A'}
                 key={index}
                 onClick={action.onClick}
                 disabled={isRetrying}
-                className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
+                className="flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-6 py-3 font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800"
               >
                 {action.icon}
                 {action.label}
@@ -408,7 +421,10 @@ export function CardErrorFallback({
   resetError,
   config = {},
 }: ErrorFallbackProps & {
-  config?: Omit<ErrorFallbackConfig, 'showErrorDetails' | 'showSupportLink' | 'retryConfig' | 'onRetry'>
+  config?: Omit<
+    ErrorFallbackConfig,
+    'showErrorDetails' | 'showSupportLink' | 'retryConfig' | 'onRetry'
+  >
 }) {
   const {
     title = 'Error',

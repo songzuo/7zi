@@ -42,14 +42,18 @@ describe('ErrorFallback Components', () => {
 
   describe('SimpleErrorFallback', () => {
     it('should render error message', () => {
-      render(<SimpleErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
+      render(
+        <SimpleErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />
+      )
 
       expect(screen.getByText('Something went wrong')).toBeInTheDocument()
     })
 
     it('should call resetError when Try Again is clicked', () => {
       const resetError = vi.fn()
-      render(<SimpleErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={resetError} />)
+      render(
+        <SimpleErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={resetError} />
+      )
 
       const tryAgainButton = screen.getByText('Try Again')
       fireEvent.click(tryAgainButton)
@@ -113,9 +117,7 @@ describe('ErrorFallback Components', () => {
         expect(screen.getByText('Copied')).toBeInTheDocument()
       })
 
-      expect(mockWriteText).toHaveBeenCalledWith(
-        expect.stringContaining('Test error')
-      )
+      expect(mockWriteText).toHaveBeenCalledWith(expect.stringContaining('Test error'))
     })
 
     it('should call onRetry and resetError when retry button is clicked', async () => {
@@ -226,13 +228,7 @@ describe('ErrorFallback Components', () => {
         writable: true,
       })
 
-      render(
-        <FullErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={vi.fn()}
-        />
-      )
+      render(<FullErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
 
       const refreshButton = screen.getByText('Refresh Page')
       fireEvent.click(refreshButton)
@@ -245,13 +241,7 @@ describe('ErrorFallback Components', () => {
       Object.defineProperty(window, 'history', { value: mockHistory, writable: true })
       Object.defineProperty(window, 'location', { value: { href: '/test' }, writable: true })
 
-      render(
-        <FullErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={vi.fn()}
-        />
-      )
+      render(<FullErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
 
       const goBackButton = screen.getByText('Go Back')
       fireEvent.click(goBackButton)
@@ -266,13 +256,7 @@ describe('ErrorFallback Components', () => {
         writable: true,
       })
 
-      render(
-        <FullErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={vi.fn()}
-        />
-      )
+      render(<FullErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
 
       const homeButton = screen.getByText('Go to Home')
       fireEvent.click(homeButton)
@@ -289,9 +273,7 @@ describe('ErrorFallback Components', () => {
           errorInfo={mockErrorInfo}
           resetError={vi.fn()}
           config={{
-            additionalActions: [
-              { label: 'Custom Action', onClick: customAction, icon: '🎯' },
-            ],
+            additionalActions: [{ label: 'Custom Action', onClick: customAction, icon: '🎯' }],
           }}
         />
       )
@@ -314,13 +296,7 @@ describe('ErrorFallback Components', () => {
 
       vi.mocked(withRetry).mockReturnValue(retryPromise)
 
-      render(
-        <FullErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={vi.fn()}
-        />
-      )
+      render(<FullErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
 
       const retryButton = screen.getByText('Try Again')
       fireEvent.click(retryButton)
@@ -360,11 +336,7 @@ describe('ErrorFallback Components', () => {
     it('should call resetError when Retry is clicked', () => {
       const resetError = vi.fn()
       render(
-        <CardErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={resetError}
-        />
+        <CardErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={resetError} />
       )
 
       const retryButton = screen.getByText('Retry')
@@ -376,13 +348,7 @@ describe('ErrorFallback Components', () => {
 
   describe('ErrorFallback (default)', () => {
     it('should render FullErrorFallback by default', () => {
-      render(
-        <ErrorFallback
-          error={mockError}
-          errorInfo={mockErrorInfo}
-          resetError={vi.fn()}
-        />
-      )
+      render(<ErrorFallback error={mockError} errorInfo={mockErrorInfo} resetError={vi.fn()} />)
 
       expect(screen.getByText('Something went wrong')).toBeInTheDocument()
       expect(screen.getByText('Try Again')).toBeInTheDocument()

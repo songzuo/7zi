@@ -10,11 +10,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import {
-  ExecutionTrendChart,
-  MiniTrendChart,
-  ComparisonTrendChart,
-} from '../ExecutionTrendChart'
+import { ExecutionTrendChart, MiniTrendChart, ComparisonTrendChart } from '../ExecutionTrendChart'
 import type { TrendData } from '@/lib/analytics/service'
 
 const trendData: TrendData[] = [

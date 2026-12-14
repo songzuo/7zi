@@ -56,85 +56,101 @@ describe('LazyChart', () => {
     expect(LazyNodePerformanceChart).toBeTruthy()
   })
 
-  it('LazyExecutionTrendChart 先渲染骨架，随后挂载真实图表标题', async () => {
-    const { container } = render(
-      <LazyExecutionTrendChart data={[{ timestamp: '2026-01-01', value: 5 }]} />
-    )
+  it(
+    'LazyExecutionTrendChart 先渲染骨架，随后挂载真实图表标题',
+    async () => {
+      const { container } = render(
+        <LazyExecutionTrendChart data={[{ timestamp: '2026-01-01', value: 5 }]} />
+      )
 
-    // 加载态：骨架 + spinner
-    expect(container.querySelector('.animate-pulse')).not.toBeNull()
-    expect(container.querySelector('.animate-spin')).not.toBeNull()
+      // 加载态：骨架 + spinner
+      expect(container.querySelector('.animate-pulse')).not.toBeNull()
+      expect(container.querySelector('.animate-spin')).not.toBeNull()
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('执行趋势')).toBeInTheDocument()
-      },
-      { timeout: LOAD_TIMEOUT }
-    )
-  }, TEST_TIMEOUT)
+      await waitFor(
+        () => {
+          expect(screen.getByText('执行趋势')).toBeInTheDocument()
+        },
+        { timeout: LOAD_TIMEOUT }
+      )
+    },
+    TEST_TIMEOUT
+  )
 
-  it('LazyResourceUsageChart 加载后渲染标题', async () => {
-    render(
-      <LazyResourceUsageChart
-        data={[
-          {
-            timestamp: '2026-01-01T10:00:00.000Z',
-            cpuUsage: 10,
-            memoryUsage: 20,
-            diskUsage: 30,
-            networkUsage: 40,
-          },
-        ]}
-      />
-    )
+  it(
+    'LazyResourceUsageChart 加载后渲染标题',
+    async () => {
+      render(
+        <LazyResourceUsageChart
+          data={[
+            {
+              timestamp: '2026-01-01T10:00:00.000Z',
+              cpuUsage: 10,
+              memoryUsage: 20,
+              diskUsage: 30,
+              networkUsage: 40,
+            },
+          ]}
+        />
+      )
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('资源使用情况')).toBeInTheDocument()
-      },
-      { timeout: LOAD_TIMEOUT }
-    )
-  }, TEST_TIMEOUT)
+      await waitFor(
+        () => {
+          expect(screen.getByText('资源使用情况')).toBeInTheDocument()
+        },
+        { timeout: LOAD_TIMEOUT }
+      )
+    },
+    TEST_TIMEOUT
+  )
 
-  it('LazyNodePerformanceChart 加载后渲染标题', async () => {
-    render(
-      <LazyNodePerformanceChart
-        data={[
-          {
-            nodeType: 'http',
-            avgExecutionTime: 100,
-            successRate: 99,
-            p50: 90,
-            p95: 120,
-            p99: 150,
-            errorTypes: {},
-          },
-        ]}
-      />
-    )
+  it(
+    'LazyNodePerformanceChart 加载后渲染标题',
+    async () => {
+      render(
+        <LazyNodePerformanceChart
+          data={[
+            {
+              nodeType: 'http',
+              avgExecutionTime: 100,
+              successRate: 99,
+              p50: 90,
+              p95: 120,
+              p99: 150,
+              errorTypes: {},
+            },
+          ]}
+        />
+      )
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('节点性能分析')).toBeInTheDocument()
-      },
-      { timeout: LOAD_TIMEOUT }
-    )
-  }, TEST_TIMEOUT)
+      await waitFor(
+        () => {
+          expect(screen.getByText('节点性能分析')).toBeInTheDocument()
+        },
+        { timeout: LOAD_TIMEOUT }
+      )
+    },
+    TEST_TIMEOUT
+  )
 
-  it('LazyMetricChart 加载后渲染指标标题', async () => {
-    render(
-      <LazyMetricChart
-        data={metricData}
-        metricDefinition={metricDefinition}
-        config={chartConfig}
-      />
-    )
+  it(
+    'LazyMetricChart 加载后渲染指标标题',
+    async () => {
+      render(
+        <LazyMetricChart
+          data={metricData}
+          metricDefinition={metricDefinition}
+          config={chartConfig}
+        />
+      )
 
-    await waitFor(
-      () => {
-        expect(screen.getByText('CPU 使用率')).toBeInTheDocument()
-      },
-      { timeout: LOAD_TIMEOUT }
-    )
-  }, TEST_TIMEOUT)
+      await waitFor(
+        () => {
+          expect(screen.getByText('CPU 使用率')).toBeInTheDocument()
+        },
+        { timeout: LOAD_TIMEOUT }
+      )
+    },
+    TEST_TIMEOUT
+  )
 })

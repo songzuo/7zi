@@ -132,7 +132,11 @@ export const Modal: React.FC<ModalProps> = ({
             {/* 头部 */}
             {(title || showCloseButton) && (
               <div className="flex items-center justify-between border-b border-[var(--color-border)] px-6 py-4">
-                {title && <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">{title}</h2>}
+                {title && (
+                  <h2 className="text-xl font-semibold text-[var(--color-text-primary)]">
+                    {title}
+                  </h2>
+                )}
                 {showCloseButton && (
                   <button
                     onClick={onClose}

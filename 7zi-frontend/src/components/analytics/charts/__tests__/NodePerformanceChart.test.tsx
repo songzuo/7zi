@@ -55,9 +55,7 @@ describe('NodePerformanceChart', () => {
   })
 
   it('className 透传到根节点', () => {
-    const { container } = render(
-      <NodePerformanceChart data={nodeData} className="node-chart" />
-    )
+    const { container } = render(<NodePerformanceChart data={nodeData} className="node-chart" />)
     expect(container.querySelector('.node-chart')).not.toBeNull()
   })
 })
@@ -71,9 +69,7 @@ describe('NodeSuccessRateChart', () => {
   })
 
   it('支持自定义标题且空数据不崩', () => {
-    const { container } = render(
-      <NodeSuccessRateChart data={[]} title="成功率（空）" />
-    )
+    const { container } = render(<NodeSuccessRateChart data={[]} title="成功率（空）" />)
 
     expect(screen.getByText('成功率（空）')).toBeInTheDocument()
     expect(hasChartContainer(container)).toBe(true)

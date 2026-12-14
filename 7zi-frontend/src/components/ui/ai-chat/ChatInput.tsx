@@ -14,15 +14,30 @@ import clsx from 'clsx'
 // ============================================
 
 const SendIcon = () => (
-  <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+  <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+    />
   </svg>
 )
 
 const StopIcon = () => (
-  <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+  <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"
+    />
   </svg>
 )
 
@@ -137,20 +152,20 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div
       className={clsx(
-        'flex items-end gap-3 p-4 rounded-2xl border transition-colors',
+        'flex items-end gap-3 rounded-2xl border p-4 transition-colors',
         isFocused
-          ? 'border-blue-500 bg-white dark:bg-gray-800 shadow-lg shadow-blue-500/10'
-          : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800',
+          ? 'border-blue-500 bg-white shadow-lg shadow-blue-500/10 dark:bg-gray-800'
+          : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800',
         className
       )}
     >
       {/* 输入框 */}
-      <div className="flex-1 relative">
+      <div className="relative flex-1">
         <textarea
           aria-label={ariaLabel}
           ref={textareaRef}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={e => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
@@ -162,7 +177,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             'placeholder:text-gray-400 dark:placeholder:text-gray-500',
             'text-gray-900 dark:text-gray-100',
             'focus:outline-none',
-            'disabled:opacity-50 disabled:cursor-not-allowed'
+            'disabled:cursor-not-allowed disabled:opacity-50'
           )}
           style={{
             minHeight: '24px',
@@ -179,9 +194,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onClick={handleStop}
             disabled={disabled}
             className={clsx(
-              'p-2.5 rounded-xl font-medium transition-all',
-              'bg-red-500 hover:bg-red-600 text-white',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
+              'rounded-xl p-2.5 font-medium transition-all',
+              'bg-red-500 text-white hover:bg-red-600',
+              'disabled:cursor-not-allowed disabled:opacity-50',
               'shadow-lg shadow-red-500/25 hover:shadow-red-500/40',
               'active:scale-95'
             )}
@@ -196,9 +211,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onClick={handleSubmit}
             disabled={!canSend}
             className={clsx(
-              'p-2.5 rounded-xl font-medium transition-all',
-              'bg-blue-600 hover:bg-blue-700 text-white',
-              'disabled:opacity-50 disabled:cursor-not-allowed',
+              'rounded-xl p-2.5 font-medium transition-all',
+              'bg-blue-600 text-white hover:bg-blue-700',
+              'disabled:cursor-not-allowed disabled:opacity-50',
               'shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40',
               'active:scale-95'
             )}
@@ -212,9 +227,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
       {/* 字符计数 */}
       {value.length > 0 && (
-        <div className="absolute bottom-1 right-20 text-xs text-gray-400">
-          {value.length} 字符
-        </div>
+        <div className="absolute right-20 bottom-1 text-xs text-gray-400">{value.length} 字符</div>
       )}
     </div>
   )

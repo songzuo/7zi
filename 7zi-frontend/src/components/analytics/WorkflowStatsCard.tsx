@@ -56,7 +56,7 @@ function StatItem({
   unit,
   trend,
   trendUp,
-  loading
+  loading,
 }: {
   icon: React.ElementType
   label: string
@@ -68,27 +68,25 @@ function StatItem({
 }) {
   return (
     <div className="flex items-center space-x-3">
-      <div className={cn(
-        "flex h-10 w-10 items-center justify-center rounded-lg",
-        "bg-primary/10 text-primary"
-      )}>
+      <div
+        className={cn(
+          'flex h-10 w-10 items-center justify-center rounded-lg',
+          'bg-primary/10 text-primary'
+        )}
+      >
         <Icon className="h-5 w-5" />
       </div>
       <div className="flex-1">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
+        <p className="text-muted-foreground text-sm font-medium">{label}</p>
         <div className="flex items-baseline space-x-1">
-          <p className="text-2xl font-bold">
-            {loading ? '-' : value}
-          </p>
-          {unit && (
-            <span className="text-sm text-muted-foreground">{unit}</span>
-          )}
+          <p className="text-2xl font-bold">{loading ? '-' : value}</p>
+          {unit && <span className="text-muted-foreground text-sm">{unit}</span>}
           {trend !== undefined && !loading && (
-            <span className={cn(
-              "text-xs font-medium",
-              trendUp ? "text-green-600" : "text-red-600"
-            )}>
-              {trendUp ? '+' : ''}{trend}%
+            <span
+              className={cn('text-xs font-medium', trendUp ? 'text-green-600' : 'text-red-600')}
+            >
+              {trendUp ? '+' : ''}
+              {trend}%
             </span>
           )}
         </div>
@@ -106,16 +104,14 @@ export function WorkflowStatsCard({
   avgDuration,
   timeRange,
   loading = false,
-  className
+  className,
 }: WorkflowStatsProps) {
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card className={cn('overflow-hidden', className)}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-        <CardTitle className="text-lg font-semibold">
-          工作流统计
-        </CardTitle>
+        <CardTitle className="text-lg font-semibold">工作流统计</CardTitle>
         {timeRange && (
-          <div className="flex items-center text-sm text-muted-foreground">
+          <div className="text-muted-foreground flex items-center text-sm">
             <Clock className="mr-1 h-4 w-4" />
             {timeRange}
           </div>
@@ -161,28 +157,22 @@ export function WorkflowStatsMiniCard({
   successRate,
   avgDuration,
   loading = false,
-  className
+  className,
 }: Omit<WorkflowStatsProps, 'timeRange'>) {
   return (
-    <Card className={cn("p-4", className)}>
+    <Card className={cn('p-4', className)}>
       <div className="grid grid-cols-3 gap-4">
         <div className="text-center">
-          <p className="text-xs text-muted-foreground mb-1">执行次数</p>
-          <p className="text-lg font-bold">
-            {loading ? '-' : formatNumber(totalExecutions)}
-          </p>
+          <p className="text-muted-foreground mb-1 text-xs">执行次数</p>
+          <p className="text-lg font-bold">{loading ? '-' : formatNumber(totalExecutions)}</p>
         </div>
-        <div className="text-center border-l border-r">
-          <p className="text-xs text-muted-foreground mb-1">成功率</p>
-          <p className="text-lg font-bold">
-            {loading ? '-' : `${successRate.toFixed(0)}%`}
-          </p>
+        <div className="border-r border-l text-center">
+          <p className="text-muted-foreground mb-1 text-xs">成功率</p>
+          <p className="text-lg font-bold">{loading ? '-' : `${successRate.toFixed(0)}%`}</p>
         </div>
         <div className="text-center">
-          <p className="text-xs text-muted-foreground mb-1">平均耗时</p>
-          <p className="text-lg font-bold">
-            {loading ? '-' : formatDuration(avgDuration)}
-          </p>
+          <p className="text-muted-foreground mb-1 text-xs">平均耗时</p>
+          <p className="text-lg font-bold">{loading ? '-' : formatDuration(avgDuration)}</p>
         </div>
       </div>
     </Card>

@@ -8,14 +8,7 @@
 
 import { useMemo } from 'react'
 import { Card, CardContent } from '@/components/ui/Card'
-import {
-  Activity,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  TrendingUp,
-  Workflow,
-} from 'lucide-react'
+import { Activity, CheckCircle2, Clock, AlertCircle, TrendingUp, Workflow } from 'lucide-react'
 import { cn, formatNumber } from '@/lib/utils'
 import { formatDuration, formatPercentage } from '@/lib/analytics/metrics'
 import type { OverviewMetrics } from '@/lib/analytics/types'
@@ -62,11 +55,9 @@ function KPICard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
-            <p className="text-sm text-muted-foreground font-medium">{title}</p>
+            <p className="text-muted-foreground text-sm font-medium">{title}</p>
             <p className="text-2xl font-bold">{value}</p>
-            {subtitle && (
-              <p className="text-xs text-muted-foreground">{subtitle}</p>
-            )}
+            {subtitle && <p className="text-muted-foreground text-xs">{subtitle}</p>}
             {trend && (
               <div
                 className={cn(
@@ -74,16 +65,14 @@ function KPICard({
                   trend.positive ? 'text-green-600' : 'text-red-600'
                 )}
               >
-                <TrendingUp
-                  className={cn('w-3 h-3 mr-1', !trend.positive && 'rotate-180')}
-                />
+                <TrendingUp className={cn('mr-1 h-3 w-3', !trend.positive && 'rotate-180')} />
                 {trend.value > 0 ? '+' : ''}
                 {trend.value.toFixed(1)}%
               </div>
             )}
           </div>
-          <div className={cn('p-2 rounded-lg bg-opacity-10', iconStyles[variant])}>
-            <Icon className={cn('w-5 h-5', iconStyles[variant])} />
+          <div className={cn('bg-opacity-10 rounded-lg p-2', iconStyles[variant])}>
+            <Icon className={cn('h-5 w-5', iconStyles[variant])} />
           </div>
         </div>
       </CardContent>
@@ -110,7 +99,11 @@ export function KPIDashboard({ metrics, className }: KPIDashboardProps) {
         value: formatPercentage(metrics.successRate),
         subtitle: '过去 7 天',
         icon: CheckCircle2,
-        variant: (metrics.successRate >= 90 ? 'success' : metrics.successRate >= 70 ? 'warning' : 'danger') as 'success' | 'warning' | 'danger',
+        variant: (metrics.successRate >= 90
+          ? 'success'
+          : metrics.successRate >= 70
+            ? 'warning'
+            : 'danger') as 'success' | 'warning' | 'danger',
         trend: { value: 2.3, positive: true },
       },
       {
@@ -118,7 +111,11 @@ export function KPIDashboard({ metrics, className }: KPIDashboardProps) {
         value: formatDuration(metrics.avgExecutionTime),
         subtitle: '毫秒',
         icon: Clock,
-        variant: (metrics.avgExecutionTime < 5000 ? 'success' : metrics.avgExecutionTime < 10000 ? 'warning' : 'danger') as 'success' | 'warning' | 'danger',
+        variant: (metrics.avgExecutionTime < 5000
+          ? 'success'
+          : metrics.avgExecutionTime < 10000
+            ? 'warning'
+            : 'danger') as 'success' | 'warning' | 'danger',
         trend: { value: -5.2, positive: true }, // Negative is good for duration
       },
       {
@@ -126,7 +123,11 @@ export function KPIDashboard({ metrics, className }: KPIDashboardProps) {
         value: formatNumber(metrics.failedCount),
         subtitle: '需要关注',
         icon: AlertCircle,
-        variant: (metrics.failedCount < 10 ? 'success' : metrics.failedCount < 30 ? 'warning' : 'danger') as 'success' | 'warning' | 'danger',
+        variant: (metrics.failedCount < 10
+          ? 'success'
+          : metrics.failedCount < 30
+            ? 'warning'
+            : 'danger') as 'success' | 'warning' | 'danger',
         trend: { value: -8.1, positive: true },
       },
       {
@@ -142,7 +143,7 @@ export function KPIDashboard({ metrics, className }: KPIDashboardProps) {
 
   return (
     <div className={cn('grid gap-4 md:grid-cols-2 lg:grid-cols-5', className)}>
-      {kpis.map((kpi) => (
+      {kpis.map(kpi => (
         <KPICard key={kpi.title} {...kpi} />
       ))}
     </div>
@@ -162,12 +163,12 @@ export function CompactKPICard({
   icon: React.ElementType
 }) {
   return (
-    <div className="flex items-center space-x-3 p-3 rounded-lg bg-card border">
-      <div className="p-2 rounded-lg bg-primary/10">
-        <Icon className="w-4 h-4 text-primary" />
+    <div className="bg-card flex items-center space-x-3 rounded-lg border p-3">
+      <div className="bg-primary/10 rounded-lg p-2">
+        <Icon className="text-primary h-4 w-4" />
       </div>
       <div>
-        <p className="text-xs text-muted-foreground">{title}</p>
+        <p className="text-muted-foreground text-xs">{title}</p>
         <p className="text-lg font-semibold">{value}</p>
       </div>
     </div>

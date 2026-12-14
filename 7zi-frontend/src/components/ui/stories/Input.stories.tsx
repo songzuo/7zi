@@ -5,7 +5,7 @@ import * as React from 'react'
 /**
  * Input 组件 - 输入框组件
  * 支持文本、密码、邮箱等多种类型，包含增强的验证反馈
- * 
+ *
  * ## 组件特性
  * - 多种输入类型（text、password、email、number等）
  * - 验证状态（valid、invalid、warning）
@@ -185,11 +185,7 @@ export const Sizes: Story = {
 export const ValidationStates: Story = {
   render: () => (
     <div className="flex max-w-md flex-col gap-4">
-      <Input
-        label="正常状态"
-        placeholder="正常输入"
-        helperText="这是帮助文本"
-      />
+      <Input label="正常状态" placeholder="正常输入" helperText="这是帮助文本" />
       <Input
         label="有效状态"
         placeholder="有效输入"
@@ -264,7 +260,12 @@ export const WithPrefix: Story = {
     placeholder: '搜索内容...',
     prefix: (
       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
       </svg>
     ),
   },
@@ -306,10 +307,15 @@ export const WithPrefixAndSuffix: Story = {
         placeholder="www.example.com"
         prefix={
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+            />
           </svg>
         }
-        suffix={ <span className="text-sm font-medium text-blue-600">.com</span> }
+        suffix={<span className="text-sm font-medium text-blue-600">.com</span>}
       />
     </div>
   ),
@@ -379,7 +385,7 @@ export const Interactive: Story = {
           label="用户名"
           placeholder="输入用户名验证"
           value={value}
-          onChange={(e) => {
+          onChange={e => {
             setValue(e.target.value)
             validate(e.target.value)
           }}
@@ -407,11 +413,7 @@ export const Interactive: Story = {
 export const TextareaStory: Story = {
   render: () => (
     <div className="flex max-w-md flex-col gap-6">
-      <Textarea
-        label="备注"
-        placeholder="请输入备注信息"
-        helperText="最多 500 个字符"
-      />
+      <Textarea label="备注" placeholder="请输入备注信息" helperText="最多 500 个字符" />
       <Textarea
         label="描述"
         placeholder="请输入详细描述"
@@ -419,11 +421,7 @@ export const TextareaStory: Story = {
         showCount
         helperText="请输入详细描述"
       />
-      <Textarea
-        label="错误示例"
-        placeholder="输入内容"
-        error="内容不能为空"
-      />
+      <Textarea label="错误示例" placeholder="输入内容" error="内容不能为空" />
     </div>
   ),
   parameters: {

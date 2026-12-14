@@ -7,7 +7,16 @@
 'use client'
 
 import { useMemo } from 'react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { cn } from '@/lib/utils'
 import { formatDuration } from '@/lib/analytics/metrics'
@@ -34,11 +43,14 @@ function CustomTooltip({
 }) {
   if (active && payload && payload.length) {
     return (
-      <div className="rounded-lg border bg-background p-3 shadow-md">
-        <p className="text-sm font-medium text-foreground mb-2">{label}</p>
+      <div className="bg-background rounded-lg border p-3 shadow-md">
+        <p className="text-foreground mb-2 text-sm font-medium">{label}</p>
         {payload.map((entry, index) => (
           <p key={index} className="text-sm" style={{ color: entry.color }}>
-            {entry.name}: {entry.name.includes('Rate') ? `${entry.value.toFixed(1)}%` : formatDuration(entry.value)}
+            {entry.name}:{' '}
+            {entry.name.includes('Rate')
+              ? `${entry.value.toFixed(1)}%`
+              : formatDuration(entry.value)}
           </p>
         ))}
       </div>
@@ -82,41 +94,19 @@ export function NodePerformanceChart({
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={height}>
-          <BarChart
-            data={chartData}
-            margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-          >
+          <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-            <XAxis
-              dataKey="nodeType"
-              tick={{ fontSize: 12 }}
-              className="text-muted-foreground"
-            />
+            <XAxis dataKey="nodeType" tick={{ fontSize: 12 }} className="text-muted-foreground" />
             <YAxis
               tick={{ fontSize: 12 }}
               className="text-muted-foreground"
-              tickFormatter={(value) => formatDuration(value)}
+              tickFormatter={value => formatDuration(value)}
             />
             <Tooltip content={<CustomTooltip />} />
             <Legend />
-            <Bar
-              dataKey="avgTime"
-              name="平均时间"
-              fill={colors.avgTime}
-              radius={[4, 4, 0, 0]}
-            />
-            <Bar
-              dataKey="p95"
-              name="P95"
-              fill={colors.p95}
-              radius={[4, 4, 0, 0]}
-            />
-            <Bar
-              dataKey="p99"
-              name="P99"
-              fill={colors.p99}
-              radius={[4, 4, 0, 0]}
-            />
+            <Bar dataKey="avgTime" name="平均时间" fill={colors.avgTime} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="p95" name="P95" fill={colors.p95} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="p99" name="P99" fill={colors.p99} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </CardContent>
@@ -152,32 +142,26 @@ export function NodeSuccessRateChart({
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={height}>
-          <BarChart
-            data={chartData}
-            margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-          >
+          <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-            <XAxis
-              dataKey="nodeType"
-              tick={{ fontSize: 12 }}
-              className="text-muted-foreground"
-            />
+            <XAxis dataKey="nodeType" tick={{ fontSize: 12 }} className="text-muted-foreground" />
             <YAxis
               tick={{ fontSize: 12 }}
               className="text-muted-foreground"
               domain={[0, 100]}
-              tickFormatter={(value) => `${value}%`}
+              tickFormatter={value => `${value}%`}
             />
             <Tooltip
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
                   return (
-                    <div className="rounded-lg border bg-background p-3 shadow-md">
-                      <p className="text-sm font-medium text-foreground mb-1">
+                    <div className="bg-background rounded-lg border p-3 shadow-md">
+                      <p className="text-foreground mb-1 text-sm font-medium">
                         {payload[0].payload.nodeType}
                       </p>
                       <p className="text-sm text-green-600">
-                        成功率: {typeof payload[0].value === 'number' ? payload[0].value.toFixed(1) : '0'}%
+                        成功率:{' '}
+                        {typeof payload[0].value === 'number' ? payload[0].value.toFixed(1) : '0'}%
                       </p>
                     </div>
                   )

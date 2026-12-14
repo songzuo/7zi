@@ -2,7 +2,7 @@
 
 /**
  * LazyChart - 动态导入的图表包装器
- * 
+ *
  * 使用 next/dynamic 实现 recharts 的懒加载，减少初始 bundle 大小
  */
 
@@ -12,9 +12,9 @@ import { cn } from '@/lib/utils'
 // Loading skeleton
 function ChartSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn('animate-pulse bg-muted/20 rounded-lg', className)}>
-      <div className="flex items-center justify-center h-full min-h-[200px]">
-        <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+    <div className={cn('bg-muted/20 animate-pulse rounded-lg', className)}>
+      <div className="flex h-full min-h-[200px] items-center justify-center">
+        <div className="border-primary/30 border-t-primary h-8 w-8 animate-spin rounded-full border-4" />
       </div>
     </div>
   )
@@ -26,48 +26,51 @@ export const LazyMetricChart = dynamic(
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">图表加载失败</div>
+      if (error) return <div className="p-4 text-red-500">图表加载失败</div>
       return <ChartSkeleton className="h-[300px]" />
-    }
+    },
   }
 )
 
 export const LazyExecutionTrendChart = dynamic(
-  () => import('../ExecutionTrendChart').then(mod => ({
-    default: mod.ExecutionTrendChart
-  })),
+  () =>
+    import('../ExecutionTrendChart').then(mod => ({
+      default: mod.ExecutionTrendChart,
+    })),
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">图表加载失败</div>
+      if (error) return <div className="p-4 text-red-500">图表加载失败</div>
       return <ChartSkeleton className="h-[300px]" />
-    }
+    },
   }
 )
 
 export const LazyResourceUsageChart = dynamic(
-  () => import('./ResourceUsageChart').then(mod => ({
-    default: mod.ResourceUsageChart
-  })),
+  () =>
+    import('./ResourceUsageChart').then(mod => ({
+      default: mod.ResourceUsageChart,
+    })),
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">图表加载失败</div>
+      if (error) return <div className="p-4 text-red-500">图表加载失败</div>
       return <ChartSkeleton className="h-[300px]" />
-    }
+    },
   }
 )
 
 export const LazyNodePerformanceChart = dynamic(
-  () => import('./NodePerformanceChart').then(mod => ({
-    default: mod.NodePerformanceChart
-  })),
+  () =>
+    import('./NodePerformanceChart').then(mod => ({
+      default: mod.NodePerformanceChart,
+    })),
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">图表加载失败</div>
+      if (error) return <div className="p-4 text-red-500">图表加载失败</div>
       return <ChartSkeleton className="h-[300px]" />
-    }
+    },
   }
 )
 

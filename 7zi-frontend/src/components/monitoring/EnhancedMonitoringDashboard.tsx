@@ -10,7 +10,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
-import { Activity, AlertTriangle, CheckCircle, Clock, Database, TrendingDown, TrendingUp, Zap, RefreshCw, Settings, History } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  Database,
+  TrendingDown,
+  TrendingUp,
+  Zap,
+  RefreshCw,
+  Settings,
+  History,
+} from 'lucide-react'
 import { monitor } from '@/lib/monitoring'
 import type { AggregatedMetrics, AlarmEvent } from '@/lib/monitoring/types'
 import { PerformanceChart } from './PerformanceChart'
@@ -113,7 +125,10 @@ function RealtimeDashboard(): React.ReactElement {
     }
   }
 
-  const getStatus = (value: number, thresholds: { good: number; warning: number }): 'good' | 'warning' | 'poor' => {
+  const getStatus = (
+    value: number,
+    thresholds: { good: number; warning: number }
+  ): 'good' | 'warning' | 'poor' => {
     if (value <= thresholds.good) return 'good'
     if (value <= thresholds.warning) return 'warning'
     return 'poor'
@@ -134,13 +149,8 @@ function RealtimeDashboard(): React.ReactElement {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadData}
-            disabled={isRefreshing}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <Button variant="outline" size="sm" onClick={loadData} disabled={isRefreshing}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
@@ -159,10 +169,10 @@ function RealtimeDashboard(): React.ReactElement {
           title="Avg Response Time"
           value={aggregatedData.apiMetrics.averageResponseTime}
           unit="ms"
-          status={getStatus(
-            aggregatedData.apiMetrics.averageResponseTime,
-            { good: 500, warning: 2000 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.averageResponseTime, {
+            good: 500,
+            warning: 2000,
+          })}
           icon={<Clock className="h-4 w-4" />}
           description="Average API response time"
         />
@@ -170,10 +180,7 @@ function RealtimeDashboard(): React.ReactElement {
           title="Success Rate"
           value={aggregatedData.apiMetrics.successRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.apiMetrics.successRate * 100,
-            { good: 95, warning: 90 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.successRate * 100, { good: 95, warning: 90 })}
           icon={<CheckCircle className="h-4 w-4" />}
           description="API success rate"
         />
@@ -181,10 +188,7 @@ function RealtimeDashboard(): React.ReactElement {
           title="Error Rate"
           value={aggregatedData.apiMetrics.errorRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.apiMetrics.errorRate * 100,
-            { good: 2, warning: 5 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.errorRate * 100, { good: 2, warning: 5 })}
           icon={<AlertTriangle className="h-4 w-4" />}
           description="API error rate"
         />
@@ -203,10 +207,10 @@ function RealtimeDashboard(): React.ReactElement {
           title="Avg Duration"
           value={aggregatedData.operationMetrics.averageDuration}
           unit="ms"
-          status={getStatus(
-            aggregatedData.operationMetrics.averageDuration,
-            { good: 1000, warning: 5000 }
-          )}
+          status={getStatus(aggregatedData.operationMetrics.averageDuration, {
+            good: 1000,
+            warning: 5000,
+          })}
           icon={<Zap className="h-4 w-4" />}
           description="Average operation duration"
         />
@@ -214,10 +218,10 @@ function RealtimeDashboard(): React.ReactElement {
           title="Operation Success"
           value={aggregatedData.operationMetrics.successRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.operationMetrics.successRate * 100,
-            { good: 95, warning: 90 }
-          )}
+          status={getStatus(aggregatedData.operationMetrics.successRate * 100, {
+            good: 95,
+            warning: 90,
+          })}
           icon={<CheckCircle className="h-4 w-4" />}
           description="Operation success rate"
         />
@@ -253,13 +257,11 @@ function RealtimeDashboard(): React.ReactElement {
               <AlertTriangle className="h-5 w-5 text-red-500" />
               Recent Alarms
             </CardTitle>
-            <CardDescription>
-              {recentAlarms.length} alarm(s) in the last hour
-            </CardDescription>
+            <CardDescription>{recentAlarms.length} alarm(s) in the last hour</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {recentAlarms.map((alarm) => (
+              {recentAlarms.map(alarm => (
                 <div
                   key={alarm.id}
                   className="flex items-start justify-between rounded-lg border p-3 dark:border-gray-700"
@@ -282,12 +284,8 @@ function RealtimeDashboard(): React.ReactElement {
                     <p className="mt-1 text-sm text-gray-500">{alarm.message}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-medium">
-                      {alarm.currentValue.toFixed(2)}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      Threshold: {alarm.threshold}
-                    </div>
+                    <div className="text-sm font-medium">{alarm.currentValue.toFixed(2)}</div>
+                    <div className="text-xs text-gray-500">Threshold: {alarm.threshold}</div>
                     <div className="text-xs text-gray-400">
                       {new Date(alarm.timestamp).toLocaleString()}
                     </div>

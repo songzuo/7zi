@@ -7,12 +7,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import {
-  MobileChart,
-  MobileLineChart,
-  MobilePieChart,
-  MobileChartSkeleton,
-} from '../MobileChart'
+import { MobileChart, MobileLineChart, MobilePieChart, MobileChartSkeleton } from '../MobileChart'
 
 const barData = [
   { label: '一月', value: 10 },
@@ -82,9 +77,7 @@ describe('MobileChart', () => {
   })
 
   it('自定义 color 应用到条形背景', () => {
-    const { container } = render(
-      <MobileChart title="月度用量" data={barData} color="#ff0000" />
-    )
+    const { container } = render(<MobileChart title="月度用量" data={barData} color="#ff0000" />)
     const bar = container.querySelector('.h-full.rounded-full') as HTMLElement
     expect(bar.style.backgroundColor).toBe('rgb(255, 0, 0)')
   })

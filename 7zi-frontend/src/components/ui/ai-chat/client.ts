@@ -4,7 +4,16 @@
  * v1.12.x
  */
 
-import { type AIConversation, type SendMessageRequest, type SendMessageResponse, type StreamChunk, type SuggestionRequest, type SuggestionResponse, type AIUsage, AIChatError } from '@/components/ui/ai-chat/types'
+import {
+  type AIConversation,
+  type SendMessageRequest,
+  type SendMessageResponse,
+  type StreamChunk,
+  type SuggestionRequest,
+  type SuggestionResponse,
+  type AIUsage,
+  AIChatError,
+} from '@/components/ui/ai-chat/types'
 
 // ============================================
 // API 配置
@@ -20,7 +29,10 @@ class AIAuthError extends Error {
 }
 
 class AINetworkError extends Error {
-  constructor(message: string, public cause?: Error) {
+  constructor(
+    message: string,
+    public cause?: Error
+  ) {
     super(message)
     this.name = 'AINetworkError'
   }
@@ -99,9 +111,11 @@ export const aiClient = {
       signal: controller.signal,
       credentials: 'include',
     })
-      .then(async (response) => {
+      .then(async response => {
         if (!response.ok) {
-          const errorData = await response.json().catch(() => ({ message: 'Stream request failed' }))
+          const errorData = await response
+            .json()
+            .catch(() => ({ message: 'Stream request failed' }))
           throw createError(errorData.message, errorData.code, response.status)
         }
 
@@ -152,7 +166,7 @@ export const aiClient = {
           onError?.(error as Error)
         }
       })
-      .catch((error) => {
+      .catch(error => {
         if ((error as Error).name === 'AbortError') {
           return
         }
@@ -189,9 +203,12 @@ export const aiClient = {
     if (params?.offset) queryParams.set('offset', params.offset.toString())
 
     const queryString = queryParams.toString()
-    const response = await fetch(`${AI_API_BASE}/conversations${queryString ? `?${queryString}` : ''}`, {
-      credentials: 'include',
-    })
+    const response = await fetch(
+      `${AI_API_BASE}/conversations${queryString ? `?${queryString}` : ''}`,
+      {
+        credentials: 'include',
+      }
+    )
     return handleResponse(response)
   },
 

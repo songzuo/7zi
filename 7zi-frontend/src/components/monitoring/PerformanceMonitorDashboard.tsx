@@ -20,7 +20,24 @@ import {
   SelectValue,
 } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { Activity, AlertTriangle, CheckCircle, Clock, Cpu, Database, TrendingDown, TrendingUp, Zap, RefreshCw, Settings, BarChart3, HardDrive, Network, Monitor, Bell } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle,
+  Clock,
+  Cpu,
+  Database,
+  TrendingDown,
+  TrendingUp,
+  Zap,
+  RefreshCw,
+  Settings,
+  BarChart3,
+  HardDrive,
+  Network,
+  Monitor,
+  Bell,
+} from 'lucide-react'
 import { ResourceUsageChart } from '@/components/analytics/charts/ResourceUsageChart'
 import { PerformanceChart } from './PerformanceChart'
 import { AlarmConfigPanel } from './AlarmConfigPanel'
@@ -96,11 +113,9 @@ function PerformanceMetricCard({
           <div className={`text-2xl font-bold ${statusColors[status]}`}>
             {typeof value === 'number' ? value.toFixed(1) : value}
           </div>
-          {unit && <div className="text-sm text-muted-foreground">{unit}</div>}
+          {unit && <div className="text-muted-foreground text-sm">{unit}</div>}
         </div>
-        {description && (
-          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-        )}
+        {description && <p className="text-muted-foreground mt-1 text-xs">{description}</p>}
         {trend && (
           <div className="mt-2 flex items-center gap-1 text-xs">
             {trend === 'up' ? (
@@ -108,7 +123,7 @@ function PerformanceMetricCard({
             ) : trend === 'down' ? (
               <TrendingDown className="h-3 w-3 text-green-500" />
             ) : (
-              <Activity className="h-3 w-3 text-muted-foreground" />
+              <Activity className="text-muted-foreground h-3 w-3" />
             )}
             <span className="text-muted-foreground">
               {trend === 'up' ? 'Increasing' : trend === 'down' ? 'Improving' : 'Stable'}
@@ -158,7 +173,10 @@ function RealtimeMetricsSection({
     return <DashboardSkeleton />
   }
 
-  const getStatus = (value: number, thresholds?: { good: number; warning: number }): 'good' | 'warning' | 'poor' => {
+  const getStatus = (
+    value: number,
+    thresholds?: { good: number; warning: number }
+  ): 'good' | 'warning' | 'poor' => {
     if (!thresholds) return 'good'
     if (value <= thresholds.good) return 'good'
     if (value <= thresholds.warning) return 'warning'
@@ -232,10 +250,10 @@ function RealtimeMetricsSection({
           title="平均响应时间"
           value={aggregatedData.apiMetrics.averageResponseTime}
           unit="ms"
-          status={getStatus(
-            aggregatedData.apiMetrics.averageResponseTime,
-            { good: 500, warning: 2000 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.averageResponseTime, {
+            good: 500,
+            warning: 2000,
+          })}
           icon={<Clock className="h-4 w-4" />}
           description="API 响应时间"
         />
@@ -243,10 +261,7 @@ function RealtimeMetricsSection({
           title="成功率"
           value={aggregatedData.apiMetrics.successRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.apiMetrics.successRate * 100,
-            { good: 95, warning: 90 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.successRate * 100, { good: 95, warning: 90 })}
           icon={<CheckCircle className="h-4 w-4" />}
           description="API 成功响应率"
         />
@@ -254,10 +269,7 @@ function RealtimeMetricsSection({
           title="错误率"
           value={aggregatedData.apiMetrics.errorRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.apiMetrics.errorRate * 100,
-            { good: 2, warning: 5 }
-          )}
+          status={getStatus(aggregatedData.apiMetrics.errorRate * 100, { good: 2, warning: 5 })}
           icon={<AlertTriangle className="h-4 w-4" />}
           description="API 错误率"
         />
@@ -276,10 +288,10 @@ function RealtimeMetricsSection({
           title="平均持续时间"
           value={aggregatedData.operationMetrics.averageDuration}
           unit="ms"
-          status={getStatus(
-            aggregatedData.operationMetrics.averageDuration,
-            { good: 1000, warning: 5000 }
-          )}
+          status={getStatus(aggregatedData.operationMetrics.averageDuration, {
+            good: 1000,
+            warning: 5000,
+          })}
           icon={<Zap className="h-4 w-4" />}
           description="操作平均耗时"
         />
@@ -287,10 +299,10 @@ function RealtimeMetricsSection({
           title="操作成功率"
           value={aggregatedData.operationMetrics.successRate * 100}
           unit="%"
-          status={getStatus(
-            aggregatedData.operationMetrics.successRate * 100,
-            { good: 95, warning: 90 }
-          )}
+          status={getStatus(aggregatedData.operationMetrics.successRate * 100, {
+            good: 95,
+            warning: 90,
+          })}
           icon={<CheckCircle className="h-4 w-4" />}
           description="操作成功比例"
         />
@@ -304,13 +316,11 @@ function RealtimeMetricsSection({
               <Bell className="h-5 w-5 text-red-500" />
               最近告警
             </CardTitle>
-            <CardDescription>
-              过去 {recentAlarms.length} 条告警事件
-            </CardDescription>
+            <CardDescription>过去 {recentAlarms.length} 条告警事件</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {recentAlarms.map((alarm) => (
+              {recentAlarms.map(alarm => (
                 <div
                   key={alarm.id}
                   className="flex items-start justify-between rounded-lg border p-3 dark:border-gray-700"
@@ -330,16 +340,12 @@ function RealtimeMetricsSection({
                       </Badge>
                       <span className="font-medium">{alarm.type}</span>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{alarm.message}</p>
+                    <p className="text-muted-foreground mt-1 text-sm">{alarm.message}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-medium">
-                      {alarm.currentValue.toFixed(2)}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      阈值: {alarm.threshold}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-sm font-medium">{alarm.currentValue.toFixed(2)}</div>
+                    <div className="text-muted-foreground text-xs">阈值: {alarm.threshold}</div>
+                    <div className="text-muted-foreground text-xs">
                       {new Date(alarm.timestamp).toLocaleString()}
                     </div>
                   </div>
@@ -373,7 +379,9 @@ export function PerformanceMonitorDashboard({
   const fetchData = useCallback(async () => {
     setIsRefreshing(true)
     try {
-      const timeRangeMs = TIME_RANGE_OPTIONS.find((opt) => opt.value === selectedTimeRange)?.milliseconds || 30 * 60 * 1000
+      const timeRangeMs =
+        TIME_RANGE_OPTIONS.find(opt => opt.value === selectedTimeRange)?.milliseconds ||
+        30 * 60 * 1000
 
       // Fetch aggregated metrics
       const aggregated = await monitor.getAggregatedMetrics(timeRangeMs)
@@ -387,7 +395,7 @@ export function PerformanceMonitorDashboard({
       const now = Date.now()
       const newResourceData: ResourceUsageData[] = []
       for (let i = 0; i < 24; i++) {
-        const timestamp = new Date(now - (23 - i) * timeRangeMs / 24).toISOString()
+        const timestamp = new Date(now - ((23 - i) * timeRangeMs) / 24).toISOString()
         newResourceData.push({
           timestamp,
           cpuUsage: 40 + Math.random() * 30,
@@ -432,26 +440,19 @@ export function PerformanceMonitorDashboard({
   return (
     <div className={className}>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">性能监控仪表板</h1>
-          <p className="text-muted-foreground mt-1">
-            实时监控系统性能指标和资源使用情况
-          </p>
+          <p className="text-muted-foreground mt-1">实时监控系统性能指标和资源使用情况</p>
         </div>
         <div className="flex items-center gap-3">
           {lastUpdate && (
-            <div className="text-sm text-muted-foreground">
+            <div className="text-muted-foreground text-sm">
               最后更新: {lastUpdate.toLocaleTimeString()}
             </div>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleManualRefresh}
-            disabled={isRefreshing}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <Button variant="outline" size="sm" onClick={handleManualRefresh} disabled={isRefreshing}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             刷新
           </Button>
         </div>
@@ -459,7 +460,7 @@ export function PerformanceMonitorDashboard({
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="flex items-center justify-between mb-4">
+        <div className="mb-4 flex items-center justify-between">
           <TabsList>
             <TabsTrigger value="realtime" className="flex items-center gap-2">
               <Monitor className="h-4 w-4" />
@@ -481,7 +482,7 @@ export function PerformanceMonitorDashboard({
                 <SelectValue placeholder="选择时间范围" />
               </SelectTrigger>
               <SelectContent>
-                {TIME_RANGE_OPTIONS.map((option) => (
+                {TIME_RANGE_OPTIONS.map(option => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
@@ -493,21 +494,14 @@ export function PerformanceMonitorDashboard({
 
         {/* Realtime Tab */}
         <TabsContent value="realtime" className="mt-0">
-          <RealtimeMetricsSection
-            aggregatedData={aggregatedData}
-            recentAlarms={recentAlarms}
-          />
+          <RealtimeMetricsSection aggregatedData={aggregatedData} recentAlarms={recentAlarms} />
         </TabsContent>
 
         {/* Charts Tab */}
         <TabsContent value="charts" className="mt-0">
           <div className="space-y-6">
             {/* Resource Usage Chart */}
-            <ResourceUsageChart
-              data={resourceData}
-              title="资源使用趋势"
-              height={350}
-            />
+            <ResourceUsageChart data={resourceData} title="资源使用趋势" height={350} />
 
             {/* Performance Charts */}
             <div className="grid gap-6 lg:grid-cols-2">

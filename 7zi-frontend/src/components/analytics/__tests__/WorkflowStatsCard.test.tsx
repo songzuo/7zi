@@ -11,13 +11,7 @@ import { WorkflowStatsCard, WorkflowStatsMiniCard } from '../WorkflowStatsCard'
 
 describe('WorkflowStatsCard', () => {
   it('渲染标题与三个指标标签', () => {
-    render(
-      <WorkflowStatsCard
-        totalExecutions={1234}
-        successRate={92.5}
-        avgDuration={1500}
-      />
-    )
+    render(<WorkflowStatsCard totalExecutions={1234} successRate={92.5} avgDuration={1500} />)
 
     expect(screen.getByText('工作流统计')).toBeInTheDocument()
     expect(screen.getByText('总执行次数')).toBeInTheDocument()
@@ -26,53 +20,33 @@ describe('WorkflowStatsCard', () => {
   })
 
   it('按 formatNumber 规则格式化总执行次数（>=1000 用 K）', () => {
-    render(
-      <WorkflowStatsCard
-        totalExecutions={1234}
-        successRate={92.5}
-        avgDuration={1500}
-      />
-    )
+    render(<WorkflowStatsCard totalExecutions={1234} successRate={92.5} avgDuration={1500} />)
     expect(screen.getByText('1.2K')).toBeInTheDocument()
   })
 
   it('总执行次数 < 1000 时原样显示', () => {
-    render(
-      <WorkflowStatsCard totalExecutions={42} successRate={50} avgDuration={800} />
-    )
+    render(<WorkflowStatsCard totalExecutions={42} successRate={50} avgDuration={800} />)
     expect(screen.getByText('42')).toBeInTheDocument()
   })
 
   it('总执行次数 >= 1000000 时用 M 表示', () => {
-    render(
-      <WorkflowStatsCard
-        totalExecutions={2500000}
-        successRate={50}
-        avgDuration={800}
-      />
-    )
+    render(<WorkflowStatsCard totalExecutions={2500000} successRate={50} avgDuration={800} />)
     expect(screen.getByText('2.5M')).toBeInTheDocument()
   })
 
   it('成功率保留一位小数并展示百分号单位', () => {
-    render(
-      <WorkflowStatsCard totalExecutions={10} successRate={92.53} avgDuration={800} />
-    )
+    render(<WorkflowStatsCard totalExecutions={10} successRate={92.53} avgDuration={800} />)
     expect(screen.getByText('92.5')).toBeInTheDocument()
     expect(screen.getByText('%')).toBeInTheDocument()
   })
 
   it('成功率 >= 90 时展示正向趋势 +5%', () => {
-    render(
-      <WorkflowStatsCard totalExecutions={10} successRate={95} avgDuration={800} />
-    )
+    render(<WorkflowStatsCard totalExecutions={10} successRate={95} avgDuration={800} />)
     expect(screen.getByText('+5%')).toBeInTheDocument()
   })
 
   it('成功率 < 90 时展示负向趋势 -3%', () => {
-    render(
-      <WorkflowStatsCard totalExecutions={10} successRate={70} avgDuration={800} />
-    )
+    render(<WorkflowStatsCard totalExecutions={10} successRate={70} avgDuration={800} />)
     expect(screen.getByText('-3%')).toBeInTheDocument()
   })
 
@@ -83,9 +57,7 @@ describe('WorkflowStatsCard', () => {
     expect(screen.getByText('800ms')).toBeInTheDocument()
     unmount()
 
-    render(
-      <WorkflowStatsCard totalExecutions={10} successRate={70} avgDuration={1500} />
-    )
+    render(<WorkflowStatsCard totalExecutions={10} successRate={70} avgDuration={1500} />)
     expect(screen.getByText('1.5s')).toBeInTheDocument()
   })
 
@@ -102,14 +74,7 @@ describe('WorkflowStatsCard', () => {
   })
 
   it('loading 时数值位置显示占位 "-" 且不展示趋势', () => {
-    render(
-      <WorkflowStatsCard
-        totalExecutions={10}
-        successRate={95}
-        avgDuration={800}
-        loading
-      />
-    )
+    render(<WorkflowStatsCard totalExecutions={10} successRate={95} avgDuration={800} loading />)
 
     const placeholders = screen.getAllByText('-')
     expect(placeholders.length).toBe(3)
@@ -132,9 +97,7 @@ describe('WorkflowStatsCard', () => {
 
 describe('WorkflowStatsMiniCard', () => {
   it('渲染三列紧凑指标', () => {
-    render(
-      <WorkflowStatsMiniCard totalExecutions={1234} successRate={92.5} avgDuration={1500} />
-    )
+    render(<WorkflowStatsMiniCard totalExecutions={1234} successRate={92.5} avgDuration={1500} />)
 
     expect(screen.getByText('执行次数')).toBeInTheDocument()
     expect(screen.getByText('成功率')).toBeInTheDocument()
@@ -147,12 +110,7 @@ describe('WorkflowStatsMiniCard', () => {
 
   it('loading 时三列数值均为 "-"', () => {
     render(
-      <WorkflowStatsMiniCard
-        totalExecutions={1234}
-        successRate={92.5}
-        avgDuration={1500}
-        loading
-      />
+      <WorkflowStatsMiniCard totalExecutions={1234} successRate={92.5} avgDuration={1500} loading />
     )
     expect(screen.getAllByText('-')).toHaveLength(3)
   })

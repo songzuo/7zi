@@ -11,7 +11,11 @@ import { ChatInput } from '../ai-chat/ChatInput'
 describe('T950 Card keyboard semantics', () => {
   it('clickable Card gets role=button/tabIndex=0 and Enter/Space trigger click', () => {
     const onClick = vi.fn()
-    render(<Card clickable onClick={onClick}>可点击卡片</Card>)
+    render(
+      <Card clickable onClick={onClick}>
+        可点击卡片
+      </Card>
+    )
     const el = screen.getByRole('button', { name: '可点击卡片' })
     expect(el).toHaveAttribute('tabIndex', '0')
     fireEvent.keyDown(el, { key: 'Enter' })
@@ -29,7 +33,9 @@ describe('T950 Card keyboard semantics', () => {
     const onClick = vi.fn()
     render(
       <Card clickable onClick={onClick}>
-        <button type="button" data-testid="inner-btn">内部按钮</button>
+        <button type="button" data-testid="inner-btn">
+          内部按钮
+        </button>
       </Card>
     )
     fireEvent.keyDown(screen.getByTestId('inner-btn'), { key: 'Enter' })
@@ -38,7 +44,11 @@ describe('T950 Card keyboard semantics', () => {
 
   it('shared Card gets the same keyboard semantics', () => {
     const onClick = vi.fn()
-    render(<SharedCard clickable onClick={onClick}>共享卡片</SharedCard>)
+    render(
+      <SharedCard clickable onClick={onClick}>
+        共享卡片
+      </SharedCard>
+    )
     const el = screen.getByRole('button', { name: '共享卡片' })
     fireEvent.keyDown(el, { key: 'Enter' })
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -47,7 +57,11 @@ describe('T950 Card keyboard semantics', () => {
   it('caller onKeyDown is preserved and still triggers click on Enter', () => {
     const onClick = vi.fn()
     const onKeyDown = vi.fn()
-    render(<Card clickable onClick={onClick} onKeyDown={onKeyDown}>卡片</Card>)
+    render(
+      <Card clickable onClick={onClick} onKeyDown={onKeyDown}>
+        卡片
+      </Card>
+    )
     fireEvent.keyDown(screen.getByRole('button', { name: '卡片' }), { key: 'Enter' })
     expect(onKeyDown).toHaveBeenCalledTimes(1)
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -62,12 +76,27 @@ describe('T950 ChatInput accessible names', () => {
   })
 
   it('streaming state exposes an accessible stop button', () => {
-    render(<ChatInput value="" onChange={() => undefined} onSubmit={() => undefined} isStreaming onStop={() => undefined} />)
+    render(
+      <ChatInput
+        value=""
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+        isStreaming
+        onStop={() => undefined}
+      />
+    )
     expect(screen.getByRole('button', { name: '停止生成' })).toBeInTheDocument()
   })
 
   it('caller-provided aria-label overrides the default textarea name', () => {
-    render(<ChatInput value="" onChange={() => undefined} onSubmit={() => undefined} aria-label="给 AI 发送消息" />)
+    render(
+      <ChatInput
+        value=""
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+        aria-label="给 AI 发送消息"
+      />
+    )
     expect(screen.getByLabelText('给 AI 发送消息')).toBeInTheDocument()
   })
 })

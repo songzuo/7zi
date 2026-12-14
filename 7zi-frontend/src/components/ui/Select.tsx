@@ -21,13 +21,19 @@ export interface SelectProps {
   className?: string
 }
 
-export function Select({ value, onValueChange, defaultValue = '', children, className }: SelectProps): React.ReactElement {
+export function Select({
+  value,
+  onValueChange,
+  defaultValue = '',
+  children,
+  className,
+}: SelectProps): React.ReactElement {
   const [internalValue, setInternalValue] = useState(defaultValue)
   const [open, setOpen] = useState(false)
-  
+
   const isControlled = value !== undefined
   const currentValue = isControlled ? value : internalValue
-  
+
   const handleValueChange = (newValue: string) => {
     if (!isControlled) {
       setInternalValue(newValue)
@@ -37,10 +43,10 @@ export function Select({ value, onValueChange, defaultValue = '', children, clas
   }
 
   return (
-    <SelectContext.Provider value={{ value: currentValue, onValueChange: handleValueChange, open, setOpen }}>
-      <div className={cn('relative', className)}>
-        {children}
-      </div>
+    <SelectContext.Provider
+      value={{ value: currentValue, onValueChange: handleValueChange, open, setOpen }}
+    >
+      <div className={cn('relative', className)}>{children}</div>
     </SelectContext.Provider>
   )
 }
@@ -60,7 +66,7 @@ export function SelectTrigger({ children, className }: SelectTriggerProps): Reac
       type="button"
       onClick={() => context.setOpen(!context.open)}
       className={cn(
-        'flex h-10 w-full items-center justify-between rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800',
+        'placeholder:text-muted-foreground flex h-10 w-full items-center justify-between rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800',
         className
       )}
     >
@@ -91,7 +97,10 @@ export interface SelectContentProps {
   className?: string
 }
 
-export function SelectContent({ children, className }: SelectContentProps): React.ReactElement | null {
+export function SelectContent({
+  children,
+  className,
+}: SelectContentProps): React.ReactElement | null {
   const context = useContext(SelectContext)
   if (!context) throw new Error('SelectContent must be used within Select')
 
@@ -126,15 +135,13 @@ export function SelectItem({ value, children, className }: SelectItemProps): Rea
     <div
       onClick={() => context.onValueChange(value)}
       className={cn(
-        'relative flex cursor-pointer select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-gray-100 dark:hover:bg-gray-700',
+        'relative flex cursor-pointer items-center py-1.5 pr-2 pl-8 text-sm outline-none select-none hover:bg-gray-100 dark:hover:bg-gray-700',
         isSelected && 'bg-gray-100 dark:bg-gray-700',
         className
       )}
     >
       {isSelected && (
-        <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-          ✓
-        </span>
+        <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">✓</span>
       )}
       {children}
     </div>

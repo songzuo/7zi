@@ -19,13 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/Select'
-import {
-  AlertTriangle,
-  Plus,
-  Trash2,
-  Save,
-  RefreshCw,
-} from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, Save, RefreshCw } from 'lucide-react'
 import { monitor } from '@/lib/monitoring'
 import type { AlarmEvent, MonitoringConfig } from '@/lib/monitoring/types'
 
@@ -130,15 +124,11 @@ export function AlarmConfigPanel(): React.ReactElement {
   }
 
   const handleToggleRule = (id: string) => {
-    setRules(rules.map(rule =>
-      rule.id === id ? { ...rule, enabled: !rule.enabled } : rule
-    ))
+    setRules(rules.map(rule => (rule.id === id ? { ...rule, enabled: !rule.enabled } : rule)))
   }
 
   const handleUpdateRule = (id: string, updates: Partial<AlarmRule>) => {
-    setRules(rules.map(rule =>
-      rule.id === id ? { ...rule, ...updates } : rule
-    ))
+    setRules(rules.map(rule => (rule.id === id ? { ...rule, ...updates } : rule)))
   }
 
   const handleDeleteRule = (id: string) => {
@@ -189,28 +179,16 @@ export function AlarmConfigPanel(): React.ReactElement {
               </CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => loadRecentAlarms()}
-              >
-                <RefreshCw className="h-4 w-4 mr-2" />
+              <Button variant="outline" size="sm" onClick={() => loadRecentAlarms()}>
+                <RefreshCw className="mr-2 h-4 w-4" />
                 Refresh
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAddForm(!showAddForm)}
-              >
-                <Plus className="h-4 w-4 mr-2" />
+              <Button variant="outline" size="sm" onClick={() => setShowAddForm(!showAddForm)}>
+                <Plus className="mr-2 h-4 w-4" />
                 Add Rule
               </Button>
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={isSaving}
-              >
-                <Save className="h-4 w-4 mr-2" />
+              <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                <Save className="mr-2 h-4 w-4" />
                 {isSaving ? 'Saving...' : 'Save'}
               </Button>
             </div>
@@ -218,11 +196,8 @@ export function AlarmConfigPanel(): React.ReactElement {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {rules.map((rule) => (
-              <div
-                key={rule.id}
-                className="rounded-lg border p-4 dark:border-gray-700"
-              >
+            {rules.map(rule => (
+              <div key={rule.id} className="rounded-lg border p-4 dark:border-gray-700">
                 <div className="flex items-start justify-between">
                   <div className="flex-1 space-y-3">
                     <div className="flex items-center gap-3">
@@ -232,12 +207,10 @@ export function AlarmConfigPanel(): React.ReactElement {
                       />
                       <Input
                         value={rule.name}
-                        onChange={(e) => handleUpdateRule(rule.id, { name: e.target.value })}
+                        onChange={e => handleUpdateRule(rule.id, { name: e.target.value })}
                         className="max-w-xs"
                       />
-                      <Badge className={getSeverityColor(rule.severity)}>
-                        {rule.severity}
-                      </Badge>
+                      <Badge className={getSeverityColor(rule.severity)}>{rule.severity}</Badge>
                     </div>
 
                     <div className="grid grid-cols-3 gap-4">
@@ -245,7 +218,11 @@ export function AlarmConfigPanel(): React.ReactElement {
                         <Label className="text-xs text-gray-500">Metric</Label>
                         <Select
                           value={rule.metric}
-                          onValueChange={(value: string) => handleUpdateRule(rule.id, { metric: value as 'errorRate' | 'responseTime' | 'operationDuration' })}
+                          onValueChange={(value: string) =>
+                            handleUpdateRule(rule.id, {
+                              metric: value as 'errorRate' | 'responseTime' | 'operationDuration',
+                            })
+                          }
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -264,10 +241,16 @@ export function AlarmConfigPanel(): React.ReactElement {
                           <Input
                             type="number"
                             value={rule.threshold}
-                            onChange={(e) => handleUpdateRule(rule.id, { threshold: parseFloat(e.target.value) || 0 })}
+                            onChange={e =>
+                              handleUpdateRule(rule.id, {
+                                threshold: parseFloat(e.target.value) || 0,
+                              })
+                            }
                             className="w-24"
                           />
-                          <span className="text-sm text-gray-500">{getMetricUnit(rule.metric)}</span>
+                          <span className="text-sm text-gray-500">
+                            {getMetricUnit(rule.metric)}
+                          </span>
                         </div>
                       </div>
 
@@ -275,7 +258,9 @@ export function AlarmConfigPanel(): React.ReactElement {
                         <Label className="text-xs text-gray-500">Time Window</Label>
                         <Select
                           value={rule.windowMs.toString()}
-                          onValueChange={(value) => handleUpdateRule(rule.id, { windowMs: parseInt(value) })}
+                          onValueChange={value =>
+                            handleUpdateRule(rule.id, { windowMs: parseInt(value) })
+                          }
                         >
                           <SelectTrigger>
                             <SelectValue />
@@ -295,7 +280,11 @@ export function AlarmConfigPanel(): React.ReactElement {
                       <Label className="text-xs text-gray-500">Severity</Label>
                       <Select
                         value={rule.severity}
-                        onValueChange={(value: string) => handleUpdateRule(rule.id, { severity: value as 'low' | 'medium' | 'high' | 'critical' })}
+                        onValueChange={(value: string) =>
+                          handleUpdateRule(rule.id, {
+                            severity: value as 'low' | 'medium' | 'high' | 'critical',
+                          })
+                        }
                       >
                         <SelectTrigger className="w-48">
                           <SelectValue />
@@ -314,11 +303,7 @@ export function AlarmConfigPanel(): React.ReactElement {
                     )}
                   </div>
 
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDeleteRule(rule.id)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => handleDeleteRule(rule.id)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -336,33 +321,25 @@ export function AlarmConfigPanel(): React.ReactElement {
               <AlertTriangle className="h-5 w-5 text-red-500" />
               Recent Alarms
             </CardTitle>
-            <CardDescription>
-              Last {recentAlarms.length} alarm events
-            </CardDescription>
+            <CardDescription>Last {recentAlarms.length} alarm events</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {recentAlarms.map((alarm) => (
+              {recentAlarms.map(alarm => (
                 <div
                   key={alarm.id}
                   className="flex items-start justify-between rounded-lg border p-3 dark:border-gray-700"
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <Badge className={getSeverityColor(alarm.severity)}>
-                        {alarm.severity}
-                      </Badge>
+                      <Badge className={getSeverityColor(alarm.severity)}>{alarm.severity}</Badge>
                       <span className="font-medium">{alarm.type}</span>
                     </div>
                     <p className="mt-1 text-sm text-gray-500">{alarm.message}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-medium">
-                      {alarm.currentValue.toFixed(2)}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      Threshold: {alarm.threshold}
-                    </div>
+                    <div className="text-sm font-medium">{alarm.currentValue.toFixed(2)}</div>
+                    <div className="text-xs text-gray-500">Threshold: {alarm.threshold}</div>
                     <div className="text-xs text-gray-400">
                       {new Date(alarm.timestamp).toLocaleString()}
                     </div>

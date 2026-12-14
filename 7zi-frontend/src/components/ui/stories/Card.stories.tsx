@@ -16,7 +16,7 @@ import { Button } from '../Button'
 /**
  * Card 组件 - 卡片组件
  * 用于展示内容、图片、信息等，包含增强的交互反馈
- * 
+ *
  * ## 组件特性
  * - 多种阴影效果：none、sm、md、lg、xl
  * - 可点击状态和悬停效果
@@ -118,7 +118,7 @@ export const Default: Story = {
     ),
   },
   decorators: [
-    (Story) => (
+    Story => (
       <div className="max-w-sm">
         <Story />
       </div>
@@ -137,9 +137,7 @@ export const WithHeaderFooter: Story = {
           <CardTitle>卡片标题</CardTitle>
         </CardHeader>
         <CardBody>
-          <CardText>
-            这是卡片的主体内容区域。可以使用段落、列表、图片等多种内容形式。
-          </CardText>
+          <CardText>这是卡片的主体内容区域。可以使用段落、列表、图片等多种内容形式。</CardText>
         </CardBody>
         <CardFooter>
           <div className="flex items-center justify-between">
@@ -204,7 +202,7 @@ export const Clickable: Story = {
       <Card
         clickable
         onClick={() => alert('卡片被点击!')}
-        onKeyDown={(e) => {
+        onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
             alert('卡片被点击!')
@@ -246,12 +244,14 @@ export const WithBadge: Story = {
             <CardTitle>新功能发布</CardTitle>
             <CardBadge color="blue">NEW</CardBadge>
           </div>
-          <CardText>
-            我们发布了全新的功能，包括性能优化、界面改进和新特性支持。
-          </CardText>
+          <CardText>我们发布了全新的功能，包括性能优化、界面改进和新特性支持。</CardText>
           <div className="mt-3 flex gap-2">
-            <CardBadge color="green" variant="soft">已上线</CardBadge>
-            <CardBadge color="purple" variant="outline">v2.0</CardBadge>
+            <CardBadge color="green" variant="soft">
+              已上线
+            </CardBadge>
+            <CardBadge color="purple" variant="outline">
+              v2.0
+            </CardBadge>
           </div>
         </CardBody>
       </Card>
@@ -272,7 +272,7 @@ export const WithBadge: Story = {
 export const Shadows: Story = {
   render: () => (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-      {(['none', 'sm', 'md', 'lg', 'xl'] as const).map((shadow) => (
+      {(['none', 'sm', 'md', 'lg', 'xl'] as const).map(shadow => (
         <Card key={shadow} shadow={shadow}>
           <CardBody>
             <p className="text-center font-medium capitalize">{shadow}</p>
@@ -299,9 +299,7 @@ export const Bordered: Story = {
       <Card bordered>
         <CardBody>
           <CardTitle>边框高亮卡片</CardTitle>
-          <CardText>
-            悬停时边框颜色会变化，突出卡片的交互性。适用于可交互的卡片元素。
-          </CardText>
+          <CardText>悬停时边框颜色会变化，突出卡片的交互性。适用于可交互的卡片元素。</CardText>
         </CardBody>
       </Card>
     </div>
@@ -329,7 +327,7 @@ export const NoHover: Story = {
     ),
   },
   decorators: [
-    (Story) => (
+    Story => (
       <div className="max-w-sm">
         <Story />
       </div>
@@ -343,7 +341,7 @@ export const NoHover: Story = {
 export const GridLayout: Story = {
   render: () => (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
+      {[1, 2, 3, 4, 5, 6].map(i => (
         <Card key={i} clickable hoverable>
           <CardImage
             src={`https://picsum.photos/seed/${i}/400/200`}
@@ -381,11 +379,11 @@ export const WithActions: Story = {
       <Card>
         <CardBody>
           <CardTitle>操作卡片</CardTitle>
-          <CardText>
-            这是带有操作按钮的卡片示例。底部区域可以放置各种操作按钮。
-          </CardText>
+          <CardText>这是带有操作按钮的卡片示例。底部区域可以放置各种操作按钮。</CardText>
           <CardActions align="right">
-            <Button variant="ghost" size="sm">取消</Button>
+            <Button variant="ghost" size="sm">
+              取消
+            </Button>
             <Button size="sm">确认</Button>
           </CardActions>
         </CardBody>
@@ -415,7 +413,7 @@ export const ProductCard: Story = {
             height="md"
             zoomOnHover
           />
-          <div className="absolute right-2 top-2">
+          <div className="absolute top-2 right-2">
             <CardBadge color="red">限时 -30%</CardBadge>
           </div>
         </div>
@@ -436,7 +434,9 @@ export const ProductCard: Story = {
             <span>已售 2.3k</span>
           </CardMeta>
           <CardActions align="center">
-            <Button size="sm" fullWidth>加入购物车</Button>
+            <Button size="sm" fullWidth>
+              加入购物车
+            </Button>
           </CardActions>
         </CardBody>
       </Card>
@@ -462,7 +462,7 @@ export const StatsCard: Story = {
         { label: '今日订单', value: '1,234', change: '+8.2%', up: true },
         { label: '总收入', value: '¥98,765', change: '-2.1%', up: false },
         { label: '活跃用户', value: '8,924', change: '+15.3%', up: true },
-      ].map((stat) => (
+      ].map(stat => (
         <Card key={stat.label}>
           <CardBody>
             <p className="text-sm text-gray-500">{stat.label}</p>

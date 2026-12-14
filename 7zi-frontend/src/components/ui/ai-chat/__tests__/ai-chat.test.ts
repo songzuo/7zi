@@ -239,13 +239,16 @@ describe('SuggestionPanel', () => {
     })
 
     it('groups suggestions by category', () => {
-      const grouped = mockSuggestions.reduce((acc, sug) => {
-        if (!acc[sug.category]) {
-          acc[sug.category] = []
-        }
-        acc[sug.category]!.push(sug)
-        return acc
-      }, {} as Record<string, Suggestion[]>)
+      const grouped = mockSuggestions.reduce(
+        (acc, sug) => {
+          if (!acc[sug.category]) {
+            acc[sug.category] = []
+          }
+          acc[sug.category]!.push(sug)
+          return acc
+        },
+        {} as Record<string, Suggestion[]>
+      )
 
       expect(Object.keys(grouped).length).toBe(3)
       expect(grouped['workflow']).toHaveLength(1)
@@ -271,7 +274,7 @@ describe('SuggestionPanel', () => {
     })
 
     it('shows high priority indicator', () => {
-      const highPriority = mockSuggestions.find((s) => s.priority === 'high')
+      const highPriority = mockSuggestions.find(s => s.priority === 'high')
       expect(highPriority).toBeDefined()
     })
   })
@@ -345,7 +348,12 @@ describe('AIChatStore', () => {
 
   describe('Status Transitions', () => {
     it('starts in idle state', () => {
-      const state: ChatState = { messages: [], status: 'idle', currentConversationId: null, isLoading: false }
+      const state: ChatState = {
+        messages: [],
+        status: 'idle',
+        currentConversationId: null,
+        isLoading: false,
+      }
       expect(state.status).toBe('idle')
     })
 
@@ -381,7 +389,7 @@ describe('AIChatStore', () => {
         { id: 'conv_1', title: 'Chat 1' },
         { id: 'conv_2', title: 'Chat 2' },
       ]
-      const selected = conversations.find((c) => c.id === 'conv_2')
+      const selected = conversations.find(c => c.id === 'conv_2')
       expect(selected?.title).toBe('Chat 2')
     })
 
@@ -391,7 +399,7 @@ describe('AIChatStore', () => {
         { id: 'conv_2', title: 'Chat 2' },
       ]
       const deleteId = 'conv_1'
-      conversations = conversations.filter((c) => c.id !== deleteId)
+      conversations = conversations.filter(c => c.id !== deleteId)
       expect(conversations.length).toBe(1)
       expect(conversations[0].id).toBe('conv_2')
     })
@@ -444,8 +452,8 @@ describe('AI API Client', () => {
         { id: '1', delta: '', done: true },
       ]
       const fullContent = chunks
-        .filter((c) => !c.done)
-        .map((c) => c.delta)
+        .filter(c => !c.done)
+        .map(c => c.delta)
         .join('')
       expect(fullContent).toBe('Hello World')
     })
@@ -476,7 +484,7 @@ describe('AI API Client', () => {
     it('parses SSE data format', () => {
       const sseData = 'data: {"delta":"Hello","done":false}\n\ndata: [DONE]'
       const lines = sseData.split('\n')
-      const dataLine = lines.find((l) => l.startsWith('data: '))
+      const dataLine = lines.find(l => l.startsWith('data: '))
       expect(dataLine).toBeDefined()
     })
   })

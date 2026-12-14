@@ -7,7 +7,18 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ComposedChart, Line, Area, AreaChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import {
+  ComposedChart,
+  Line,
+  Area,
+  AreaChart,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { cn } from '@/lib/utils'
 import type { ResourceUsageData } from '@/lib/analytics/types'
@@ -51,8 +62,8 @@ function CustomTooltip({
 }) {
   if (active && payload && payload.length) {
     return (
-      <div className="rounded-lg border bg-background p-3 shadow-md">
-        <p className="text-sm font-medium text-foreground mb-2">{label}</p>
+      <div className="bg-background rounded-lg border p-3 shadow-md">
+        <p className="text-foreground mb-2 text-sm font-medium">{label}</p>
         {payload.map((entry, index) => (
           <p key={index} className="text-sm" style={{ color: entry.color }}>
             {entry.name}: {entry.value.toFixed(1)}%
@@ -96,10 +107,7 @@ export function ResourceUsageChart({
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={height}>
-          <ComposedChart
-            data={chartData}
-            margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-          >
+          <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
             <XAxis
               dataKey="time"
@@ -111,7 +119,7 @@ export function ResourceUsageChart({
               tick={{ fontSize: 12 }}
               className="text-muted-foreground"
               domain={[0, 100]}
-              tickFormatter={(value) => `${value}%`}
+              tickFormatter={value => `${value}%`}
             />
             <Tooltip content={<CustomTooltip />} />
             <Legend />
@@ -185,14 +193,14 @@ export function MiniResourceChart({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
-      <Area
-        type="monotone"
-        dataKey="value"
-        stroke={colorMap[type]}
-        fill={colorMap[type]}
-        fillOpacity={0.3}
-        strokeWidth={2}
-      />
+        <Area
+          type="monotone"
+          dataKey="value"
+          stroke={colorMap[type]}
+          fill={colorMap[type]}
+          fillOpacity={0.3}
+          strokeWidth={2}
+        />
       </AreaChart>
     </ResponsiveContainer>
   )

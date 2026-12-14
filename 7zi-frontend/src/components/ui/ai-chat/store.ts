@@ -5,11 +5,16 @@
 
 import { create } from 'zustand'
 import { v4 as uuidv4 } from 'uuid'
-import type { AIChatStore, AIConversation, AIMessage, AISuggestion, SuggestionRequest, ChatStatus, StreamStats } from './types'
-import {
-  aiClient,
-  AIAuthError,
-} from './client'
+import type {
+  AIChatStore,
+  AIConversation,
+  AIMessage,
+  AISuggestion,
+  SuggestionRequest,
+  ChatStatus,
+  StreamStats,
+} from './types'
+import { aiClient, AIAuthError } from './client'
 import { logger } from '@/lib/logger'
 
 // ============================================
@@ -54,19 +59,21 @@ const DEFAULT_SYSTEM_PROMPT = `你是一个专业的AI助手，名字是 7zi助�
 // Store
 // ============================================
 
-export const useAIChatStore = create<AIChatStore & {
-  // 内部状态
-  _state: InitialState
-  // 内部操作
-  _setStatus: (status: ChatStatus) => void
-  _setLoading: (loading: boolean) => void
-  _addMessage: (message: AIMessage) => void
-  _updateStreamingMessage: (messageId: string, delta: string) => void
-  _setStreamStats: (stats: StreamStats | null) => void
-  _setShowSuggestions: (show: boolean) => void
-  _setSystemPrompt: (prompt: string) => void
-  _setStreamController: (controller: AbortController | null) => void
-}>((set, get) => ({
+export const useAIChatStore = create<
+  AIChatStore & {
+    // 内部状态
+    _state: InitialState
+    // 内部操作
+    _setStatus: (status: ChatStatus) => void
+    _setLoading: (loading: boolean) => void
+    _addMessage: (message: AIMessage) => void
+    _updateStreamingMessage: (messageId: string, delta: string) => void
+    _setStreamStats: (stats: StreamStats | null) => void
+    _setShowSuggestions: (show: boolean) => void
+    _setSystemPrompt: (prompt: string) => void
+    _setStreamController: (controller: AbortController | null) => void
+  }
+>((set, get) => ({
   // ============================================
   // 初始状态
   // ============================================
@@ -114,44 +121,36 @@ export const useAIChatStore = create<AIChatStore & {
   // 内部 setters
   // ============================================
 
-  _setStatus: (status) =>
-    set((state) => ({ _state: { ...state._state, status } })),
+  _setStatus: status => set(state => ({ _state: { ...state._state, status } })),
 
-  _setLoading: (isLoading) =>
-    set((state) => ({ _state: { ...state._state, isLoading } })),
+  _setLoading: isLoading => set(state => ({ _state: { ...state._state, isLoading } })),
 
-  _addMessage: (message) =>
-    set((state) => {
+  _addMessage: message =>
+    set(state => {
       const messages = [...state._state.messages, message]
       // 限制消息数量
       const trimmedMessages =
-        messages.length > MAX_MESSAGES_IN_STORE
-          ? messages.slice(-MAX_MESSAGES_IN_STORE)
-          : messages
+        messages.length > MAX_MESSAGES_IN_STORE ? messages.slice(-MAX_MESSAGES_IN_STORE) : messages
       return { _state: { ...state._state, messages: trimmedMessages } }
     }),
 
   _updateStreamingMessage: (messageId, delta) =>
-    set((state) => {
-      const messages = state._state.messages.map((m) =>
-        m.id === messageId
-          ? { ...m, content: m.content + delta }
-          : m
+    set(state => {
+      const messages = state._state.messages.map(m =>
+        m.id === messageId ? { ...m, content: m.content + delta } : m
       )
       return { _state: { ...state._state, messages } }
     }),
 
-  _setStreamStats: (streamStats) =>
-    set((state) => ({ _state: { ...state._state, streamStats } })),
+  _setStreamStats: streamStats => set(state => ({ _state: { ...state._state, streamStats } })),
 
-  _setShowSuggestions: (showSuggestions) =>
-    set((state) => ({ _state: { ...state._state, showSuggestions } })),
+  _setShowSuggestions: showSuggestions =>
+    set(state => ({ _state: { ...state._state, showSuggestions } })),
 
-  _setSystemPrompt: (systemPrompt) =>
-    set((state) => ({ _state: { ...state._state, systemPrompt } })),
+  _setSystemPrompt: systemPrompt => set(state => ({ _state: { ...state._state, systemPrompt } })),
 
-  _setStreamController: (streamController) =>
-    set((state) => ({ _state: { ...state._state, streamController } })),
+  _setStreamController: streamController =>
+    set(state => ({ _state: { ...state._state, streamController } })),
 
   // ============================================
   // Actions
@@ -207,11 +206,12 @@ export const useAIChatStore = create<AIChatStore & {
         role: 'assistant',
         content: '',
         timestamp: Date.now(),
-        error: error instanceof AIAuthError
-          ? '请先登录后再使用 AI 助手'
-          : error instanceof Error
-            ? error.message
-            : '发送消息失败，请重试',
+        error:
+          error instanceof AIAuthError
+            ? '请先登录后再使用 AI 助手'
+            : error instanceof Error
+              ? error.message
+              : '发送消息失败，请重试',
       }
       get()._addMessage(errorMessage)
     } finally {
@@ -270,7 +270,7 @@ export const useAIChatStore = create<AIChatStore & {
             },
             stream: true,
           },
-          (chunk) => {
+          chunk => {
             if (chunk.error) {
               reject(new Error(chunk.error))
               return
@@ -288,10 +288,10 @@ export const useAIChatStore = create<AIChatStore & {
               chunksPerSecond: duration > 0 ? totalChunks / duration : 0,
             })
           },
-          (_usage) => {
+          _usage => {
             resolve()
           },
-          (error) => {
+          error => {
             reject(error)
           }
         )
@@ -305,8 +305,8 @@ export const useAIChatStore = create<AIChatStore & {
       get()._setStatus('error')
     } finally {
       // 标记流式消息完成
-      set((state) => {
-        const messages = state._state.messages.map((m) =>
+      set(state => {
+        const messages = state._state.messages.map(m =>
           m.id === assistantMessageId ? { ...m, isStreaming: false } : m
         )
         return {
@@ -332,7 +332,7 @@ export const useAIChatStore = create<AIChatStore & {
       status: 'active',
     }
 
-    set((state) => ({
+    set(state => ({
       _state: {
         ...state._state,
         currentConversation: newConversation,
@@ -348,7 +348,7 @@ export const useAIChatStore = create<AIChatStore & {
    */
   selectConversation: async (id: string) => {
     const { _state } = get()
-    const conversation = _state.conversations.find((c) => c.id === id)
+    const conversation = _state.conversations.find(c => c.id === id)
 
     if (!conversation) {
       logger.warn('[AIChat] Conversation not found', { id })
@@ -359,7 +359,7 @@ export const useAIChatStore = create<AIChatStore & {
     try {
       // 获取完整对话
       const fullConversation = await aiClient.getConversation(id)
-      set((state) => ({
+      set(state => ({
         _state: {
           ...state._state,
           currentConversation: fullConversation,
@@ -369,7 +369,7 @@ export const useAIChatStore = create<AIChatStore & {
     } catch (error) {
       logger.error('[AIChat] selectConversation error:', error instanceof Error ? error : undefined)
       // 使用本地缓存
-      set((state) => ({
+      set(state => ({
         _state: {
           ...state._state,
           currentConversation: conversation,
@@ -394,10 +394,10 @@ export const useAIChatStore = create<AIChatStore & {
     }
 
     // 从本地状态移除
-    const conversations = _state.conversations.filter((c) => c.id !== id)
+    const conversations = _state.conversations.filter(c => c.id !== id)
     const isDeletingCurrent = _state.currentConversation?.id === id
 
-    set((state) => ({
+    set(state => ({
       _state: {
         ...state._state,
         conversations,
@@ -420,12 +420,12 @@ export const useAIChatStore = create<AIChatStore & {
       updatedAt: Date.now(),
     }
 
-    set((state) => ({
+    set(state => ({
       _state: {
         ...state._state,
         currentConversation: clearedConversation,
         messages: [],
-        conversations: state._state.conversations.map((c) =>
+        conversations: state._state.conversations.map(c =>
           c.id === clearedConversation.id ? clearedConversation : c
         ),
       },
@@ -446,12 +446,12 @@ export const useAIChatStore = create<AIChatStore & {
     get()._setLoading(true)
     try {
       const response = await aiClient.getSuggestions(request)
-      set((state) => ({
+      set(state => ({
         _state: { ...state._state, suggestions: response.suggestions },
       }))
     } catch (error) {
       logger.error('[AIChat] fetchSuggestions error:', error instanceof Error ? error : undefined)
-      set((state) => ({
+      set(state => ({
         _state: { ...state._state, suggestions: [] },
       }))
     } finally {
@@ -464,7 +464,7 @@ export const useAIChatStore = create<AIChatStore & {
    */
   executeSuggestion: async (suggestionId: string) => {
     const { _state } = get()
-    const suggestion = _state.suggestions.find((s) => s.id === suggestionId)
+    const suggestion = _state.suggestions.find(s => s.id === suggestionId)
 
     if (!suggestion) {
       logger.warn('[AIChat] Suggestion not found', { suggestionId })
@@ -472,10 +472,10 @@ export const useAIChatStore = create<AIChatStore & {
     }
 
     // 标记为已执行
-    set((state) => ({
+    set(state => ({
       _state: {
         ...state._state,
-        suggestions: state._state.suggestions.map((s) =>
+        suggestions: state._state.suggestions.map(s =>
           s.id === suggestionId ? { ...s, executed: true } : s
         ),
       },
@@ -504,7 +504,7 @@ export const useAIChatStore = create<AIChatStore & {
    */
   retryMessage: async (messageId: string) => {
     const { _state } = get()
-    const messageIndex = _state.messages.findIndex((m) => m.id === messageId)
+    const messageIndex = _state.messages.findIndex(m => m.id === messageId)
 
     if (messageIndex === -1) return
 
@@ -512,13 +512,13 @@ export const useAIChatStore = create<AIChatStore & {
     const userMessage = _state.messages
       .slice(0, messageIndex)
       .reverse()
-      .find((m) => m.role === 'user')
+      .find(m => m.role === 'user')
 
     if (!userMessage) return
 
     // 删除从该消息开始的所有消息
     const messages = _state.messages.slice(0, messageIndex)
-    set((state) => ({ _state: { ...state._state, messages } }))
+    set(state => ({ _state: { ...state._state, messages } }))
 
     // 重新发送
     await get().sendMessageStream(userMessage.content)
@@ -529,7 +529,7 @@ export const useAIChatStore = create<AIChatStore & {
    */
   copyMessage: (messageId: string) => {
     const { _state } = get()
-    const message = _state.messages.find((m) => m.id === messageId)
+    const message = _state.messages.find(m => m.id === messageId)
 
     if (message) {
       navigator.clipboard.writeText(message.content)
@@ -554,26 +554,26 @@ export const useAIChatStore = create<AIChatStore & {
  * 获取当前消息列表
  */
 export function useAIMessages(): AIMessage[] {
-  return useAIChatStore((state) => state._state.messages)
+  return useAIChatStore(state => state._state.messages)
 }
 
 /**
  * 获取当前状态
  */
 export function useAIStatus(): ChatStatus {
-  return useAIChatStore((state) => state._state.status)
+  return useAIChatStore(state => state._state.status)
 }
 
 /**
  * 获取流式传输统计
  */
 export function useStreamStats(): StreamStats | null {
-  return useAIChatStore((state) => state._state.streamStats)
+  return useAIChatStore(state => state._state.streamStats)
 }
 
 /**
  * 是否显示建议面板
  */
 export function useShowSuggestions(): boolean {
-  return useAIChatStore((state) => state._state.showSuggestions)
+  return useAIChatStore(state => state._state.showSuggestions)
 }

@@ -167,7 +167,7 @@ export function PerformanceChart({
     })
 
     // 添加鼠标交互
-    svg.addEventListener('mousemove', (e) => {
+    svg.addEventListener('mousemove', e => {
       const rect = svg.getBoundingClientRect()
       const mouseX = e.clientX - rect.left - padding.left
 
@@ -220,7 +220,19 @@ export function PerformanceChart({
       const tooltip = svg.querySelector('.tooltip')
       if (tooltip) tooltip.remove()
     })
-  }, [data, color, height, showGrid, showArea, minY, maxY, threshold, thresholdColor, thresholdLabel, unit])
+  }, [
+    data,
+    color,
+    height,
+    showGrid,
+    showArea,
+    minY,
+    maxY,
+    threshold,
+    thresholdColor,
+    thresholdLabel,
+    unit,
+  ])
 
   return (
     <Card>
@@ -228,12 +240,7 @@ export function PerformanceChart({
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <svg
-          ref={svgRef}
-          width="100%"
-          height={height}
-          style={{ display: 'block' }}
-        />
+        <svg ref={svgRef} width="100%" height={height} style={{ display: 'block' }} />
       </CardContent>
     </Card>
   )

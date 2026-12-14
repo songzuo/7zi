@@ -18,7 +18,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend
+  Legend,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { cn } from '@/lib/utils'
@@ -51,7 +51,7 @@ function formatDateLabel(date: string): string {
 function CustomTooltip({
   active,
   payload,
-  label
+  label,
 }: {
   active?: boolean
   payload?: Array<{ value: number; name: string; color: string }>
@@ -59,8 +59,8 @@ function CustomTooltip({
 }) {
   if (active && payload && payload.length) {
     return (
-      <div className="rounded-lg border bg-background p-3 shadow-md">
-        <p className="text-sm font-medium text-foreground mb-1">{label}</p>
+      <div className="bg-background rounded-lg border p-3 shadow-md">
+        <p className="text-foreground mb-1 text-sm font-medium">{label}</p>
         {payload.map((entry, index) => (
           <p key={index} className="text-sm" style={{ color: entry.color }}>
             {entry.name}: {entry.value}
@@ -84,7 +84,7 @@ function generateMockData(days: number): TrendData[] {
     date.setDate(date.getDate() - i)
     data.push({
       timestamp: date.toISOString().split('T')[0],
-      value: Math.floor(Math.random() * 50) + 10
+      value: Math.floor(Math.random() * 50) + 10,
     })
   }
 
@@ -102,7 +102,7 @@ export function ExecutionTrendChart({
   showGrid = true,
   showLegend = false,
   height = 300,
-  className
+  className,
 }: ExecutionTrendChartProps) {
   // 处理数据：使用真实数据或模拟数据
   const chartData = useMemo(() => {
@@ -117,14 +117,14 @@ export function ExecutionTrendChart({
     if (loading) {
       return (
         <div className="flex items-center justify-center" style={{ height }}>
-          <div className="animate-pulse text-muted-foreground">加载中...</div>
+          <div className="text-muted-foreground animate-pulse">加载中...</div>
         </div>
       )
     }
 
     if (chartData.length === 0) {
       return (
-        <div className="flex items-center justify-center text-muted-foreground" style={{ height }}>
+        <div className="text-muted-foreground flex items-center justify-center" style={{ height }}>
           暂无数据
         </div>
       )
@@ -132,7 +132,7 @@ export function ExecutionTrendChart({
 
     const commonProps = {
       data: chartData,
-      margin: { top: 10, right: 10, left: 0, bottom: 0 }
+      margin: { top: 10, right: 10, left: 0, bottom: 0 },
     }
 
     switch (chartType) {
@@ -147,10 +147,7 @@ export function ExecutionTrendChart({
                 tick={{ fontSize: 12 }}
                 className="text-muted-foreground"
               />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                className="text-muted-foreground"
-              />
+              <YAxis tick={{ fontSize: 12 }} className="text-muted-foreground" />
               <Tooltip content={<CustomTooltip />} />
               {showLegend && <Legend />}
               <Area
@@ -177,10 +174,7 @@ export function ExecutionTrendChart({
                 tick={{ fontSize: 12 }}
                 className="text-muted-foreground"
               />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                className="text-muted-foreground"
-              />
+              <YAxis tick={{ fontSize: 12 }} className="text-muted-foreground" />
               <Tooltip content={<CustomTooltip />} />
               {showLegend && <Legend />}
               <Bar
@@ -206,10 +200,7 @@ export function ExecutionTrendChart({
                 tick={{ fontSize: 12 }}
                 className="text-muted-foreground"
               />
-              <YAxis
-                tick={{ fontSize: 12 }}
-                className="text-muted-foreground"
-              />
+              <YAxis tick={{ fontSize: 12 }} className="text-muted-foreground" />
               <Tooltip content={<CustomTooltip />} />
               {showLegend && <Legend />}
               <Line
@@ -229,13 +220,11 @@ export function ExecutionTrendChart({
   }
 
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card className={cn('overflow-hidden', className)}>
       <CardHeader className="pb-2">
         <CardTitle className="text-lg font-semibold">{title}</CardTitle>
       </CardHeader>
-      <CardContent>
-        {renderChart()}
-      </CardContent>
+      <CardContent>{renderChart()}</CardContent>
     </Card>
   )
 }
@@ -247,7 +236,7 @@ export function MiniTrendChart({
   data,
   chartType = 'line',
   height = 100,
-  className: _className
+  className: _className,
 }: {
   data: TrendData[]
   chartType?: 'line' | 'bar'
@@ -260,11 +249,7 @@ export function MiniTrendChart({
     return (
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={chartData} margin={{ top: 5, right: 5, left: 0, bottom: 5 }}>
-          <Bar
-            dataKey="value"
-            fill="hsl(var(--primary))"
-            radius={[2, 2, 0, 0]}
-          />
+          <Bar dataKey="value" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     )
@@ -292,7 +277,7 @@ export function ComparisonTrendChart({
   data,
   title = '趋势对比',
   height = 300,
-  className
+  className,
 }: {
   data: Array<{ name: string; data: TrendData[]; color: string }>
   title?: string
@@ -308,20 +293,22 @@ export function ComparisonTrendChart({
       series.data.forEach(item => dateSet.add(item.timestamp))
     })
 
-    return Array.from(dateSet).sort().map(ts => {
-      const point: Record<string, string | number> = { date: ts }
-      data.forEach(series => {
-        const item = series.data.find(d => d.timestamp === ts)
-        point[series.name] = item?.value ?? 0
+    return Array.from(dateSet)
+      .sort()
+      .map(ts => {
+        const point: Record<string, string | number> = { date: ts }
+        data.forEach(series => {
+          const item = series.data.find(d => d.timestamp === ts)
+          point[series.name] = item?.value ?? 0
+        })
+        return point
       })
-      return point
-    })
   }, [data])
 
   const colors = data?.map(s => s.color) || ['hsl(var(--primary))', 'hsl(var(--secondary))']
 
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card className={cn('overflow-hidden', className)}>
       <CardHeader className="pb-2">
         <CardTitle className="text-lg font-semibold">{title}</CardTitle>
       </CardHeader>

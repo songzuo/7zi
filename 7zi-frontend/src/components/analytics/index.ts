@@ -3,8 +3,4 @@
  */
 
 export { WorkflowStatsCard, WorkflowStatsMiniCard } from './WorkflowStatsCard'
-export {
-  ExecutionTrendChart,
-  MiniTrendChart,
-  ComparisonTrendChart
-} from './ExecutionTrendChart'
+export { ExecutionTrendChart, MiniTrendChart, ComparisonTrendChart } from './ExecutionTrendChart'

@@ -87,14 +87,7 @@ describe('Input Component', () => {
     })
 
     it('错误状态优先级最高', () => {
-      render(
-        <Input
-          error="错误信息"
-          success="成功信息"
-          warning="警告信息"
-          helperText="帮助文本"
-        />
-      )
+      render(<Input error="错误信息" success="成功信息" warning="警告信息" helperText="帮助文本" />)
       expect(screen.getByText('错误信息')).toBeInTheDocument()
     })
   })
@@ -185,13 +178,22 @@ describe('Textarea Component', () => {
     })
 
     it('应该更新字符计数', () => {
-      render(<Textarea showCount maxLength={100} defaultValue="test" data-testid="count-textarea" />)
+      render(
+        <Textarea showCount maxLength={100} defaultValue="test" data-testid="count-textarea" />
+      )
       const count = screen.getByText(/4 \/ 100/)
       expect(count).toBeInTheDocument()
     })
 
     it('超过限制应该显示错误', () => {
-      render(<Textarea showCount maxLength={5} defaultValue="这是一个很长的文本" data-testid="count-textarea" />)
+      render(
+        <Textarea
+          showCount
+          maxLength={5}
+          defaultValue="这是一个很长的文本"
+          data-testid="count-textarea"
+        />
+      )
       const count = screen.getByText(/9 \/ 5/)
       expect(count).toHaveClass('text-red-600')
     })

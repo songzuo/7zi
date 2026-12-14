@@ -19,27 +19,42 @@ import type { ChatWindowProps } from './types'
 // ============================================
 
 const MinimizeIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
   </svg>
 )
 
 const NewChatIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
   </svg>
 )
 
 const SettingsIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+    />
   </svg>
 )
 
 const HistoryIcon = () => (
-  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
   </svg>
 )
 
@@ -108,12 +123,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   }, [stopGeneration])
 
   // 复制消息
-  const handleCopy = useCallback(
-    (content: string) => {
-      navigator.clipboard.writeText(content)
-    },
-    []
-  )
+  const handleCopy = useCallback((content: string) => {
+    navigator.clipboard.writeText(content)
+  }, [])
 
   // 重试
   const handleRetry = useCallback(
@@ -132,7 +144,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   // 切换最小化
   const handleToggleMinimize = useCallback(() => {
-    setMinimized((prev) => !prev)
+    setMinimized(prev => !prev)
   }, [])
 
   // 建议点击
@@ -159,27 +171,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
   // 切换历史
   const handleToggleHistory = useCallback(() => {
-    setShowHistory((prev) => !prev)
+    setShowHistory(prev => !prev)
   }, [])
 
   // 切换设置
   const handleToggleSettings = useCallback(() => {
-    setShowSettings((prev) => !prev)
+    setShowSettings(prev => !prev)
   }, [])
 
   // 最小化模式
   if (minimized) {
     return (
-      <div
-        className={clsx(
-          'fixed bottom-4 right-4 z-50',
-          className
-        )}
-      >
+      <div className={clsx('fixed right-4 bottom-4 z-50', className)}>
         <button
           onClick={handleToggleMinimize}
           className={clsx(
-            'flex items-center gap-3 px-4 py-3 rounded-2xl',
+            'flex items-center gap-3 rounded-2xl px-4 py-3',
             'bg-gradient-to-r from-blue-600 to-purple-600',
             'text-white shadow-2xl shadow-blue-500/30',
             'hover:shadow-3xl hover:scale-105',
@@ -191,9 +198,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           <span className="font-semibold">7zi 助手</span>
           {isStreaming && (
             <span className="flex gap-1">
-              <span className="w-2 h-2 bg-white rounded-full animate-bounce [animation-delay:0ms]" />
-              <span className="w-2 h-2 bg-white rounded-full animate-bounce [animation-delay:150ms]" />
-              <span className="w-2 h-2 bg-white rounded-full animate-bounce [animation-delay:300ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-white [animation-delay:0ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-white [animation-delay:150ms]" />
+              <span className="h-2 w-2 animate-bounce rounded-full bg-white [animation-delay:300ms]" />
             </span>
           )}
         </button>
@@ -204,8 +211,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   return (
     <div
       className={clsx(
-        'fixed bottom-4 right-4 z-50 w-[420px] h-[600px]',
-        'flex flex-col rounded-2xl overflow-hidden',
+        'fixed right-4 bottom-4 z-50 h-[600px] w-[420px]',
+        'flex flex-col overflow-hidden rounded-2xl',
         'bg-white dark:bg-gray-900',
         'shadow-2xl shadow-gray-900/20',
         'border border-gray-200 dark:border-gray-700',
@@ -214,20 +221,20 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       )}
     >
       {/* 头部 */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-600 to-purple-600">
+      <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-3 dark:border-gray-700">
         <div className="flex items-center gap-3">
           <span className="text-xl">🤖</span>
           <div>
-            <h2 className="text-white font-semibold">7zi 助手</h2>
+            <h2 className="font-semibold text-white">7zi 助手</h2>
             {currentConversation && (
-              <p className="text-blue-100 text-xs">{currentConversation.title}</p>
+              <p className="text-xs text-blue-100">{currentConversation.title}</p>
             )}
           </div>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={handleNewChat}
-            className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+            className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             title="新对话"
           >
             <NewChatIcon />
@@ -235,8 +242,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           <button
             onClick={handleToggleHistory}
             className={clsx(
-              'p-2 rounded-lg transition-colors',
-              showHistory ? 'text-white bg-white/20' : 'text-white/80 hover:text-white hover:bg-white/10'
+              'rounded-lg p-2 transition-colors',
+              showHistory
+                ? 'bg-white/20 text-white'
+                : 'text-white/80 hover:bg-white/10 hover:text-white'
             )}
             title="历史记录"
           >
@@ -245,8 +254,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           <button
             onClick={handleToggleSettings}
             className={clsx(
-              'p-2 rounded-lg transition-colors',
-              showSettings ? 'text-white bg-white/20' : 'text-white/80 hover:text-white hover:bg-white/10'
+              'rounded-lg p-2 transition-colors',
+              showSettings
+                ? 'bg-white/20 text-white'
+                : 'text-white/80 hover:bg-white/10 hover:text-white'
             )}
             title="设置"
           >
@@ -254,7 +265,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           </button>
           <button
             onClick={handleToggleMinimize}
-            className="p-2 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+            className="rounded-lg p-2 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             title="最小化"
           >
             <MinimizeIcon />
@@ -265,11 +276,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       {/* 历史面板 */}
       {showHistory && (
         <div className="flex-1 overflow-y-auto border-b border-gray-200 dark:border-gray-700">
-          <div className="p-3 space-y-2">
+          <div className="space-y-2 p-3">
             {conversations.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-4">暂无历史对话</p>
+              <p className="py-4 text-center text-sm text-gray-500">暂无历史对话</p>
             ) : (
-              conversations.map((conv) => (
+              conversations.map(conv => (
                 <button
                   key={conv.id}
                   onClick={() => {
@@ -277,16 +288,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     setShowHistory(false)
                   }}
                   className={clsx(
-                    'w-full p-3 rounded-xl text-left transition-colors',
+                    'w-full rounded-xl p-3 text-left transition-colors',
                     currentConversation?.id === conv.id
-                      ? 'bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800'
-                      : 'bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700'
+                      ? 'border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30'
+                      : 'bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700'
                   )}
                 >
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                  <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
                     {conv.title}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="mt-1 text-xs text-gray-500">
                     {new Date(conv.updatedAt).toLocaleString()}
                   </p>
                 </button>
@@ -300,14 +311,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       {showSettings && (
         <div className="flex-1 overflow-y-auto border-b border-gray-200 dark:border-gray-700">
           <div className="p-4">
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-4">设置</h3>
+            <h3 className="mb-4 font-semibold text-gray-900 dark:text-gray-100">设置</h3>
             <div className="space-y-4">
               <label className="flex items-center justify-between">
                 <span className="text-sm text-gray-700 dark:text-gray-300">显示建议面板</span>
                 <input
                   type="checkbox"
                   checked={storeShowSuggestions}
-                  onChange={(e) => toggleSuggestions(e.target.checked)}
+                  onChange={e => toggleSuggestions(e.target.checked)}
                   className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
               </label>
@@ -316,15 +327,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                   <span className="text-sm text-gray-700 dark:text-gray-300">系统提示</span>
                   <textarea
                     value={_state.systemPrompt}
-                    onChange={(e) => useAIChatStore.getState().updateSystemPrompt?.(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm"
+                    onChange={e => useAIChatStore.getState().updateSystemPrompt?.(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
                     rows={3}
                   />
                 </label>
               </div>
               <button
                 onClick={clearCurrentConversation}
-                className="w-full px-4 py-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-sm font-medium hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+                className="w-full rounded-lg bg-red-100 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/50"
               >
                 清空当前对话
               </button>
@@ -339,18 +350,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
           {/* 消息列表 */}
           <div className="flex-1 overflow-y-auto p-4">
             {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center">
-                <div className="text-6xl mb-4">👋</div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <div className="mb-4 text-6xl">👋</div>
+                <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
                   你好！我是 7zi 助手
                 </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
+                <p className="max-w-xs text-sm text-gray-500 dark:text-gray-400">
                   我可以帮助你处理工作流程、代码调试、数据分析等问题
                 </p>
               </div>
             ) : (
               <div className="space-y-1">
-                {messages.map((message) => (
+                {messages.map(message => (
                   <ChatMessage
                     key={message.id}
                     message={message}
@@ -366,7 +377,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
           {/* 建议面板 */}
           {showSuggestions && storeShowSuggestions && (
-            <div className="border-t border-gray-200 dark:border-gray-700 p-3">
+            <div className="border-t border-gray-200 p-3 dark:border-gray-700">
               <SuggestionPanel
                 suggestions={suggestions}
                 isLoading={isLoading && suggestions.length === 0}
@@ -379,18 +390,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
           {/* 流式状态 */}
           {isStreaming && streamStats && (
-            <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-t border-blue-100 dark:border-blue-800">
+            <div className="border-t border-blue-100 bg-blue-50 px-4 py-2 dark:border-blue-800 dark:bg-blue-900/20">
               <div className="flex items-center justify-between text-xs text-blue-600 dark:text-blue-400">
                 <span>正在生成...</span>
                 <span>
-                  {streamStats.totalCharacters} 字符 · {streamStats.chunksPerSecond.toFixed(1)} 块/秒
+                  {streamStats.totalCharacters} 字符 · {streamStats.chunksPerSecond.toFixed(1)}{' '}
+                  块/秒
                 </span>
               </div>
             </div>
           )}
 
           {/* 输入框 */}
-          <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="border-t border-gray-200 p-4 dark:border-gray-700">
             <ChatInput
               value={inputValue}
               onChange={setInputValue}

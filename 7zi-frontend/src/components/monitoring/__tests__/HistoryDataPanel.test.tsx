@@ -27,8 +27,8 @@ vi.mock('@/lib/monitoring', () => ({
       errorMetrics: {
         totalErrors: 5,
         errorsByType: {
-          'NetworkError': 3,
-          'TimeoutError': 2,
+          NetworkError: 3,
+          TimeoutError: 2,
         },
       },
       timeWindow: {

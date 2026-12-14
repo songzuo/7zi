@@ -84,7 +84,8 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       // 阴影样式
       shadowStyles[shadow],
       // 悬停效果（移动端禁用以提升性能）
-      hoverable && 'transition-all duration-300 ease-out sm:hover:shadow-lg sm:hover:-translate-y-0.5',
+      hoverable &&
+        'transition-all duration-300 ease-out sm:hover:shadow-lg sm:hover:-translate-y-0.5',
       // 可点击状态
       clickable &&
         clsx(
@@ -151,11 +152,7 @@ export interface CardHeaderProps {
 export const CardHeader: React.FC<CardHeaderProps> = ({ children, className, bordered = true }) => {
   return (
     <div
-      className={clsx(
-        'px-6 py-4',
-        bordered && 'border-b border-[var(--color-border)]',
-        className
-      )}
+      className={clsx('px-6 py-4', bordered && 'border-b border-[var(--color-border)]', className)}
     >
       {children}
     </div>
@@ -211,11 +208,7 @@ export const CardFooter: React.FC<CardFooterProps> = ({ children, className, bg 
 
   return (
     <div
-      className={clsx(
-        'border-t border-[var(--color-border)] px-6 py-4',
-        bgStyles[bg],
-        className
-      )}
+      className={clsx('border-t border-[var(--color-border)] px-6 py-4', bgStyles[bg], className)}
     >
       {children}
     </div>

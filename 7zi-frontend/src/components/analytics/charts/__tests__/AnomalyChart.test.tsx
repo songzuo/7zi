@@ -11,10 +11,8 @@ import { AnomalyChart, AnomalySummary } from '../AnomalyChart'
 import type { AnomalyData } from '@/lib/analytics/types'
 
 const now = new Date()
-const minutesAgo = (n: number) =>
-  new Date(now.getTime() - n * 60 * 1000).toISOString()
-const daysAgo = (n: number) =>
-  new Date(now.getTime() - n * 24 * 60 * 60 * 1000).toISOString()
+const minutesAgo = (n: number) => new Date(now.getTime() - n * 60 * 1000).toISOString()
+const daysAgo = (n: number) => new Date(now.getTime() - n * 24 * 60 * 60 * 1000).toISOString()
 
 const anomalies: AnomalyData[] = [
   {
@@ -109,18 +107,14 @@ describe('AnomalyChart', () => {
   it('按时间戳倒序排列（最新在前）', () => {
     const { container } = render(<AnomalyChart data={anomalies} />)
 
-    const messages = Array.from(container.querySelectorAll('p.truncate')).map(
-      el => el.textContent
-    )
+    const messages = Array.from(container.querySelectorAll('p.truncate')).map(el => el.textContent)
     expect(messages).toEqual(['磁盘使用率偏高', '错误率异常升高', '响应时间严重超标'])
   })
 
   it('maxItems 截断展示条数', () => {
     const { container } = render(<AnomalyChart data={anomalies} maxItems={2} />)
 
-    const messages = Array.from(container.querySelectorAll('p.truncate')).map(
-      el => el.textContent
-    )
+    const messages = Array.from(container.querySelectorAll('p.truncate')).map(el => el.textContent)
     expect(messages).toHaveLength(2)
     expect(messages).toEqual(['磁盘使用率偏高', '错误率异常升高'])
     // 总数徽标仍按全量统计

@@ -77,14 +77,7 @@ describe('PerformanceChart', () => {
   })
 
   it('renders chart with custom Y-axis range', () => {
-    render(
-      <PerformanceChart
-        data={mockData}
-        title="Test Chart"
-        minY={0}
-        maxY={200}
-      />
-    )
+    render(<PerformanceChart data={mockData} title="Test Chart" minY={0} maxY={200} />)
     expect(screen.getByText('Test Chart')).toBeInTheDocument()
   })
 

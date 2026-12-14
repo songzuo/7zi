@@ -15,7 +15,12 @@ interface MobileChartProps {
  * Simple bar chart for mobile devices
  * Avoids loading Recharts (~150KB) on mobile
  */
-export function MobileChart({ title, data, color = '#06b6d4', showTrend = true }: MobileChartProps) {
+export function MobileChart({
+  title,
+  data,
+  color = '#06b6d4',
+  showTrend = true,
+}: MobileChartProps) {
   'use memo'
 
   const maxValue = Math.max(...data.map(d => d.value))
@@ -33,9 +38,7 @@ export function MobileChart({ title, data, color = '#06b6d4', showTrend = true }
           <h3 className="text-sm font-semibold">{title}</h3>
           {showTrend && (
             <span
-              className={`text-xs font-medium ${
-                trend >= 0 ? 'text-green-500' : 'text-red-500'
-              }`}
+              className={`text-xs font-medium ${trend >= 0 ? 'text-green-500' : 'text-red-500'}`}
             >
               {trend >= 0 ? '+' : ''}
               {trend.toFixed(1)}%
@@ -51,7 +54,7 @@ export function MobileChart({ title, data, color = '#06b6d4', showTrend = true }
                 <span className="text-slate-600 dark:text-slate-400">{item.label}</span>
                 <span className="font-medium">{item.value}</span>
               </div>
-              <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -65,7 +68,7 @@ export function MobileChart({ title, data, color = '#06b6d4', showTrend = true }
         </div>
 
         {/* Summary Stats */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
+        <div className="flex items-center justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
           <div className="text-xs text-slate-600 dark:text-slate-400">
             Total: {data.reduce((sum, d) => sum + d.value, 0)}
           </div>
@@ -173,7 +176,7 @@ export function MobilePieChart({ title, data }: MobileChartProps) {
 
         {/* Pie Chart */}
         <div className="flex items-center gap-4">
-          <div className="relative w-24 h-24">
+          <div className="relative h-24 w-24">
             <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
               {data.map((item, index) => {
                 const percentage = (item.value / total) * 100
@@ -196,7 +199,7 @@ export function MobilePieChart({ title, data }: MobileChartProps) {
                     key={index}
                     d={`M 50 50 L ${x1} ${y1} A 40 40 0 ${largeArcFlag} 1 ${x2} ${y2} Z`}
                     fill={colors[index % colors.length]}
-                    className="hover:opacity-80 transition-opacity"
+                    className="transition-opacity hover:opacity-80"
                   />
                 )
               })}
@@ -208,13 +211,11 @@ export function MobilePieChart({ title, data }: MobileChartProps) {
             {data.map((item, index) => (
               <div key={index} className="flex items-center gap-2 text-xs">
                 <div
-                  className="w-3 h-3 rounded-full"
+                  className="h-3 w-3 rounded-full"
                   style={{ backgroundColor: colors[index % colors.length] }}
                 />
                 <span className="flex-1 truncate">{item.label}</span>
-                <span className="font-medium">
-                  {((item.value / total) * 100).toFixed(0)}%
-                </span>
+                <span className="font-medium">{((item.value / total) * 100).toFixed(0)}%</span>
               </div>
             ))}
           </div>

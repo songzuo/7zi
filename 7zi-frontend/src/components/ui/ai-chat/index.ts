@@ -12,7 +12,13 @@ export * from './types'
 export { aiClient, AIAuthError, AINetworkError } from './client'
 
 // Store
-export { useAIChatStore, useAIMessages, useAIStatus, useStreamStats, useShowSuggestions } from './store'
+export {
+  useAIChatStore,
+  useAIMessages,
+  useAIStatus,
+  useStreamStats,
+  useShowSuggestions,
+} from './store'
 
 // Components
 export { ChatMessage } from './ChatMessage'

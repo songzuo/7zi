@@ -155,11 +155,7 @@ describe('AnalyticsDashboard', () => {
   it('定时器按 refreshInterval 触发刷新', async () => {
     vi.useFakeTimers()
     const { unmount } = render(
-      <AnalyticsDashboard
-        initialData={metrics}
-        autoRefresh
-        refreshInterval={1000}
-      />
+      <AnalyticsDashboard initialData={metrics} autoRefresh refreshInterval={1000} />
     )
 
     expect(mocks.getAllMetrics).not.toHaveBeenCalled()

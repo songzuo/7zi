@@ -14,7 +14,7 @@ vi.mock('@/lib/monitoring', () => ({
     getAlarms: vi.fn().mockResolvedValue([]),
     updateConfig: vi.fn(),
     getMetrics: vi.fn().mockResolvedValue([]),
-    'config': {
+    config: {
       alarms: {
         errorRate: {
           enabled: true,

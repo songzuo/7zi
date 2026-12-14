@@ -6,7 +6,7 @@ import * as React from 'react'
 /**
  * Modal 组件 - 模态框组件
  * 支持多种尺寸、动画效果
- * 
+ *
  * ## 组件特性
  * - 多种尺寸：sm、md、lg、xl、full
  * - 点击遮罩关闭
@@ -106,17 +106,11 @@ export const Default: Story = {
     return (
       <>
         <Button onClick={() => setIsOpen(true)}>打开模态框</Button>
-        <Modal
-          isOpen={isOpen}
-          onClose={() => setIsOpen(false)}
-          title="示例模态框"
-        >
+        <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="示例模态框">
           <p className="text-gray-600">
             这是模态框的内容区域。你可以在这里放置任何内容，包括文本、表单、图片等。
           </p>
-          <p className="mt-4 text-gray-600">
-            点击遮罩层或按 ESC 键可以关闭模态框。
-          </p>
+          <p className="mt-4 text-gray-600">点击遮罩层或按 ESC 键可以关闭模态框。</p>
         </Modal>
       </>
     )
@@ -160,9 +154,7 @@ export const WithFooter: Story = {
             </>
           }
         >
-          <p className="text-gray-600">
-            你确定要执行此操作吗？此操作无法撤销。
-          </p>
+          <p className="text-gray-600">你确定要执行此操作吗？此操作无法撤销。</p>
         </Modal>
       </>
     )
@@ -233,15 +225,8 @@ export const FullScreen: Story = {
     return (
       <>
         <Button onClick={() => setIsOpen(true)}>打开全屏模态框</Button>
-        <Modal
-          isOpen={isOpen}
-          onClose={() => setIsOpen(false)}
-          title="全屏模态框"
-          size="full"
-        >
-          <p className="text-gray-600">
-            这是全屏尺寸的模态框，几乎占满整个屏幕宽度。
-          </p>
+        <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="全屏模态框" size="full">
+          <p className="text-gray-600">这是全屏尺寸的模态框，几乎占满整个屏幕宽度。</p>
           <p className="mt-2 text-gray-600">
             适用于需要展示大量内容或复杂界面的场景，如图片预览、详细编辑等。
           </p>
@@ -270,8 +255,18 @@ export const WithoutTitle: Story = {
         <Modal isOpen={isOpen} onClose={() => setIsOpen(false)}>
           <div className="py-8 text-center">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-              <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <svg
+                className="h-8 w-8 text-green-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
               </svg>
             </div>
             <h3 className="text-lg font-semibold text-gray-900">操作成功</h3>
@@ -307,16 +302,10 @@ export const NoCloseOnOverlay: Story = {
           onClose={() => setIsOpen(false)}
           title="重要提示"
           closeOnOverlayClick={false}
-          footer={
-            <Button onClick={() => setIsOpen(false)}>我知道了</Button>
-          }
+          footer={<Button onClick={() => setIsOpen(false)}>我知道了</Button>}
         >
-          <p className="text-gray-600">
-            此模态框点击遮罩层不会关闭，必须点击按钮或按 ESC 关闭。
-          </p>
-          <p className="mt-2 text-sm text-red-600">
-            这适用于需要用户明确确认的重要操作。
-          </p>
+          <p className="text-gray-600">此模态框点击遮罩层不会关闭，必须点击按钮或按 ESC 关闭。</p>
+          <p className="mt-2 text-sm text-red-600">这适用于需要用户明确确认的重要操作。</p>
         </Modal>
       </>
     )
@@ -345,9 +334,7 @@ export const WithoutOverlay: Story = {
           title="无遮罩层"
           showOverlay={false}
         >
-          <p className="text-gray-600">
-            这个模态框没有遮罩层，背景内容仍然可见。
-          </p>
+          <p className="text-gray-600">这个模态框没有遮罩层，背景内容仍然可见。</p>
           <p className="mt-2 text-sm text-gray-500">
             注意：由于没有遮罩层，模态框的定位可能需要特别处理。
           </p>
@@ -397,27 +384,23 @@ export const FormModal: Story = {
         >
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                姓名
-              </label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">姓名</label>
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={e => setFormData({ ...formData, name: e.target.value })}
                 placeholder="请输入姓名"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                邮箱
-              </label>
+              <label className="mb-1 block text-sm font-medium text-gray-700">邮箱</label>
               <input
                 type="email"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={e => setFormData({ ...formData, email: e.target.value })}
                 placeholder="请输入邮箱"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
               />
             </div>
           </div>
@@ -468,17 +451,23 @@ export const DangerConfirm: Story = {
         >
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100">
-              <svg className="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              <svg
+                className="h-5 w-5 text-red-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
               </svg>
             </div>
             <div>
-              <p className="text-gray-900">
-                你确定要删除这条数据吗？
-              </p>
-              <p className="mt-1 text-sm text-gray-500">
-                删除操作无法撤销，请谨慎操作。
-              </p>
+              <p className="text-gray-900">你确定要删除这条数据吗？</p>
+              <p className="mt-1 text-sm text-gray-500">删除操作无法撤销，请谨慎操作。</p>
             </div>
           </div>
         </Modal>

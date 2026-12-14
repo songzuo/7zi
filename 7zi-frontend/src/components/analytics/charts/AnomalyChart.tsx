@@ -45,15 +45,15 @@ function getSeverityColor(severity: AnomalyData['severity']): string {
 function getSeverityIcon(severity: AnomalyData['severity']) {
   switch (severity) {
     case 'critical':
-      return <AlertOctagon className="w-4 h-4" />
+      return <AlertOctagon className="h-4 w-4" />
     case 'high':
-      return <AlertTriangle className="w-4 h-4" />
+      return <AlertTriangle className="h-4 w-4" />
     case 'medium':
-      return <AlertCircle className="w-4 h-4" />
+      return <AlertCircle className="h-4 w-4" />
     case 'low':
-      return <Info className="w-4 h-4" />
+      return <Info className="h-4 w-4" />
     default:
-      return <Info className="w-4 h-4" />
+      return <Info className="h-4 w-4" />
   }
 }
 
@@ -81,20 +81,18 @@ function formatTimestamp(timestamp: string): string {
  */
 function AnomalyItem({ anomaly }: { anomaly: AnomalyData }) {
   return (
-    <div className="flex items-start space-x-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors">
-      <div className={cn('p-2 rounded-full', getSeverityColor(anomaly.severity))}>
+    <div className="bg-card hover:bg-accent/50 flex items-start space-x-3 rounded-lg border p-3 transition-colors">
+      <div className={cn('rounded-full p-2', getSeverityColor(anomaly.severity))}>
         {getSeverityIcon(anomaly.severity)}
       </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center space-x-2 mb-1">
-          <p className="text-sm font-medium text-foreground truncate">
-            {anomaly.message}
-          </p>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex items-center space-x-2">
+          <p className="text-foreground truncate text-sm font-medium">{anomaly.message}</p>
           <Badge variant="outline" className="text-xs">
             {anomaly.type}
           </Badge>
         </div>
-        <div className="flex items-center space-x-4 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex items-center space-x-4 text-xs">
           <span>{formatTimestamp(anomaly.timestamp)}</span>
           <span>
             值: {anomaly.value.toFixed(2)} / 阈值: {anomaly.threshold.toFixed(2)}
@@ -116,17 +114,18 @@ export function AnomalyChart({
 }: AnomalyChartProps) {
   // Sort by timestamp (newest first) and limit
   const sortedData = useMemo(() => {
-    return [...data]
-      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
-      .slice(0, maxItems)
+    return [...data].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, maxItems)
   }, [data, maxItems])
 
   // Count by severity
   const severityCounts = useMemo(() => {
-    return data.reduce((acc, anomaly) => {
-      acc[anomaly.severity] = (acc[anomaly.severity] || 0) + 1
-      return acc
-    }, {} as Record<string, number>)
+    return data.reduce(
+      (acc, anomaly) => {
+        acc[anomaly.severity] = (acc[anomaly.severity] || 0) + 1
+        return acc
+      },
+      {} as Record<string, number>
+    )
   }, [data])
 
   const totalAnomalies = data.length
@@ -145,7 +144,7 @@ export function AnomalyChart({
               </Badge>
             )}
             {highCount > 0 && (
-              <Badge variant="outline" className="text-xs border-orange-500 text-orange-500">
+              <Badge variant="outline" className="border-orange-500 text-xs text-orange-500">
                 {highCount} 高
               </Badge>
             )}
@@ -157,14 +156,14 @@ export function AnomalyChart({
       </CardHeader>
       <CardContent>
         {sortedData.length === 0 ? (
-          <div className="flex items-center justify-center h-48 text-muted-foreground">
+          <div className="text-muted-foreground flex h-48 items-center justify-center">
             <div className="text-center">
-              <CheckCircle2 className="w-12 h-12 mx-auto mb-2 text-green-500" />
+              <CheckCircle2 className="mx-auto mb-2 h-12 w-12 text-green-500" />
               <p className="text-sm">未检测到异常</p>
             </div>
           </div>
         ) : (
-          <div className="space-y-2 max-h-80 overflow-y-auto">
+          <div className="max-h-80 space-y-2 overflow-y-auto">
             {sortedData.map((anomaly, index) => (
               <AnomalyItem key={`${anomaly.timestamp}-${index}`} anomaly={anomaly} />
             ))}
@@ -178,16 +177,15 @@ export function AnomalyChart({
 /**
  * AnomalySummary component (compact view)
  */
-export function AnomalySummary({
-  data,
-}: {
-  data: AnomalyData[]
-}) {
+export function AnomalySummary({ data }: { data: AnomalyData[] }) {
   const severityCounts = useMemo(() => {
-    return data.reduce((acc, anomaly) => {
-      acc[anomaly.severity] = (acc[anomaly.severity] || 0) + 1
-      return acc
-    }, {} as Record<string, number>)
+    return data.reduce(
+      (acc, anomaly) => {
+        acc[anomaly.severity] = (acc[anomaly.severity] || 0) + 1
+        return acc
+      },
+      {} as Record<string, number>
+    )
   }, [data])
 
   const total = data.length
@@ -197,7 +195,7 @@ export function AnomalySummary({
   if (total === 0) {
     return (
       <div className="flex items-center space-x-2 text-sm text-green-600">
-        <CheckCircle2 className="w-4 h-4" />
+        <CheckCircle2 className="h-4 w-4" />
         <span>系统正常</span>
       </div>
     )
@@ -211,7 +209,7 @@ export function AnomalySummary({
         </Badge>
       )}
       {high > 0 && (
-        <Badge variant="outline" className="text-xs border-orange-500 text-orange-500">
+        <Badge variant="outline" className="border-orange-500 text-xs text-orange-500">
           {high} 高
         </Badge>
       )}

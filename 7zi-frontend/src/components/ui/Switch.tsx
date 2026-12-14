@@ -14,8 +14,8 @@ export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
         ref={ref}
         type="checkbox"
         checked={checked}
-        onChange={(e) => onCheckedChange?.(e.target.checked)}
-        className={`h-4 w-4 rounded border-gray-300 text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 ${className || ''}`}
+        onChange={e => onCheckedChange?.(e.target.checked)}
+        className={`text-primary focus:ring-primary h-4 w-4 rounded border-gray-300 focus:ring-2 focus:ring-offset-2 ${className || ''}`}
         {...props}
       />
     )

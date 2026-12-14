@@ -5,7 +5,7 @@ import * as React from 'react'
 /**
  * Button 组件 - 按钮组件
  * 支持多种变体、大小、状态，包含增强的交互反馈
- * 
+ *
  * ## 组件特性
  * - 多种变体：primary、secondary、outline、ghost、danger、success
  * - 多种大小：xs、sm、md、lg、xl
@@ -261,8 +261,12 @@ export const Disabled: Story = {
   render: () => (
     <div className="flex flex-wrap gap-3">
       <Button disabled>禁用按钮</Button>
-      <Button variant="outline" disabled>禁用轮廓</Button>
-      <Button variant="ghost" disabled>禁用幽灵</Button>
+      <Button variant="outline" disabled>
+        禁用轮廓
+      </Button>
+      <Button variant="ghost" disabled>
+        禁用幽灵
+      </Button>
     </div>
   ),
   parameters: {
@@ -327,26 +331,10 @@ export const WithIcon: Story = {
 export const IconButtonStory: Story = {
   render: () => (
     <div className="flex flex-wrap gap-3">
-      <IconButton
-        icon={<span>⚙️</span>}
-        aria-label="设置"
-        variant="primary"
-      />
-      <IconButton
-        icon={<span>🔔</span>}
-        aria-label="通知"
-        variant="outline"
-      />
-      <IconButton
-        icon={<span>👤</span>}
-        aria-label="用户"
-        variant="ghost"
-      />
-      <IconButton
-        icon={<span>🗑️</span>}
-        aria-label="删除"
-        variant="danger"
-      />
+      <IconButton icon={<span>⚙️</span>} aria-label="设置" variant="primary" />
+      <IconButton icon={<span>🔔</span>} aria-label="通知" variant="outline" />
+      <IconButton icon={<span>👤</span>} aria-label="用户" variant="ghost" />
+      <IconButton icon={<span>🗑️</span>} aria-label="删除" variant="danger" />
     </div>
   ),
   parameters: {
@@ -375,8 +363,12 @@ export const ButtonGroupStory: Story = {
       <div>
         <p className="mb-2 text-sm text-gray-600">垂直按钮组</p>
         <ButtonGroup orientation="vertical" gap="sm">
-          <Button variant="outline" size="sm">上</Button>
-          <Button variant="outline" size="sm">下</Button>
+          <Button variant="outline" size="sm">
+            上
+          </Button>
+          <Button variant="outline" size="sm">
+            下
+          </Button>
         </ButtonGroup>
       </div>
       <div>
@@ -407,7 +399,9 @@ export const Interactive: Story = {
     return (
       <div className="flex items-center gap-4">
         <Button onClick={() => setCount(c => c + 1)}>点击计数：{count}</Button>
-        <Button variant="ghost" onClick={() => setCount(0)}>重置</Button>
+        <Button variant="ghost" onClick={() => setCount(0)}>
+          重置
+        </Button>
       </div>
     )
   },

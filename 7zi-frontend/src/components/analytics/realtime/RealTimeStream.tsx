@@ -71,7 +71,9 @@ function getStatusColor(status: StreamEvent['status']): string {
 /**
  * Get status badge variant
  */
-function getStatusBadgeVariant(status: StreamEvent['status']): 'default' | 'destructive' | 'outline' | 'secondary' {
+function getStatusBadgeVariant(
+  status: StreamEvent['status']
+): 'default' | 'destructive' | 'outline' | 'secondary' {
   switch (status) {
     case 'success':
       return 'default'
@@ -99,18 +101,18 @@ function formatTimestamp(timestamp: string): string {
  */
 function StreamEventItem({ event }: { event: StreamEvent }) {
   return (
-    <div className="flex items-start space-x-3 p-2 rounded hover:bg-accent/50 transition-colors">
+    <div className="hover:bg-accent/50 flex items-start space-x-3 rounded p-2 transition-colors">
       <div className={cn('mt-0.5', getStatusColor(event.status))}>
-        <Activity className="w-4 h-4" />
+        <Activity className="h-4 w-4" />
       </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center space-x-2 mb-0.5">
-          <p className="text-sm text-foreground truncate">{event.message}</p>
+      <div className="min-w-0 flex-1">
+        <div className="mb-0.5 flex items-center space-x-2">
+          <p className="text-foreground truncate text-sm">{event.message}</p>
           <Badge variant={getStatusBadgeVariant(event.status)} className="text-xs">
             {event.type}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground">{formatTimestamp(event.timestamp)}</p>
+        <p className="text-muted-foreground text-xs">{formatTimestamp(event.timestamp)}</p>
       </div>
     </div>
   )
@@ -143,39 +145,37 @@ export function RealTimeStream({ className }: RealTimeStreamProps) {
     <Card className={cn('overflow-hidden', className)}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-semibold flex items-center space-x-2">
-            <Activity className="w-5 h-5" />
+          <CardTitle className="flex items-center space-x-2 text-lg font-semibold">
+            <Activity className="h-5 w-5" />
             <span>实时数据流</span>
           </CardTitle>
           <div className="flex items-center space-x-2">
             {isConnected ? (
-              <Badge variant="default" className="text-xs bg-green-500">
-                <Wifi className="w-3 h-3 mr-1" />
+              <Badge variant="default" className="bg-green-500 text-xs">
+                <Wifi className="mr-1 h-3 w-3" />
                 已连接
               </Badge>
             ) : (
               <Badge variant="destructive" className="text-xs">
-                <WifiOff className="w-3 h-3 mr-1" />
+                <WifiOff className="mr-1 h-3 w-3" />
                 断开
               </Badge>
             )}
             <Badge variant="outline" className="text-xs">
-              <RefreshCw className="w-3 h-3 mr-1" />
+              <RefreshCw className="mr-1 h-3 w-3" />
               {formatTimestamp(lastUpdate)}
             </Badge>
           </div>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="space-y-1 max-h-48 overflow-y-auto">
+        <div className="max-h-48 space-y-1 overflow-y-auto">
           {events.length === 0 ? (
-            <div className="flex items-center justify-center h-32 text-muted-foreground">
+            <div className="text-muted-foreground flex h-32 items-center justify-center">
               <p className="text-sm">等待数据...</p>
             </div>
           ) : (
-            events.map(event => (
-              <StreamEventItem key={event.id} event={event} />
-            ))
+            events.map(event => <StreamEventItem key={event.id} event={event} />)
           )}
         </div>
       </CardContent>
@@ -201,13 +201,13 @@ export function RealTimeIndicator() {
 
   return (
     <div className="flex items-center space-x-2">
-      <div className={cn(
-        'w-2 h-2 rounded-full',
-        isConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'
-      )} />
-      <span className="text-xs text-muted-foreground">
-        {eventCount} 事件
-      </span>
+      <div
+        className={cn(
+          'h-2 w-2 rounded-full',
+          isConnected ? 'animate-pulse bg-green-500' : 'bg-red-500'
+        )}
+      />
+      <span className="text-muted-foreground text-xs">{eventCount} 事件</span>
     </div>
   )
 }

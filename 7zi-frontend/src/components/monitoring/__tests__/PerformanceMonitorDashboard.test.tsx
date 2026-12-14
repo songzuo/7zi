@@ -269,16 +269,14 @@ describe('PerformanceMonitorDashboard', () => {
   })
 
   it('applies custom className', () => {
-    const { container } = render(
-      <PerformanceMonitorDashboard className="custom-class" />
-    )
+    const { container } = render(<PerformanceMonitorDashboard className="custom-class" />)
     expect(container.firstChild).toHaveClass('custom-class')
   })
 
   it('handles loading state', () => {
     const { monitor } = require('@/lib/monitoring')
     monitor.getAggregatedMetrics.mockImplementation(
-      () => new Promise((resolve) => setTimeout(() => resolve(mockAggregatedMetrics), 1000))
+      () => new Promise(resolve => setTimeout(() => resolve(mockAggregatedMetrics), 1000))
     )
 
     render(<PerformanceMonitorDashboard />)

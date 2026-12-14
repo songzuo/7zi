@@ -11,7 +11,12 @@ export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
   max?: number
 }
 
-export function Progress({ className, value = 0, max = 100, ...props }: ProgressProps): React.ReactElement {
+export function Progress({
+  className,
+  value = 0,
+  max = 100,
+  ...props
+}: ProgressProps): React.ReactElement {
   const percentage = Math.min(Math.max((value / max) * 100, 0), 100)
 
   return (

@@ -83,9 +83,7 @@ describe('KPIDashboard', () => {
   })
 
   it('className 透传到根节点', () => {
-    const { container } = render(
-      <KPIDashboard metrics={metrics} className="kpi-custom" />
-    )
+    const { container } = render(<KPIDashboard metrics={metrics} className="kpi-custom" />)
     expect(container.querySelector('.kpi-custom')).not.toBeNull()
   })
 })
