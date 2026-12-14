@@ -72,7 +72,9 @@ function okHandler() {
   // 声明真实的 handler 签名 (request, context)：
   // 零参实现会让 mock 元组被推断为 []，访问 mock.calls[0][1] 报 TS2493，
   // 且 context 会被判为 possibly undefined（TS18048/TS2532）。
-  return vi.fn(async (_request: NextRequest, _context: RBACUserContext) =>
+  // context 声明为 `RBACUserContext | null`：withOptionalAuth 的签名允许 null，
+  // withUserAuth 则传入非 null 值——两者都能匹配该 mock 类型。
+  return vi.fn(async (_request: NextRequest, _context: RBACUserContext | null) =>
     NextResponse.json({ ok: true }, { status: 200 })
   )
 }
@@ -147,11 +149,11 @@ describe('withUserAuth', () => {
     const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
     expect(handler).toHaveBeenCalledTimes(1)
-    const ctx = handler.mock.calls[0][1]
+    const ctx = handler.mock.calls[0][1]!
     expect(ctx.userId).toBe('user-1')
     expect(ctx.requestId).toMatch(/^req_/)
-    expect(ctx.permissionContext.roles).toEqual([Role.MEMBER])
-    expect(ctx.permissionContext.permissions).toEqual([Permission.USER_READ])
+    expect(ctx.permissionContext!.roles).toEqual([Role.MEMBER])
+    expect(ctx.permissionContext!.permissions).toEqual([Permission.USER_READ])
   })
 
   it('permissionContext is undefined when repository returns null (handler still runs)', async () => {
@@ -159,7 +161,7 @@ describe('withUserAuth', () => {
     const handler = okHandler()
     const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1].permissionContext).toBeUndefined()
+    expect(handler.mock.calls[0][1]!.permissionContext).toBeUndefined()
   })
 
   it('500 INTERNAL_ERROR when permission repository throws a non-auth error', async () => {
@@ -343,8 +345,8 @@ describe('withOptionalAuth', () => {
     const handler = okHandler()
     const res = await withOptionalAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
     expect(res.status).toBe(200)
-    expect(handler.mock.calls[0][1].userId).toBe('user-1')
-    expect(handler.mock.calls[0][1].permissionContext.roles).toEqual([Role.MEMBER])
+    expect(handler.mock.calls[0][1]!.userId).toBe('user-1')
+    expect(handler.mock.calls[0][1]!.permissionContext!.roles).toEqual([Role.MEMBER])
   })
 
   it('handler receives null (never throws/401) when authenticateToken throws', async () => {
