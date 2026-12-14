@@ -471,7 +471,7 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1087** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 统计：**1090** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
 > 生成日期：2026-12-14
 
 #### 根目录文档（docs/*.md）
@@ -685,6 +685,7 @@ docs/
 - `audit-T642-workspace-health.md`
 - `audit-T643-test-gaps.md`
 - `audit-api-openapi-diff-20261210.md`
+- `automation-engine-guide-20261214.md`
 - `backup-dr-plan.md`
 - `bug-report-2026-12-11.md`
 - `ci-cd.md`
@@ -718,6 +719,8 @@ docs/
 - `dev-task-20261214-R207-T1017-1019.md`
 - `dev-task-20261214-R208-T1020-1023.md`
 - `dev-task-20261214-R209-T1026-1028.md`
+- `dev-task-20261214-R235-audit.md`
+- `dev-task-20261214-bugfix-proposal.md`
 - `dev-task-report-2026-12-11.md`
 - `development-priority-matrix.md`
 - `disaster-recovery-plan.md`

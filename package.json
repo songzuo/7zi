@@ -56,6 +56,8 @@
     "check:deps": "madge --warning --circular --extensions ts,tsx --ts-config ./tsconfig.json src/",
     "ci:gate:gen": "node scripts/ci/generate-registry.cjs && node scripts/ci/generate-registry-md.cjs",
     "ci:gate:check": "node scripts/ci/gate-registry-check.cjs",
+    "docs:index:check": "node scripts/gen-docs-index.mjs --check",
+    "docs:index:write": "node scripts/gen-docs-index.mjs --write",
     "prebuild:check-deps": "madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/ || echo '⚠️ Circular dependencies found'"
   },
   "browserslist": [

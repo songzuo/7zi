@@ -241,13 +241,11 @@ function main() {
   const args = process.argv.slice(2)
   const data = collect()
 
-  if (args.includes('--json')) {
-    console.log(JSON.stringify(data, null, 2))
-    return
-  }
-
   const block = renderBlock(data)
 
+  // --check 是**硬门禁**：必须优先于 --json / --write 判断，
+  // 否则 `--check --json` 会先走 JSON 分支直接 return，
+  // 退出码恒为 0 → CI 拿到的是「假绿」（T1140 收口）。
   if (args.includes('--check')) {
     if (!fs.existsSync(INDEX_MD)) {
       console.error('✗ docs/INDEX.md 不存在')
@@ -269,6 +267,12 @@ function main() {
     }
     console.error('✗ docs/INDEX.md 自动区块已漂移，请运行：node scripts/gen-docs-index.mjs --write')
     process.exit(1)
+  }
+
+  // --json 放在 --check 之后：保证 --check 永远是硬门禁（退出码非零即失败）
+  if (args.includes('--json')) {
+    console.log(JSON.stringify(data, null, 2))
+    return
   }
 
   if (args.includes('--write')) {
