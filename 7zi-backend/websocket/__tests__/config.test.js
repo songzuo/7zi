@@ -4,7 +4,9 @@
  * Unit tests for websocket/lib/config.js
  */
 
-const { config: { loadConfig, DEFAULT_PORT, DEFAULT_ALLOWED_ORIGIN, DEFAULT_LOG_LEVEL } } = require('./helpers')
+const {
+  config: { loadConfig, DEFAULT_PORT, DEFAULT_ALLOWED_ORIGIN, DEFAULT_LOG_LEVEL },
+} = require('./helpers')
 
 describe('lib/config', () => {
   test('uses defaults when no env is provided', () => {

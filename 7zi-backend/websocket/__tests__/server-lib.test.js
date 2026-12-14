@@ -8,11 +8,7 @@
  */
 
 const http = require('http')
-const {
-  createTestRoomManager,
-  createSilentLogger,
-  createRecordingLogger,
-} = require('./helpers')
+const { createTestRoomManager, createSilentLogger, createRecordingLogger } = require('./helpers')
 
 const {
   createServer,
@@ -252,7 +248,10 @@ describe('lib/server', () => {
 
       const staleSocket = {
         id: 'stale-socket',
-        data: { lastHeartbeat: Date.now() - (HEARTBEAT_TIMEOUT_MS + 1000), user: { id: 'u-stale' } },
+        data: {
+          lastHeartbeat: Date.now() - (HEARTBEAT_TIMEOUT_MS + 1000),
+          user: { id: 'u-stale' },
+        },
         disconnect: jest.fn(),
       }
       const freshSocket = {

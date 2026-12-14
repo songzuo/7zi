@@ -33,13 +33,15 @@ function getJWTSecret(options = {}) {
     if (isProduction) {
       logger.error('[FATAL] JWT_SECRET environment variable is required in production.')
       logger.error(
-        '[FATAL] Generate a secure key: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"'
+        "[FATAL] Generate a secure key: node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\""
       )
       exit(1)
       // process.exit() terminates, but keep a return for injected/mock exits.
       return undefined
     }
-    logger.warn('[WARN] JWT_SECRET not set. Using insecure development key. DO NOT use in production!')
+    logger.warn(
+      '[WARN] JWT_SECRET not set. Using insecure development key. DO NOT use in production!'
+    )
     return DEV_FALLBACK_SECRET
   }
 

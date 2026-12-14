@@ -87,16 +87,13 @@ function startServer(port) {
 
 function httpHealthCheck(port) {
   return new Promise(resolve => {
-    const req = require('http').get(
-      { host: '127.0.0.1', port, path: '/health' },
-      res => {
-        let body = ''
-        res.on('data', d => {
-          body += d.toString()
-        })
-        res.on('end', () => resolve({ status: res.statusCode, body }))
-      }
-    )
+    const req = require('http').get({ host: '127.0.0.1', port, path: '/health' }, res => {
+      let body = ''
+      res.on('data', d => {
+        body += d.toString()
+      })
+      res.on('end', () => resolve({ status: res.statusCode, body }))
+    })
     req.on('error', () => resolve({ status: 0, body: '' }))
     req.setTimeout(10000, () => {
       req.destroy()

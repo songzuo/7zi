@@ -126,7 +126,7 @@ describe('R197-B room-manager cleanup rescheduling', () => {
         timers.set(id, { fn, delay })
         return id
       },
-      clearTimeoutFn: (id) => {
+      clearTimeoutFn: id => {
         cleared.push(id)
         timers.delete(id)
       },
@@ -167,7 +167,9 @@ describe('R197-B auth fallback branches', () => {
     const socket = { id: 's1', handshake: {}, data: {} }
     const next = jest.fn()
     await authenticateSocket(socket, next)
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Authentication token required' }))
+    expect(next).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Authentication token required' })
+    )
     expect(logger.messages('warn')).toBe('Connection rejected: No token provided')
   })
 
@@ -200,7 +202,9 @@ describe('R197-B auth fallback branches', () => {
     const socket = { id: 's3', handshake: { auth: {} }, data: {} }
     const next = jest.fn()
     await authenticateSocket(socket, next)
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Authentication token required' }))
+    expect(next).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Authentication token required' })
+    )
   })
 
   test('demo-mode success path still works when only the needed logger level exists', async () => {
@@ -228,8 +232,13 @@ describe('R197-B auth fallback branches', () => {
       const socket = { id: 's5', handshake: { auth: {} }, data: {} }
       const next = jest.fn()
       await authenticateSocket(socket, next)
-      expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Authentication token required' }))
-      expect(warnSpy).toHaveBeenCalledWith('Connection rejected: No token provided', expect.objectContaining({ socketId: 's5' }))
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Authentication token required' })
+      )
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Connection rejected: No token provided',
+        expect.objectContaining({ socketId: 's5' })
+      )
       expect(infoSpy).not.toHaveBeenCalled()
     } finally {
       infoSpy.mockRestore()
@@ -269,12 +278,12 @@ describe('R197-B auth fallback branches', () => {
     const next = jest.fn()
     await authenticateSocket(socket, next)
     expect(next).toHaveBeenCalledWith()
-    expect(logger.records.warn.map((record) => record.msg)).toEqual([
+    expect(logger.records.warn.map(record => record.msg)).toEqual([
       'Connection accepted: No token provided (demo mode)',
       'Connection accepted with invalid token (demo mode)',
     ])
     expect(logger.records.warn[1].data).toEqual(
-      expect.objectContaining({ socketId: 's6', error: 'transient data failure' }),
+      expect.objectContaining({ socketId: 's6', error: 'transient data failure' })
     )
     expect(socket.data.user).toEqual({
       id: 'demo-transient-user',

@@ -25,7 +25,11 @@ const ROOM_CLEANUP_INTERVAL_MS = 60000
  */
 function createServer(options = {}) {
   const { roomManager, authenticateSocket, logger = console, config = {} } = options
-  const { ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' } = config
+  const {
+    ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ||
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      'http://localhost:3000',
+  } = config
 
   const httpServer = http.createServer((req, res) => {
     // Simple health check endpoint

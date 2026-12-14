@@ -25,13 +25,10 @@ function applyOperation(document, operation) {
 
   if (operation && operation.type === 'insert' && operation.content) {
     content =
-      content.slice(0, operation.position) +
-      operation.content +
-      content.slice(operation.position)
+      content.slice(0, operation.position) + operation.content + content.slice(operation.position)
   } else if (operation && operation.type === 'delete' && operation.length) {
     content =
-      content.slice(0, operation.position) +
-      content.slice(operation.position + operation.length)
+      content.slice(0, operation.position) + content.slice(operation.position + operation.length)
   }
 
   revision++

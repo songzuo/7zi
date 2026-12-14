@@ -44,7 +44,9 @@ describe('lib/jwt-secret', () => {
 
     expect(exit).toHaveBeenCalledTimes(1)
     expect(exit).toHaveBeenCalledWith(1)
-    expect(logger.messages('error')).toMatch(/JWT_SECRET environment variable is required in production/)
+    expect(logger.messages('error')).toMatch(
+      /JWT_SECRET environment variable is required in production/
+    )
     expect(logger.messages('error')).toMatch(/randomBytes\(64\)/)
   })
 

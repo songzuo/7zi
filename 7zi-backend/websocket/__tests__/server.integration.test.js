@@ -160,7 +160,10 @@ describeIntegration('websocket server (integration)', () => {
       })
 
       const error = await new Promise(resolve => {
-        const timer = setTimeout(() => resolve(new Error('timeout waiting for connect_error')), 10000)
+        const timer = setTimeout(
+          () => resolve(new Error('timeout waiting for connect_error')),
+          10000
+        )
         socket.on('connect_error', err => {
           clearTimeout(timer)
           resolve(err)
@@ -192,7 +195,10 @@ describeIntegration('websocket server (integration)', () => {
       })
 
       const error = await new Promise(resolve => {
-        const timer = setTimeout(() => resolve(new Error('timeout waiting for connect_error')), 10000)
+        const timer = setTimeout(
+          () => resolve(new Error('timeout waiting for connect_error')),
+          10000
+        )
         socket.on('connect_error', err => {
           clearTimeout(timer)
           resolve(err)

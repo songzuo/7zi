@@ -66,7 +66,9 @@ describe('production guard: JWT_SECRET required', () => {
     expect(result.timedOut).toBe(false)
     expect(result.code).not.toBe(0)
     expect(result.code).toBe(1)
-    expect(result.stderr).toMatch(/\[FATAL\] JWT_SECRET environment variable is required in production/)
+    expect(result.stderr).toMatch(
+      /\[FATAL\] JWT_SECRET environment variable is required in production/
+    )
     // Must not have started listening
     expect(result.stdout).not.toMatch(/WebSocket Server Started/)
   })

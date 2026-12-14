@@ -284,7 +284,9 @@ describe('lib/handlers', () => {
   })
 
   test('presence:typing for an unknown room is a no-op', () => {
-    expect(() => socket.trigger('presence:typing', { roomId: 'ghost', isTyping: true })).not.toThrow()
+    expect(() =>
+      socket.trigger('presence:typing', { roomId: 'ghost', isTyping: true })
+    ).not.toThrow()
   })
 
   // ------------------------------------------------------------------
@@ -326,27 +328,42 @@ describe('lib/handlers', () => {
 
 describe('lib/handlers - applyOperation (pure)', () => {
   test('insert at position 0 prepends', () => {
-    expect(applyOperation({ content: 'world', revision: 3 }, {
-      type: 'insert',
-      position: 0,
-      content: 'hello ',
-    })).toEqual({ content: 'hello world', revision: 4 })
+    expect(
+      applyOperation(
+        { content: 'world', revision: 3 },
+        {
+          type: 'insert',
+          position: 0,
+          content: 'hello ',
+        }
+      )
+    ).toEqual({ content: 'hello world', revision: 4 })
   })
 
   test('insert in the middle', () => {
-    expect(applyOperation({ content: 'ac', revision: 0 }, {
-      type: 'insert',
-      position: 1,
-      content: 'b',
-    })).toEqual({ content: 'abc', revision: 1 })
+    expect(
+      applyOperation(
+        { content: 'ac', revision: 0 },
+        {
+          type: 'insert',
+          position: 1,
+          content: 'b',
+        }
+      )
+    ).toEqual({ content: 'abc', revision: 1 })
   })
 
   test('delete removes the requested range', () => {
-    expect(applyOperation({ content: 'abcdef', revision: 2 }, {
-      type: 'delete',
-      position: 1,
-      length: 3,
-    })).toEqual({ content: 'aef', revision: 3 })
+    expect(
+      applyOperation(
+        { content: 'abcdef', revision: 2 },
+        {
+          type: 'delete',
+          position: 1,
+          length: 3,
+        }
+      )
+    ).toEqual({ content: 'aef', revision: 3 })
   })
 
   test('an unknown operation type only bumps the revision', () => {
@@ -357,14 +374,18 @@ describe('lib/handlers - applyOperation (pure)', () => {
   })
 
   test('an insert without content only bumps the revision', () => {
-    expect(applyOperation({ content: 'abc', revision: 0 }, { type: 'insert', position: 0 })).toEqual({
+    expect(
+      applyOperation({ content: 'abc', revision: 0 }, { type: 'insert', position: 0 })
+    ).toEqual({
       content: 'abc',
       revision: 1,
     })
   })
 
   test('a delete without length only bumps the revision', () => {
-    expect(applyOperation({ content: 'abc', revision: 0 }, { type: 'delete', position: 0 })).toEqual({
+    expect(
+      applyOperation({ content: 'abc', revision: 0 }, { type: 'delete', position: 0 })
+    ).toEqual({
       content: 'abc',
       revision: 1,
     })

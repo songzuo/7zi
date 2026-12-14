@@ -5,15 +5,9 @@ module.exports = {
   // server/timer teardown. The engine suites under
   // ../workflow-engine/backend/test are run by the root package.json
   // "workflow-engine" project, not from here.
-  roots: [
-    '<rootDir>/__tests__'
-  ],
-  testMatch: [
-    '**/__tests__/**/*.test.js'
-  ],
-  collectCoverageFrom: [
-    'server.js'
-  ],
+  roots: ['<rootDir>/__tests__'],
+  testMatch: ['**/__tests__/**/*.test.js'],
+  collectCoverageFrom: ['server.js'],
   coverageDirectory: 'coverage',
-  testTimeout: 20000
-};
+  testTimeout: 20000,
+}

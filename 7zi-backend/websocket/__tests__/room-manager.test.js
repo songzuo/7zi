@@ -4,7 +4,10 @@
  * Unit tests for websocket/lib/room-manager.js - room join / leave logic.
  */
 
-const { roomManager: { RoomManager, USER_COLORS }, createTestRoomManager } = require('./helpers')
+const {
+  roomManager: { RoomManager, USER_COLORS },
+  createTestRoomManager,
+} = require('./helpers')
 
 describe('lib/room-manager', () => {
   let manager
@@ -157,7 +160,12 @@ describe('lib/room-manager', () => {
 
     const info = manager.getRoomInfo('room-13')
     expect(info.userCount).toBe(1)
-    expect(info.users[0]).toMatchObject({ id: 'u1', name: 'Alice', color: '#ef4444', isTyping: true })
+    expect(info.users[0]).toMatchObject({
+      id: 'u1',
+      name: 'Alice',
+      color: '#ef4444',
+      isTyping: true,
+    })
   })
 
   test('generateColor is deterministic and always returns a known colour', () => {
