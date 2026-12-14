@@ -41,6 +41,7 @@ vi.mock('@/lib/services/email', () => ({
 }))
 
 import { crossTenantAccessControl } from '../cross-tenant'
+import { TenantMemberRole } from '@/lib/tenant/types'
 
 const ADMIN = {
   userId: 'admin-1',
@@ -93,7 +94,7 @@ describe('R197A: inviteToTenant 成员校验对象', () => {
     const res = await crossTenantAccessControl.inviteToTenant(ADMIN as never, {
       targetTenantId: 'tenant-dst',
       email: 'invitee@example.com',
-      role: 'member',
+      role: TenantMemberRole.MEMBER,
     })
 
     expect(res.success).toBe(true)
@@ -113,7 +114,7 @@ describe('R197A: inviteToTenant 成员校验对象', () => {
     const res = await crossTenantAccessControl.inviteToTenant(ADMIN as never, {
       targetTenantId: 'tenant-dst',
       email: 'invitee@example.com',
-      role: 'member',
+      role: TenantMemberRole.MEMBER,
     })
 
     expect(res).toMatchObject({ success: false, error: 'User is already a member of this tenant' })
@@ -123,7 +124,7 @@ describe('R197A: inviteToTenant 成员校验对象', () => {
 })
 
 describe('R197-D: inviteToTenant 邀请邮件（best-effort）', () => {
-  const REQ = { targetTenantId: 'tenant-dst', email: 'invitee@example.com', role: 'member' as const }
+  const REQ = { targetTenantId: 'tenant-dst', email: 'invitee@example.com', role: TenantMemberRole.MEMBER }
 
   it('邀请落库后调用邮件服务，参数含收件人/租户名/租户ID与已落库的同一 token', async () => {
     inviteeNotMember()
