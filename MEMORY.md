@@ -511,3 +511,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 核对发现本地领先 `origin/main` 7 个提交，其中包含他人/并行 worker 已落盘的格式化与测试收口；本次仅新增 `477b34af44 docs(index): 刷新自动文档清单至 1091 篇（R235）`，将已入库的 `docs/WORK_AUDIT_2026-12-14.md` 纳入自动清单。刷新后复验 `node scripts/gen-docs-index.mjs --check` 退出 0。
 - 旁路快速审计结论：根 type-check 通过；安全扫描未发现可确认真实硬编码密钥，`docs/cicd-pipeline.md:1054` 的截断私钥模板建议后续改为纯省略号（低优先级）；当前工作区审计时点约 635 件（631 修改 + 4 未跟踪），且 `.local-archive/` 有 2.9MB patch 备份，`7zi-frontend/fix-jwt-secret.patch` 为 ignored 文件，提交时勿误纳入、需确认无真实密钥。
 - README/CHANGELOG/INDEX 手工轮次段仍有历史快照口径（如 R202/R203、R204），与自动区块是两类问题；本次不改手工叙事，避免把审计过程文本当现状。后续如需更新轮次，应单独按提交记录补登。
+
+### R236 同步收口（2026-12-14 18:50，已 push 至 c28d9e0f20）
+- 本地在 R235 之后出现并行 worker 的前端分片收口提交；先核对 ahead/behind（4→后续 1，无 behind）与文件范围，再仅快进推送，未改动这些提交内容。最终 HEAD 与 `origin/main` 同为 `c28d9e0f20`，`node scripts/gen-docs-index.mjs --check` 退出 0。
+- 本轮新增推送的提交链（均为并行收口，只同步不重写）：validation/db、error-reporting/collab/automation、search/knowledge/evomap/theme、alerting/services/pwa、audio/reporting。其提交说明分别标注基线对照无回归或存量失败数不变；本次未重复跑这些分片测试，以各提交说明与 docs 门禁为准。
+- 工作区仍有并行在制品（约 452 修改 + 4 未跟踪，时点值）；`docs/WORK_AUDIT_2026-12-14.md` 已跟踪并进入 INDEX 自动清单。`7zi-frontend/fix-jwt-secret.patch` 被 `.gitignore:*secret*` 忽略，未读内容、未纳入提交；`.local-archive/` 仅为本地 patch 备份（约 2.9MB），未纳入版本库。
