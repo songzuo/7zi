@@ -1,6 +1,6 @@
 /**
  * React Hook for Form Validation
- * 
+ *
  * useValidation hook for managing form state and validation in React components
  */
 
@@ -50,7 +50,9 @@ export interface UseValidationReturn {
   /** Clear field errors */
   clearFieldErrors: (fieldName: string) => void
   /** Submit form */
-  handleSubmit: (onSubmit: (values: Record<string, unknown>) => void | Promise<void>) => (e?: React.FormEvent) => Promise<void>
+  handleSubmit: (
+    onSubmit: (values: Record<string, unknown>) => void | Promise<void>
+  ) => (e?: React.FormEvent) => Promise<void>
 }
 
 // ============================================================================
@@ -81,17 +83,23 @@ export function useValidation(config: FormConfig): UseValidationReturn {
   }, [])
 
   // Handle field change
-  const handleChange = useCallback((fieldName: string, value: unknown) => {
-    setValues(prev => ({ ...prev, [fieldName]: value }))
-    validatorRef.current.handleChange(fieldName, value, values)
-    updateFieldStates()
-  }, [values, updateFieldStates])
+  const handleChange = useCallback(
+    (fieldName: string, value: unknown) => {
+      setValues(prev => ({ ...prev, [fieldName]: value }))
+      validatorRef.current.handleChange(fieldName, value, values)
+      updateFieldStates()
+    },
+    [values, updateFieldStates]
+  )
 
   // Handle field blur
-  const handleBlur = useCallback((fieldName: string) => {
-    validatorRef.current.handleBlur(fieldName, values)
-    updateFieldStates()
-  }, [values, updateFieldStates])
+  const handleBlur = useCallback(
+    (fieldName: string) => {
+      validatorRef.current.handleBlur(fieldName, values)
+      updateFieldStates()
+    },
+    [values, updateFieldStates]
+  )
 
   // Validate all fields
   const validate = useCallback((): FormValidationResult => {
@@ -101,15 +109,18 @@ export function useValidation(config: FormConfig): UseValidationReturn {
   }, [values, updateFieldStates])
 
   // Validate specific field
-  const validateField = useCallback((fieldName: string): FormValidationResult => {
-    const result = validatorRef.current.validateField(fieldName, values[fieldName], {
-      values,
-      fieldName,
-      fieldNames: config.fields.map(f => f.name),
-    })
-    updateFieldStates()
-    return result
-  }, [values, config.fields, updateFieldStates])
+  const validateField = useCallback(
+    (fieldName: string): FormValidationResult => {
+      const result = validatorRef.current.validateField(fieldName, values[fieldName], {
+        values,
+        fieldName,
+        fieldNames: config.fields.map(f => f.name),
+      })
+      updateFieldStates()
+      return result
+    },
+    [values, config.fields, updateFieldStates]
+  )
 
   // Reset form
   const reset = useCallback(() => {
@@ -123,29 +134,38 @@ export function useValidation(config: FormConfig): UseValidationReturn {
   }, [config.fields, updateFieldStates])
 
   // Reset specific field
-  const resetField = useCallback((fieldName: string) => {
-    validatorRef.current.resetField(fieldName)
-    const fieldConfig = config.fields.find(f => f.name === fieldName)
-    setValues(prev => ({
-      ...prev,
-      [fieldName]: fieldConfig?.initialValue ?? '',
-    }))
-    updateFieldStates()
-  }, [config.fields, updateFieldStates])
+  const resetField = useCallback(
+    (fieldName: string) => {
+      validatorRef.current.resetField(fieldName)
+      const fieldConfig = config.fields.find(f => f.name === fieldName)
+      setValues(prev => ({
+        ...prev,
+        [fieldName]: fieldConfig?.initialValue ?? '',
+      }))
+      updateFieldStates()
+    },
+    [config.fields, updateFieldStates]
+  )
 
   // Set field value
-  const setFieldValue = useCallback((fieldName: string, value: unknown) => {
-    validatorRef.current.setFieldValue(fieldName, value)
-    setValues(prev => ({ ...prev, [fieldName]: value }))
-    updateFieldStates()
-  }, [updateFieldStates])
+  const setFieldValue = useCallback(
+    (fieldName: string, value: unknown) => {
+      validatorRef.current.setFieldValue(fieldName, value)
+      setValues(prev => ({ ...prev, [fieldName]: value }))
+      updateFieldStates()
+    },
+    [updateFieldStates]
+  )
 
   // Set multiple field values
-  const setFieldValues = useCallback((newValues: Record<string, unknown>) => {
-    validatorRef.current.setFieldValues(newValues)
-    setValues(prev => ({ ...prev, ...newValues }))
-    updateFieldStates()
-  }, [updateFieldStates])
+  const setFieldValues = useCallback(
+    (newValues: Record<string, unknown>) => {
+      validatorRef.current.setFieldValues(newValues)
+      setValues(prev => ({ ...prev, ...newValues }))
+      updateFieldStates()
+    },
+    [updateFieldStates]
+  )
 
   // Clear all errors
   const clearErrors = useCallback(() => {
@@ -154,10 +174,13 @@ export function useValidation(config: FormConfig): UseValidationReturn {
   }, [updateFieldStates])
 
   // Clear field errors
-  const clearFieldErrors = useCallback((fieldName: string) => {
-    validatorRef.current.clearFieldErrors(fieldName)
-    updateFieldStates()
-  }, [updateFieldStates])
+  const clearFieldErrors = useCallback(
+    (fieldName: string) => {
+      validatorRef.current.clearFieldErrors(fieldName)
+      updateFieldStates()
+    },
+    [updateFieldStates]
+  )
 
   // Submit form
   const handleSubmit = useCallback(

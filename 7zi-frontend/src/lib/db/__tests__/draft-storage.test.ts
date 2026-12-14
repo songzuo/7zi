@@ -6,11 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import {
-  DraftStorageManager,
-  type Draft,
-  type DraftType,
-} from '../draft-storage'
+import { DraftStorageManager, type Draft, type DraftType } from '../draft-storage'
 
 // ============================================================================
 // Test Setup
@@ -737,7 +733,9 @@ describe('DraftStorage', () => {
     it('should efficiently clear expired drafts', async () => {
       // 创建 100 个过期草稿
       await Promise.all(
-        Array.from({ length: 100 }, () => manager.saveDraft('workflow', { expired: true }, { ttl: 1 }))
+        Array.from({ length: 100 }, () =>
+          manager.saveDraft('workflow', { expired: true }, { ttl: 1 })
+        )
       )
 
       // 创建 100 个有效草稿

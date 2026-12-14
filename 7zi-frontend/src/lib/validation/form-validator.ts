@@ -1,10 +1,22 @@
 /**
  * Form Validator
- * 
+ *
  * Main form validation engine with field-level and form-level validation
  */
 
-import type { ValidationRule, ValidationContext, ValidationResult, FormValidationResult, FieldConfig, FormConfig, FieldState, ValidationTrigger, AsyncValidator, AsyncValidationState, FormValidationRule } from './types'
+import type {
+  ValidationRule,
+  ValidationContext,
+  ValidationResult,
+  FormValidationResult,
+  FieldConfig,
+  FormConfig,
+  FieldState,
+  ValidationTrigger,
+  AsyncValidator,
+  AsyncValidationState,
+  FormValidationRule,
+} from './types'
 import { isAsyncValidator, isSyncRule } from './types'
 
 // ============================================================================
@@ -211,7 +223,7 @@ export class FormValidator {
       clearTimeout(asyncState.timer)
     }
 
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       const timer = setTimeout(async () => {
         const result = await this.validateFieldAsync(fieldName, value, context)
         resolve(result)

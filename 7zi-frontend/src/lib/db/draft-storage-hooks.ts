@@ -7,12 +7,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import {
-  Draft,
-  DraftType,
-  SaveDraftOptions,
-  getDraftStorageManager,
-} from './draft-storage'
+import { Draft, DraftType, SaveDraftOptions, getDraftStorageManager } from './draft-storage'
 
 /**
  * 草稿列表状态
@@ -92,10 +87,7 @@ export function useDrafts<T = unknown>(type?: DraftType): UseDraftsResult<T> {
 /**
  * Hook: 管理单个草稿
  */
-export function useDraft<T = unknown>(
-  draftId: string | null,
-  type?: DraftType
-): UseDraftResult<T> {
+export function useDraft<T = unknown>(draftId: string | null, type?: DraftType): UseDraftResult<T> {
   const [draft, setDraft] = useState<Draft<T> | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -114,7 +106,7 @@ export function useDraft<T = unknown>(
     getDraftStorageManager()
       .loadDraft<T>(draftId)
       .then(setDraft)
-      .catch((err) => setError(err instanceof Error ? err : new Error('Failed to load draft')))
+      .catch(err => setError(err instanceof Error ? err : new Error('Failed to load draft')))
       .finally(() => setLoading(false))
   }, [draftId])
 
@@ -314,11 +306,11 @@ export function useDraftInitialization(): { initialized: boolean; clearedCount: 
     const manager = getDraftStorageManager()
     manager
       .clearExpiredDrafts()
-      .then((count) => {
+      .then(count => {
         setClearedCount(count)
         setInitialized(true)
       })
-      .catch((error) => {
+      .catch(error => {
         console.warn('[useDraftInitialization] Failed to initialize:', error)
         setInitialized(true)
       })
@@ -346,14 +338,14 @@ export function useDraftRecovery<T = unknown>(
 
     getDraftStorageManager()
       .listDrafts<T>(type)
-      .then((drafts) => {
+      .then(drafts => {
         if (drafts.length > 0) {
           // 获取最新的草稿
           const latest = drafts.sort((a, b) => b.updatedAt - a.updatedAt)[0]
           setDraft(latest)
         }
       })
-      .catch((error) => {
+      .catch(error => {
         console.warn('[useDraftRecovery] Failed to load drafts:', error)
       })
       .finally(() => setLoading(false))

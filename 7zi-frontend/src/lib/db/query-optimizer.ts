@@ -89,7 +89,10 @@ export class QueryOptimizer {
   private cacheConfig: Required<QueryCacheConfig>
   private batchConfig: Required<BatchConfig>
   private n1Config: N1DetectionConfig
-  private batchQueue: Map<string, Array<{ params: unknown[]; resolve: (result: unknown) => void }>> = new Map()
+  private batchQueue: Map<
+    string,
+    Array<{ params: unknown[]; resolve: (result: unknown) => void }>
+  > = new Map()
   private batchTimers: Map<string, NodeJS.Timeout> = new Map()
   private stats: QueryStats = {
     totalQueries: 0,
@@ -101,10 +104,7 @@ export class QueryOptimizer {
     cacheHitRate: 0,
   }
 
-  constructor(config?: {
-    cache?: Partial<QueryCacheConfig>
-    batch?: Partial<BatchConfig>
-  }) {
+  constructor(config?: { cache?: Partial<QueryCacheConfig>; batch?: Partial<BatchConfig> }) {
     this.cacheConfig = {
       enabled: config?.cache?.enabled ?? true,
       ttl: config?.cache?.ttl ?? 5 * 60 * 1000, // 5分钟
@@ -202,7 +202,7 @@ export class QueryOptimizer {
       return results[0]
     }
 
-    return new Promise<T>((resolve) => {
+    return new Promise<T>(resolve => {
       // 初始化批次队列
       if (!this.batchQueue.has(batchKey)) {
         this.batchQueue.set(batchKey, [])
@@ -217,7 +217,10 @@ export class QueryOptimizer {
       }
 
       // 设置新的定时器
-      const timer = setTimeout(() => this.flushBatch(batchKey, batchFn), this.batchConfig.maxWaitTime)
+      const timer = setTimeout(
+        () => this.flushBatch(batchKey, batchFn),
+        this.batchConfig.maxWaitTime
+      )
       this.batchTimers.set(batchKey, timer)
 
       // 检查是否达到批大小
@@ -387,7 +390,8 @@ export class QueryOptimizer {
       (this.stats.averageDuration * (this.stats.totalQueries - 1) + duration) /
       this.stats.totalQueries
 
-    if (duration > 1000) { // 超过 1 秒视为慢查询
+    if (duration > 1000) {
+      // 超过 1 秒视为慢查询
       this.stats.slowQueries++
     }
 
@@ -482,7 +486,9 @@ export class QueryOptimizer {
   /**
    * 获取最频繁的查询
    */
-  private getMostFrequentQueries(limit: number): Array<{ id: string; query: string; count: number }> {
+  private getMostFrequentQueries(
+    limit: number
+  ): Array<{ id: string; query: string; count: number }> {
     const queryCount = new Map<string, { id: string; count: number }>()
 
     for (const log of this.queryLogs.values()) {

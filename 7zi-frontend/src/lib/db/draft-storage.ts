@@ -95,7 +95,7 @@ class IndexedDBStorage {
         resolve()
       }
 
-      request.onupgradeneeded = (event) => {
+      request.onupgradeneeded = event => {
         const db = (event.target as IDBOpenDBRequest).result
 
         // 创建 drafts 存储
@@ -427,20 +427,19 @@ class LocalStorageStorage {
     const drafts = this.getAll()
     const now = Date.now()
 
-    return Object.values(drafts)
-      .filter(draft => {
-        // 过滤类型
-        if (type && draft.type !== type) {
-          return false
-        }
+    return Object.values(drafts).filter(draft => {
+      // 过滤类型
+      if (type && draft.type !== type) {
+        return false
+      }
 
-        // 过滤过期
-        if (draft.expiresAt && draft.expiresAt < now) {
-          return false
-        }
+      // 过滤过期
+      if (draft.expiresAt && draft.expiresAt < now) {
+        return false
+      }
 
-        return true
-      }) as Draft<T>[]
+      return true
+    }) as Draft<T>[]
   }
 
   /**
@@ -515,10 +514,12 @@ export class DraftStorageManager {
         .then(() => {
           this.useIndexedDB = true
           this.backend = indexedDBStorage
-          
         })
-        .catch((error) => {
-          logger.warn('[DraftStorageManager] IndexedDB not available, falling back to localStorage:', error)
+        .catch(error => {
+          logger.warn(
+            '[DraftStorageManager] IndexedDB not available, falling back to localStorage:',
+            error
+          )
           this.backend = new LocalStorageStorage()
         })
     } else {

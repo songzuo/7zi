@@ -68,7 +68,7 @@ export function zodToRules<T = unknown>(
     // Wrapper types: recurse into the wrapped schema
     switch (def.type) {
       case 'union':
-        def.options?.forEach((option) => processZodType(option))
+        def.options?.forEach(option => processZodType(option))
         return
       case 'optional':
       case 'nullable':
@@ -273,8 +273,7 @@ function createUuidRule(messages?: Record<string, string>, t?: Translator): Vali
       if (typeof value !== 'string') {
         return createResult(false, getErrorMessage('uuid', undefined, messages?.uuid, t))
       }
-      const uuidRegex =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       return uuidRegex.test(value)
         ? createResult(true)
         : createResult(false, getErrorMessage('uuid', undefined, messages?.uuid, t))
@@ -306,7 +305,11 @@ function createPatternRule(
 }
 
 /** Create a min value rule from Zod */
-function createMinRule(min: number, messages?: Record<string, string>, t?: Translator): ValidationRule {
+function createMinRule(
+  min: number,
+  messages?: Record<string, string>,
+  t?: Translator
+): ValidationRule {
   return {
     name: 'min',
     validate: (value: unknown) => {
@@ -324,7 +327,11 @@ function createMinRule(min: number, messages?: Record<string, string>, t?: Trans
 }
 
 /** Create a max value rule from Zod */
-function createMaxRule(max: number, messages?: Record<string, string>, t?: Translator): ValidationRule {
+function createMaxRule(
+  max: number,
+  messages?: Record<string, string>,
+  t?: Translator
+): ValidationRule {
   return {
     name: 'max',
     validate: (value: unknown) => {
@@ -371,11 +378,7 @@ function createMultipleOfRule(
       }
       return num % multipleOf === 0
         ? createResult(true)
-        : createResult(
-            false,
-            `Value must be a multiple of ${multipleOf}`,
-            'multipleOf'
-          )
+        : createResult(false, `Value must be a multiple of ${multipleOf}`, 'multipleOf')
     },
     message: `Value must be a multiple of ${multipleOf}`,
     skipIfEmpty: true,
@@ -435,10 +438,7 @@ export function validateWithZod<T = unknown>(
 }
 
 /** Create a validation rule from a Zod schema */
-export function zodRule<T = unknown>(
-  schema: z.ZodSchema<T>,
-  message?: string
-): ValidationRule<T> {
+export function zodRule<T = unknown>(schema: z.ZodSchema<T>, message?: string): ValidationRule<T> {
   return {
     name: 'zod',
     validate: (value: T) => {

@@ -235,12 +235,20 @@ describe('Core Validators', () => {
 
   describe('equals', () => {
     it('should pass when values match', () => {
-      const context = { values: { password: 'secret123' }, fieldName: 'confirmPassword', fieldNames: ['password', 'confirmPassword'] }
+      const context = {
+        values: { password: 'secret123' },
+        fieldName: 'confirmPassword',
+        fieldNames: ['password', 'confirmPassword'],
+      }
       expect(equals('password').validate('secret123', context).valid).toBe(true)
     })
 
     it('should fail when values do not match', () => {
-      const context = { values: { password: 'secret123' }, fieldName: 'confirmPassword', fieldNames: ['password', 'confirmPassword'] }
+      const context = {
+        values: { password: 'secret123' },
+        fieldName: 'confirmPassword',
+        fieldNames: ['password', 'confirmPassword'],
+      }
       expect(equals('password').validate('different', context).valid).toBe(false)
     })
   })
@@ -259,11 +267,7 @@ describe('Core Validators', () => {
 
   describe('chain', () => {
     it('should build chained validators', () => {
-      const rules = chain<string>()
-        .required()
-        .minLength(5)
-        .maxLength(20)
-        .build()
+      const rules = chain<string>().required().minLength(5).maxLength(20).build()
 
       expect(rules.length).toBe(3)
       expect(rules[0].name).toBe('required')
@@ -272,11 +276,7 @@ describe('Core Validators', () => {
     })
 
     it('should validate with chained rules', () => {
-      const rules = chain<string>()
-        .required()
-        .minLength(5)
-        .email()
-        .build()
+      const rules = chain<string>().required().minLength(5).email().build()
 
       // All rules pass
       let allValid = true

@@ -1,6 +1,6 @@
 /**
  * Form Validation Library
- * 
+ *
  * Comprehensive form validation system with:
  * - Chainable validation rules
  * - Custom validation rules support
@@ -78,15 +78,9 @@ export {
 // React Hooks
 // ============================================================================
 
-export {
-  useValidation,
-  useFieldValidation,
-} from './use-validation'
+export { useValidation, useFieldValidation } from './use-validation'
 
-export type {
-  UseValidationReturn,
-  UseFieldValidationReturn,
-} from './use-validation'
+export type { UseValidationReturn, UseFieldValidationReturn } from './use-validation'
 
 // ============================================================================
 // Async Validators
@@ -113,8 +107,4 @@ export {
 // Zod Integration
 // ============================================================================
 
-export {
-  zodToRules,
-  validateWithZod,
-  zodRule,
-} from './zod-adapter'
+export { zodToRules, validateWithZod, zodRule } from './zod-adapter'

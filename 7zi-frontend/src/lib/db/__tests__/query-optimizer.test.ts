@@ -55,10 +55,7 @@ describe('QueryOptimizer', () => {
 
   describe('executeQuery', () => {
     it('should execute a query and return result', async () => {
-      const result = await optimizer.executeQuery(
-        async () => 'test result',
-        'SELECT * FROM test'
-      )
+      const result = await optimizer.executeQuery(async () => 'test result', 'SELECT * FROM test')
       expect(result).toBe('test result')
     })
 
@@ -85,21 +82,16 @@ describe('QueryOptimizer', () => {
 
     it('should throw error when query function fails', async () => {
       await expect(
-        optimizer.executeQuery(
-          async () => {
-            throw new Error('Query failed')
-          },
-          'SELECT * FROM test'
-        )
+        optimizer.executeQuery(async () => {
+          throw new Error('Query failed')
+        }, 'SELECT * FROM test')
       ).rejects.toThrow('Query failed')
     })
   })
 
   describe('batchExecute', () => {
     it('should execute batch operations', async () => {
-      const batchFn = vi.fn(async (params: unknown[][]) =>
-        params.map((p) => `batch-result-${p[0]}`)
-      )
+      const batchFn = vi.fn(async (params: unknown[][]) => params.map(p => `batch-result-${p[0]}`))
 
       const result = await optimizer.batchExecute('test-batch', ['param1'], batchFn)
       expect(result).toBe('batch-result-param1')
@@ -111,9 +103,7 @@ describe('QueryOptimizer', () => {
         batch: { enabled: false, batchSize: 100, maxWaitTime: 100 },
       })
 
-      const batchFn = vi.fn(async (params: unknown[][]) =>
-        params.map((p) => `result-${p[0]}`)
-      )
+      const batchFn = vi.fn(async (params: unknown[][]) => params.map(p => `result-${p[0]}`))
 
       const result = await disabledOptimizer.batchExecute('test-batch', ['param1'], batchFn)
       expect(result).toBe('result-param1')

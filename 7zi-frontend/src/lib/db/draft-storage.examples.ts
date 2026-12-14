@@ -4,7 +4,16 @@
  * 展示如何使用草稿存储模块的示例代码
  */
 
-import { getDraftStorageManager, saveDraft, loadDraft, listDrafts, deleteDraft, clearExpiredDrafts, updateDraft, initializeDraftStorage } from './draft-storage'
+import {
+  getDraftStorageManager,
+  saveDraft,
+  loadDraft,
+  listDrafts,
+  deleteDraft,
+  clearExpiredDrafts,
+  updateDraft,
+  initializeDraftStorage,
+} from './draft-storage'
 
 /**
  * 示例 1: 基本使用 - 保存和加载草稿
@@ -200,7 +209,9 @@ class WorkflowEditor {
       const latest = drafts.sort((a, b) => b.updatedAt - a.updatedAt)[0]
 
       // 询问用户是否恢复草稿
-      const shouldRestore = confirm(`发现未保存的工作流草稿 (${new Date(latest.updatedAt).toLocaleString()}), 是否恢复？`)
+      const shouldRestore = confirm(
+        `发现未保存的工作流草稿 (${new Date(latest.updatedAt).toLocaleString()}), 是否恢复？`
+      )
 
       if (shouldRestore && latest.data) {
         this.draftId = latest.id

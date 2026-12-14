@@ -176,12 +176,10 @@ describe('Async Validators', () => {
         return Promise.resolve(true)
       })
 
-      const validator = createRetryableAsyncValidator(
-        'test',
-        checkFn,
-        'Validation failed',
-        { maxRetries: 3, retryDelay: 10 }
-      )
+      const validator = createRetryableAsyncValidator('test', checkFn, 'Validation failed', {
+        maxRetries: 3,
+        retryDelay: 10,
+      })
 
       const result = await validator.validate('test')
       expect(result.valid).toBe(true)
@@ -191,12 +189,10 @@ describe('Async Validators', () => {
     it('should fail after max retries', async () => {
       const checkFn = vi.fn().mockRejectedValue(new Error('Persistent error'))
 
-      const validator = createRetryableAsyncValidator(
-        'test',
-        checkFn,
-        'Validation failed',
-        { maxRetries: 2, retryDelay: 10 }
-      )
+      const validator = createRetryableAsyncValidator('test', checkFn, 'Validation failed', {
+        maxRetries: 2,
+        retryDelay: 10,
+      })
 
       const result = await validator.validate('test')
       expect(result.valid).toBe(false)
@@ -207,12 +203,9 @@ describe('Async Validators', () => {
   describe('createCachedAsyncValidator', () => {
     it('should cache validation results', async () => {
       const checkFn = vi.fn().mockResolvedValue(true)
-      const validator = createCachedAsyncValidator(
-        'test',
-        checkFn,
-        'Validation failed',
-        { cacheTime: 1000 }
-      )
+      const validator = createCachedAsyncValidator('test', checkFn, 'Validation failed', {
+        cacheTime: 1000,
+      })
 
       // First call
       await validator.validate('test')
@@ -225,12 +218,9 @@ describe('Async Validators', () => {
 
     it('should expire cache after cacheTime', async () => {
       const checkFn = vi.fn().mockResolvedValue(true)
-      const validator = createCachedAsyncValidator(
-        'test',
-        checkFn,
-        'Validation failed',
-        { cacheTime: 100 }
-      )
+      const validator = createCachedAsyncValidator('test', checkFn, 'Validation failed', {
+        cacheTime: 100,
+      })
 
       // First call
       await validator.validate('test')
@@ -246,12 +236,9 @@ describe('Async Validators', () => {
 
     it('should cache different values separately', async () => {
       const checkFn = vi.fn().mockResolvedValue(true)
-      const validator = createCachedAsyncValidator(
-        'test',
-        checkFn,
-        'Validation failed',
-        { cacheTime: 1000 }
-      )
+      const validator = createCachedAsyncValidator('test', checkFn, 'Validation failed', {
+        cacheTime: 1000,
+      })
 
       await validator.validate('value1')
       await validator.validate('value2')

@@ -417,11 +417,7 @@ class ChainedValidatorImpl<T = unknown> implements ChainedValidator<T> {
     return this
   }
 
-  custom(
-    name: string,
-    validateFn: (value: T) => boolean,
-    message?: string
-  ): ChainedValidator<T> {
+  custom(name: string, validateFn: (value: T) => boolean, message?: string): ChainedValidator<T> {
     this.rules.push(custom(name, validateFn, message) as ValidationRule<T>)
     return this
   }

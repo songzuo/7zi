@@ -3,7 +3,12 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { FormValidator, createFormValidator, createFormRule, validateValue } from '../form-validator'
+import {
+  FormValidator,
+  createFormValidator,
+  createFormRule,
+  validateValue,
+} from '../form-validator'
 import { required, email, minLength, maxLength, equals } from '../validators'
 import type { FormConfig } from '../types'
 
@@ -101,12 +106,16 @@ describe('FormValidator', () => {
           { name: 'confirmEmail', rules: [required(), equals('email')] },
         ],
         formRules: [
-          createFormRule('emails_match', (values) => {
-            if (values.email !== values.confirmEmail) {
-              return 'Emails must match'
-            }
-            return true
-          }, 'Emails must match'),
+          createFormRule(
+            'emails_match',
+            values => {
+              if (values.email !== values.confirmEmail) {
+                return 'Emails must match'
+              }
+              return true
+            },
+            'Emails must match'
+          ),
         ],
       }
 
