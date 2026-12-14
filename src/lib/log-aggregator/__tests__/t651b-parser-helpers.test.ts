@@ -130,9 +130,9 @@ describe('T651b helpers edges', () => {
   });
   it('throttle drops subsequent within window; debounce only last', async () => {
     vi.useFakeTimers();
-    const fn = vi.fn(); const th = throttle(fn as never, 1000);
+    const fn = vi.fn<(...args: unknown[]) => unknown>(); const th = throttle(fn, 1000);
     th(1); th(2); expect(fn).toHaveBeenCalledTimes(1); vi.advanceTimersByTime(1000); th(3); expect(fn).toHaveBeenCalledTimes(2);
-    const fn2 = vi.fn(); const db = debounce(fn2 as never, 500);
+    const fn2 = vi.fn<(...args: unknown[]) => unknown>(); const db = debounce(fn2, 500);
     db(1); db(2); vi.advanceTimersByTime(499); expect(fn2).not.toHaveBeenCalled(); vi.advanceTimersByTime(1);
     expect(fn2).toHaveBeenCalledTimes(1); expect(fn2).toHaveBeenCalledWith(2);
   });
