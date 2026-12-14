@@ -6,7 +6,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
-import type {ExportFormat, ExportOptions, ReportConfig} from '../types'
+import type {ExportFormat, ExportOptions, ReportConfig, ChartConfig} from '../types'
 
 /**
  * 导出服务类
@@ -21,15 +21,8 @@ export class ReportExporter {
     const headers = Object.keys(data[0])
     const csvContent = [
       headers.join(','),
-      ...data.map(row => 
-        headers.map(h => {
-          const value = row[h]
-          if (value === null || value === undefined) return ''
-          if (typeof value === 'string' && value.includes(',')) {
-            return `"${value}"`
-          }
-          return String(value)
-        }).join(',')
+      ...data.map(row =>
+        headers.map(h => escapeCSVField(row[h])).join(',')
       )
     ].join('\n')
     
@@ -63,8 +56,7 @@ export class ReportExporter {
   ): Promise<void> {
     // PDF 导出需要 html2pdf 或类似库
     // 这里提供简化实现
-    console.log('PDF 导出选项:', options)
-    
+
     // 创建临时容器用于打印
     const printWindow = window.open('', '_blank')
     if (!printWindow) {
@@ -83,6 +75,68 @@ export class ReportExporter {
 }
 
 /**
+ * CSV 字段转义（RFC 4180）
+ *
+ * - 值为 null / undefined → 空串
+ * - 含 `,` / `"` / `\n` / `\r` 的值一律用双引号包裹
+ * - 包裹后字段内部的双引号双写（`"` → `""`）
+ *
+ * 修复 A1（双引号不转义）与 A2（换行不触发引号包裹）。
+ */
+function escapeCSVField(value: unknown): string {
+  if (value === null || value === undefined) return ''
+
+  const text = typeof value === 'string' ? value : String(value)
+  const needsQuoting =
+    text.includes(',') ||
+    text.includes('"') ||
+    text.includes('\n') ||
+    text.includes('\r')
+
+  if (!needsQuoting) return text
+
+  return `"${text.replace(/"/g, '""')}"`
+}
+
+/**
+ * 打印数据区的最大行数（保留既有常量，本轮不调整该上限）
+ */
+const MAX_PRINT_ROWS = 100
+
+/**
+ * 是否需要显示「仅显示前 100 条」提示
+ *
+ * 判定基于**实际展示行数**与**声明总条数**的差：
+ * 展示行数 = min(data.length, MAX_PRINT_ROWS)，声明总条数 = totalCount。
+ * 修复 A7：原判定 `data.length > 100` 在 totalCount=500 但本次只取回 120 条时
+ * 会漏提示（取回条数不足即代表结果被服务端截断）。
+ */
+function shouldShowTruncationNotice(result: {
+  data: unknown[]
+  totalCount: number
+}): boolean {
+  const displayedRows = Math.min(result.data.length, MAX_PRINT_ROWS)
+  return result.totalCount > displayedRows
+}
+
+/**
+ * HTML 实体转义
+ *
+ * 对 `&` `<` `>` `"` `'` 做实体转义，用于打印 HTML 的全部动态插值，
+ * 避免同源打印窗口内执行注入脚本。修复 A3。
+ */
+function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return ''
+
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/**
  * 下载文件辅助函数
  */
 function downloadFile(content: string, filename: string, mimeType: string): void {
@@ -98,20 +152,80 @@ function downloadFile(content: string, filename: string, mimeType: string): void
 }
 
 /**
+ * 渲染图表区块（A4）
+ *
+ * 仅在 `options.includeChart === true` 且 `chartConfig` 存在时输出；
+ * 否则返回空串。区块内容包含图表类型、标题与数据来源标注，
+ * 使「包含图表」开关在产物中**可观测**。
+ */
+function renderChartSection(
+  chartConfig: ChartConfig | undefined,
+  options: ExportOptions,
+  result: { data: Record<string, unknown>[]; fields: { name: string }[] }
+): string {
+  if (options.includeChart !== true) return ''
+  if (!chartConfig) return ''
+
+  const safeChartTitle = escapeHtml(chartConfig.title)
+  const safeChartType = escapeHtml(chartConfig.type)
+  const safeSubtitle = chartConfig.subtitle
+    ? escapeHtml(chartConfig.subtitle)
+    : ''
+
+  const series = Array.isArray(chartConfig.series) ? chartConfig.series : []
+  const safeSeries = series
+    .map(s => `<li>${escapeHtml(s.name)}（${escapeHtml(s.field)}）</li>`)
+    .join('')
+
+  // 用首个系列字段从结果数据里取样，作为图表占位的数据来源标注
+  const sampleField = series[0]?.field
+  const sampleValue = sampleField
+    ? escapeHtml(result.data[0]?.[sampleField] ?? '-')
+    : '-'
+
+  return `
+  <div class="section">
+    <h2>📊 图表</h2>
+    <div class="report-chart chart-container" data-chart-type="${safeChartType}">
+      <h3>${safeChartTitle}</h3>
+      ${safeSubtitle ? `<p>${safeSubtitle}</p>` : ''}
+      <ul class="report-chart-series">${safeSeries}</ul>
+      <div class="report-chart-placeholder" style="height: 160px; border: 1px dashed #d1d5db; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #9ca3af;">
+        图表占位（${safeChartType}）
+      </div>
+      <p class="report-chart-meta">数据来源: 报表结果集（示例值 ${sampleValue}）</p>
+    </div>
+  </div>
+  `
+}
+
+/**
  * 生成可打印的 HTML
  */
 function generatePrintableHTML(
   config: ReportConfig,
   options: ExportOptions
 ): string {
-  const { name, query, sql, chartConfig: _chartConfig, result, createdAt } = config
-  
+  const { name, query, sql, chartConfig, result, createdAt } = config
+
+  // 全部动态插值统一转义（A3）
+  const safeTitle = escapeHtml(options.title || name)
+  const safeName = escapeHtml(name)
+  const safeAuthor = escapeHtml(options.author)
+  const safeQuery = escapeHtml(query)
+  const safeSql = escapeHtml(sql.sql)
+  const safeExplanation = escapeHtml(sql.explanation)
+  const safeCreatedAt = escapeHtml(createdAt.toLocaleString('zh-CN'))
+
+  // A4：includeChart 是有效开关 —— 勾选且存在 chartConfig 时才渲染图表区块
+  const chartSection = renderChartSection(chartConfig, options, result)
+
   return `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${options.title || name}</title>
+  <title>${safeTitle}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -172,6 +286,17 @@ function generatePrintableHTML(
     tr:nth-child(even) {
       background: #f9fafb;
     }
+    .report-chart {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 15px;
+      background: #ffffff;
+    }
+    .report-chart-meta {
+      color: #6b7280;
+      font-size: 12px;
+      margin-top: 8px;
+    }
     .footer {
       margin-top: 40px;
       text-align: center;
@@ -186,24 +311,26 @@ function generatePrintableHTML(
 </head>
 <body>
   <div class="header">
-    <h1>${options.title || name}</h1>
-    <p>生成时间: ${createdAt.toLocaleString('zh-CN')}</p>
-    ${options.author ? `<p>作者: ${options.author}</p>` : ''}
+    <h1>${safeTitle}</h1>
+    <p>生成时间: ${safeCreatedAt}</p>
+    ${options.author ? `<p>作者: ${safeAuthor}</p>` : ''}
   </div>
-  
+
+  ${chartSection}
+
   <div class="section">
     <h2>📊 查询描述</h2>
-    <div class="query-box">${query}</div>
+    <div class="query-box">${safeQuery}</div>
   </div>
-  
+
   ${options.includeSQL ? `
   <div class="section">
     <h2>🔍 SQL 查询</h2>
-    <div class="sql-box">${sql.sql}</div>
-    <p style="color: #6b7280; margin-top: 10px;">${sql.explanation}</p>
+    <div class="sql-box">${safeSql}</div>
+    <p style="color: #6b7280; margin-top: 10px;">${safeExplanation}</p>
   </div>
   ` : ''}
-  
+
   ${options.includeData ? `
   <div class="section">
     <h2>📈 数据结果</h2>
@@ -211,18 +338,18 @@ function generatePrintableHTML(
     <table>
       <thead>
         <tr>
-          ${result.fields.map(f => `<th>${f.name}</th>`).join('')}
+          ${result.fields.map(f => `<th>${escapeHtml(f.name)}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
         ${result.data.slice(0, 100).map(row => `
           <tr>
-            ${result.fields.map(f => `<td>${row[f.name] ?? '-'}</td>`).join('')}
+            ${result.fields.map(f => `<td>${escapeHtml(row[f.name] ?? '-')}</td>`).join('')}
           </tr>
         `).join('')}
       </tbody>
     </table>
-    ${result.data.length > 100 ? '<p style="color: #6b7280;">仅显示前 100 条记录</p>' : ''}
+    ${shouldShowTruncationNotice(result) ? '<p style="color: #6b7280;">仅显示前 100 条记录</p>' : ''}
   </div>
   ` : ''}
   
@@ -365,9 +492,19 @@ export function useReportExport() {
           break
         case 'json':
           ReportExporter.toJSON({
+            id: config.id,
+            name: config.name,
+            description: config.description ?? null,
             query: config.query,
+            parsedQuery: config.parsedQuery,
             sql: config.sql,
-            data: config.result.data
+            chartConfig: config.chartConfig,
+            result: config.result,
+            createdAt: config.createdAt.toISOString(),
+            updatedAt: config.updatedAt.toISOString(),
+            createdBy: config.createdBy,
+            isPublic: config.isPublic,
+            tags: config.tags
           }, config.name)
           break
         case 'excel':
@@ -376,6 +513,8 @@ export function useReportExport() {
         case 'pdf':
           await ReportExporter.toPDF(config, options)
           break
+        default:
+          throw new Error(`不支持的导出格式: ${String(options.format)}`)
       }
     } catch (err) {
       const error = err instanceof Error ? err : new Error('导出失败')

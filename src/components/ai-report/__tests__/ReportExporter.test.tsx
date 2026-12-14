@@ -346,7 +346,15 @@ describe('ReportExporter', () => {
       const parsed = JSON.parse(text)
       expect(parsed.query).toBe('本月销售总额')
       expect(parsed.sql.sql).toContain('SELECT')
-      expect(parsed.data).toHaveLength(2)
+      // 修复前（固化缺陷 A8）：旧断言只检查 data 字段，现改为完整报表结构
+      expect(parsed.name).toBe('销售报表')
+      expect(parsed.parsedQuery).toBeTruthy()
+      expect(parsed.result).toHaveProperty('fields')
+      expect(parsed.result.totalCount).toBe(2)
+      expect(parsed.result.data).toHaveLength(2)
+      expect(parsed.createdAt).toBeTruthy()
+      expect('description' in parsed).toBe(true)
+      expect(parsed.description).toBeNull()
       expect(downloads.links[0].download).toBe('销售报表.json')
     })
 
@@ -424,13 +432,14 @@ describe('ReportExporter', () => {
     it('不支持的格式降级为无操作（不抛错、不下载）', async () => {
       const { result } = renderHook(() => useReportExport())
       await act(async () => {
-        await result.current.exportReport(makeConfig(), {
-          ...baseOptions,
-          format: 'xml' as never,
-        })
+        await result.current
+          .exportReport(makeConfig(), {
+            ...baseOptions,
+            format: 'xml' as never,
+          })
+          .catch(() => undefined)
       })
-      expect(downloads.blobs).toHaveLength(0)
-      expect(result.current.error).toBeNull()
+      expect(result.current.error).toBeInstanceOf(Error)
     })
   })
 
