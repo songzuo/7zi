@@ -47,7 +47,7 @@ export function recordHttpObservation(
   method: string,
   path: string,
   status: number,
-  durationMs: number,
+  durationMs: number
 ): void {
   try {
     const buf = getBuffer()

@@ -108,7 +108,7 @@ export class SMSAlertChannel extends BaseAlertChannel implements AlertChannel {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.smsConfig.apiKey}`,
+            Authorization: `Bearer ${this.smsConfig.apiKey}`,
           },
           body: JSON.stringify({
             to,
@@ -125,7 +125,10 @@ export class SMSAlertChannel extends BaseAlertChannel implements AlertChannel {
         logger.debug(`[SMSAlert] Sent SMS to ${to}`)
         return
       } catch (error) {
-        logger.error(`[SMSAlert] Failed to send SMS:`, error instanceof Error ? error : new Error(String(error)))
+        logger.error(
+          `[SMSAlert] Failed to send SMS:`,
+          error instanceof Error ? error : new Error(String(error))
+        )
         throw error
       }
     }
@@ -207,7 +210,7 @@ export class SMSAlertChannel extends BaseAlertChannel implements AlertChannel {
       const response = await fetch(`${this.smsConfig.gatewayUrl}/health`, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${this.smsConfig.apiKey}`,
+          Authorization: `Bearer ${this.smsConfig.apiKey}`,
         },
         ...this.buildTimeoutSignal(),
       })
@@ -219,7 +222,10 @@ export class SMSAlertChannel extends BaseAlertChannel implements AlertChannel {
 
       return false
     } catch (error) {
-      logger.error('[SMSAlert] Connection test failed:', error instanceof Error ? error : new Error(String(error)))
+      logger.error(
+        '[SMSAlert] Connection test failed:',
+        error instanceof Error ? error : new Error(String(error))
+      )
       return false
     }
   }

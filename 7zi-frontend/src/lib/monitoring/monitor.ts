@@ -236,7 +236,9 @@ export class PerformanceMonitor {
     // API Metrics
     const totalRequests = categorized.api.length
     const averageResponseTime =
-      totalRequests > 0 ? categorized.api.reduce((sum, m) => sum + m.responseTime, 0) / totalRequests : 0
+      totalRequests > 0
+        ? categorized.api.reduce((sum, m) => sum + m.responseTime, 0) / totalRequests
+        : 0
     const successRate = totalRequests > 0 ? apiSuccessCount / totalRequests : 0
     const errorCount = totalRequests - apiSuccessCount
     const errorRate = totalRequests > 0 ? errorCount / totalRequests : 0

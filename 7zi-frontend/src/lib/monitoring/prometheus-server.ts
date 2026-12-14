@@ -139,7 +139,7 @@ export function recordHttpRequest(
   method: string,
   pathname: string,
   status: number,
-  durationSeconds: number,
+  durationSeconds: number
 ): void {
   const path = normalizePath(pathname)
   const statusStr = String(status)
@@ -147,11 +147,11 @@ export function recordHttpRequest(
     metricsStore.httpRequestsTotal.inc({ method, path, status: statusStr })
     metricsStore.httpRequestDurationSeconds.observe(
       { method, path, status: statusStr },
-      durationSeconds,
+      durationSeconds
     )
     metricsStore.httpRequestDurationRawSeconds.observe(
       { method, path, status: statusStr },
-      durationSeconds,
+      durationSeconds
     )
   } catch {
     // never throw from instrumentation — monitoring must not break requests
@@ -173,8 +173,10 @@ export function updateSystemMetrics(): void {
   if (lastCpuUsage) {
     const userDeltaSec = now.user / 1e6
     const sysDeltaSec = now.system / 1e6
-    if (userDeltaSec > 0) metricsStore.processCpuUserSecondsTotal.inc({ mode: 'user' }, userDeltaSec)
-    if (sysDeltaSec > 0) metricsStore.processCpuSystemSecondsTotal.inc({ mode: 'system' }, sysDeltaSec)
+    if (userDeltaSec > 0)
+      metricsStore.processCpuUserSecondsTotal.inc({ mode: 'user' }, userDeltaSec)
+    if (sysDeltaSec > 0)
+      metricsStore.processCpuSystemSecondsTotal.inc({ mode: 'system' }, sysDeltaSec)
   }
   lastCpuUsage = process.cpuUsage()
 }

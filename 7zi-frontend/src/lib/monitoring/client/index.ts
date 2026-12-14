@@ -10,7 +10,10 @@ import { logger } from '@/lib/logger'
 export * from './types'
 
 // Export hooks
-export { usePerformanceMonitor, usePerformanceMonitorWithErrorBoundary } from './usePerformanceMonitor'
+export {
+  usePerformanceMonitor,
+  usePerformanceMonitorWithErrorBoundary,
+} from './usePerformanceMonitor'
 
 /**
  * 默认阈值配置
@@ -38,7 +41,11 @@ async function initSentry(): Promise<boolean> {
       // 检查全局 Sentry 对象
       const hasSentry = 'Sentry' in window
       if (hasSentry) {
-        const Sentry = (window as unknown as { Sentry: { captureMessage: (msg: string, ctx?: Record<string, unknown>) => void } }).Sentry
+        const Sentry = (
+          window as unknown as {
+            Sentry: { captureMessage: (msg: string, ctx?: Record<string, unknown>) => void }
+          }
+        ).Sentry
         if (typeof Sentry?.captureMessage === 'function') {
           sentryAvailable = true
           return true
@@ -94,7 +101,14 @@ function report(data: import('./types').PerformanceEventData): void {
   // 上报到 Sentry
   if (config.reportToSentry && sentryAvailable) {
     try {
-      const Sentry = (window as unknown as { Sentry: { captureMessage: (msg: string, ctx?: Record<string, unknown>) => void; addBreadcrumb: (breadcrumb: Record<string, unknown>) => void } }).Sentry
+      const Sentry = (
+        window as unknown as {
+          Sentry: {
+            captureMessage: (msg: string, ctx?: Record<string, unknown>) => void
+            addBreadcrumb: (breadcrumb: Record<string, unknown>) => void
+          }
+        }
+      ).Sentry
 
       if (data.type === 'web-vitals') {
         // Web Vitals 数据作为 breadcrumb 上报
@@ -202,7 +216,7 @@ function initErrorTracking(): void {
   if (typeof window === 'undefined') return
 
   // 监听 unhandled promise rejection
-  window.addEventListener('unhandledrejection', (event) => {
+  window.addEventListener('unhandledrejection', event => {
     const errorData: import('./types').PerformanceEventData = {
       type: 'error',
       name: 'unhandledrejection',
@@ -217,7 +231,7 @@ function initErrorTracking(): void {
   })
 
   // 监听 JS 错误
-  window.addEventListener('error', (event) => {
+  window.addEventListener('error', event => {
     const errorData: import('./types').PerformanceEventData = {
       type: 'error',
       name: 'javascript-error',
@@ -245,7 +259,12 @@ function initAPIMonitoring(): void {
   const originalFetch = window.fetch
   window.fetch = async function (...args) {
     const startTime = performance.now()
-    const url = typeof args[0] === 'string' ? args[0] : args[0] instanceof URL ? args[0].toString() : args[0].url
+    const url =
+      typeof args[0] === 'string'
+        ? args[0]
+        : args[0] instanceof URL
+          ? args[0].toString()
+          : args[0].url
     const method = args[1]?.method || 'GET'
 
     try {
@@ -298,7 +317,7 @@ function initAPIMonitoring(): void {
     username?: string | null,
     password?: string | null
   ) {
-    (this as XMLHttpRequest & { _monitoringData?: Record<string, unknown> })._monitoringData = {
+    ;(this as XMLHttpRequest & { _monitoringData?: Record<string, unknown> })._monitoringData = {
       method,
       url: url.toString(),
       startTime: performance.now(),
@@ -307,7 +326,8 @@ function initAPIMonitoring(): void {
   }
 
   XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
-    const monitoringData = (this as XMLHttpRequest & { _monitoringData?: Record<string, unknown> })._monitoringData
+    const monitoringData = (this as XMLHttpRequest & { _monitoringData?: Record<string, unknown> })
+      ._monitoringData
 
     this.addEventListener('loadend', () => {
       if (monitoringData) {
@@ -367,7 +387,8 @@ export function trackPageLoad(pageName: string): void {
       page: pageName,
       domContentLoaded: timing.domContentLoadedEventEnd - timing.navigationStart,
       domInteractive: timing.domInteractive - timing.navigationStart,
-      firstPaint: (performance.getEntriesByType('paint')[0] as PerformancePaintTiming)?.startTime || 0,
+      firstPaint:
+        (performance.getEntriesByType('paint')[0] as PerformancePaintTiming)?.startTime || 0,
     },
   }
   report(customData)

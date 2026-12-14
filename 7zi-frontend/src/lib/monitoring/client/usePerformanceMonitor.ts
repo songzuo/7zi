@@ -60,22 +60,22 @@ export interface UsePerformanceMonitorReturn {
 
 /**
  * React Hook for Performance Monitoring
- * 
+ *
  * @example
  * ```tsx
  * import { usePerformanceMonitor } from '@/lib/monitoring/client'
- * 
+ *
  * function MyComponent() {
  *   const { trackEvent, metrics } = usePerformanceMonitor({
  *     autoInit: true,
  *     pageName: 'my-page',
  *     endpoint: '/api/metrics',
  *   })
- * 
+ *
  *   const handleClick = () => {
  *     trackEvent('button_click', 0, { buttonId: 'my-button' })
  *   }
- * 
+ *
  *   return (
  *     <div>
  *       <p>LCP: {metrics.lcp}ms</p>
@@ -88,11 +88,7 @@ export interface UsePerformanceMonitorReturn {
 export function usePerformanceMonitor(
   options: UsePerformanceMonitorOptions = {}
 ): UsePerformanceMonitorReturn {
-  const {
-    autoInit = true,
-    pageName,
-    ...clientConfig
-  } = options
+  const { autoInit = true, pageName, ...clientConfig } = options
 
   const [initialized, setInitialized] = useState(false)
   const [config, setConfig] = useState<ClientMonitoringConfig | null>(null)
@@ -108,38 +104,41 @@ export function usePerformanceMonitor(
   const [listeners] = useState<Set<(data: PerformanceEventData) => void>>(() => new Set())
 
   // 初始化监控
-  const init = useCallback(async (initConfig?: ClientMonitoringConfig) => {
-    if (isMonitoringInitialized()) {
+  const init = useCallback(
+    async (initConfig?: ClientMonitoringConfig) => {
+      if (isMonitoringInitialized()) {
+        setInitialized(true)
+        setConfig(getClientConfig())
+        return
+      }
+
+      // 添加自定义 reporter 来收集指标数据
+      const finalConfig: ClientMonitoringConfig = {
+        ...clientConfig,
+        ...initConfig,
+        reporter: (data: PerformanceEventData) => {
+          if (data.type === 'web-vitals') {
+            setMetrics(prev => ({
+              ...prev,
+              [data.name.toLowerCase()]: data.value,
+            }))
+          }
+          // 调用用户自定义 reporter
+          clientConfig.reporter?.(data)
+        },
+      }
+
+      await initClientMonitoring(finalConfig)
       setInitialized(true)
       setConfig(getClientConfig())
-      return
-    }
 
-    // 添加自定义 reporter 来收集指标数据
-    const finalConfig: ClientMonitoringConfig = {
-      ...clientConfig,
-      ...initConfig,
-      reporter: (data: PerformanceEventData) => {
-        if (data.type === 'web-vitals') {
-          setMetrics(prev => ({
-            ...prev,
-            [data.name.toLowerCase()]: data.value,
-          }))
-        }
-        // 调用用户自定义 reporter
-        clientConfig.reporter?.(data)
-      },
-    }
-
-    await initClientMonitoring(finalConfig)
-    setInitialized(true)
-    setConfig(getClientConfig())
-
-    // 上报页面加载
-    if (pageName) {
-      trackPageLoad(pageName)
-    }
-  }, [clientConfig, pageName])
+      // 上报页面加载
+      if (pageName) {
+        trackPageLoad(pageName)
+      }
+    },
+    [clientConfig, pageName]
+  )
 
   // 自动初始化
   useEffect(() => {
@@ -156,18 +155,20 @@ export function usePerformanceMonitor(
   }, [listeners])
 
   // 上报自定义事件
-  const trackEvent = useCallback((
-    name: string,
-    value: number = 0,
-    metadata?: Record<string, unknown>
-  ) => {
-    trackCustomEvent(name, value, metadata)
-  }, [])
+  const trackEvent = useCallback(
+    (name: string, value: number = 0, metadata?: Record<string, unknown>) => {
+      trackCustomEvent(name, value, metadata)
+    },
+    []
+  )
 
   // 上报页面加载
-  const trackPage = useCallback((name?: string) => {
-    trackPageLoad(name || pageName || 'unknown')
-  }, [pageName])
+  const trackPage = useCallback(
+    (name?: string) => {
+      trackPageLoad(name || pageName || 'unknown')
+    },
+    [pageName]
+  )
 
   return {
     isInitialized: initialized,
@@ -183,9 +184,7 @@ export function usePerformanceMonitor(
  * 带错误边界的性能监控 Hook
  * 自动捕获 React 组件错误
  */
-export function usePerformanceMonitorWithErrorBoundary(
-  options: UsePerformanceMonitorOptions = {}
-) {
+export function usePerformanceMonitorWithErrorBoundary(options: UsePerformanceMonitorOptions = {}) {
   const monitor = usePerformanceMonitor(options)
 
   // 监听组件错误

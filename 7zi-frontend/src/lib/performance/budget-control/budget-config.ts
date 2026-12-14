@@ -32,10 +32,7 @@ export interface BudgetConfigOptions {
  * 待校验的（可能不合法的）配置输入类型
  * 校验 API 需要接受不完整/非法的配置，以便报告错误
  */
-export type PerformanceBudgetConfigInput = Omit<
-  Partial<PerformanceBudgetConfig>,
-  'budgets'
-> & {
+export type PerformanceBudgetConfigInput = Omit<Partial<PerformanceBudgetConfig>, 'budgets'> & {
   budgets?: Partial<PageBudget>[]
   enabled?: unknown
   checkOnBuild?: unknown

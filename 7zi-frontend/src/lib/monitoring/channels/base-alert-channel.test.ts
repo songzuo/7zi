@@ -11,7 +11,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { BaseAlertChannel, DEFAULT_RETRY_CONFIG, DEFAULT_DEDUP_CONFIG, DEFAULT_RATE_LIMIT_CONFIG } from './base-alert-channel'
+import {
+  BaseAlertChannel,
+  DEFAULT_RETRY_CONFIG,
+  DEFAULT_DEDUP_CONFIG,
+  DEFAULT_RATE_LIMIT_CONFIG,
+} from './base-alert-channel'
 import type { DedupConfig } from './base-alert-channel'
 import { Alert, AlertPriority, AlertSeverity } from '../alert-engine'
 
@@ -100,9 +105,9 @@ describe('BaseAlertChannel', () => {
         backoffMultiplier: 2,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         retry: retryConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
       channel.setShouldFail(true, 1) // Fail on first attempt
 
@@ -159,9 +164,9 @@ describe('BaseAlertChannel', () => {
         backoffMultiplier: 3,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         retry: retryConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
       channel.setShouldFail(true)
 
@@ -185,9 +190,9 @@ describe('BaseAlertChannel', () => {
         backoffMultiplier: 2,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         retry: retryConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
       channel.setShouldFail(true, 1) // Fail only on first attempt
 
@@ -340,9 +345,9 @@ describe('BaseAlertChannel', () => {
         maxAlertsPerHour: 100,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         rateLimit: rateLimitConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       const alert1 = createMockAlert({ id: 'alert-1' })
@@ -365,9 +370,9 @@ describe('BaseAlertChannel', () => {
         maxAlertsPerHour: 2,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         rateLimit: rateLimitConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       const alert1 = createMockAlert({ id: 'alert-1' })
@@ -390,9 +395,9 @@ describe('BaseAlertChannel', () => {
         maxAlertsPerHour: 100,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         rateLimit: rateLimitConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       const alert1 = createMockAlert({ id: 'alert-1' })
@@ -418,9 +423,9 @@ describe('BaseAlertChannel', () => {
         maxAlertsPerHour: 100,
       }
 
-      channel = new TestAlertChannel({ 
+      channel = new TestAlertChannel({
         rateLimit: rateLimitConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       const alert1 = createMockAlert({ id: 'alert-1' })
@@ -515,7 +520,7 @@ describe('BaseAlertChannel', () => {
           maxDelayMs: 100,
           backoffMultiplier: 2,
         },
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       channel.setShouldFail(true, 1)
@@ -525,7 +530,9 @@ describe('BaseAlertChannel', () => {
       const sendPromise = channel.send(alert)
       await vi.runAllTimersAsync()
       // sendPromise should be resolved/rejected now, await is just to catch any errors
-      try { await sendPromise } catch {}
+      try {
+        await sendPromise
+      } catch {}
 
       const metrics = channel.getMetrics()
       expect(metrics.totalRetried).toBe(1)
@@ -616,9 +623,9 @@ describe('BaseAlertChannel', () => {
         backoffMultiplier: 2,
       }
 
-      channel.updateConfig({ 
+      channel.updateConfig({
         retry: newRetryConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       // Verify config was updated by checking retry behavior
@@ -659,9 +666,9 @@ describe('BaseAlertChannel', () => {
         maxAlertsPerHour: 10,
       }
 
-      channel.updateConfig({ 
+      channel.updateConfig({
         rateLimit: newRateLimitConfig,
-        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] }
+        dedup: { enabled: false, windowMs: 60000, keys: ['ruleId', 'priority'] },
       })
 
       const alert1 = createMockAlert({ id: 'alert-1' })

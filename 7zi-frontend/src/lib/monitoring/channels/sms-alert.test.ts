@@ -84,7 +84,7 @@ describe('SMSAlertChannel', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-api-key',
+            Authorization: 'Bearer test-api-key',
           }),
           body: expect.stringContaining('P1E'),
         })
@@ -330,7 +330,7 @@ describe('SMSAlertChannel', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-api-key',
+            Authorization: 'Bearer test-api-key',
           }),
           body: expect.stringContaining('"to":'),
         })
@@ -384,7 +384,6 @@ describe('SMSAlertChannel', () => {
   describe('Connection Testing', () => {
     it('should test connection successfully', async () => {
       channel = new SMSAlertChannel(gatewayConfig)
-
       ;(global.fetch as any).mockResolvedValue({
         ok: true,
         json: async () => ({ status: 'ok' }),
@@ -398,7 +397,7 @@ describe('SMSAlertChannel', () => {
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({
-            'Authorization': 'Bearer test-api-key',
+            Authorization: 'Bearer test-api-key',
           }),
         })
       )
@@ -406,7 +405,6 @@ describe('SMSAlertChannel', () => {
 
     it('should handle connection test failure', async () => {
       channel = new SMSAlertChannel(gatewayConfig)
-
       ;(global.fetch as any).mockResolvedValue({
         ok: false,
         status: 503,
@@ -420,7 +418,6 @@ describe('SMSAlertChannel', () => {
 
     it('should handle connection test network error', async () => {
       channel = new SMSAlertChannel(gatewayConfig)
-
       ;(global.fetch as any).mockRejectedValue(new Error('Network error'))
 
       const result = await channel.testConnection()

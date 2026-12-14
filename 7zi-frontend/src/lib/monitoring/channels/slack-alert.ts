@@ -508,7 +508,10 @@ export class SlackAlertChannel extends BaseAlertChannel implements AlertChannel 
         logger.error('[SlackAlert] Auth test failed:', result.error)
         return false
       } catch (error) {
-        logger.error('[SlackAlert] Connection test failed:', error instanceof Error ? error : new Error(String(error)))
+        logger.error(
+          '[SlackAlert] Connection test failed:',
+          error instanceof Error ? error : new Error(String(error))
+        )
         return false
       }
     }
@@ -577,4 +580,4 @@ export function createSlackChannelFromEnv(): SlackAlertChannel | null {
   })
 }
 
-export default SlackAlertChannel;
+export default SlackAlertChannel

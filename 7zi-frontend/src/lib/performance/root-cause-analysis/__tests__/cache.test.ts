@@ -290,7 +290,9 @@ describe('RootCauseCache', () => {
         timestamp: Date.now(),
         page: '/test',
         network: { type: 'wifi' as const, rtt: 50, downlink: 10 },
-        slowQueries: [{ query: 'SELECT 1', duration: 100, rowCount: 1, timestamp: Date.now(), type: 'SELECT' }],
+        slowQueries: [
+          { query: 'SELECT 1', duration: 100, rowCount: 1, timestamp: Date.now(), type: 'SELECT' },
+        ],
         slowApis: [],
       }
       const context2: PerformanceContext = {

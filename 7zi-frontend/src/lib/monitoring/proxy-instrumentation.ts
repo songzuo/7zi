@@ -37,7 +37,7 @@ export function recordProxyRequest(
   method: string,
   pathname: string,
   status: number,
-  durationMs: number,
+  durationMs: number
 ): void {
   try {
     if (pathname === '/api/metrics') return

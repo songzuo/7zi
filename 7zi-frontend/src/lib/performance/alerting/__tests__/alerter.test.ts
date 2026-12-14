@@ -38,9 +38,7 @@ function makeAlert(overrides: Partial<PerformanceAlert> = {}): PerformanceAlert 
 
 /** stub global fetch，默认返回 2xx；返回 mock 供断言/改行为 */
 function stubFetch(status = 200) {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue({ ok: status >= 200 && status < 300, status })
+  const fetchMock = vi.fn().mockResolvedValue({ ok: status >= 200 && status < 300, status })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -448,9 +446,7 @@ describe('PerformanceAlerter', () => {
 
       expect(failingChannel.send).toHaveBeenCalledTimes(1)
       expect(succeedingChannel.send).toHaveBeenCalledTimes(1)
-      expect(
-        alerter.getAlerts().some(alert => alert.metric === 'channelIsolation')
-      ).toBe(true)
+      expect(alerter.getAlerts().some(alert => alert.metric === 'channelIsolation')).toBe(true)
       expect(consoleText(warnSpy)).toContain('Channel email failed')
       expect(consoleText(warnSpy)).toContain('channel unavailable')
     })
@@ -485,7 +481,13 @@ describe('PerformanceAlerter', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await slackChannel.send(
-        makeAlert({ severity: 'warning', metric: 'cpu', message: 'High CPU usage', value: 90, threshold: 80 })
+        makeAlert({
+          severity: 'warning',
+          metric: 'cpu',
+          message: 'High CPU usage',
+          value: 90,
+          threshold: 80,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[SLACK]'))
@@ -509,7 +511,13 @@ describe('PerformanceAlerter', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await dashboardChannel.send(
-        makeAlert({ severity: 'info', metric: 'memory', message: 'Memory usage', value: 60, threshold: 70 })
+        makeAlert({
+          severity: 'info',
+          metric: 'memory',
+          message: 'Memory usage',
+          value: 60,
+          threshold: 70,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[DASHBOARD]'))
@@ -526,7 +534,13 @@ describe('PerformanceAlerter', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await webhookChannel.send(
-        makeAlert({ severity: 'critical', metric: 'disk', message: 'Disk full', value: 99, threshold: 90 })
+        makeAlert({
+          severity: 'critical',
+          metric: 'disk',
+          message: 'Disk full',
+          value: 99,
+          threshold: 90,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[WEBHOOK]'))
@@ -546,7 +560,13 @@ describe('PerformanceAlerter', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await telegramChannel.send(
-        makeAlert({ severity: 'error', metric: 'network', message: 'Network error', value: 0, threshold: 1 })
+        makeAlert({
+          severity: 'error',
+          metric: 'network',
+          message: 'Network error',
+          value: 0,
+          threshold: 1,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[TELEGRAM]'))
@@ -1092,7 +1112,13 @@ describe('Alert Channels', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await channel.send(
-        makeAlert({ severity: 'critical', metric: 'cpu', message: 'CPU critical', value: 100, threshold: 90 })
+        makeAlert({
+          severity: 'critical',
+          metric: 'cpu',
+          message: 'CPU critical',
+          value: 100,
+          threshold: 90,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('[SLACK]'))
@@ -1129,9 +1155,9 @@ describe('Alert Channels', () => {
       const errorSpy = vi.spyOn(console, 'error')
 
       await expect(channel.send(makeAlert())).rejects.toThrowError(/500/)
-      await expect(
-        Promise.resolve().then(() => channel.send(makeAlert()))
-      ).rejects.toThrowError(/SlackChannel/)
+      await expect(Promise.resolve().then(() => channel.send(makeAlert()))).rejects.toThrowError(
+        /SlackChannel/
+      )
       expect(consoleText(warnSpy)).not.toContain(webhookUrl)
       expect(consoleText(errorSpy)).not.toContain(webhookUrl)
     })
@@ -1147,7 +1173,13 @@ describe('Alert Channels', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await channel.send(
-        makeAlert({ severity: 'info', metric: 'test', message: 'Test message', value: 1, threshold: 0 })
+        makeAlert({
+          severity: 'info',
+          metric: 'test',
+          message: 'Test message',
+          value: 1,
+          threshold: 0,
+        })
       )
 
       expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('Show Toast: true'))
@@ -1182,7 +1214,9 @@ describe('Alert Channels', () => {
       await channel.send(makeAlert())
 
       expect(onNotify).not.toHaveBeenCalled()
-      expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'performance-alert' }))
+      expect(dispatchSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'performance-alert' })
+      )
     })
 
     it('should dispatch performance-alert CustomEvent in browser without onNotify', async () => {
@@ -1312,7 +1346,13 @@ describe('Alert Channels', () => {
       const consoleSpy = vi.spyOn(console, 'debug')
 
       await channel.send(
-        makeAlert({ severity: 'critical', metric: 'disk', message: 'Disk full', value: 100, threshold: 90 })
+        makeAlert({
+          severity: 'critical',
+          metric: 'disk',
+          message: 'Disk full',
+          value: 100,
+          threshold: 90,
+        })
       )
 
       // Check that message was logged (logger formats message+data into one string)

@@ -102,7 +102,7 @@ describe('SMSAlertChannel - 补充测试', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-api-key',
+            Authorization: 'Bearer test-api-key',
           }),
         })
       )
@@ -146,9 +146,7 @@ describe('SMSAlertChannel - 补充测试', () => {
     })
 
     it('应该在未配置网关时降级为 console 日志且不发起网络请求', async () => {
-      const channel = new SMSAlertChannel(
-        baseConfig({ gatewayUrl: undefined, apiKey: undefined })
-      )
+      const channel = new SMSAlertChannel(baseConfig({ gatewayUrl: undefined, apiKey: undefined }))
 
       const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined)
 
@@ -202,9 +200,7 @@ describe('SMSAlertChannel - 补充测试', () => {
       fetchMock.mockResolvedValue(errorResponse(502, 'Bad Gateway'))
       const channel = new SMSAlertChannel(baseConfig())
 
-      await expect(channel.send(createMockAlert())).rejects.toThrow(
-        /SMS gateway returned 502/
-      )
+      await expect(channel.send(createMockAlert())).rejects.toThrow(/SMS gateway returned 502/)
     })
 
     it('testConnection 在未配置网关时应该返回 false', async () => {

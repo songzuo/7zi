@@ -179,9 +179,7 @@ describe('SMSAlertChannel - 发送/失败/超时全链路', () => {
       fetchMock.mockResolvedValue(errorResponse(503, 'Service Unavailable'))
       const channel = new SMSAlertChannel(baseConfig())
 
-      await expect(channel.send(createMockAlert())).rejects.toThrow(
-        /SMS gateway returned 503/
-      )
+      await expect(channel.send(createMockAlert())).rejects.toThrow(/SMS gateway returned 503/)
 
       const metrics = channel.getMetrics()
       expect(metrics.totalFailed).toBe(1)
@@ -240,9 +238,7 @@ describe('SMSAlertChannel - 发送/失败/超时全链路', () => {
     })
 
     it('重试成功时不应抛出错误且 totalSent 应递增', async () => {
-      fetchMock
-        .mockRejectedValueOnce(codedError('ETIMEDOUT'))
-        .mockResolvedValueOnce(okResponse())
+      fetchMock.mockRejectedValueOnce(codedError('ETIMEDOUT')).mockResolvedValueOnce(okResponse())
 
       const retry: RetryConfig = {
         maxRetries: 2,
@@ -388,9 +384,7 @@ describe('SMSAlertChannel - 发送/失败/超时全链路', () => {
     })
 
     it('severityFilter 不匹配时应跳过发送', async () => {
-      const channel = new SMSAlertChannel(
-        baseConfig({ severityFilter: ['critical'] })
-      )
+      const channel = new SMSAlertChannel(baseConfig({ severityFilter: ['critical'] }))
 
       await channel.send(createMockAlert({ severity: 'info' }))
 

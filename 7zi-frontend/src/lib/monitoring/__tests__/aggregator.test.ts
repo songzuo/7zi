@@ -74,7 +74,7 @@ describe('MetricsAggregator', () => {
 
     it('should throw error for invalid window size', () => {
       const data = [createMockMetric('1', 100, Date.now())]
-      
+
       expect(() => {
         MetricsAggregator.aggregateByTimeWindow(data, 0)
       }).toThrow('Window size must be positive')
@@ -347,10 +347,7 @@ describe('MetricsAggregator', () => {
 describe('Convenience Functions', () => {
   it('aggregateByTimeWindow should work as standalone function', () => {
     const now = Date.now()
-    const data = [
-      createMockMetric('1', 100, now),
-      createMockMetric('2', 200, now + 1000),
-    ]
+    const data = [createMockMetric('1', 100, now), createMockMetric('2', 200, now + 1000)]
 
     const result = aggregateByTimeWindow(data, 1000)
     expect(result.length).toBe(2)
@@ -369,10 +366,7 @@ describe('Convenience Functions', () => {
 
   it('aggregateTrend should work as standalone function', () => {
     const now = Date.now()
-    const data = [
-      createMockMetric('1', 100, now),
-      createMockMetric('2', 200, now + 1000),
-    ]
+    const data = [createMockMetric('1', 100, now), createMockMetric('2', 200, now + 1000)]
 
     const result = aggregateTrend(data)
     expect(result.direction).toBeDefined()

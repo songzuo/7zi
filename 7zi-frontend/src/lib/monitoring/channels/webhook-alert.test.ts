@@ -53,7 +53,7 @@ describe('WebhookAlertChannel', () => {
     method: 'POST' as const,
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer test-token',
+      Authorization: 'Bearer test-token',
     },
   }
 
@@ -345,7 +345,7 @@ describe('WebhookAlertChannel', () => {
         ...defaultConfig,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer custom-token',
+          Authorization: 'Bearer custom-token',
           'X-Custom-Header': 'custom-value',
         },
       })
@@ -363,7 +363,7 @@ describe('WebhookAlertChannel', () => {
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
-            'Authorization': 'Bearer custom-token',
+            Authorization: 'Bearer custom-token',
             'X-Custom-Header': 'custom-value',
           }),
         })
@@ -390,7 +390,9 @@ describe('WebhookAlertChannel', () => {
         statusText: 'Internal Server Error',
       })
 
-      await expect(channel.send(alert)).rejects.toThrow('Webhook returned 500: Internal Server Error')
+      await expect(channel.send(alert)).rejects.toThrow(
+        'Webhook returned 500: Internal Server Error'
+      )
     })
 
     it('should handle network errors', async () => {
@@ -483,7 +485,7 @@ describe('WebhookAlertChannel', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-token',
+            Authorization: 'Bearer test-token',
           }),
         })
       )
@@ -528,7 +530,7 @@ describe('WebhookAlertChannel', () => {
     it('should update headers', () => {
       channel.updateConfig({
         headers: {
-          'Authorization': 'Bearer new-token',
+          Authorization: 'Bearer new-token',
           'X-New-Header': 'new-value',
         },
       })

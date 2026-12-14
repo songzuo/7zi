@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useCallback, useState, DependencyList } from 'react'
-import { useDepsVersion } from '@/lib/hooks/useDepsVersion';
+import { useDepsVersion } from '@/lib/hooks/useDepsVersion'
 
 /**
  * Memoize component with deep comparison support
@@ -13,7 +13,7 @@ export function memoDeepCompare<T extends Record<string, unknown>>(
   Component: React.ComponentType<T>,
   areEqual?: (prevProps: T, nextProps: T) => boolean
 ) {
-  return React.memo(Component, areEqual || defaultDeepCompare);
+  return React.memo(Component, areEqual || defaultDeepCompare)
 }
 
 /**
@@ -23,105 +23,105 @@ function defaultDeepCompare<T extends Record<string, unknown>>(
   prevProps: T,
   nextProps: T
 ): boolean {
-  const prevKeys = Object.keys(prevProps);
-  const nextKeys = Object.keys(nextProps);
+  const prevKeys = Object.keys(prevProps)
+  const nextKeys = Object.keys(nextProps)
 
   if (prevKeys.length !== nextKeys.length) {
-    return false;
+    return false
   }
 
   for (const key of prevKeys) {
-    const prevValue = prevProps[key];
-    const nextValue = nextProps[key];
+    const prevValue = prevProps[key]
+    const nextValue = nextProps[key]
 
     // Reference equality
     if (prevValue === nextValue) {
-      continue;
+      continue
     }
 
     // Array comparison
     if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
       if (!arraysEqual(prevValue, nextValue)) {
-        return false;
+        return false
       }
-      continue;
+      continue
     }
 
     // Object comparison
     if (isObject(prevValue) && isObject(nextValue)) {
       if (!objectsEqual(prevValue, nextValue)) {
-        return false;
+        return false
       }
-      continue;
+      continue
     }
 
     // Primitive comparison
     if (prevValue !== nextValue) {
-      return false;
+      return false
     }
   }
 
-  return true;
+  return true
 }
 
 function arraysEqual(a: unknown[], b: unknown[]): boolean {
-  if (a.length !== b.length) return false;
+  if (a.length !== b.length) return false
 
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) {
       if (isObject(a[i]) && isObject(b[i])) {
         if (!objectsEqual(a[i] as Record<string, unknown>, b[i] as Record<string, unknown>)) {
-          return false;
+          return false
         }
       } else {
-        return false;
+        return false
       }
     }
   }
 
-  return true;
+  return true
 }
 
 function objectsEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  return defaultDeepCompare(a, b);
+  return defaultDeepCompare(a, b)
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /**
  * Use memoized value with deep comparison
  */
 export function useDeepMemo<T>(factory: () => T, deps: DependencyList): T {
-  const ref = useRef<{ deps: DependencyList; value: T } | undefined>(undefined);
+  const ref = useRef<{ deps: DependencyList; value: T } | undefined>(undefined)
 
   if (!ref.current || !deepArrayEquals(ref.current.deps, deps)) {
-    ref.current = { deps, value: factory() };
+    ref.current = { deps, value: factory() }
   }
 
-  return ref.current.value;
+  return ref.current.value
 }
 
 function deepArrayEquals(a: DependencyList, b: DependencyList): boolean {
-  if (a.length !== b.length) return false;
+  if (a.length !== b.length) return false
 
   for (let i = 0; i < a.length; i++) {
-    const av = a[i];
-    const bv = b[i];
+    const av = a[i]
+    const bv = b[i]
 
-    if (av === bv) continue;
+    if (av === bv) continue
 
     if (isObject(av) && isObject(bv)) {
-      if (!objectsEqual(av, bv)) return false;
+      if (!objectsEqual(av, bv)) return false
     } else if (Array.isArray(av) && Array.isArray(bv)) {
-      if (!arraysEqual(av, bv)) return false;
+      if (!arraysEqual(av, bv)) return false
     } else {
-      return false;
+      return false
     }
   }
 
-  return true;
+  return true
 }
 
 /**
@@ -131,35 +131,35 @@ export function useDebounce<T extends (...args: never[]) => unknown>(
   callback: T,
   delay: number
 ): T {
-  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
-  const callbackRef = useRef(callback);
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
+  const callbackRef = useRef(callback)
 
   useEffect(() => {
-    callbackRef.current = callback;
-  }, [callback]);
+    callbackRef.current = callback
+  }, [callback])
 
   const debouncedCallback = useCallback(
     (...args: Parameters<T>) => {
       if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
+        clearTimeout(timeoutRef.current)
       }
 
       timeoutRef.current = setTimeout(() => {
-        callbackRef.current(...args);
-      }, delay);
+        callbackRef.current(...args)
+      }, delay)
     },
     [delay]
-  ) as T;
+  ) as T
 
   useEffect(() => {
     return () => {
       if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
+        clearTimeout(timeoutRef.current)
       }
-    };
-  }, []);
+    }
+  }, [])
 
-  return debouncedCallback;
+  return debouncedCallback
 }
 
 /**
@@ -169,44 +169,47 @@ export function useThrottle<T extends (...args: never[]) => unknown>(
   callback: T,
   delay: number
 ): T {
-  const lastRunRef = useRef<number>(0);
-  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
-  const callbackRef = useRef(callback);
+  const lastRunRef = useRef<number>(0)
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
+  const callbackRef = useRef(callback)
 
   useEffect(() => {
-    callbackRef.current = callback;
-  }, [callback]);
+    callbackRef.current = callback
+  }, [callback])
 
   const throttledCallback = useCallback(
     (...args: Parameters<T>) => {
-      const now = Date.now();
+      const now = Date.now()
 
       if (now - lastRunRef.current >= delay) {
-        lastRunRef.current = now;
-        callbackRef.current(...args);
+        lastRunRef.current = now
+        callbackRef.current(...args)
       } else {
         if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
+          clearTimeout(timeoutRef.current)
         }
 
-        timeoutRef.current = setTimeout(() => {
-          lastRunRef.current = Date.now();
-          callbackRef.current(...args);
-        }, delay - (now - lastRunRef.current));
+        timeoutRef.current = setTimeout(
+          () => {
+            lastRunRef.current = Date.now()
+            callbackRef.current(...args)
+          },
+          delay - (now - lastRunRef.current)
+        )
       }
     },
     [delay]
-  ) as T;
+  ) as T
 
   useEffect(() => {
     return () => {
       if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
+        clearTimeout(timeoutRef.current)
       }
-    };
-  }, []);
+    }
+  }, [])
 
-  return throttledCallback;
+  return throttledCallback
 }
 
 /**
@@ -216,49 +219,49 @@ export function useIntersectionObserver(
   options: IntersectionObserverInit = {},
   callback?: IntersectionObserverCallback
 ) {
-  const [entries, setEntries] = useState<IntersectionObserverEntry[]>([]);
-  const targetRef = useRef<HTMLElement | null>(null);
-  const observerRef = useRef<IntersectionObserver | null>(null);
+  const [entries, setEntries] = useState<IntersectionObserverEntry[]>([])
+  const targetRef = useRef<HTMLElement | null>(null)
+  const observerRef = useRef<IntersectionObserver | null>(null)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return
 
     const observer = new IntersectionObserver(
-      (entries) => {
-        setEntries(entries);
-        callback?.(entries, observer);
+      entries => {
+        setEntries(entries)
+        callback?.(entries, observer)
       },
       {
         rootMargin: '0px',
         threshold: 0.1,
         ...options,
       }
-    );
+    )
 
-    observerRef.current = observer;
+    observerRef.current = observer
 
     if (targetRef.current) {
-      observer.observe(targetRef.current);
+      observer.observe(targetRef.current)
     }
 
     return () => {
-      observer.disconnect();
-    };
-  }, [options, callback]);
+      observer.disconnect()
+    }
+  }, [options, callback])
 
   const observe = useCallback((element: HTMLElement | null) => {
-    targetRef.current = element;
+    targetRef.current = element
 
     if (observerRef.current) {
-      observerRef.current.disconnect();
+      observerRef.current.disconnect()
 
       if (element) {
-        observerRef.current.observe(element);
+        observerRef.current.observe(element)
       }
     }
-  }, []);
+  }, [])
 
-  return { entries, observe, targetRef };
+  return { entries, observe, targetRef }
 }
 
 /**
@@ -268,39 +271,42 @@ export function useResizeObserver(
   callback: ResizeObserverCallback,
   options: ResizeObserverOptions = {}
 ) {
-  const targetRef = useRef<HTMLElement | null>(null);
-  const observerRef = useRef<ResizeObserver | null>(null);
+  const targetRef = useRef<HTMLElement | null>(null)
+  const observerRef = useRef<ResizeObserver | null>(null)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') {
-      return;
+      return
     }
 
-    const observer = new ResizeObserver(callback);
-    observerRef.current = observer;
+    const observer = new ResizeObserver(callback)
+    observerRef.current = observer
 
     if (targetRef.current) {
-      observer.observe(targetRef.current, options);
+      observer.observe(targetRef.current, options)
     }
 
     return () => {
-      observer.disconnect();
-    };
-  }, [callback, options]);
-
-  const observe = useCallback((element: HTMLElement | null) => {
-    targetRef.current = element;
-
-    if (observerRef.current) {
-      observerRef.current.disconnect();
-
-      if (element) {
-        observerRef.current.observe(element, options);
-      }
+      observer.disconnect()
     }
-  }, [options]);
+  }, [callback, options])
 
-  return { observe, targetRef };
+  const observe = useCallback(
+    (element: HTMLElement | null) => {
+      targetRef.current = element
+
+      if (observerRef.current) {
+        observerRef.current.disconnect()
+
+        if (element) {
+          observerRef.current.observe(element, options)
+        }
+      }
+    },
+    [options]
+  )
+
+  return { observe, targetRef }
 }
 
 /**
@@ -318,7 +324,7 @@ export function createOptimizedAnimation(
     duration: 300,
     easing: 'ease-out',
     ...options,
-  });
+  })
 }
 
 /**
@@ -345,9 +351,9 @@ export function animateTransform(
       easing,
       fill: 'forwards',
     }
-  );
+  )
 
-  return animation;
+  return animation
 }
 
 /**
@@ -360,29 +366,19 @@ export function animateOpacity(
   duration: number = 300,
   easing: string = 'ease-out'
 ): Animation {
-  const animation = element.animate(
-    [
-      { opacity: from },
-      { opacity: to },
-    ],
-    {
-      duration,
-      easing,
-      fill: 'forwards',
-    }
-  );
+  const animation = element.animate([{ opacity: from }, { opacity: to }], {
+    duration,
+    easing,
+    fill: 'forwards',
+  })
 
-  return animation;
+  return animation
 }
 
 /**
  * Fade in animation
  */
-export function fadeIn(
-  element: HTMLElement,
-  duration: number = 300,
-  delay: number = 0
-): Animation {
+export function fadeIn(element: HTMLElement, duration: number = 300, delay: number = 0): Animation {
   const animation = element.animate(
     [
       { opacity: 0, transform: 'translateY(10px)' },
@@ -394,9 +390,9 @@ export function fadeIn(
       easing: 'ease-out',
       fill: 'forwards',
     }
-  );
+  )
 
-  return animation;
+  return animation
 }
 
 /**
@@ -418,9 +414,9 @@ export function fadeOut(
       easing: 'ease-in',
       fill: 'forwards',
     }
-  );
+  )
 
-  return animation;
+  return animation
 }
 
 /**
@@ -436,21 +432,18 @@ export function slideIn(
     right: 'translateX(100%)',
     up: 'translateY(-100%)',
     down: 'translateY(100%)',
-  };
+  }
 
   const animation = element.animate(
-    [
-      { transform: transforms[direction] },
-      { transform: 'translate(0)' },
-    ],
+    [{ transform: transforms[direction] }, { transform: 'translate(0)' }],
     {
       duration,
       easing: 'ease-out',
       fill: 'forwards',
     }
-  );
+  )
 
-  return animation;
+  return animation
 }
 
 /**
@@ -472,39 +465,36 @@ export function scaleIn(
       easing: 'ease-out',
       fill: 'forwards',
     }
-  );
+  )
 
-  return animation;
+  return animation
 }
 
 /**
  * Use idle callback hook - schedules work during browser idle periods
  */
-export function useIdleCallback(
-  callback: () => void,
-  deps: DependencyList = []
-) {
+export function useIdleCallback(callback: () => void, deps: DependencyList = []) {
   // 用 ref 承载最新 callback，避免闭包捕获旧函数
-  const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+  const callbackRef = useRef(callback)
+  callbackRef.current = callback
 
   // 动态依赖转换为静态版本号
-  const depsVersion = useDepsVersion(deps);
+  const depsVersion = useDepsVersion(deps)
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('requestIdleCallback' in window)) {
-      callbackRef.current();
-      return;
+      callbackRef.current()
+      return
     }
 
     const id = requestIdleCallback(() => {
-      callbackRef.current();
-    });
+      callbackRef.current()
+    })
 
     return () => {
-      cancelIdleCallback(id);
-    };
-  }, [depsVersion]);
+      cancelIdleCallback(id)
+    }
+  }, [depsVersion])
 }
 
 /**
@@ -512,39 +502,39 @@ export function useIdleCallback(
  */
 export function useAnimationFrame(callback: () => void, deps: DependencyList = []) {
   // 用 ref 承载最新 callback，避免闭包捕获旧函数
-  const callbackRef = useRef(callback);
-  callbackRef.current = callback;
+  const callbackRef = useRef(callback)
+  callbackRef.current = callback
 
   // 动态依赖转换为静态版本号
-  const depsVersion = useDepsVersion(deps);
+  const depsVersion = useDepsVersion(deps)
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      callbackRef.current();
-    });
+      callbackRef.current()
+    })
 
     return () => {
-      cancelAnimationFrame(id);
-    };
-  }, [depsVersion]);
+      cancelAnimationFrame(id)
+    }
+  }, [depsVersion])
 }
 
 /**
  * Measure layout with minimal reflows
  */
 export function measureLayout(element: HTMLElement): {
-  width: number;
-  height: number;
-  top: number;
-  left: number;
+  width: number
+  height: number
+  top: number
+  left: number
 } {
-  const rect = element.getBoundingClientRect();
+  const rect = element.getBoundingClientRect()
   return {
     width: rect.width,
     height: rect.height,
     top: rect.top,
     left: rect.left,
-  };
+  }
 }
 
 /**
@@ -552,37 +542,34 @@ export function measureLayout(element: HTMLElement): {
  */
 export function batchDOMUpdates(reads: (() => void)[], writes: (() => void)[]): void {
   // Perform all reads first
-  reads.forEach(read => read());
+  reads.forEach(read => read())
 
   // Then perform all writes
   requestAnimationFrame(() => {
     writes.forEach(write => {
-      write();
-    });
-  });
+      write()
+    })
+  })
 }
 
 /**
  * Prevent layout thrashing by batching DOM operations
  */
-export function useLayoutStabilizer<T>(
-  fn: () => T,
-  deps: DependencyList
-): T {
+export function useLayoutStabilizer<T>(fn: () => T, deps: DependencyList): T {
   // 用 ref 承载最新 fn，避免闭包捕获旧函数
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
+  const fnRef = useRef(fn)
+  fnRef.current = fn
 
-  const [result, setResult] = useState<T>(fn());
+  const [result, setResult] = useState<T>(fn())
 
   // 动态依赖转换为静态版本号
-  const depsVersion = useDepsVersion(deps);
+  const depsVersion = useDepsVersion(deps)
 
   useEffect(() => {
     requestAnimationFrame(() => {
-      setResult(fnRef.current());
-    });
-  }, [depsVersion]);
+      setResult(fnRef.current())
+    })
+  }, [depsVersion])
 
-  return result;
+  return result
 }

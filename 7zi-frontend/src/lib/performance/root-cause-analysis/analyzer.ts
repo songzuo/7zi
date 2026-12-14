@@ -3,7 +3,20 @@
  * 根因分析器（增强版 - 集成缓存和高级分析规则）
  */
 
-import { PerformanceContext, RootCause, RootCauseCandidate, RootCauseAnalysisConfig, DEFAULT_ROOT_CAUSE_CONFIG, SlowQuery, SlowAPICall, RenderingMetrics, MemoryMetrics, SlowResource, ResourceMetrics, CPUMetrics } from './types'
+import {
+  PerformanceContext,
+  RootCause,
+  RootCauseCandidate,
+  RootCauseAnalysisConfig,
+  DEFAULT_ROOT_CAUSE_CONFIG,
+  SlowQuery,
+  SlowAPICall,
+  RenderingMetrics,
+  MemoryMetrics,
+  SlowResource,
+  ResourceMetrics,
+  CPUMetrics,
+} from './types'
 import { DatabaseTracker, QueryIssue } from './database-tracker'
 import { APITracker, APIIssue } from './api-tracker'
 import { RootCauseCache } from './cache'
@@ -17,12 +30,7 @@ export class RootCauseAnalysisError extends Error {
   public readonly metric?: string
   public readonly context?: PerformanceContext
 
-  constructor(
-    message: string,
-    code: string,
-    metric?: string,
-    context?: PerformanceContext
-  ) {
+  constructor(message: string, code: string, metric?: string, context?: PerformanceContext) {
     super(message)
     this.name = 'RootCauseAnalysisError'
     this.code = code
@@ -275,7 +283,8 @@ export class RootCauseAnalyzer {
       const confidence = Math.min(avgDuration / (this.config.slowQueryThreshold * 2.5), 1)
 
       // Generate suggestions using rule engine
-      const { suggestions: ruleSuggestions, severity: ruleSeverity } = this.ruleEngine.analyzeDatabaseRules(queries)
+      const { suggestions: ruleSuggestions, severity: ruleSeverity } =
+        this.ruleEngine.analyzeDatabaseRules(queries)
 
       // Override severity if rule engine found critical issues
       if (ruleSeverity === 'critical') severity = 'critical'
@@ -368,7 +377,8 @@ export class RootCauseAnalyzer {
       const confidence = Math.min(avgDuration / (this.config.slowAPIThreshold * 2.5), 1)
 
       // Use rule engine for enhanced analysis
-      const { suggestions: ruleSuggestions, severity: ruleSeverity } = this.ruleEngine.analyzeAPIRules(apis)
+      const { suggestions: ruleSuggestions, severity: ruleSeverity } =
+        this.ruleEngine.analyzeAPIRules(apis)
 
       // Override severity if rule engine found critical issues
       if (ruleSeverity === 'critical') severity = 'critical'
@@ -457,7 +467,8 @@ export class RootCauseAnalyzer {
       if (issues.length === 0) return null
 
       // Use rule engine for enhanced analysis
-      const { suggestions: ruleSuggestions, severity: ruleSeverity } = this.ruleEngine.analyzeRenderingRules(rendering)
+      const { suggestions: ruleSuggestions, severity: ruleSeverity } =
+        this.ruleEngine.analyzeRenderingRules(rendering)
 
       // Determine severity
       let severity: 'low' | 'medium' | 'high' | 'critical' = 'low'
@@ -553,7 +564,8 @@ export class RootCauseAnalyzer {
       }
 
       // Use rule engine for enhanced analysis
-      const { suggestions: ruleSuggestions, severity: ruleSeverity } = this.ruleEngine.analyzeResourceRules(resources)
+      const { suggestions: ruleSuggestions, severity: ruleSeverity } =
+        this.ruleEngine.analyzeResourceRules(resources)
 
       // Group by type
       const resourcesByType: Record<string, { count: number; totalSize: number }> = {}
@@ -953,7 +965,7 @@ export class RootCauseAnalyzer {
     // Get prioritized suggestions from rule engine
     const prioritizedSuggestions = this.ruleEngine.prioritizeSuggestions(
       rootCause.candidates,
-      rootCause.context || {} as PerformanceContext
+      rootCause.context || ({} as PerformanceContext)
     )
 
     // Generate impact analysis

@@ -340,13 +340,19 @@ export abstract class BaseAlertChannel implements AlertChannel {
     }
 
     // Check severity filter
-    if (this.config.severityFilter?.length && !this.config.severityFilter.includes(alert.severity)) {
+    if (
+      this.config.severityFilter?.length &&
+      !this.config.severityFilter.includes(alert.severity)
+    ) {
       logger.debug(`[BaseAlertChannel] Severity ${alert.severity} not in filter, skipping`)
       return
     }
 
     // Check priority filter
-    if (this.config.priorityFilter?.length && !this.config.priorityFilter.includes(alert.priority)) {
+    if (
+      this.config.priorityFilter?.length &&
+      !this.config.priorityFilter.includes(alert.priority)
+    ) {
       logger.debug(`[BaseAlertChannel] Priority ${alert.priority} not in filter, skipping`)
       return
     }
@@ -380,7 +386,6 @@ export abstract class BaseAlertChannel implements AlertChannel {
     let lastError: Error | undefined
 
     for (let i = 0; i <= this.retryConfig.maxRetries; i++) {
-
       try {
         await this.sendInternal(alert)
         this.metrics.totalSent++
@@ -398,7 +403,9 @@ export abstract class BaseAlertChannel implements AlertChannel {
         if (i < this.retryConfig.maxRetries) {
           this.metrics.totalRetried++
           const delay = this.calculateDelay(i)
-          logger.debug(`[BaseAlertChannel] Retry ${i + 1}/${this.retryConfig.maxRetries} after ${delay}ms`)
+          logger.debug(
+            `[BaseAlertChannel] Retry ${i + 1}/${this.retryConfig.maxRetries} after ${delay}ms`
+          )
           await this.sleep(delay)
         }
       }
@@ -413,7 +420,8 @@ export abstract class BaseAlertChannel implements AlertChannel {
    * Calculate retry delay with exponential backoff
    */
   protected calculateDelay(attempt: number): number {
-    const delay = this.retryConfig.initialDelayMs * Math.pow(this.retryConfig.backoffMultiplier, attempt)
+    const delay =
+      this.retryConfig.initialDelayMs * Math.pow(this.retryConfig.backoffMultiplier, attempt)
     return Math.min(delay, this.retryConfig.maxDelayMs)
   }
 

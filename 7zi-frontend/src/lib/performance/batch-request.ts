@@ -7,50 +7,50 @@
 import { generateSecureId } from '@/lib/utils'
 
 interface BatchRequest {
-  id: string;
-  url: string;
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
-  headers?: Record<string, string>;
-  body?: any;
-  timestamp: number;
+  id: string
+  url: string
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+  headers?: Record<string, string>
+  body?: any
+  timestamp: number
 }
 
 interface BatchResponse {
-  id: string;
-  status: number;
-  statusText: string;
-  data?: any;
-  error?: string;
+  id: string
+  status: number
+  statusText: string
+  data?: any
+  error?: string
 }
 
 interface BatchOptions {
-  maxWaitTime: number; // Maximum time to wait before batching (ms)
-  maxBatchSize: number; // Maximum number of requests in a batch
-  retryAttempts: number; // Number of retry attempts on failure
-  retryDelay: number; // Delay between retries (ms)
+  maxWaitTime: number // Maximum time to wait before batching (ms)
+  maxBatchSize: number // Maximum number of requests in a batch
+  retryAttempts: number // Number of retry attempts on failure
+  retryDelay: number // Delay between retries (ms)
 }
 
 export class BatchRequestManager {
-  private pendingRequests: Map<string, BatchRequest> = new Map();
-  private pendingPromises: Map<string, {
-    resolve: (value: any) => void;
-    reject: (reason: any) => void;
-  }> = new Map();
-  private batchTimer: NodeJS.Timeout | null = null;
-  private options: BatchOptions;
-  private batchEndpoint: string;
+  private pendingRequests: Map<string, BatchRequest> = new Map()
+  private pendingPromises: Map<
+    string,
+    {
+      resolve: (value: any) => void
+      reject: (reason: any) => void
+    }
+  > = new Map()
+  private batchTimer: NodeJS.Timeout | null = null
+  private options: BatchOptions
+  private batchEndpoint: string
 
-  constructor(
-    batchEndpoint: string,
-    options: Partial<BatchOptions> = {}
-  ) {
-    this.batchEndpoint = batchEndpoint;
+  constructor(batchEndpoint: string, options: Partial<BatchOptions> = {}) {
+    this.batchEndpoint = batchEndpoint
     this.options = {
       maxWaitTime: options.maxWaitTime ?? 100, // 100ms default
       maxBatchSize: options.maxBatchSize ?? 10,
       retryAttempts: options.retryAttempts ?? 3,
       retryDelay: options.retryDelay ?? 1000,
-    };
+    }
   }
 
   /**
@@ -63,7 +63,7 @@ export class BatchRequestManager {
     headers?: Record<string, string>
   ): Promise<T> {
     return new Promise((resolve, reject) => {
-      const id = this.generateRequestId();
+      const id = this.generateRequestId()
 
       const request: BatchRequest = {
         id,
@@ -72,19 +72,19 @@ export class BatchRequestManager {
         headers,
         body,
         timestamp: Date.now(),
-      };
+      }
 
-      this.pendingRequests.set(id, request);
-      this.pendingPromises.set(id, { resolve, reject });
+      this.pendingRequests.set(id, request)
+      this.pendingPromises.set(id, { resolve, reject })
 
       // Trigger batch if max size reached
       if (this.pendingRequests.size >= this.options.maxBatchSize) {
-        this.executeBatch();
+        this.executeBatch()
       } else {
         // Set timer to execute batch after maxWaitTime
-        this.resetBatchTimer();
+        this.resetBatchTimer()
       }
-    });
+    })
   }
 
   /**
@@ -92,12 +92,12 @@ export class BatchRequestManager {
    */
   private resetBatchTimer(): void {
     if (this.batchTimer) {
-      clearTimeout(this.batchTimer);
+      clearTimeout(this.batchTimer)
     }
 
     this.batchTimer = setTimeout(() => {
-      this.executeBatch();
-    }, this.options.maxWaitTime);
+      this.executeBatch()
+    }, this.options.maxWaitTime)
   }
 
   /**
@@ -106,76 +106,72 @@ export class BatchRequestManager {
   private async executeBatch(): Promise<void> {
     // Clear timer
     if (this.batchTimer) {
-      clearTimeout(this.batchTimer);
-      this.batchTimer = null;
+      clearTimeout(this.batchTimer)
+      this.batchTimer = null
     }
 
     // Get all pending requests
-    const requests = Array.from(this.pendingRequests.values());
-    const promises = Array.from(this.pendingPromises.values());
+    const requests = Array.from(this.pendingRequests.values())
+    const promises = Array.from(this.pendingPromises.values())
 
     // Clear pending maps
-    this.pendingRequests.clear();
-    this.pendingPromises.clear();
+    this.pendingRequests.clear()
+    this.pendingPromises.clear()
 
     if (requests.length === 0) {
-      return;
+      return
     }
 
     try {
       // Execute batch with retry logic
-      const responses = await this.executeBatchWithRetry(requests);
+      const responses = await this.executeBatchWithRetry(requests)
 
       // Resolve all promises with their responses
       responses.forEach((response, index) => {
-        const promise = promises[index];
+        const promise = promises[index]
 
         if (response.error) {
-          promise.reject(new Error(response.error));
+          promise.reject(new Error(response.error))
         } else {
-          promise.resolve(response.data);
+          promise.resolve(response.data)
         }
-      });
+      })
     } catch (error) {
       // Reject all promises on batch failure
       promises.forEach(promise => {
-        promise.reject(error);
-      });
+        promise.reject(error)
+      })
     }
   }
 
   /**
    * Execute batch request with retry logic
    */
-  private async executeBatchWithRetry(
-    requests: BatchRequest[]
-  ): Promise<BatchResponse[]> {
-    let lastError: Error | null = null;
+  private async executeBatchWithRetry(requests: BatchRequest[]): Promise<BatchResponse[]> {
+    let lastError: Error | null = null
 
     for (let attempt = 0; attempt <= this.options.retryAttempts; attempt++) {
       try {
-        const responses = await this.sendBatchRequest(requests);
-        return responses;
+        const responses = await this.sendBatchRequest(requests)
+        return responses
       } catch (error) {
-        lastError = error as Error;
+        lastError = error as Error
 
         // Don't retry on the last attempt
         if (attempt < this.options.retryAttempts) {
           // Wait before retrying
-          await this.delay(this.options.retryDelay * (attempt + 1));
+          await this.delay(this.options.retryDelay * (attempt + 1))
         }
       }
     }
 
-    throw lastError;
+    throw lastError
   }
 
   /**
    * Send batch request to server
    */
-  private async sendBatchRequest(
-    requests: BatchRequest[]
-  ): Promise<BatchResponse[]> {
+  private async sendBatchRequest(requests: BatchRequest[]): Promise<BatchResponse[]> {
     const response = await fetch(this.batchEndpoint, {
       method: 'POST',
       headers: {
@@ -183,28 +179,28 @@ export class BatchRequestManager {
         'X-Batch-Request': 'true',
       },
       body: JSON.stringify({ requests }),
-    });
+    })
 
     if (!response.ok) {
-      throw new Error(`Batch request failed: ${response.statusText}`);
+      throw new Error(`Batch request failed: ${response.statusText}`)
     }
 
-    const data = await response.json();
-    return data.responses || [];
+    const data = await response.json()
+    return data.responses || []
   }
 
   /**
    * Delay helper
    */
   private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise(resolve => setTimeout(resolve, ms))
   }
 
   /**
    * Generate unique request ID
    */
   private generateRequestId(): string {
-    return generateSecureId('req');
+    return generateSecureId('req')
   }
 
   /**
@@ -212,31 +208,31 @@ export class BatchRequestManager {
    */
   cancelAll(): void {
     if (this.batchTimer) {
-      clearTimeout(this.batchTimer);
-      this.batchTimer = null;
+      clearTimeout(this.batchTimer)
+      this.batchTimer = null
     }
 
     // Reject all pending promises
     this.pendingPromises.forEach(({ reject }) => {
-      reject(new Error('Request cancelled'));
-    });
+      reject(new Error('Request cancelled'))
+    })
 
-    this.pendingRequests.clear();
-    this.pendingPromises.clear();
+    this.pendingRequests.clear()
+    this.pendingPromises.clear()
   }
 
   /**
    * Get pending request count
    */
   getPendingCount(): number {
-    return this.pendingRequests.size;
+    return this.pendingRequests.size
   }
 
   /**
    * Update options
    */
   updateOptions(options: Partial<BatchOptions>): void {
-    this.options = { ...this.options, ...options };
+    this.options = { ...this.options, ...options }
   }
 }
 
@@ -245,12 +241,12 @@ export class BatchRequestManager {
  * Caches in-flight requests to avoid duplicate network calls
  */
 export class DeduplicatedRequestCache {
-  private pendingRequests: Map<string, Promise<any>> = new Map();
-  private cache: Map<string, { data: any; timestamp: number }> = new Map();
-  private cacheTTL: number;
+  private pendingRequests: Map<string, Promise<any>> = new Map()
+  private cache: Map<string, { data: any; timestamp: number }> = new Map()
+  private cacheTTL: number
 
   constructor(cacheTTL: number = 5000) {
-    this.cacheTTL = cacheTTL;
+    this.cacheTTL = cacheTTL
   }
 
   /**
@@ -263,35 +259,35 @@ export class DeduplicatedRequestCache {
   ): Promise<T> {
     // Check cache first
     if (!bypassCache) {
-      const cached = this.cache.get(key);
+      const cached = this.cache.get(key)
       if (cached) {
-        const age = Date.now() - cached.timestamp;
+        const age = Date.now() - cached.timestamp
         if (age < this.cacheTTL) {
-          return cached.data as T;
+          return cached.data as T
         }
       }
     }
 
     // Check if request is in-flight
-    const pending = this.pendingRequests.get(key);
+    const pending = this.pendingRequests.get(key)
     if (pending) {
-      return pending;
+      return pending
     }
 
     // Execute request
     const promise = requestFn()
       .then(data => {
         // Cache successful response
-        this.cache.set(key, { data, timestamp: Date.now() });
-        return data;
+        this.cache.set(key, { data, timestamp: Date.now() })
+        return data
       })
       .finally(() => {
         // Remove from pending
-        this.pendingRequests.delete(key);
-      });
+        this.pendingRequests.delete(key)
+      })
 
-    this.pendingRequests.set(key, promise);
-    return promise;
+    this.pendingRequests.set(key, promise)
+    return promise
   }
 
   /**
@@ -299,9 +295,9 @@ export class DeduplicatedRequestCache {
    */
   clear(key?: string): void {
     if (key) {
-      this.cache.delete(key);
+      this.cache.delete(key)
     } else {
-      this.cache.clear();
+      this.cache.clear()
     }
   }
 
@@ -309,11 +305,11 @@ export class DeduplicatedRequestCache {
    * Clear old cache entries
    */
   clearOldEntries(): void {
-    const now = Date.now();
+    const now = Date.now()
     for (const [key, value] of this.cache.entries()) {
-      const age = now - value.timestamp;
+      const age = now - value.timestamp
       if (age > this.cacheTTL) {
-        this.cache.delete(key);
+        this.cache.delete(key)
       }
     }
   }
@@ -322,19 +318,19 @@ export class DeduplicatedRequestCache {
    * Get cache size
    */
   size(): number {
-    return this.cache.size;
+    return this.cache.size
   }
 
   /**
    * Update cache TTL
    */
   updateTTL(ttl: number): void {
-    this.cacheTTL = ttl;
+    this.cacheTTL = ttl
   }
 }
 
 // Preconfigured instances
-export const batchManager = new BatchRequestManager('/api/batch');
-export const requestCache = new DeduplicatedRequestCache();
+export const batchManager = new BatchRequestManager('/api/batch')
+export const requestCache = new DeduplicatedRequestCache()
 
-export default BatchRequestManager;
+export default BatchRequestManager

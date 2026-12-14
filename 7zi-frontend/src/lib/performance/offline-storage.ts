@@ -8,42 +8,42 @@ import { logger } from '@/lib/logger'
 import { generateSecureId } from '@/lib/utils'
 
 export interface OfflineStorageConfig {
-  dbName: string;
-  version: number;
-  stores: Record<string, { keyPath: string; indexes?: string[] }>;
+  dbName: string
+  version: number
+  stores: Record<string, { keyPath: string; indexes?: string[] }>
 }
 
 export interface OfflineRecord<T = any> {
-  id: string;
-  data: T;
-  timestamp: number;
-  syncStatus: 'pending' | 'synced' | 'error';
-  metadata?: Record<string, any>;
+  id: string
+  data: T
+  timestamp: number
+  syncStatus: 'pending' | 'synced' | 'error'
+  metadata?: Record<string, any>
 }
 
 export interface SyncQueueItem {
-  id: string;
-  action: 'create' | 'update' | 'delete';
-  collection: string;
-  data: any;
-  timestamp: number;
-  retries: number;
+  id: string
+  action: 'create' | 'update' | 'delete'
+  collection: string
+  data: any
+  timestamp: number
+  retries: number
 }
 
 class OfflineStorage {
-  private db: IDBPDatabase<any> | null = null;
-  private config: OfflineStorageConfig;
-  private syncInProgress = false;
+  private db: IDBPDatabase<any> | null = null
+  private config: OfflineStorageConfig
+  private syncInProgress = false
 
   constructor(config: OfflineStorageConfig) {
-    this.config = config;
+    this.config = config
   }
 
   /**
    * Initialize IndexedDB database
    */
   async initialize(): Promise<void> {
-    if (this.db) return;
+    if (this.db) return
 
     const storageConfig = this.config
 
@@ -55,34 +55,34 @@ class OfflineStorage {
             const store = db.createObjectStore(name, {
               keyPath: schema.keyPath,
               autoIncrement: true,
-            });
+            })
 
             // Create indexes
             schema.indexes?.forEach(indexName => {
-              store.createIndex(indexName, indexName);
-            });
+              store.createIndex(indexName, indexName)
+            })
           }
-        });
+        })
 
         // Create sync queue store if not exists
         if (!db.objectStoreNames.contains('_syncQueue')) {
           const syncQueue = db.createObjectStore('_syncQueue', {
             keyPath: 'id',
             autoIncrement: true,
-          });
-          syncQueue.createIndex('timestamp', 'timestamp');
-          syncQueue.createIndex('collection', 'collection');
+          })
+          syncQueue.createIndex('timestamp', 'timestamp')
+          syncQueue.createIndex('collection', 'collection')
         }
 
         // Create metadata store if not exists
         if (!db.objectStoreNames.contains('_metadata')) {
-          db.createObjectStore('_metadata', { keyPath: 'key' });
+          db.createObjectStore('_metadata', { keyPath: 'key' })
         }
       },
-    });
+    })
 
     // Check for pending sync items
-    this.checkPendingSync();
+    this.checkPendingSync()
   }
 
   /**
@@ -90,7 +90,7 @@ class OfflineStorage {
    */
   private async ensureInitialized(): Promise<void> {
     if (!this.db) {
-      await this.initialize();
+      await this.initialize()
     }
   }
 
@@ -98,87 +98,74 @@ class OfflineStorage {
    * Get record by ID
    */
   async get<T>(storeName: string, id: string): Promise<T | undefined> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    const record = await this.db!.get(storeName, id);
+    const record = await this.db!.get(storeName, id)
 
     // If record has syncStatus 'error', return undefined
     if (record?.syncStatus === 'error') {
-      return undefined;
+      return undefined
     }
 
-    return record?.data;
+    return record?.data
   }
 
   /**
    * Get all records from store
    */
   async getAll<T>(storeName: string): Promise<T[]> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    const records = await this.db!.getAll(storeName);
-    return records
-      .filter(r => r.syncStatus !== 'error')
-      .map(r => r.data);
+    const records = await this.db!.getAll(storeName)
+    return records.filter(r => r.syncStatus !== 'error').map(r => r.data)
   }
 
   /**
    * Query records by index
    */
-  async getByIndex<T>(
-    storeName: string,
-    indexName: string,
-    value: any
-  ): Promise<T[]> {
-    await this.ensureInitialized();
+  async getByIndex<T>(storeName: string, indexName: string, value: any): Promise<T[]> {
+    await this.ensureInitialized()
 
-    const index = this.db!.transaction(storeName).store.index(indexName);
-    const records = await index.getAll(value);
+    const index = this.db!.transaction(storeName).store.index(indexName)
+    const records = await index.getAll(value)
 
-    return records
-      .filter(r => r.syncStatus !== 'error')
-      .map(r => r.data);
+    return records.filter(r => r.syncStatus !== 'error').map(r => r.data)
   }
 
   /**
    * Add or update record
    */
-  async put<T>(
-    storeName: string,
-    data: T,
-    id?: string,
-    syncImmediately = false
-  ): Promise<string> {
-    await this.ensureInitialized();
+  async put<T>(storeName: string, data: T, id?: string, syncImmediately = false): Promise<string> {
+    await this.ensureInitialized()
 
-    const recordId = id || this.generateId();
+    const recordId = id || this.generateId()
     const record: OfflineRecord<T> = {
       id: recordId,
       data,
       timestamp: Date.now(),
       syncStatus: syncImmediately ? 'pending' : 'synced',
       metadata: {},
-    };
-
-    await this.db!.put(storeName, record);
-
-    if (syncImmediately) {
-      await this.addToSyncQueue('update', storeName, data);
     }
 
-    return recordId;
+    await this.db!.put(storeName, record)
+
+    if (syncImmediately) {
+      await this.addToSyncQueue('update', storeName, data)
+    }
+
+    return recordId
   }
 
   /**
    * Delete record
    */
   async delete(storeName: string, id: string, syncImmediately = false): Promise<void> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    await this.db!.delete(storeName, id);
+    await this.db!.delete(storeName, id)
 
     if (syncImmediately) {
-      await this.addToSyncQueue('delete', storeName, { id });
+      await this.addToSyncQueue('delete', storeName, { id })
     }
   }
 
@@ -186,8 +173,8 @@ class OfflineStorage {
    * Clear all records in store
    */
   async clear(storeName: string): Promise<void> {
-    await this.ensureInitialized();
-    await this.db!.clear(storeName);
+    await this.ensureInitialized()
+    await this.db!.clear(storeName)
   }
 
   /**
@@ -198,10 +185,10 @@ class OfflineStorage {
     records: Array<{ data: T; id?: string }>,
     syncImmediately = false
   ): Promise<void> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    const tx = this.db!.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
+    const tx = this.db!.transaction(storeName, 'readwrite')
+    const store = tx.objectStore(storeName)
 
     await Promise.all(
       records.map(({ data, id }) =>
@@ -212,14 +199,10 @@ class OfflineStorage {
           syncStatus: syncImmediately ? 'pending' : 'synced',
         })
       )
-    );
+    )
 
     if (syncImmediately) {
-      await Promise.all(
-        records.map(({ data }) =>
-          this.addToSyncQueue('create', storeName, data)
-        )
-      );
+      await Promise.all(records.map(({ data }) => this.addToSyncQueue('create', storeName, data)))
     }
   }
 
@@ -238,39 +221,39 @@ class OfflineStorage {
       data,
       timestamp: Date.now(),
       retries: 0,
-    };
+    }
 
-    await this.db!.add('_syncQueue', item);
+    await this.db!.add('_syncQueue', item)
   }
 
   /**
    * Get pending sync items
    */
   async getPendingSyncItems(): Promise<SyncQueueItem[]> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    const items = await this.db!.getAll('_syncQueue');
-    return items.sort((a, b) => a.timestamp - b.timestamp);
+    const items = await this.db!.getAll('_syncQueue')
+    return items.sort((a, b) => a.timestamp - b.timestamp)
   }
 
   /**
    * Clear sync queue item
    */
   async clearSyncQueueItem(id: string): Promise<void> {
-    await this.ensureInitialized();
-    await this.db!.delete('_syncQueue', id);
+    await this.ensureInitialized()
+    await this.db!.delete('_syncQueue', id)
   }
 
   /**
    * Increment retry count for sync item
    */
   async incrementSyncRetry(id: string): Promise<void> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    const item = await this.db!.get('_syncQueue', id);
+    const item = await this.db!.get('_syncQueue', id)
     if (item) {
-      item.retries++;
-      await this.db!.put('_syncQueue', item);
+      item.retries++
+      await this.db!.put('_syncQueue', item)
     }
   }
 
@@ -278,16 +261,16 @@ class OfflineStorage {
    * Check for pending sync and trigger if online
    */
   private async checkPendingSync(): Promise<void> {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return
 
     if (navigator.onLine) {
-      await this.syncPendingItems();
+      await this.syncPendingItems()
     }
 
     // Listen for online events
     window.addEventListener('online', () => {
-      this.syncPendingItems();
-    });
+      this.syncPendingItems()
+    })
   }
 
   /**
@@ -295,35 +278,35 @@ class OfflineStorage {
    */
   async syncPendingItems(): Promise<void> {
     if (this.syncInProgress || typeof window === 'undefined') {
-      return;
+      return
     }
 
-    this.syncInProgress = true;
+    this.syncInProgress = true
 
     try {
-      const items = await this.getPendingSyncItems();
+      const items = await this.getPendingSyncItems()
 
       for (const item of items) {
         try {
           // Sync item with server (implement your sync logic)
-          await this.syncItem(item);
+          await this.syncItem(item)
 
           // Remove from queue on success
-          await this.clearSyncQueueItem(item.id);
+          await this.clearSyncQueueItem(item.id)
         } catch (error) {
           // Increment retry count
-          await this.incrementSyncRetry(item.id);
+          await this.incrementSyncRetry(item.id)
 
           // Remove from queue if max retries exceeded
           if (item.retries >= 3) {
-            await this.clearSyncQueueItem(item.id);
+            await this.clearSyncQueueItem(item.id)
           }
 
-          logger.error('Sync failed for item:', item, error);
+          logger.error('Sync failed for item:', item, error)
         }
       }
     } finally {
-      this.syncInProgress = false;
+      this.syncInProgress = false
     }
   }
 
@@ -333,18 +316,18 @@ class OfflineStorage {
   private async syncItem(item: SyncQueueItem): Promise<void> {
     // Implement your sync logic here
     // This is a placeholder - integrate with your API
-    logger.debug('Syncing item:', item);
+    logger.debug('Syncing item:', item)
 
     switch (item.action) {
       case 'create':
         // Example: await api.post(`/api/${item.collection}`, item.data);
-        break;
+        break
       case 'update':
         // Example: await api.put(`/api/${item.collection}/${item.data.id}`, item.data);
-        break;
+        break
       case 'delete':
         // Example: await api.delete(`/api/${item.collection}/${item.data.id}`);
-        break;
+        break
     }
   }
 
@@ -352,24 +335,24 @@ class OfflineStorage {
    * Get storage usage statistics
    */
   async getStorageStats(): Promise<{
-    used: number;
-    available: number;
-    percentage: number;
-    byStore: Record<string, number>;
+    used: number
+    available: number
+    percentage: number
+    byStore: Record<string, number>
   }> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
     if ('storage' in navigator && 'estimate' in navigator.storage) {
-      const estimate = await navigator.storage.estimate();
-      const used = estimate.usage || 0;
-      const quota = estimate.quota || 0;
+      const estimate = await navigator.storage.estimate()
+      const used = estimate.usage || 0
+      const quota = estimate.quota || 0
 
-      const byStore: Record<string, number> = {};
+      const byStore: Record<string, number> = {}
 
       // Get size for each store
       for (const storeName of this.db!.objectStoreNames) {
-        const count = await this.db!.count(storeName);
-        byStore[storeName] = count;
+        const count = await this.db!.count(storeName)
+        byStore[storeName] = count
       }
 
       return {
@@ -377,7 +360,7 @@ class OfflineStorage {
         available: quota - used,
         percentage: quota > 0 ? (used / quota) * 100 : 0,
         byStore,
-      };
+      }
     }
 
     return {
@@ -385,42 +368,42 @@ class OfflineStorage {
       available: 0,
       percentage: 0,
       byStore: {},
-    };
+    }
   }
 
   /**
    * Clear old records to free space
    */
   async cleanupOldRecords(maxAge: number = 7 * 24 * 60 * 60 * 1000): Promise<number> {
-    await this.ensureInitialized();
+    await this.ensureInitialized()
 
-    let deletedCount = 0;
-    const cutoffTime = Date.now() - maxAge;
+    let deletedCount = 0
+    const cutoffTime = Date.now() - maxAge
 
     for (const storeName of this.db!.objectStoreNames) {
-      if (storeName.startsWith('_')) continue; // Skip internal stores
+      if (storeName.startsWith('_')) continue // Skip internal stores
 
-      const tx = this.db!.transaction(storeName, 'readwrite');
-      const store = tx.objectStore(storeName);
-      const index = store.index('timestamp');
+      const tx = this.db!.transaction(storeName, 'readwrite')
+      const store = tx.objectStore(storeName)
+      const index = store.index('timestamp')
 
-      let cursor = await index.openCursor(IDBKeyRange.upperBound(cutoffTime));
+      let cursor = await index.openCursor(IDBKeyRange.upperBound(cutoffTime))
 
       while (cursor) {
-        await cursor.delete();
-        deletedCount++;
-        cursor = await cursor.continue();
+        await cursor.delete()
+        deletedCount++
+        cursor = await cursor.continue()
       }
     }
 
-    return deletedCount;
+    return deletedCount
   }
 
   /**
    * Generate unique ID
    */
   private generateId(): string {
-    return generateSecureId();
+    return generateSecureId()
   }
 
   /**
@@ -428,8 +411,8 @@ class OfflineStorage {
    */
   async close(): Promise<void> {
     if (this.db) {
-      this.db.close();
-      this.db = null;
+      this.db.close()
+      this.db = null
     }
   }
 
@@ -438,13 +421,13 @@ class OfflineStorage {
    */
   async deleteDatabase(): Promise<void> {
     if (this.db) {
-      await this.close();
+      await this.close()
     }
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.deleteDatabase(this.config.dbName);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
+      const request = indexedDB.deleteDatabase(this.config.dbName)
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+    })
   }
 }
 
@@ -458,6 +441,6 @@ export const offlineStorage = new OfflineStorage({
     userPreferences: { keyPath: 'id', indexes: ['timestamp'] },
     notifications: { keyPath: 'id', indexes: ['timestamp', 'read'] },
   },
-});
+})
 
-export default OfflineStorage;
+export default OfflineStorage

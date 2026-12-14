@@ -1,22 +1,26 @@
 /**
- * Performance Monitoring Library
- * 性能监控库 - 入口文件
+ * Frontend Performance Module
+ * 前端性能优化总入口
  *
- * Unified performance monitoring including:
- * - Web Vitals (Core, CLS, FID, LCP)
- * - Custom Metrics Tracking
- * - Performance Budget Management
- * - Anomaly Detection
- * - Root Cause Analysis
- * - Alerting System
- * - Metrics Collection & Aggregation (v1.9.0)
+ * 聚合所有性能优化能力：
+ * - Web Vitals 监控 (LCP, CLS, INP, FCP, TTFB)
+ * - 代码分割与懒加载
+ * - 图片优化
+ * - 缓存策略
+ * - 智能预取
+ * - 性能预算
+ * - 批量请求优化
+ * - 自定义指标收集
+ *
+ * 使用方式：
+ * ```ts
+ * import { initPerformance, createLazyComponent, preloadModule } from '@/lib/performance'
+ * ```
  */
 
-// ============================================================================
-// Core Performance Monitoring
-// ============================================================================
-
-// Web Vitals
+// ============================================
+// Web Vitals Monitoring
+// ============================================
 export {
   WebVitalsMonitor,
   webVitalsMonitor,
@@ -26,161 +30,65 @@ export {
   type WebVitalsConfig,
 } from './web-vitals'
 
-// Custom Metrics
+// ============================================
+// Cache Strategy
+// ============================================
 export {
-  CustomMetricsTracker,
-  customMetricsTracker,
-  initCustomMetricsTracking,
-} from './custom-metrics'
+  CacheStrategyManager,
+  getCacheManager,
+  type CacheStrategy,
+  type CacheConfig,
+} from './cache-strategy'
 
-// Performance Budget Manager (Legacy - kept for backward compatibility)
-export { PerformanceBudgetManager, budgetManager, initPerformanceBudget } from './budget-manager'
+// ============================================
+// Performance Hooks
+// ============================================
+export * from './performance-hooks'
 
-// ============================================================================
-// Metrics Collection & Aggregation (v1.9.0)
-// ============================================================================
+// ============================================
+// Metrics
+// ============================================
+export * from './metrics-types'
+export * from './metrics-collector'
+export * from './metrics-aggregator'
+export * from './custom-metrics'
 
-// Metrics Types
-export type {
-  SystemMetrics,
-  ResponseTimeMetrics,
-  ErrorRateMetrics,
-  ThroughputMetrics,
-  PerformanceMetrics,
-  MetricDataPoint,
-  MetricsCollectorConfig,
-  AggregatedMetricResult,
-  MetricsHistory,
-  ReportFormat,
-  MetricsReportConfig,
-  MetricsThreshold,
-  MetricStatus,
-  MetricsHealthCheck,
-} from './metrics-types'
+// ============================================
+// Budget Control
+// ============================================
+export * from './budget-manager'
 
-// Metrics Collector
-export { MetricsCollector, metricsCollector } from './metrics-collector'
+// ============================================
+// Optimization Utils
+// ============================================
+export * from './optimization-utils'
 
-// Metrics Aggregator
-export { MetricsAggregator, metricsAggregator } from './metrics-aggregator'
+// ============================================
+// Batch Requests
+// ============================================
+export * from './batch-request'
 
-// Metrics Report Generator
-export {
-  MetricsReportGenerator,
-  metricsReportGenerator,
-  generateHealthCheck,
-} from './metrics-report'
+// ============================================
+// Offline Storage
+// ============================================
+export * from './offline-storage'
 
-// ============================================================================
-// Advanced Performance Monitoring (from performance-monitoring merge)
-// ============================================================================
+// ============================================
+// Alerting
+// ============================================
+export * from './alerting'
 
+// ============================================
 // Anomaly Detection
-export { PerformanceAnomalyDetector, anomalyDetector } from './anomaly-detection/detector'
-export { BaselineManager } from './anomaly-detection/baseline'
-export {
-  detectAnomalyZScore,
-  calculateZScore,
-  interpretZScore,
-  detectAnomalyPercentile,
-  calculatePercentChange,
-} from './anomaly-detection/algorithms/z-score'
-export {
-  buildIsolationForest,
-  detectAnomalyIsolationForest,
-  trainAndDetect,
-} from './anomaly-detection/algorithms/isolation-forest'
-export {
-  createCooldownFilter,
-  createConfidenceFilter,
-  createSeasonalFilter,
-  createSystemLoadFilter,
-  createTrendFilter,
-  CompositeFilter,
-  createDefaultFilters,
-} from './anomaly-detection/filters'
+// ============================================
+export * from './anomaly-detection'
 
+// ============================================
 // Root Cause Analysis
-export { RootCauseAnalyzer, rootCauseAnalyzer } from './root-cause-analysis/analyzer'
-export { DatabaseTracker, databaseTracker } from './root-cause-analysis/database-tracker'
-export { APITracker, apiTracker } from './root-cause-analysis/api-tracker'
+// ============================================
+export * from './root-cause-analysis'
 
-// Alerting System
-export { PerformanceAlerter, performanceAlerter } from './alerting/alerter'
-export {
-  EmailChannel,
-  SlackChannel,
-  DashboardChannel,
-  WebhookChannel,
-  TelegramChannel,
-} from './alerting/channels'
-
-// Budget Control (Advanced)
-export {
-  BudgetChecker,
-  budgetChecker,
-  BudgetConfigManager,
-  budgetConfigManager,
-  BudgetAlertManager,
-  budgetAlertManager,
-  DEFAULT_BUDGET_ALERT_CONFIG,
-} from './budget-control/index'
-
-// ============================================================================
-// Types
-// ============================================================================
-
-// Core Types
-export type { CustomMetrics, MetricsTrackerConfig } from './custom-metrics'
-
-export type {
-  PerformanceBudget,
-  AlarmRule,
-  AlarmNotification,
-  PerformanceBudgetReport,
-  BudgetViolation,
-} from './budget-manager'
-
-// Advanced Types (from performance-monitoring)
-// Note: MetricDataPoint is already exported from metrics-types above
-
-export type {
-  PerformanceContext,
-  RootCause,
-  RootCauseCandidate,
-  SlowQuery,
-  SlowAPICall,
-  RenderingMetrics,
-  ResourceMetrics,
-} from './root-cause-analysis/types'
-
-export type {
-  PerformanceAlert,
-  AlertLevel,
-  AlertSeverity,
-  AlertChannel,
-  AlertChannelType,
-  AlertRule,
-  AlertChannelConfig,
-  AlertingConfig,
-  AlertStats,
-  SuppressionConfig,
-} from './alerting/types'
-
-export type {
-  BudgetThreshold,
-  PageBudget,
-  BudgetCheckResult,
-  PerformanceBudgetConfig,
-  BudgetAlertConfig,
-  BudgetConfigOptions,
-  BudgetValidationResult,
-} from './budget-control/index'
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-export { DEFAULT_ANOMALY_CONFIG } from './anomaly-detection/types'
-export { DEFAULT_ROOT_CAUSE_CONFIG } from './root-cause-analysis/types'
-export { DEFAULT_BUDGET_CONFIG } from './budget-control/types'
+// ============================================
+// Metrics Report
+// ============================================
+export * from './metrics-report'

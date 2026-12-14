@@ -9,20 +9,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import {
-  normalizePath,
-  recordHttpRequest,
-  getMetricsText,
-} from '../prometheus-server'
-import {
-  recordHttpObservation,
-  drainHttpObservations,
-  bufferedCount,
-} from '../metrics-bridge'
-import {
-  normalizeProxyPath,
-  recordProxyRequest,
-} from '../proxy-instrumentation'
+import { normalizePath, recordHttpRequest, getMetricsText } from '../prometheus-server'
+import { recordHttpObservation, drainHttpObservations, bufferedCount } from '../metrics-bridge'
+import { normalizeProxyPath, recordProxyRequest } from '../proxy-instrumentation'
 
 describe('normalizePath (server)', () => {
   it('keeps simple paths intact', () => {
@@ -31,9 +20,9 @@ describe('normalizePath (server)', () => {
   })
 
   it('collapses UUID segments to :id', () => {
-    expect(
-      normalizePath('/api/users/550e8400-e29b-41d4-a716-446655440000/rooms'),
-    ).toBe('/api/users/:id/rooms')
+    expect(normalizePath('/api/users/550e8400-e29b-41d4-a716-446655440000/rooms')).toBe(
+      '/api/users/:id/rooms'
+    )
   })
 
   it('collapses long numeric ids to :id', () => {
@@ -54,7 +43,7 @@ describe('normalizePath (server)', () => {
 describe('normalizeProxyPath (edge mirror)', () => {
   it('matches server behaviour for UUIDs', () => {
     expect(normalizeProxyPath('/api/users/550e8400-e29b-41d4-a716-446655440000')).toBe(
-      '/api/users/:id',
+      '/api/users/:id'
     )
   })
 })
@@ -155,7 +144,7 @@ describe('GET /api/metrics route auth', () => {
     const res = await GET(
       new Request('http://localhost/api/metrics', {
         headers: { Authorization: 'Bearer wrong-token' },
-      }),
+      })
     )
     expect(res.status).toBe(401)
   })
@@ -166,7 +155,7 @@ describe('GET /api/metrics route auth', () => {
     const res = await GET(
       new Request('http://localhost/api/metrics', {
         headers: { Authorization: 'Bearer secret-token-123' },
-      }),
+      })
     )
     expect(res.status).toBe(200)
   })

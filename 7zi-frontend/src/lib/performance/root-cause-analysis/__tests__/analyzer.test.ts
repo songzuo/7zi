@@ -397,8 +397,13 @@ describe('RootCauseAnalyzer', () => {
     })
 
     it('should disable caching when setCacheEnabled(false)', () => {
-      const analyzerNoCache = new RootCauseAnalyzer({ minConfidence: 0.1 }, undefined, undefined, false)
-      
+      const analyzerNoCache = new RootCauseAnalyzer(
+        { minConfidence: 0.1 },
+        undefined,
+        undefined,
+        false
+      )
+
       const context: PerformanceContext = {
         timestamp: Date.now(),
         slowQueries: [
@@ -534,14 +539,16 @@ describe('RootCauseAnalyzer', () => {
     it('should detect N+1 query pattern', () => {
       const context: PerformanceContext = {
         timestamp: Date.now(),
-        slowQueries: Array(5).fill(null).map((_, i) => ({
-          query: `SELECT * FROM users WHERE id = ${i}`,
-          duration: 1200, // Above default threshold of 1000ms
-          rowCount: 1,
-          timestamp: Date.now(),
-          type: 'SELECT' as const,
-          table: 'users',
-        })),
+        slowQueries: Array(5)
+          .fill(null)
+          .map((_, i) => ({
+            query: `SELECT * FROM users WHERE id = ${i}`,
+            duration: 1200, // Above default threshold of 1000ms
+            rowCount: 1,
+            timestamp: Date.now(),
+            type: 'SELECT' as const,
+            table: 'users',
+          })),
       }
 
       const result = analyzer.analyze('LCP', 2000, context)
@@ -566,22 +573,26 @@ describe('RootCauseAnalyzer', () => {
 
       const result = analyzer.analyze('LCP', 2000, context)
 
-      expect(result.primaryCause?.suggestedActions.some(
-        s => s.toLowerCase().includes('join') || s.toLowerCase().includes('index')
-      )).toBe(true)
+      expect(
+        result.primaryCause?.suggestedActions.some(
+          s => s.toLowerCase().includes('join') || s.toLowerCase().includes('index')
+        )
+      ).toBe(true)
     })
 
     it('should detect waterfall API requests', () => {
       const baseTime = Date.now()
       const context: PerformanceContext = {
         timestamp: baseTime,
-        slowApis: Array(4).fill(null).map((_, i) => ({
-          endpoint: `/api/data${i}`,
-          method: 'GET',
-          duration: 2500, // Above default threshold
-          statusCode: 200,
-          timestamp: baseTime + i * 50,
-        })),
+        slowApis: Array(4)
+          .fill(null)
+          .map((_, i) => ({
+            endpoint: `/api/data${i}`,
+            method: 'GET',
+            duration: 2500, // Above default threshold
+            statusCode: 200,
+            timestamp: baseTime + i * 50,
+          })),
       }
 
       const result = analyzer.analyze('FID', 200, context)
@@ -594,13 +605,15 @@ describe('RootCauseAnalyzer', () => {
     it('should detect duplicate API requests', () => {
       const context: PerformanceContext = {
         timestamp: Date.now(),
-        slowApis: Array(5).fill(null).map(() => ({
-          endpoint: '/api/users',
-          method: 'GET',
-          duration: 2500, // Above default threshold
-          statusCode: 200,
-          timestamp: Date.now(),
-        })),
+        slowApis: Array(5)
+          .fill(null)
+          .map(() => ({
+            endpoint: '/api/users',
+            method: 'GET',
+            duration: 2500, // Above default threshold
+            statusCode: 200,
+            timestamp: Date.now(),
+          })),
       }
 
       const result = analyzer.analyze('FID', 100, context)
@@ -637,9 +650,9 @@ describe('RootCauseAnalyzer', () => {
 
       const result = analyzer.analyze('LCP', 4000, context)
 
-      expect(result.candidates.some(c =>
-        c.type === 'resource' && c.severity === 'critical'
-      )).toBe(true)
+      expect(result.candidates.some(c => c.type === 'resource' && c.severity === 'critical')).toBe(
+        true
+      )
     })
 
     it('should detect unoptimized images', () => {
@@ -649,19 +662,33 @@ describe('RootCauseAnalyzer', () => {
           totalSize: 2 * 1024 * 1024,
           count: 10,
           slowResources: [
-            { type: 'image', url: '/img1.jpg', size: 400 * 1024, duration: 500, timestamp: Date.now() },
-            { type: 'image', url: '/img2.jpg', size: 300 * 1024, duration: 400, timestamp: Date.now() },
+            {
+              type: 'image',
+              url: '/img1.jpg',
+              size: 400 * 1024,
+              duration: 500,
+              timestamp: Date.now(),
+            },
+            {
+              type: 'image',
+              url: '/img2.jpg',
+              size: 300 * 1024,
+              duration: 400,
+              timestamp: Date.now(),
+            },
           ],
         },
       }
 
       const result = analyzer.analyze('LCP', 3000, context)
 
-      expect(result.candidates.some(c =>
-        c.type === 'resource' && c.suggestedActions.some(s =>
-          s.includes('WebP') || s.includes('image')
+      expect(
+        result.candidates.some(
+          c =>
+            c.type === 'resource' &&
+            c.suggestedActions.some(s => s.includes('WebP') || s.includes('image'))
         )
-      )).toBe(true)
+      ).toBe(true)
     })
   })
 

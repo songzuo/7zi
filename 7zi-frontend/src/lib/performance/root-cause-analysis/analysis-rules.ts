@@ -56,10 +56,11 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 3: Missing Index Detection (by query pattern)
-    const fullTableScans = queries.filter(q =>
-      q.query.toLowerCase().includes('where') &&
-      !q.query.toLowerCase().includes('limit') &&
-      q.duration > 500
+    const fullTableScans = queries.filter(
+      q =>
+        q.query.toLowerCase().includes('where') &&
+        !q.query.toLowerCase().includes('limit') &&
+        q.duration > 500
     )
 
     if (fullTableScans.length > 0) {
@@ -79,8 +80,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 5: Unnecessary Join Detection
-    const joinQueries = queries.filter(q =>
-      q.query.toLowerCase().includes('join') && q.duration > 300
+    const joinQueries = queries.filter(
+      q => q.query.toLowerCase().includes('join') && q.duration > 300
     )
     if (joinQueries.length > 0) {
       issues.push(`${joinQueries.length} slow JOIN queries detected`)
@@ -90,8 +91,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 6: Aggregation Performance
-    const aggregationQueries = queries.filter(q =>
-      /group by|having|count\(|sum\(|avg\(/i.test(q.query) && q.duration > 500
+    const aggregationQueries = queries.filter(
+      q => /group by|having|count\(|sum\(|avg\(/i.test(q.query) && q.duration > 500
     )
     if (aggregationQueries.length > 0) {
       issues.push(`${aggregationQueries.length} slow aggregation queries detected`)
@@ -152,8 +153,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 2: Over-fetching Detection
-    const overFetchedApis = apis.filter(a =>
-      a.responseSize && a.responseSize > 500 * 1024 // 500KB
+    const overFetchedApis = apis.filter(
+      a => a.responseSize && a.responseSize > 500 * 1024 // 500KB
     )
     if (overFetchedApis.length > 0) {
       issues.push(`${overFetchedApis.length} APIs over-fetching data (response > 500KB)`)
@@ -207,8 +208,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 5: Large Payload Detection
-    const largePayloadApis = apis.filter(a =>
-      a.requestSize && a.requestSize > 100 * 1024 // 100KB
+    const largePayloadApis = apis.filter(
+      a => a.requestSize && a.requestSize > 100 * 1024 // 100KB
     )
     if (largePayloadApis.length > 0) {
       issues.push(`${largePayloadApis.length} APIs with large request payloads`)
@@ -291,7 +292,9 @@ export class AnalysisRuleEngine {
 
     // Rule 3: Critical Rendering Path Issues
     if (rendering.largestContentfulPaint && rendering.largestContentfulPaint > 4000) {
-      issues.push(`Critical rendering path slow (LCP: ${rendering.largestContentfulPaint.toFixed(0)}ms)`)
+      issues.push(
+        `Critical rendering path slow (LCP: ${rendering.largestContentfulPaint.toFixed(0)}ms)`
+      )
       patterns.push('slow-crp')
       suggestions.push('Identify and preload critical resources')
       suggestions.push('Eliminate render-blocking JavaScript and CSS')
@@ -318,7 +321,9 @@ export class AnalysisRuleEngine {
 
     // Rule 6: Interaction to Next Paint (INP) Issues
     if (rendering.interactionToNextPaint && rendering.interactionToNextPaint > 200) {
-      issues.push(`Slow interaction response (INP: ${rendering.interactionToNextPaint.toFixed(0)}ms)`)
+      issues.push(
+        `Slow interaction response (INP: ${rendering.interactionToNextPaint.toFixed(0)}ms)`
+      )
       patterns.push('slow-interaction')
       suggestions.push('Optimize event handlers and debouncing')
       suggestions.push('Reduce main thread work during interactions')
@@ -371,9 +376,7 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 2: Unoptimized Images Detection
-    const largeImages = slowResources.filter(r =>
-      r.type === 'image' && r.size > 200 * 1024
-    )
+    const largeImages = slowResources.filter(r => r.type === 'image' && r.size > 200 * 1024)
     if (largeImages.length > 0) {
       issues.push(`${largeImages.length} unoptimized images detected`)
       patterns.push('unoptimized-images')
@@ -384,8 +387,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 3: Third-party Script Impact
-    const thirdPartyScripts = slowResources.filter(r =>
-      r.type === 'script' && r.url.includes('cdn') || r.url.includes('analytics')
+    const thirdPartyScripts = slowResources.filter(
+      r => (r.type === 'script' && r.url.includes('cdn')) || r.url.includes('analytics')
     )
     if (thirdPartyScripts.length > 3) {
       issues.push(`${thirdPartyScripts.length} third-party scripts may impact performance`)
@@ -396,9 +399,8 @@ export class AnalysisRuleEngine {
     }
 
     // Rule 4: Render-blocking Resources
-    const blockingResources = slowResources.filter(r =>
-      (r.type === 'script' || r.type === 'stylesheet') &&
-      r.duration > 200
+    const blockingResources = slowResources.filter(
+      r => (r.type === 'script' || r.type === 'stylesheet') && r.duration > 200
     )
     if (blockingResources.length > 0) {
       issues.push(`${blockingResources.length} render-blocking resources detected`)

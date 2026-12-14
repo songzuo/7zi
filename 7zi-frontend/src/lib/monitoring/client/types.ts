@@ -3,7 +3,6 @@
  * 客户端性能监控类型定义
  */
 
-
 export interface WebVitalsMetric {
   id: string
   name: 'CLS' | 'FCP' | 'INP' | 'LCP' | 'TTFB'

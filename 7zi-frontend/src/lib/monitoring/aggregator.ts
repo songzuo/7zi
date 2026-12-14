@@ -90,9 +90,7 @@ export class MetricsAggregator {
       const endTime = startTime + windowMs
 
       // 筛选属于当前桶的数据
-      const bucketMetrics = sorted.filter(
-        m => m.timestamp >= startTime && m.timestamp < endTime
-      )
+      const bucketMetrics = sorted.filter(m => m.timestamp >= startTime && m.timestamp < endTime)
 
       if (bucketMetrics.length > 0) {
         const values = bucketMetrics.map(m => m.value)
@@ -224,9 +222,8 @@ export class MetricsAggregator {
       denomY += (y - meanY) ** 2
     }
 
-    const correlation = denomX > 0 && denomY > 0
-      ? Math.abs(numerator / Math.sqrt(denomX * denomY))
-      : 0
+    const correlation =
+      denomX > 0 && denomY > 0 ? Math.abs(numerator / Math.sqrt(denomX * denomY)) : 0
 
     // 计算变化百分比（基于初始值）
     const firstValue = sorted[0].value
@@ -284,9 +281,10 @@ export class MetricsAggregator {
 
     // 计算中位数
     const sorted = [...values].sort((a, b) => a - b)
-    const median = count % 2 === 0
-      ? (sorted[count / 2 - 1] + sorted[count / 2]) / 2
-      : sorted[Math.floor(count / 2)]
+    const median =
+      count % 2 === 0
+        ? (sorted[count / 2 - 1] + sorted[count / 2]) / 2
+        : sorted[Math.floor(count / 2)]
 
     return {
       count,
