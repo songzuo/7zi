@@ -352,7 +352,7 @@ describe('T681-B HealthDashboard extras', () => {
 describe('T681-B HealthMonitor integration extras', () => {
   it('F1 registerService same name groups instances; getStatus counts services/instances; unregister empties', async () => {
     global.fetch = vi.fn(async () => ({ ok: true, json: async () => okBody })) as any
-    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }) } as any)
+    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }) } as any)
     m.registerService(createMockInstance('m1', 'orders'))
     m.registerService(createMockInstance('m2', 'orders'))
     m.registerService(createMockInstance('m3', 'billing'))
@@ -368,7 +368,7 @@ describe('T681-B HealthMonitor integration extras', () => {
   it('F2 periodic interval: start() fires checkAllInstances at intervalMs (fake timers), stop() halts', async () => {
     const f = vi.fn(async () => ({ ok: true, json: async () => okBody }))
     global.fetch = f as any
-    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ intervalMs: 4000, retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }) } as any)
+    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ intervalMs: 4000, retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }) } as any)
     m.registerService(createMockInstance('pm1', 'orders'))
     m.start()
     expect(m.getStatus().isRunning).toBe(true)
@@ -388,7 +388,7 @@ describe('T681-B HealthMonitor integration extras', () => {
     global.fetch = vi.fn(async () => mode === 'ok'
       ? { ok: true, json: async () => okBody }
       : { ok: false, json: async () => okBody }) as any
-    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ failureThreshold: 1, successThreshold: 1, retry: { enabled: false, maxAttempts: 1 }, circuitBreaker: { enabled: false } }) } as any)
+    const m = new HealthMonitor({ ...DEFAULT_HEALTH_MONITOR_CONFIG, checkConfig: makeCheckConfig({ failureThreshold: 1, successThreshold: 1, retry: { enabled: false, maxAttempts: 1, initialDelayMs: 100, maxDelayMs: 1000, backoffMultiplier: 2, jitterFactor: 0 }, circuitBreaker: { enabled: false, failureThreshold: 5, failureRateThreshold: 0.5, timeWindowMs: 60000, resetTimeoutMs: 30000, minimumNumberOfCalls: 10 } }) } as any)
     m.registerService(createMockInstance('s1', 'svc'))
     m.registerService(createMockInstance('s2', 'svc'))
     m.registerService(createMockInstance('s3', 'svc'))
