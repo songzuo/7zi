@@ -450,3 +450,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 6 份清零隔离提交：`1b3f40f3f7` t681-health-b / `a0e6d40319` rate-limit storage / `d7bf303c27` T870-AlertManager / `d277fb5360` t651b-parser-helpers / `cac9aac99c` t748-permission-dashboard / `30ea5d6170` FeedbackManagementPanel。复验：**215 例全绿**，定向 tsc 0 错误，生产源码 0 改动。
 - 本批根因多为前几批已见类型的复现（再次验证可复用）：Partial 配置缺必填字段（health-b 同 health-a）；`vi.fn` 工厂参数约束（`(k:string)=>Promise<...>` 不满足 `(...a:unknown[])=>unknown`，改 `(...a:any[])=>any`）；spy 回调参数隐式 any 给显式 `(c: unknown[])`/`(t: string)`；`throttle(fn as never)` 让返回值变 never→`vi.fn<(...args: unknown[]) => unknown>()`；`find(...)[n]`、`calls.at(-1)[0]`、裸数组索引 `[0]` 需 `!` 或 `as unknown[]` 收窄。
 - 进度：五批累计清掉约 190 处（481→约 290 中间估算；工作区有他人改动，全量以定向计数为准）。剩余大头在 audit-log storage（'auth' 非 AuditEventCategory）、T820-log-storage、multi-agent-resource-cleanup（T1138 未跟踪在制品，勿碰）。
+
+### R230 收口（2026-12-14 17:42，测试类型债第六批 2 份，已 push 1f721d6020）
+- 2 份清零隔离提交：`d0ef746d46` memory-storage / `1f721d6020` T820-log-storage。复验：**80 例全绿**，定向 tsc 0 错误，生产源码 0 改动。
+- 本批根因：
+  1. **虚构分类字符串**（TS2322/TS2339）：测试用 `'auth'` 当 `category`，但 `AuditEventCategory` 合法值是 `'user'|'system'|'business'|'security'|'compliance'|'data'|'admin'`，`byCategory.auth` 也不存在。改测试分类为 `'security'`（含 makeEvent 默认、writeBatch、filter.categories 查询、byCategory 断言四处一致）；`tags: ['auth']` 是自由字符串保持不动。教训：先查类型联合成员再写夹具，别凭语义直觉造值。
+  2. **箭头表达式体回传 push 的 number**（TS2322 `Type 'number' is not assignable to type 'void | Promise<void>'`）：`addEventListener((e) => events.push(e))` 在严格模式下不满足 void 回调签名 → 改块式 body `(e) => { events.push(e); }`，与测试里其他监听器写法一致。
+- 旁路审计汇总（已分别向主人同步要点）：docs 断链 0/命令失效 0（仅 4 处计数过期）；security 真实 .env 未跟踪、0600（低风险 1 处：cicd-pipeline.md:1055 私钥模板行待复扫）；deps 称根 src 与 7zi-frontend/src 双树分叉、四份同名 package.json、665 个未提交改动——归属未确认前不触碰；build 全绿（typecheck/lint/build 均 0，仅 1 lint unused-var + 14 Turbopack 动态路径警告）。
