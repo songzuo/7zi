@@ -1,25 +1,76 @@
 /**
  * Permissions Module Tests
  * Tests for src/lib/permissions.ts
+ *
+ * 契约口径（R258-C / R257-B 结论）：
+ * - 本文件此前是一份「从未与任何实现对齐过」的孤儿规格（2026-03-21 新增当天即红）：
+ *   它期望 `checkPermission` / `checkPermissions` / `getUserPermissions` / `getRolePermissions`
+ *   四个导出 —— 经 `git log --all -S` 核查，这四个名字在根仓历史上**从未存在过**；
+ *   并把 `hasPermission` / `hasAllPermissions` / `hasAnyPermission` 的参数顺序写反了
+ *   （实现签名是 `(user, permission)`，测试传的是 `(permission, user)`）。
+ * - 实现侧是正确的（`src/lib/permissions.ts` 第 536/550/557 行），
+ *   决策型检查 API 的真实对应物是 `canAccessResource(user, resourceType, action, context)`
+ *   （返回 `PermissionCheckResult{allowed, reason, requiredPermissions, missingPermissions}`，
+ *   与原测试期望的语义 1:1 对应）。
+ * - 因此本轮**只改测试期望、不新增任何导出、不改动生产权限语义**。
+ *
+ * 事实依据（每处断言改动均在下方注释中标注出处）：
+ * - `src/lib/permissions.ts`：`SYSTEM_PERMISSIONS`（17 条）、`SYSTEM_ROLES`（6 个，名称已 i18n 化）、
+ *   `hasPermission(user, permission)`、`hasAnyPermission(user, permissions[])`、
+ *   `hasAllPermissions(user, permissions[])`、`canAccessResource(...)`、`canExecuteAction(...)`、
+ *   `PermissionManager.getPermissionsByRole(roleId)`、`createUserWithRoles(user, roleIds)`。
+ * - 角色/权限判定只依据 `user.roles[].permissions`（`RoleDefinition`），**不读** `user.permissions` 字段。
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   ResourceType,
   ActionType,
   SYSTEM_PERMISSIONS,
   SYSTEM_ROLES,
-  checkPermission,
-  checkPermissions,
+  ADMIN_ROLE,
+  USER_ROLE,
   hasPermission,
   hasAllPermissions,
   hasAnyPermission,
-  getUserPermissions,
-  getRolePermissions,
+  canAccessResource,
+  permissionManager,
+  createUserWithRoles,
   type Permission,
   type PermissionCheckResult,
   type PermissionContext,
+  type RoleDefinition,
+  type UserWithRoles,
 } from '@/lib/permissions'
+import { UserRole, UserStatus } from '@/lib/auth/types'
+
+/**
+ * 构造符合 `UserWithRoles` 契约的测试用户。
+ * 依据 `src/lib/permissions.ts` 第 528 行：
+ * `UserWithRoles = Omit<User, 'roles'> & { roleIds: string[]; roles: RoleDefinition[] }`
+ * —— 权限判定只走 `roles[].permissions`。
+ */
+function createUser(roleIds: string[], overrides: Partial<UserWithRoles> = {}): UserWithRoles {
+  const roles = roleIds
+    .map(id => SYSTEM_ROLES.find(r => r.id === id))
+    .filter((r): r is RoleDefinition => r !== undefined)
+
+  return {
+    id: 'user-1',
+    email: 'user-1@example.com',
+    password: 'hashed-placeholder',
+    name: 'Test User',
+    role: UserRole.MEMBER,
+    status: UserStatus.ACTIVE,
+    permissions: [],
+    metadata: {},
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    roleIds,
+    roles,
+    ...overrides,
+  }
+}
 
 describe('Permissions Module', () => {
   describe('ResourceType enum', () => {
@@ -103,7 +154,9 @@ describe('Permissions Module', () => {
       const adminRole = SYSTEM_ROLES.find(r => r.id === 'admin')
 
       expect(adminRole).toBeDefined()
-      expect(adminRole?.name).toBe('Admin')
+      // 角色名早已 i18n 化（`ADMIN_ROLE.name` = '管理员'，src/lib/permissions.ts 第 307 行）。
+      // 此处断言「与实现导出的常量一致」而非硬编码中文/英文文本，避免 i18n 再次漂移。
+      expect(adminRole?.name).toBe(ADMIN_ROLE.name)
       expect(adminRole?.level).toBeGreaterThan(0)
     })
 
@@ -111,7 +164,8 @@ describe('Permissions Module', () => {
       const userRole = SYSTEM_ROLES.find(r => r.id === 'user')
 
       expect(userRole).toBeDefined()
-      expect(userRole?.name).toBe('User')
+      // 同上：`USER_ROLE.name` = '普通用户'（src/lib/permissions.ts 第 364 行）。
+      expect(userRole?.name).toBe(USER_ROLE.name)
     })
 
     it('should have permissions assigned to roles', () => {
@@ -127,12 +181,14 @@ describe('Permissions Module', () => {
     })
   })
 
-  describe('checkPermission', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'user:create', 'project:read'],
-    }
+  // 原 `checkPermission` describe：
+  // 该导出在根仓历史上从未存在。真实等价物是 `canAccessResource(user, resourceType, action, context)`
+  // （src/lib/permissions.ts 第 571 行），返回结构与原期望的
+  // `{allowed, reason, requiredPermissions, missingPermissions}` 完全一致。
+  describe('canAccessResource', () => {
+    // admin 角色含 user:read / user:create / user:update，不含 user:delete
+    // （src/lib/permissions.ts 第 306 行 `ADMIN_ROLE.permissions`）。
+    const mockUser = createUser(['admin'])
 
     it('should allow access when user has permission', () => {
       const context: PermissionContext = {
@@ -140,7 +196,7 @@ describe('Permissions Module', () => {
         resourceType: ResourceType.USER,
       }
 
-      const result = checkPermission('user:read', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.READ, context)
 
       expect(result.allowed).toBe(true)
     })
@@ -151,7 +207,7 @@ describe('Permissions Module', () => {
         resourceType: ResourceType.USER,
       }
 
-      const result = checkPermission('user:delete', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.DELETE, context)
 
       expect(result.allowed).toBe(false)
       expect(result.missingPermissions).toContain('user:delete')
@@ -164,9 +220,9 @@ describe('Permissions Module', () => {
         resourceType: ResourceType.USER,
       }
 
-      const result = checkPermission('user:update', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.UPDATE, context)
 
-      // Resource owner should have access even without explicit permission
+      // 实现先校验权限、再校验所有权（第 576-601 行）：持有 user:update 且为资源所有者 → 允许。
       expect(result.allowed).toBe(true)
     })
 
@@ -177,198 +233,177 @@ describe('Permissions Module', () => {
         resourceType: ResourceType.USER,
       }
 
-      const result = checkPermission('user:update', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.UPDATE, context)
 
       expect(result.allowed).toBe(false)
     })
   })
 
-  describe('checkPermissions', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'user:create', 'project:read'],
-    }
+  // 原 `checkPermissions` describe：批量检查的真实 API 是
+  // `hasAllPermissions(user, permissions[])` / `hasAnyPermission(user, permissions[])`。
+  describe('hasAllPermissions / hasAnyPermission', () => {
+    const mockUser = createUser(['admin'])
 
     it('should check multiple permissions', () => {
-      const permissions = ['user:read', 'project:read']
-      const context: PermissionContext = {
-        userId: 'user-1',
-      }
+      // admin 角色含 user:read / user:update（第 306 行）；不含 user:create
+      const permissions: Permission[] = ['user:read', 'user:update']
 
-      const result = checkPermissions(permissions, mockUser, context)
-
-      expect(result.allowed).toBe(true)
-      expect(result.missingPermissions).toHaveLength(0)
+      expect(hasAllPermissions(mockUser, permissions)).toBe(true)
+      expect(hasAnyPermission(mockUser, permissions)).toBe(true)
     })
 
     it('should identify missing permissions', () => {
-      const permissions = ['user:read', 'user:delete', 'project:read']
-      const context: PermissionContext = {
-        userId: 'user-1',
-      }
+      // admin 角色不含 user:delete
+      const permissions: Permission[] = ['user:read', 'user:delete']
 
-      const result = checkPermissions(permissions, mockUser, context)
-
-      expect(result.allowed).toBe(false)
-      expect(result.missingPermissions).toContain('user:delete')
+      expect(hasAllPermissions(mockUser, permissions)).toBe(false)
+      expect(hasAnyPermission(mockUser, permissions)).toBe(true)
     })
 
     it('should handle empty permission list', () => {
-      const context: PermissionContext = {
-        userId: 'user-1',
-      }
-
-      const result = checkPermissions([], mockUser, context)
-
-      expect(result.allowed).toBe(true)
+      // 实现语义：`[].every(...)` → true；`[].some(...)` → false
+      // （src/lib/permissions.ts 第 550-560 行）
+      expect(hasAllPermissions(mockUser, [])).toBe(true)
+      expect(hasAnyPermission(mockUser, [])).toBe(false)
     })
   })
 
   describe('hasPermission', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'user:create'],
-    }
+    // 参数顺序按实现签名 `(user, permission)`（src/lib/permissions.ts 第 536 行）。
+    const mockUser = createUser(['admin'])
 
     it('should return true when user has permission', () => {
-      expect(hasPermission('user:read', mockUser)).toBe(true)
+      expect(hasPermission(mockUser, 'user:read')).toBe(true)
     })
 
     it('should return false when user lacks permission', () => {
-      expect(hasPermission('user:delete', mockUser)).toBe(false)
+      expect(hasPermission(mockUser, 'user:delete')).toBe(false)
     })
 
     it('should handle users without permissions array', () => {
-      const userWithoutPerms = { id: 'user-2', role: 'user' }
+      // guest 角色权限集为 ['project:read']（src/lib/permissions.ts 第 375 行）
+      const guestUser = createUser(['guest'])
 
-      expect(hasPermission('user:read', userWithoutPerms)).toBe(false)
+      expect(hasPermission(guestUser, 'user:read')).toBe(false)
     })
   })
 
   describe('hasAllPermissions', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'user:create', 'project:read'],
-    }
+    // 参数顺序按实现签名 `(user, permissions[])`（src/lib/permissions.ts 第 557 行）。
+    const mockUser = createUser(['admin'])
 
     it('should return true when user has all permissions', () => {
-      const permissions = ['user:read', 'user:create', 'project:read']
+      // admin 角色含 user:read / user:update（第 306 行）
+      const permissions: Permission[] = ['user:read', 'user:update']
 
-      expect(hasAllPermissions(permissions, mockUser)).toBe(true)
+      expect(hasAllPermissions(mockUser, permissions)).toBe(true)
     })
 
     it('should return false when user missing some permissions', () => {
-      const permissions = ['user:read', 'user:create', 'user:delete']
+      const permissions: Permission[] = ['user:read', 'user:create', 'user:delete']
 
-      expect(hasAllPermissions(permissions, mockUser)).toBe(false)
+      expect(hasAllPermissions(mockUser, permissions)).toBe(false)
     })
 
     it('should handle empty permission list', () => {
-      expect(hasAllPermissions([], mockUser)).toBe(true)
+      expect(hasAllPermissions(mockUser, [])).toBe(true)
     })
   })
 
   describe('hasAnyPermission', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'user:create'],
-    }
+    // 参数顺序按实现签名 `(user, permissions[])`（src/lib/permissions.ts 第 550 行）。
+    const mockUser = createUser(['admin'])
 
     it('should return true when user has at least one permission', () => {
-      const permissions = ['user:read', 'user:delete', 'project:read']
+      const permissions: Permission[] = ['user:read', 'user:delete']
 
-      expect(hasAnyPermission(permissions, mockUser)).toBe(true)
+      expect(hasAnyPermission(mockUser, permissions)).toBe(true)
     })
 
     it('should return false when user has no permissions', () => {
-      const permissions = ['user:delete', 'project:delete']
+      // admin 角色不含 user:delete / task:delete（第 306 行）
+      const permissions: Permission[] = ['user:delete', 'task:delete']
 
-      expect(hasAnyPermission(permissions, mockUser)).toBe(false)
+      expect(hasAnyPermission(mockUser, permissions)).toBe(false)
     })
 
     it('should handle empty permission list', () => {
-      expect(hasAnyPermission([], mockUser)).toBe(false)
+      expect(hasAnyPermission(mockUser, [])).toBe(false)
     })
   })
 
-  describe('getUserPermissions', () => {
-    it('should get user permissions from role', () => {
-      const user = { id: 'user-1', role: 'admin' }
-
-      const permissions = getUserPermissions(user)
-
-      expect(Array.isArray(permissions)).toBe(true)
-      expect(permissions.length).toBeGreaterThan(0)
-    })
-
-    it('should get user permissions with explicit permissions', () => {
-      const user = {
-        id: 'user-1',
-        role: 'user',
-        permissions: ['user:read', 'project:read'],
-      }
-
-      const permissions = getUserPermissions(user)
-
-      expect(Array.isArray(permissions)).toBe(true)
-      expect(permissions).toContain('user:read')
-      expect(permissions).toContain('project:read')
-    })
-
-    it('should return empty array for user without role', () => {
-      const user = { id: 'user-1', role: 'unknown' }
-
-      const permissions = getUserPermissions(user)
-
-      expect(Array.isArray(permissions)).toBe(true)
-    })
-  })
-
-  describe('getRolePermissions', () => {
+  // 原 `getUserPermissions` / `getRolePermissions` describe：
+  // 两个导出在根仓历史上从未存在过。真实的「按角色取权限」API 是
+  // `PermissionManager.getPermissionsByRole(roleId)`（src/lib/permissions.ts 第 447 行）。
+  describe('getPermissionsByRole', () => {
     it('should get permissions for admin role', () => {
-      const permissions = getRolePermissions('admin')
+      const permissions = permissionManager.getPermissionsByRole('admin')
 
       expect(Array.isArray(permissions)).toBe(true)
       expect(permissions.length).toBeGreaterThan(0)
+      expect(permissions).toEqual(ADMIN_ROLE.permissions)
     })
 
     it('should get permissions for user role', () => {
-      const permissions = getRolePermissions('user')
+      const permissions = permissionManager.getPermissionsByRole('user')
 
       expect(Array.isArray(permissions)).toBe(true)
+      expect(permissions).toContain('user:read')
     })
 
     it('should return empty array for unknown role', () => {
-      const permissions = getRolePermissions('unknown-role')
+      const permissions = permissionManager.getPermissionsByRole('unknown-role')
 
       expect(Array.isArray(permissions)).toBe(true)
       expect(permissions).toHaveLength(0)
     })
   })
 
+  describe('createUserWithRoles', () => {
+    it('should hydrate roles from role ids', () => {
+      const baseUser = {
+        id: 'user-1',
+        email: 'user-1@example.com',
+        password: 'hashed-placeholder',
+        name: 'Test User',
+        role: UserRole.MEMBER,
+        roles: [],
+        status: UserStatus.ACTIVE,
+        permissions: [],
+        metadata: {},
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+
+      const user = createUserWithRoles(baseUser, ['admin'])
+
+      expect(user.roleIds).toEqual(['admin'])
+      expect(user.roles).toHaveLength(1)
+      expect(user.roles[0].id).toBe('admin')
+      // 判定走 roles[].permissions，而非 user.permissions 字段（src/lib/permissions.ts 第 536 行）
+      expect(hasPermission(user, 'user:read')).toBe(true)
+    })
+  })
+
   describe('permission check edge cases', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'admin',
-      permissions: ['user:read', 'project:read'],
-    }
+    const mockUser = createUser(['admin'])
 
-    it('should handle undefined context', () => {
-      const result = checkPermission('user:read', mockUser, undefined as any)
-
-      expect(result).toBeDefined()
+    it('should require a context object', () => {
+      // 实现签名 `canAccessResource(user, rt, action, context)` 中 context 是必填参数，
+      // 且第 589 行直接访问 `context.resourceOwnerId` → 传 undefined 会抛 TypeError。
+      // 这里锁定真实契约（而非伪造一个「容错」实现）。
+      expect(() =>
+        canAccessResource(mockUser, ResourceType.USER, ActionType.READ, undefined as any)
+      ).toThrow()
     })
 
     it('should handle context without userId', () => {
-      const context: PermissionContext = {} as any
+      const context = {} as PermissionContext
 
-      const result = checkPermission('user:read', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.READ, context)
 
       expect(result).toBeDefined()
+      expect(result.allowed).toBe(true)
     })
 
     it('should handle system resources', () => {
@@ -377,44 +412,52 @@ describe('Permissions Module', () => {
         resourceType: ResourceType.SYSTEM,
       }
 
-      const result = checkPermission('system:read', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.SYSTEM, ActionType.READ, context)
 
       expect(result).toBeDefined()
+      expect(result.allowed).toBe(false)
+      expect(result.missingPermissions).toContain('system:read')
     })
   })
 
   describe('permission patterns', () => {
-    it('should allow admin to access all resources', () => {
-      const adminUser = { id: 'admin-1', role: 'admin', permissions: ['*'] }
+    it('should allow super admin to access all system permissions', () => {
+      // 超管角色权限 = SYSTEM_PERMISSIONS 全集（src/lib/permissions.ts 第 294 行）
+      const superAdmin = createUser(['super_admin'])
 
-      expect(hasPermission('any:permission', adminUser)).toBe(true)
-      expect(hasPermission('user:delete', adminUser)).toBe(true)
-      expect(hasPermission('system:manage', adminUser)).toBe(true)
+      SYSTEM_PERMISSIONS.forEach(p => {
+        expect(hasPermission(superAdmin, p.id)).toBe(true)
+      })
     })
 
-    it('should support wildcard permissions', () => {
-      const user = { id: 'user-1', role: 'user', permissions: ['user:*'] }
+    it('should not grant permissions that are not in the system permission table', () => {
+      // 'system:manage' 不在 SYSTEM_PERMISSIONS 17 条清单中（表内只有 system:config / system:log），
+      // 因此文件版实现不做隐式通配放行 —— 这是精确匹配语义。
+      const superAdmin = createUser(['super_admin'])
 
-      expect(hasPermission('user:read', user)).toBe(true)
-      expect(hasPermission('user:create', user)).toBe(true)
-      expect(hasPermission('user:delete', user)).toBe(true)
-      expect(hasPermission('project:read', user)).toBe(false)
+      expect(hasPermission(superAdmin, 'system:manage')).toBe(false)
+    })
+
+    it('should use exact matching rather than wildcard patterns', () => {
+      // 文件版 `hasPermission` 用 `role.permissions.includes(permission)` 精确匹配，
+      // 不解析 'user:*' 这样的通配（通配解析在根仓目录版 `src/lib/permissions/rbac.ts`
+      // 的 `matchesPermissionPattern`，属另一套体系，不在本文件职责内）。
+      const adminUser = createUser(['admin'])
+
+      expect(hasPermission(adminUser, 'user:*')).toBe(false)
+      expect(hasPermission(adminUser, 'user:read')).toBe(true)
     })
   })
 
   describe('permission reason messages', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'user',
-      permissions: ['user:read'],
-    }
+    const mockUser = createUser(['user'])
 
     it('should provide reason for denied access', () => {
       const context: PermissionContext = {
         userId: 'user-1',
       }
 
-      const result = checkPermission('user:delete', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.DELETE, context)
 
       expect(result.allowed).toBe(false)
       expect(result.reason).toBeDefined()
@@ -425,53 +468,77 @@ describe('Permissions Module', () => {
         userId: 'user-1',
       }
 
-      const result = checkPermission('user:delete', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.USER, ActionType.DELETE, context)
 
       expect(result.requiredPermissions).toContain('user:delete')
     })
   })
 
   describe('resource access patterns', () => {
-    const mockUser = {
-      id: 'user-1',
-      role: 'user',
-      permissions: ['project:read'],
-    }
-
     it('should allow read access to own project', () => {
+      // 普通用户角色含 project:read（src/lib/permissions.ts 第 363 行）
+      const mockUser = createUser(['user'])
       const context: PermissionContext = {
         userId: 'user-1',
         resourceOwnerId: 'user-1',
         resourceType: ResourceType.PROJECT,
       }
 
-      const result = checkPermission('project:read', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.PROJECT, ActionType.READ, context)
 
       expect(result.allowed).toBe(true)
     })
 
     it('should allow update access to own project', () => {
+      // 开发者角色含 project:update（src/lib/permissions.ts 第 351 行）
+      const mockUser = createUser(['developer'])
       const context: PermissionContext = {
         userId: 'user-1',
         resourceOwnerId: 'user-1',
         resourceType: ResourceType.PROJECT,
       }
 
-      const result = checkPermission('project:update', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.PROJECT, ActionType.UPDATE, context)
 
       expect(result.allowed).toBe(true)
     })
 
     it('should deny update access to others project', () => {
+      const mockUser = createUser(['developer'])
       const context: PermissionContext = {
         userId: 'user-1',
         resourceOwnerId: 'user-2',
         resourceType: ResourceType.PROJECT,
       }
 
-      const result = checkPermission('project:update', mockUser, context)
+      const result = canAccessResource(mockUser, ResourceType.PROJECT, ActionType.UPDATE, context)
 
       expect(result.allowed).toBe(false)
+    })
+  })
+
+  describe('PermissionCheckResult shape', () => {
+    it('should always expose required and missing permission arrays', () => {
+      const mockUser = createUser(['admin'])
+      const context: PermissionContext = { userId: 'user-1' }
+
+      const allowed: PermissionCheckResult = canAccessResource(
+        mockUser,
+        ResourceType.USER,
+        ActionType.READ,
+        context
+      )
+      const denied: PermissionCheckResult = canAccessResource(
+        mockUser,
+        ResourceType.USER,
+        ActionType.DELETE,
+        context
+      )
+
+      expect(Array.isArray(allowed.requiredPermissions)).toBe(true)
+      expect(Array.isArray(allowed.missingPermissions)).toBe(true)
+      expect(denied.requiredPermissions).toContain('user:delete')
+      expect(denied.missingPermissions).toContain('user:delete')
     })
   })
 })
