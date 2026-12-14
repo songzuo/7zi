@@ -1388,6 +1388,29 @@ vi.mock('../lib/collaboration/manager', () => ({
       }
     }
   ),
+  // BUG-2 (docs/bug-report-2026-12-11.md): real manager exports
+  // applyOperationToContent; the mock previously omitted it, so any test
+  // importing it from '@/lib/collaboration/manager' failed with
+  // 'No "applyOperationToContent" export is defined on the mock'.
+  // Mirrors the real implementation in src/lib/collaboration/manager.ts.
+  applyOperationToContent: vi.fn((content: string, operation: Operation): string => {
+    switch (operation.type) {
+      case 'insert':
+        if (operation.content !== undefined) {
+          return content.slice(0, operation.position) + operation.content + content.slice(operation.position)
+        }
+        return content
+      case 'delete':
+        if (operation.length !== undefined && operation.length > 0) {
+          return content.slice(0, operation.position) + content.slice(operation.position + operation.length)
+        }
+        return content
+      case 'retain':
+        return content
+      default:
+        return content
+    }
+  }),
   transform: vi.fn((op1: Operation, op2: Operation) => {
     // Simple transformation logic based on test expectations
     if (op2.type === 'retain' && op1.type === 'insert') {
