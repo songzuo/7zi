@@ -725,3 +725,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - **R264-E**（conflict-resolver 空壳 1 例补真断言：小 autoResolveTimeout+fake timers 断言自动 resolve）与 **R264-F**（webhook-alert timeout 1 例改 fake timers 去抖、连跑 3 次；禁止引用相等比较）已派。
 - R264-B 扫描剩余真可动根仓项已派完 P0+P1；余下：realtime（已定性，设计级待裁决）、vendor 64 处（待处置策略）、error-handling 第10例状态码重试（待契约）、websocket-manager 空壳 3 例（需真 WS 服务）。
 - 待主人裁决（不变）：D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略。
+
+### R264-E/F 收口——可纯测试侧解封项已派完（2026-12-15 03:35，已 push 20fb6d8889）
+- `test(collab)` R264-E：conflict-resolver 空壳 skip 补真实断言链（50ms autoResolveTimeout：49ms 未 settle→+1ms settle，断言真实形状 success:false/LWW/resolvedChanges:[]、pending 清除 resolveManually=null）。复跑 19/19 两轮。
+- `test(monitoring)` R264-F：webhook-alert timeout 解封。机制=AbortSignal.timeout（webhook-alert.ts:101），fake timers 不驱动，故 mock 按规格模拟 abort→TimeoutError 同虚拟时钟调度；pin maxRetries=0；原断言 rejects.toThrow() 逐字保留。复跑 34/34 三轮、tsc exit 0（主管复跑一致）。注：R264-E 曾报该文件 tsc 错误（459 行 RetryConfig 缺属性），系并发在制品中间态，F 落盘后已无此问题、tsc exit 0。
+- **全仓 skip/todo 扫描的可纯测试侧解封项至此派完**（P0 双单 7 例 R264-D + P1 双单 2 例 R264-E/F）。剩余全为需裁决类：realtime（设计级接线）、vendor 64 处冻结副本（待处置策略）、error-handling 第10例状态码重试（待契约）、ErrorStatistics.reset()（待决定是否补实现）、websocket-manager 空壳 3 例（需真 WS 服务）。
+- 待主人裁决（不变）：D-5 流式空结果文案；notification 选项 A（推荐）/B；权限语义 D-1~D-4 立项；全局 clearMocks；websocket 默认上限 D-8；robots 双实现统一口径；realtime 接线方案 a/b；ErrorStatistics.reset() 是否补实现；状态码重试契约；vendor 处置策略。
