@@ -457,3 +457,13 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   1. **虚构分类字符串**（TS2322/TS2339）：测试用 `'auth'` 当 `category`，但 `AuditEventCategory` 合法值是 `'user'|'system'|'business'|'security'|'compliance'|'data'|'admin'`，`byCategory.auth` 也不存在。改测试分类为 `'security'`（含 makeEvent 默认、writeBatch、filter.categories 查询、byCategory 断言四处一致）；`tags: ['auth']` 是自由字符串保持不动。教训：先查类型联合成员再写夹具，别凭语义直觉造值。
   2. **箭头表达式体回传 push 的 number**（TS2322 `Type 'number' is not assignable to type 'void | Promise<void>'`）：`addEventListener((e) => events.push(e))` 在严格模式下不满足 void 回调签名 → 改块式 body `(e) => { events.push(e); }`，与测试里其他监听器写法一致。
 - 旁路审计汇总（已分别向主人同步要点）：docs 断链 0/命令失效 0（仅 4 处计数过期）；security 真实 .env 未跟踪、0600（低风险 1 处：cicd-pipeline.md:1055 私钥模板行待复扫）；deps 称根 src 与 7zi-frontend/src 双树分叉、四份同名 package.json、665 个未提交改动——归属未确认前不触碰；build 全绿（typecheck/lint/build 均 0，仅 1 lint unused-var + 14 Turbopack 动态路径警告）。
+
+### R231 收口（2026-12-14 17:50，测试类型债第七批 5 份，已 push 7d19193f7c）
+- 5 份清零隔离提交：`27a9272c52` T912-translations / `da7b86d4a5` permissions-core / `e592682fc0` middleware-rbac-coverage / `42f14adc9f` builtin-plugins-t686 / `7d19193f7c` redis-adapter（t661-gateway-utils-management 复验无错误、无 diff，未单独立提交）。复验：**232 例全绿**，定向 tsc 0 错误，生产源码 0 改动。
+- 本批根因：
+  1. **零参 async gt 不是 GetTranslationsFunction**（TS2345）：测试 gt 写成 `async () => makeDict(...)`，但真实签名是 `(config:{namespace,locale}) => Promise<TranslationDict>` → 全部 gt 显式标注 `: GetTranslationsFunction` / `vi.fn<GetTranslationsFunction>(...)`（注意第 90 行有一份裸 `async (): Promise<never>` 漏标，被定向 tsc 抓出后补上）。
+  2. **虚构 Role 字面量**（TS2345）：`hasRole(user, 'editor')` —— `Role` 是枚举 ADMIN/MANAGER/MEMBER/GUEST/VIEWER，字符串意图是「按 name/id 比较」→ `'editor' as never` 收口（被测逻辑本就是字符串相等）。
+  3. **mock.calls 元组收窄**（TS18048/TS2532）：`handler.mock.calls[0][1]` 两级都可能 undefined → `calls[0]![1]!`；okHandler 已声明 `(req, RBACUserContext | null)` 签名所以元组不空。
+  4. **okFetch 的 vi.fn 元组为 []**（TS2493）：零参实现让 `mock.calls[0][1]` 无元素 → `vi.fn(async (..._args: unknown[]) => ...)`。
+  5. **动态 import 后类型丢失**（TS2749）：`await import(...)` 解构出的 `RedisAdapter`/`StorageError` 只是值 → 加 `as typeof import(...)` 后 `InstanceType<typeof ...>` 才可用。
+  6. **全量 tsc OOM**（exit 134）：8GB 机器跑 `tsconfig.test.json` 全量会 abort；改为每批只建定向 tsconfig 增量验证，稳定可靠。
