@@ -668,3 +668,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   - 附带：`tests/api-integration/{agents,collab}.test.ts` 套件级加载失败（缺 `./helpers`，0 用例计入），属 R257-D 范围。
 - 已派 R259-C 修 A 类 13 + B 类 4（纯测试侧、断言零弱化）；C 类 22 例待定性后再派。
 - 存量进度（子项目）：lib+hooks 7→剩 1（notification 分组排序 D）；新增 R258-B 范围 39 例中 A/B 17 例在修、C 类 22 例待定性；components 20 例在 R257-C 手上。
+
+### R259-C/D 收口与 R260 派单（2026-12-15 02:00，已 push 5f5f5a42ed）
+- `5f5f5a42ed` 含两片：`test(frontend)` R259-C **A 类 13 + B 类 4 = 17 例全清零**（基线 17 failed/75 passed → 92 passed，回归 356 passed，tsc exit 0；版本钉死改语义下界比较、Dashboard/SimplePerformanceDashboard 多元素改 getAllByText、Touchable 真因是选错元素而非触发时机、PullToRefresh 实现 0.5 阻尼、audio-processor 真因是 Date.now 差 0）；`docs(test)` R259-D 报告归档（探针在 /tmp/r259d/）。
+- **R259-D 定性要点（报告 reports/r259-d-c-contract-triage.md）**：automation 15 例中 14 例纯桩缺失（失败文件零 DI 注入，引擎错误未吞、经 allSuccess 汇总并保留在 actionResults[i].error；注入后 cooldown/maxExecutions 限制逻辑才第一次被真正验证）；仅 1 例真 bug——transformDataAction 对 async IIFE 同步跑 vm 未 await（探针已复现 unhandled rejection）。workflow cancel 1 例是测试内 Mock 状态机缺陷（生产 WorkflowEngine 是 Not implemented 存根，非产品 bug）。knowledge-rag：retrievalTime 实现已填充、失败是 Date.now 差 0 的时序脆弱断言；askStream 空结果不 yield 与 ask() 不一致（D-5 涉产品文案，待确认）；traceSourceChunks 阈值 >20 按英文设计致中文恒失效（真缺陷）。**websocket 101 人背景归因错误**：用例走文件内 Mock 无上限，真因是 owner 'user-1' 与循环 user-1(i=1) 撞号去重；生产 maxMembers 无默认值（透传 undefined 即不限人），建议口径「上限含 owner」与现行判据一致，默认上限待产品拍板（D-8/P2）。
+- 已派 **R260-A**（P0 测试侧四单 D-1/D-3/D-4/D-7 共 17 例）与 **R260-B**（P1 实现两单 D-2 transform 加 await、D-6 rag 阈值适配中文；D-5 只确认不改）。两单文件零重叠，D-1 的 transform 例归 R260-B、自动化限制逻辑类用例注入后若仍红须另行定性、不得硬凑。
+- 子项目存量进度：C 类 20 例已全部定性并拆单；components 20 例在 R257-C 手上；api-integration 55 例（a2a 23 + notifications 32）在 R257-D 手上（其报告曾被截断、已令其续跑，待其写 DEV_TASKS_20261215_R257_D_API_INTEGRATION_CONTRACT.md）；lib+hooks 仅剩 1 例通知排序待裁决。
