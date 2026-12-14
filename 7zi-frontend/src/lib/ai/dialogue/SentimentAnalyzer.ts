@@ -18,50 +18,142 @@ import { DEFAULT_CONFIG } from './types'
  */
 const POSITIVE_LEXICON: Record<string, number> = {
   // 正面词
-  '好': 0.8, '很好': 0.9, '棒': 0.9, '优秀': 0.9, '赞': 0.9, '不错': 0.7,
-  '喜欢': 0.8, '爱': 0.9, '开心': 0.8, '高兴': 0.8, '快乐': 0.8,
-  '满意': 0.7, '感谢': 0.6, '谢谢': 0.6, '感激': 0.7,
-  '完美': 1.0, '出色': 0.9, '卓越': 0.9, '精彩': 0.8,
-  '有用': 0.6, '有帮助': 0.7, '有效': 0.7, '高效': 0.7,
-  '简单': 0.5, '容易': 0.5, '方便': 0.6, '便捷': 0.6,
-  '强大': 0.8, '智能': 0.6, '先进': 0.7, '创新': 0.7,
-  'good': 0.7, 'great': 0.8, 'excellent': 0.9, 'amazing': 0.9,
-  'wonderful': 0.9, 'fantastic': 0.9, 'awesome': 0.8, 'nice': 0.6,
-  'love': 0.9, 'like': 0.7, 'happy': 0.8, 'glad': 0.7,
-  'thanks': 0.6, 'thank': 0.6, 'appreciate': 0.7,
+  好: 0.8,
+  很好: 0.9,
+  棒: 0.9,
+  优秀: 0.9,
+  赞: 0.9,
+  不错: 0.7,
+  喜欢: 0.8,
+  爱: 0.9,
+  开心: 0.8,
+  高兴: 0.8,
+  快乐: 0.8,
+  满意: 0.7,
+  感谢: 0.6,
+  谢谢: 0.6,
+  感激: 0.7,
+  完美: 1.0,
+  出色: 0.9,
+  卓越: 0.9,
+  精彩: 0.8,
+  有用: 0.6,
+  有帮助: 0.7,
+  有效: 0.7,
+  高效: 0.7,
+  简单: 0.5,
+  容易: 0.5,
+  方便: 0.6,
+  便捷: 0.6,
+  强大: 0.8,
+  智能: 0.6,
+  先进: 0.7,
+  创新: 0.7,
+  good: 0.7,
+  great: 0.8,
+  excellent: 0.9,
+  amazing: 0.9,
+  wonderful: 0.9,
+  fantastic: 0.9,
+  awesome: 0.8,
+  nice: 0.6,
+  love: 0.9,
+  like: 0.7,
+  happy: 0.8,
+  glad: 0.7,
+  thanks: 0.6,
+  thank: 0.6,
+  appreciate: 0.7,
 }
 
 const NEGATIVE_LEXICON: Record<string, number> = {
   // 负面词
-  '差': -0.7, '糟糕': -0.8, '坏': -0.7, '烂': -0.8,
-  '不好': -0.6, '不对': -0.5, '错误': -0.6, '有问题': -0.7,
-  '问题': -0.5, '麻烦': -0.5, '困难': -0.4, '难': -0.4,
-  '失望': -0.7, '沮丧': -0.8, '难过': -0.7, '伤心': -0.8,
-  '生气': -0.8, '愤怒': -0.9, '恼火': -0.8, '不爽': -0.6,
-  '没用': -0.8, '无效': -0.6, '不行': -0.5, '不可以': -0.5,
-  '崩溃': -0.9, '抓狂': -0.8, '无语': -0.5, '无奈': -0.5,
-  'bad': -0.6, 'terrible': -0.8, 'awful': -0.8, 'horrible': -0.9,
-  'wrong': -0.6, 'error': -0.6, 'problem': -0.5, 'issue': -0.5,
-  'hate': -0.9, 'dislike': -0.6, 'sad': -0.7, 'angry': -0.8,
-  'disappointed': -0.7, 'frustrated': -0.7, 'annoyed': -0.6,
+  差: -0.7,
+  糟糕: -0.8,
+  坏: -0.7,
+  烂: -0.8,
+  不好: -0.6,
+  不对: -0.5,
+  错误: -0.6,
+  有问题: -0.7,
+  问题: -0.5,
+  麻烦: -0.5,
+  困难: -0.4,
+  难: -0.4,
+  失望: -0.7,
+  沮丧: -0.8,
+  难过: -0.7,
+  伤心: -0.8,
+  生气: -0.8,
+  愤怒: -0.9,
+  恼火: -0.8,
+  不爽: -0.6,
+  没用: -0.8,
+  无效: -0.6,
+  不行: -0.5,
+  不可以: -0.5,
+  崩溃: -0.9,
+  抓狂: -0.8,
+  无语: -0.5,
+  无奈: -0.5,
+  bad: -0.6,
+  terrible: -0.8,
+  awful: -0.8,
+  horrible: -0.9,
+  wrong: -0.6,
+  error: -0.6,
+  problem: -0.5,
+  issue: -0.5,
+  hate: -0.9,
+  dislike: -0.6,
+  sad: -0.7,
+  angry: -0.8,
+  disappointed: -0.7,
+  frustrated: -0.7,
+  annoyed: -0.6,
 }
 
 /**
  * 强度修饰词
  */
 const INTENSIFIERS: Record<string, number> = {
-  '非常': 1.5, '特别': 1.5, '极其': 1.8, '十分': 1.4, '很': 1.3,
-  '太': 1.4, '真': 1.3, '超': 1.5, '超级': 1.6, '无比': 1.8,
-  'very': 1.4, 'really': 1.4, 'extremely': 1.7, 'absolutely': 1.8,
-  'quite': 1.2, 'pretty': 1.3,
+  非常: 1.5,
+  特别: 1.5,
+  极其: 1.8,
+  十分: 1.4,
+  很: 1.3,
+  太: 1.4,
+  真: 1.3,
+  超: 1.5,
+  超级: 1.6,
+  无比: 1.8,
+  very: 1.4,
+  really: 1.4,
+  extremely: 1.7,
+  absolutely: 1.8,
+  quite: 1.2,
+  pretty: 1.3,
 }
 
 /**
  * 否定词
  */
 const NEGATORS: Set<string> = new Set([
-  '不', '没', '无', '非', '未', '别', '莫', '勿',
-  'not', 'no', 'never', 'neither', 'nobody', 'nothing', 'nowhere',
+  '不',
+  '没',
+  '无',
+  '非',
+  '未',
+  '别',
+  '莫',
+  '勿',
+  'not',
+  'no',
+  'never',
+  'neither',
+  'nobody',
+  'nothing',
+  'nowhere',
 ])
 
 export class SentimentAnalyzer {
@@ -82,10 +174,7 @@ export class SentimentAnalyzer {
   /**
    * 分析情感
    */
-  analyzeSentiment(
-    content: string,
-    context?: DialogueContext
-  ): SentimentResult {
+  analyzeSentiment(content: string, context?: DialogueContext): SentimentResult {
     // 分词
     const tokens = this.tokenize(content)
 
@@ -122,10 +211,7 @@ export class SentimentAnalyzer {
   /**
    * 批量分析情感
    */
-  analyzeBatch(
-    contents: string[],
-    context?: DialogueContext
-  ): SentimentResult[] {
+  analyzeBatch(contents: string[], context?: DialogueContext): SentimentResult[] {
     return contents.map(content => this.analyzeSentiment(content, context))
   }
 
@@ -142,7 +228,8 @@ export class SentimentAnalyzer {
     const scores = results.map(r => r.intensity)
 
     const averageScore = scores.reduce((a, b) => a + b, 0) / scores.length
-    const variance = scores.reduce((acc, s) => acc + Math.pow(s - averageScore, 2), 0) / scores.length
+    const variance =
+      scores.reduce((acc, s) => acc + Math.pow(s - averageScore, 2), 0) / scores.length
 
     // 计算趋势
     let trend: 'improving' | 'declining' | 'stable' = 'stable'
@@ -183,10 +270,12 @@ export class SentimentAnalyzer {
           // 从最长开始匹配 (4->3->2->1)
           for (let len = Math.min(4, remaining.length); len >= 1; len--) {
             const substr = remaining.substring(0, len)
-            if (this.positiveLexicon.has(substr) ||
-                this.negativeLexicon.has(substr) ||
-                this.intensifiers.has(substr) ||
-                this.negators.has(substr)) {
+            if (
+              this.positiveLexicon.has(substr) ||
+              this.negativeLexicon.has(substr) ||
+              this.intensifiers.has(substr) ||
+              this.negators.has(substr)
+            ) {
               tokens.push(substr)
               remaining = remaining.substring(len)
               matched = true
@@ -196,10 +285,12 @@ export class SentimentAnalyzer {
           if (!matched) {
             // 没匹配到词典词，取1-2字符尝试
             const substr = remaining.substring(0, 2)
-            if (this.positiveLexicon.has(substr) ||
-                this.negativeLexicon.has(substr) ||
-                this.intensifiers.has(substr) ||
-                this.negators.has(substr)) {
+            if (
+              this.positiveLexicon.has(substr) ||
+              this.negativeLexicon.has(substr) ||
+              this.intensifiers.has(substr) ||
+              this.negators.has(substr)
+            ) {
               tokens.push(substr)
               remaining = remaining.substring(2)
             } else {
@@ -305,9 +396,7 @@ export class SentimentAnalyzer {
     }
 
     for (const [emotion, keywords] of Object.entries(emotionKeywords)) {
-      const matches = tokens.filter(token =>
-        keywords.some(k => token.includes(k))
-      ).length
+      const matches = tokens.filter(token => keywords.some(k => token.includes(k))).length
 
       if (matches > 0) {
         emotions.push({
@@ -323,10 +412,7 @@ export class SentimentAnalyzer {
   /**
    * 上下文增强
    */
-  private enhanceWithContext(
-    result: SentimentResult,
-    context?: DialogueContext
-  ): SentimentResult {
+  private enhanceWithContext(result: SentimentResult, context?: DialogueContext): SentimentResult {
     if (!context || context.turns.length < 2) {
       return result
     }
@@ -404,8 +490,8 @@ export class SentimentAnalyzer {
       }
     }
 
-    const dominantEmotion = Object.entries(emotionCounts)
-      .sort(([, a], [, b]) => b - a)[0]?.[0] || null
+    const dominantEmotion =
+      Object.entries(emotionCounts).sort(([, a], [, b]) => b - a)[0]?.[0] || null
 
     return {
       distribution,

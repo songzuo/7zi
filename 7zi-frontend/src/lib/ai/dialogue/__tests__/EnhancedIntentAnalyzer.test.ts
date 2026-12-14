@@ -55,11 +55,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 问答', () => {
     it('应该识别如何类问题', () => {
-      const questions = [
-        '如何使用工作流？',
-        'How do I create a workflow?',
-        '怎么配置？',
-      ]
+      const questions = ['如何使用工作流？', 'How do I create a workflow?', '怎么配置？']
       questions.forEach(question => {
         const result = analyzer.analyzeIntent(question)
         // 至少应该是 question 或 request 类别
@@ -68,11 +64,7 @@ describe('EnhancedIntentAnalyzer', () => {
     })
 
     it('应该识别什么类问题', () => {
-      const questions = [
-        '这是什么？',
-        'What is this?',
-        '什么是工作流？',
-      ]
+      const questions = ['这是什么？', 'What is this?', '什么是工作流？']
       questions.forEach(question => {
         const result = analyzer.analyzeIntent(question)
         expect(['question', 'request', 'unknown']).toContain(result.category)
@@ -80,11 +72,7 @@ describe('EnhancedIntentAnalyzer', () => {
     })
 
     it('应该识别为什么类问题', () => {
-      const questions = [
-        '为什么会出现错误？',
-        'Why did this happen?',
-        '为什么会这样？',
-      ]
+      const questions = ['为什么会出现错误？', 'Why did this happen?', '为什么会这样？']
       questions.forEach(question => {
         const result = analyzer.analyzeIntent(question)
         expect(['question', 'request', 'unknown']).toContain(result.category)
@@ -94,11 +82,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 请求', () => {
     it('应该识别帮助请求', () => {
-      const requests = [
-        '请帮我解决问题',
-        'I need help',
-        '帮帮我',
-      ]
+      const requests = ['请帮我解决问题', 'I need help', '帮帮我']
       requests.forEach(request => {
         const result = analyzer.analyzeIntent(request)
         expect(result.category).toBe('request')
@@ -106,11 +90,7 @@ describe('EnhancedIntentAnalyzer', () => {
     })
 
     it('应该识别操作请求', () => {
-      const requests = [
-        '请创建一个工作流',
-        'I want to create a workflow',
-        '帮我删除这个',
-      ]
+      const requests = ['请创建一个工作流', 'I want to create a workflow', '帮我删除这个']
       requests.forEach(request => {
         const result = analyzer.analyzeIntent(request)
         expect(result.category).toBe('request')
@@ -120,11 +100,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 命令', () => {
     it('应该识别停止命令', () => {
-      const commands = [
-        '停止执行',
-        'Stop it',
-        '停下',
-      ]
+      const commands = ['停止执行', 'Stop it', '停下']
       commands.forEach(command => {
         const result = analyzer.analyzeIntent(command)
         expect(result.category).toBe('command')
@@ -132,11 +108,7 @@ describe('EnhancedIntentAnalyzer', () => {
     })
 
     it('应该识别开始命令', () => {
-      const commands = [
-        '开始执行',
-        'Start',
-        '开始吧',
-      ]
+      const commands = ['开始执行', 'Start', '开始吧']
       commands.forEach(command => {
         const result = analyzer.analyzeIntent(command)
         expect(result.category).toBe('command')
@@ -146,11 +118,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 投诉', () => {
     it('应该识别投诉', () => {
-      const complaints = [
-        '这个问题很严重',
-        'I have a problem',
-        '系统有问题',
-      ]
+      const complaints = ['这个问题很严重', 'I have a problem', '系统有问题']
       complaints.forEach(complaint => {
         const result = analyzer.analyzeIntent(complaint)
         expect(result.category).toBe('complaint')
@@ -160,12 +128,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 赞美', () => {
     it('应该识别赞美', () => {
-      const compliments = [
-        '这个功能很好',
-        'Great job',
-        '做得不错',
-        '谢谢你的帮助',
-      ]
+      const compliments = ['这个功能很好', 'Great job', '做得不错', '谢谢你的帮助']
       compliments.forEach(compliment => {
         const result = analyzer.analyzeIntent(compliment)
         expect(result.category).toBe('compliment')
@@ -175,11 +138,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 澄清', () => {
     it('应该识别澄清请求', () => {
-      const clarifications = [
-        '这是什么意思？',
-        'Can you explain that?',
-        '不太明白',
-      ]
+      const clarifications = ['这是什么意思？', 'Can you explain that?', '不太明白']
       clarifications.forEach(clarification => {
         const result = analyzer.analyzeIntent(clarification)
         expect(result.category).toBe('clarification')
@@ -189,12 +148,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 确认', () => {
     it('应该识别确认', () => {
-      const confirmations = [
-        '是的',
-        'Yes, that\'s right',
-        '对的',
-        '好的',
-      ]
+      const confirmations = ['是的', "Yes, that's right", '对的', '好的']
       confirmations.forEach(confirmation => {
         const result = analyzer.analyzeIntent(confirmation)
         expect(result.category).toBe('confirmation')
@@ -204,12 +158,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 否定', () => {
     it('应该识别否定', () => {
-      const negations = [
-        '不是',
-        'No, that\'s not right',
-        '不对',
-        '不',
-      ]
+      const negations = ['不是', "No, that's not right", '不对', '不']
       negations.forEach(negation => {
         const result = analyzer.analyzeIntent(negation)
         expect(result.category).toBe('negation')
@@ -219,12 +168,7 @@ describe('EnhancedIntentAnalyzer', () => {
 
   describe('意图识别 - 告别', () => {
     it('应该识别告别', () => {
-      const farewells = [
-        '再见',
-        'Goodbye',
-        '拜拜',
-        'See you',
-      ]
+      const farewells = ['再见', 'Goodbye', '拜拜', 'See you']
       farewells.forEach(farewell => {
         const result = analyzer.analyzeIntent(farewell)
         expect(result.category).toBe('farewell')

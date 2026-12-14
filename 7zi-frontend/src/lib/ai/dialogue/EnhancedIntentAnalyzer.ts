@@ -49,10 +49,7 @@ export class EnhancedIntentAnalyzer {
   /**
    * 分析意图
    */
-  analyzeIntent(
-    content: string,
-    context?: DialogueContext
-  ): IntentResult {
+  analyzeIntent(content: string, context?: DialogueContext): IntentResult {
     // 1. 模式匹配
     const patternResult = this.matchPatterns(content)
 
@@ -66,12 +63,7 @@ export class EnhancedIntentAnalyzer {
     const keywords = this.extractKeywords(content)
 
     // 5. 计算最终置信度
-    const confidence = this.calculateConfidence(
-      contextEnhanced,
-      entities,
-      keywords,
-      context
-    )
+    const confidence = this.calculateConfidence(contextEnhanced, entities, keywords, context)
 
     return {
       category: contextEnhanced.category,
@@ -87,10 +79,7 @@ export class EnhancedIntentAnalyzer {
   /**
    * 批量分析意图
    */
-  analyzeBatch(
-    contents: string[],
-    context?: DialogueContext
-  ): IntentResult[] {
+  analyzeBatch(contents: string[], context?: DialogueContext): IntentResult[] {
     return contents.map(content => this.analyzeIntent(content, context))
   }
 
@@ -151,10 +140,7 @@ export class EnhancedIntentAnalyzer {
   /**
    * 上下文增强
    */
-  private enhanceWithContext(
-    result: IntentResult,
-    context?: DialogueContext
-  ): IntentResult {
+  private enhanceWithContext(result: IntentResult, context?: DialogueContext): IntentResult {
     if (!context) {
       return result
     }
@@ -205,9 +191,7 @@ export class EnhancedIntentAnalyzer {
     }
 
     // 按置信度和优先级排序
-    return entities
-      .sort((a, b) => b.confidence - a.confidence)
-      .slice(0, 10) // 限制最多10个实体
+    return entities.sort((a, b) => b.confidence - a.confidence).slice(0, 10) // 限制最多10个实体
   }
 
   /**
@@ -223,10 +207,46 @@ export class EnhancedIntentAnalyzer {
 
     // 过滤停用词
     const stopWords = new Set([
-      'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
-      'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
-      'should', 'may', 'might', 'must', 'shall', 'can', 'need', 'dare',
-      '的', '了', '和', '是', '在', '我', '你', '他', '她', '它', '我们', '你们', '他们',
+      'the',
+      'a',
+      'an',
+      'is',
+      'are',
+      'was',
+      'were',
+      'be',
+      'been',
+      'being',
+      'have',
+      'has',
+      'had',
+      'do',
+      'does',
+      'did',
+      'will',
+      'would',
+      'could',
+      'should',
+      'may',
+      'might',
+      'must',
+      'shall',
+      'can',
+      'need',
+      'dare',
+      '的',
+      '了',
+      '和',
+      '是',
+      '在',
+      '我',
+      '你',
+      '他',
+      '她',
+      '它',
+      '我们',
+      '你们',
+      '他们',
     ])
 
     const keywords = cleaned.filter(word => !stopWords.has(word))
@@ -266,7 +286,11 @@ export class EnhancedIntentAnalyzer {
     if (normalized.includes('delete') || normalized.includes('删除')) {
       return 'delete'
     }
-    if (normalized.includes('update') || normalized.includes('更新') || normalized.includes('修改')) {
+    if (
+      normalized.includes('update') ||
+      normalized.includes('更新') ||
+      normalized.includes('修改')
+    ) {
       return 'update'
     }
     if (normalized.includes('stop') || normalized.includes('停止')) {
@@ -334,8 +358,35 @@ export class EnhancedIntentAnalyzer {
       },
       {
         category: 'question',
-        patterns: ['what', 'how', 'why', 'where', 'when', 'who', 'which', 'can you', 'could you', '?', '？'],
-        keywords: ['什么', '怎么', '为什么', '哪里', '什么时候', '谁', '哪个', '能', '可以', '吗', '如何', '怎样', '怎么做', '怎'],
+        patterns: [
+          'what',
+          'how',
+          'why',
+          'where',
+          'when',
+          'who',
+          'which',
+          'can you',
+          'could you',
+          '?',
+          '？',
+        ],
+        keywords: [
+          '什么',
+          '怎么',
+          '为什么',
+          '哪里',
+          '什么时候',
+          '谁',
+          '哪个',
+          '能',
+          '可以',
+          '吗',
+          '如何',
+          '怎样',
+          '怎么做',
+          '怎',
+        ],
         priority: 2,
       },
       {

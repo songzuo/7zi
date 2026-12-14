@@ -79,10 +79,7 @@ export class DialogueStateMachine {
   /**
    * 检测话题
    */
-  detectTopic(
-    content: string,
-    context: DialogueContext
-  ): TopicDetectionResult {
+  detectTopic(content: string, context: DialogueContext): TopicDetectionResult {
     const normalizedContent = content.toLowerCase()
 
     // 计算每个话题的匹配分数
@@ -122,10 +119,7 @@ export class DialogueStateMachine {
         transition = {
           fromTopic: currentTopic,
           toTopic: bestMatch.topic,
-          transitionType: this.determineTransitionType(
-            context.topicHistory,
-            bestMatch.topic
-          ),
+          transitionType: this.determineTransitionType(context.topicHistory, bestMatch.topic),
           timestamp: Date.now(),
           confidence,
         }
@@ -192,11 +186,7 @@ export class DialogueStateMachine {
     }
 
     // 2. 省略消解 (ellipsis)
-    const ellipsisPatterns = [
-      /^(好的|OK|好|是的|对)$/,
-      /^(可以|行|没问题)$/,
-      /^(不要|不行|不用)$/,
-    ]
+    const ellipsisPatterns = [/^(好的|OK|好|是的|对)$/, /^(可以|行|没问题)$/, /^(不要|不行|不用)$/]
 
     for (const pattern of ellipsisPatterns) {
       if (pattern.test(normalizedContent)) {
@@ -345,8 +335,8 @@ export class DialogueStateMachine {
       {
         from: 'greeting',
         to: 'active',
-        condition: (ctx) => ctx.turns.length >= 1,
-        action: (ctx) => {
+        condition: ctx => ctx.turns.length >= 1,
+        action: ctx => {
           ctx.state = 'active'
         },
       },
@@ -354,7 +344,7 @@ export class DialogueStateMachine {
       {
         from: 'active',
         to: 'clarifying',
-        condition: (ctx) => {
+        condition: ctx => {
           const lastTurn = ctx.turns[ctx.turns.length - 1]
           if (!lastTurn) return false
           const content = lastTurn.content.toLowerCase()
@@ -367,7 +357,7 @@ export class DialogueStateMachine {
             content.includes('what')
           )
         },
-        action: (ctx) => {
+        action: ctx => {
           ctx.state = 'clarifying'
         },
       },
@@ -375,7 +365,7 @@ export class DialogueStateMachine {
       {
         from: 'clarifying',
         to: 'resolving',
-        condition: (ctx) => {
+        condition: ctx => {
           const lastTurn = ctx.turns[ctx.turns.length - 1]
           if (!lastTurn) return false
           const content = lastTurn.content.toLowerCase()
@@ -387,7 +377,7 @@ export class DialogueStateMachine {
             content.includes('对')
           )
         },
-        action: (ctx) => {
+        action: ctx => {
           ctx.state = 'resolving'
         },
       },
@@ -395,7 +385,7 @@ export class DialogueStateMachine {
       {
         from: 'resolving',
         to: 'closing',
-        condition: (ctx) => {
+        condition: ctx => {
           const lastTurn = ctx.turns[ctx.turns.length - 1]
           if (!lastTurn) return false
           const content = lastTurn.content.toLowerCase()
@@ -406,7 +396,7 @@ export class DialogueStateMachine {
             content.includes('goodbye')
           )
         },
-        action: (ctx) => {
+        action: ctx => {
           ctx.state = 'closing'
         },
       },
@@ -414,8 +404,8 @@ export class DialogueStateMachine {
       {
         from: 'error',
         to: 'active',
-        condition: (ctx) => ctx.turns.length >= 2,
-        action: (ctx) => {
+        condition: ctx => ctx.turns.length >= 2,
+        action: ctx => {
           ctx.state = 'active'
         },
       },

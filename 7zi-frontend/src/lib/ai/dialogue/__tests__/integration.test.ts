@@ -37,11 +37,7 @@ describe('AIDialogueEnhancementSystem - Integration', () => {
       system.createDialogue(dialogueId, userId)
 
       // 处理第一条消息
-      const result1 = await system.processMessage(
-        dialogueId,
-        userId,
-        '你好，我想了解工作流'
-      )
+      const result1 = await system.processMessage(dialogueId, userId, '你好，我想了解工作流')
 
       expect(result1.turn).toBeDefined()
       expect(result1.intent).toBeDefined()
@@ -50,11 +46,7 @@ describe('AIDialogueEnhancementSystem - Integration', () => {
       expect(result1.coherence).toBeDefined()
 
       // 处理第二条消息
-      const result2 = await system.processMessage(
-        dialogueId,
-        userId,
-        '如何创建一个新的工作流？'
-      )
+      const result2 = await system.processMessage(dialogueId, userId, '如何创建一个新的工作流？')
 
       expect(result2.turn.turnNumber).toBe(2)
       expect(result2.intent.category).toBe('question')
@@ -152,11 +144,7 @@ describe('AIDialogueEnhancementSystem - Integration', () => {
     it('应该智能选择并渲染模板', () => {
       system.createDialogue(dialogueId, userId)
 
-      const response = system.renderSmartTemplate(
-        'greeting',
-        dialogueId,
-        { userName: '张三' }
-      )
+      const response = system.renderSmartTemplate('greeting', dialogueId, { userName: '张三' })
 
       expect(response).toBeDefined()
     })
@@ -164,10 +152,7 @@ describe('AIDialogueEnhancementSystem - Integration', () => {
 
   describe('快速响应', () => {
     it('应该生成快速响应', () => {
-      const response = system.generateQuickResponse(
-        '这个功能很好',
-        dialogueId
-      )
+      const response = system.generateQuickResponse('这个功能很好', dialogueId)
 
       expect(response.content).toBeDefined()
       expect(response.strategy).toBeDefined()

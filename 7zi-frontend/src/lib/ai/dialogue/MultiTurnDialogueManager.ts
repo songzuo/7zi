@@ -5,7 +5,13 @@
  */
 
 import { generateSecureId } from '@/lib/utils'
-import type { DialogueTurn, DialogueContext, CoherenceScore, CoherenceAnalysis, DialogueEnhancementConfig } from './types'
+import type {
+  DialogueTurn,
+  DialogueContext,
+  CoherenceScore,
+  CoherenceAnalysis,
+  DialogueEnhancementConfig,
+} from './types'
 import { DEFAULT_CONFIG } from './types'
 
 export class MultiTurnDialogueManager {
@@ -191,10 +197,7 @@ export class MultiTurnDialogueManager {
   /**
    * 更新全局上下文
    */
-  updateGlobalContext(
-    dialogueId: string,
-    updates: Record<string, unknown>
-  ): void {
+  updateGlobalContext(dialogueId: string, updates: Record<string, unknown>): void {
     const context = this.contexts.get(dialogueId)
     if (!context) {
       return
@@ -298,9 +301,7 @@ export class MultiTurnDialogueManager {
     let referenceAccuracy = 0
     const references = turns.filter(t => t.references && t.references.length > 0)
     if (references.length > 0) {
-      const validReferences = references.filter(t =>
-        t.references!.every(r => r.confidence > 0.7)
-      )
+      const validReferences = references.filter(t => t.references!.every(r => r.confidence > 0.7))
       referenceAccuracy = validReferences.length / references.length
     }
 

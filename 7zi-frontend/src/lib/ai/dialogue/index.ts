@@ -68,11 +68,7 @@ export class AIDialogueEnhancementSystem {
     userId: string,
     initialTopic: string = 'general'
   ): DialogueContext {
-    return this.dialogueManager.createDialogueContext(
-      dialogueId,
-      userId,
-      initialTopic
-    )
+    return this.dialogueManager.createDialogueContext(dialogueId, userId, initialTopic)
   }
 
   /**
@@ -112,11 +108,11 @@ export class AIDialogueEnhancementSystem {
     })
 
     // 5. 状态机处理
-    const { state: _state, topic, references } = this.stateMachine.process(
-      dialogueId,
-      content,
-      context
-    )
+    const {
+      state: _state,
+      topic,
+      references,
+    } = this.stateMachine.process(dialogueId, content, context)
 
     // 6. 更新话题和引用
     this.dialogueManager.updateTurn(dialogueId, turn.id, {
@@ -125,12 +121,7 @@ export class AIDialogueEnhancementSystem {
     })
 
     // 7. 生成响应
-    const response = this.responseGenerator.generateResponse(
-      content,
-      sentiment,
-      intent,
-      context
-    )
+    const response = this.responseGenerator.generateResponse(content, sentiment, intent, context)
 
     // 8. 计算连贯性
     const coherence = this.dialogueManager.calculateCoherenceScore(dialogueId)
@@ -146,10 +137,7 @@ export class AIDialogueEnhancementSystem {
   /**
    * 快速生成响应（不完整流程）
    */
-  generateQuickResponse(
-    content: string,
-    dialogueId: string
-  ): AdaptiveResponse {
+  generateQuickResponse(content: string, dialogueId: string): AdaptiveResponse {
     const context = this.dialogueManager.getDialogueContext(dialogueId)
     const intent = this.intentAnalyzer.analyzeIntent(content, context)
     const sentiment = this.sentimentAnalyzer.analyzeSentiment(content, context)
@@ -196,7 +184,15 @@ export class AIDialogueEnhancementSystem {
    * 智能选择并渲染模板
    */
   renderSmartTemplate(
-    category: 'greeting' | 'farewell' | 'clarification' | 'confirmation' | 'error' | 'success' | 'empathy' | 'general',
+    category:
+      | 'greeting'
+      | 'farewell'
+      | 'clarification'
+      | 'confirmation'
+      | 'error'
+      | 'success'
+      | 'empathy'
+      | 'general',
     dialogueId: string,
     variables?: Record<string, string | number | boolean | string[]>
   ): string | null {

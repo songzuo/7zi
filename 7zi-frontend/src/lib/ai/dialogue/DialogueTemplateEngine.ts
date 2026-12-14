@@ -4,7 +4,15 @@
  * v1.13.0
  */
 
-import type { DialogueTemplate, TemplateCategory, TemplateCondition, DialogueContext, SentimentResult, IntentResult, DialogueEnhancementConfig } from './types'
+import type {
+  DialogueTemplate,
+  TemplateCategory,
+  TemplateCondition,
+  DialogueContext,
+  SentimentResult,
+  IntentResult,
+  DialogueEnhancementConfig,
+} from './types'
 import { DEFAULT_CONFIG } from './types'
 
 /**
@@ -138,27 +146,35 @@ export class DialogueTemplateEngine {
     })
 
     // 替换条件变量 {{#if condition}}...{{/if}}
-    rendered = rendered.replace(/\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g, (match, key, body) => {
-      const value = variables[key]
-      if (value === true || value === 'true' || value === 'yes') {
-        return body
-      }
-      return ''
-    })
-
-    // 替换循环变量 {{#each items}}...{{/each}}
-    rendered = rendered.replace(/\{\{#each\s+(\w+)\}\}([\s\S]*?)\{\{\/each\}\}/g, (match, key, body) => {
-      const value = variables[key]
-      if (!Array.isArray(value)) {
+    rendered = rendered.replace(
+      /\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g,
+      (match, key, body) => {
+        const value = variables[key]
+        if (value === true || value === 'true' || value === 'yes') {
+          return body
+        }
         return ''
       }
-      return value.map((item, index) => {
-        let itemBody = body
-        itemBody = itemBody.replace(/\{\{this\}\}/g, String(item))
-        itemBody = itemBody.replace(/\{\{@index\}\}/g, String(index + 1))
-        return itemBody
-      }).join('')
-    })
+    )
+
+    // 替换循环变量 {{#each items}}...{{/each}}
+    rendered = rendered.replace(
+      /\{\{#each\s+(\w+)\}\}([\s\S]*?)\{\{\/each\}\}/g,
+      (match, key, body) => {
+        const value = variables[key]
+        if (!Array.isArray(value)) {
+          return ''
+        }
+        return value
+          .map((item, index) => {
+            let itemBody = body
+            itemBody = itemBody.replace(/\{\{this\}\}/g, String(item))
+            itemBody = itemBody.replace(/\{\{@index\}\}/g, String(index + 1))
+            return itemBody
+          })
+          .join('')
+      }
+    )
 
     return rendered
   }
@@ -394,9 +410,7 @@ export class DialogueTemplateEngine {
         name: '默认问候',
         category: 'greeting',
         content: '你好，{{userName}}！我是7zi助手，很高兴为您服务。有什么我可以帮助您的吗？',
-        variables: [
-          { name: 'userName', type: 'string', required: false, defaultValue: '用户' },
-        ],
+        variables: [{ name: 'userName', type: 'string', required: false, defaultValue: '用户' }],
         conditions: [],
         priority: 1,
         enabled: true,
@@ -406,9 +420,7 @@ export class DialogueTemplateEngine {
         name: '友好问候',
         category: 'greeting',
         content: '嗨，{{userName}}！欢迎回来！😊 今天有什么我可以帮您的吗？',
-        variables: [
-          { name: 'userName', type: 'string', required: false, defaultValue: '朋友' },
-        ],
+        variables: [{ name: 'userName', type: 'string', required: false, defaultValue: '朋友' }],
         conditions: [],
         priority: 2,
         enabled: true,
@@ -418,9 +430,7 @@ export class DialogueTemplateEngine {
         name: '默认告别',
         category: 'farewell',
         content: '再见，{{userName}}！感谢您的使用，期待下次为您服务。',
-        variables: [
-          { name: 'userName', type: 'string', required: false, defaultValue: '用户' },
-        ],
+        variables: [{ name: 'userName', type: 'string', required: false, defaultValue: '用户' }],
         conditions: [],
         priority: 1,
         enabled: true,
@@ -445,9 +455,7 @@ export class DialogueTemplateEngine {
         variables: [
           { name: 'errorMessage', type: 'string', required: true, description: '错误消息' },
         ],
-        conditions: [
-          { type: 'sentiment', value: 'negative', operator: 'equals' },
-        ],
+        conditions: [{ type: 'sentiment', value: 'negative', operator: 'equals' }],
         priority: 1,
         enabled: true,
       },
@@ -456,9 +464,7 @@ export class DialogueTemplateEngine {
         name: '默认成功',
         category: 'success',
         content: '太好了！{{action}}已成功完成。🎉',
-        variables: [
-          { name: 'action', type: 'string', required: true, description: '执行的操作' },
-        ],
+        variables: [{ name: 'action', type: 'string', required: true, description: '执行的操作' }],
         conditions: [],
         priority: 1,
         enabled: true,
@@ -468,12 +474,8 @@ export class DialogueTemplateEngine {
         name: '负面情感共情',
         category: 'empathy',
         content: '我理解您的困扰，{{userName}}。让我来帮您解决这个问题。',
-        variables: [
-          { name: 'userName', type: 'string', required: false, defaultValue: '朋友' },
-        ],
-        conditions: [
-          { type: 'sentiment', value: 'negative', operator: 'equals' },
-        ],
+        variables: [{ name: 'userName', type: 'string', required: false, defaultValue: '朋友' }],
+        conditions: [{ type: 'sentiment', value: 'negative', operator: 'equals' }],
         priority: 2,
         enabled: true,
       },

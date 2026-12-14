@@ -33,13 +33,7 @@ describe('SentimentAnalyzer', () => {
 
   describe('正面情感识别', () => {
     it('应该识别中文正面情感', () => {
-      const positiveTexts = [
-        '这个功能很好',
-        '太棒了',
-        '我很满意',
-        '做得不错',
-        '感谢你的帮助',
-      ]
+      const positiveTexts = ['这个功能很好', '太棒了', '我很满意', '做得不错', '感谢你的帮助']
 
       positiveTexts.forEach(text => {
         const result = analyzer.analyzeSentiment(text)
@@ -67,13 +61,7 @@ describe('SentimentAnalyzer', () => {
 
   describe('负面情感识别', () => {
     it('应该识别中文负面情感', () => {
-      const negativeTexts = [
-        '这个功能很差',
-        '我很失望',
-        '有问题',
-        '不好用',
-        '很糟糕',
-      ]
+      const negativeTexts = ['这个功能很差', '我很失望', '有问题', '不好用', '很糟糕']
 
       negativeTexts.forEach(text => {
         const result = analyzer.analyzeSentiment(text)
@@ -101,13 +89,7 @@ describe('SentimentAnalyzer', () => {
 
   describe('中性情感识别', () => {
     it('应该识别中性情感', () => {
-      const neutralTexts = [
-        '这是什么？',
-        '我想了解',
-        '请说明',
-        'What is this?',
-        'I want to know',
-      ]
+      const neutralTexts = ['这是什么？', '我想了解', '请说明', 'What is this?', 'I want to know']
 
       neutralTexts.forEach(text => {
         const result = analyzer.analyzeSentiment(text)

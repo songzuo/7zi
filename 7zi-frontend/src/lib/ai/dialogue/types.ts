@@ -160,13 +160,7 @@ export interface TopicDetectionResult {
 // Dialogue State Machine Types
 // ============================================
 
-export type DialogueState =
-  | 'greeting'
-  | 'active'
-  | 'clarifying'
-  | 'resolving'
-  | 'closing'
-  | 'error'
+export type DialogueState = 'greeting' | 'active' | 'clarifying' | 'resolving' | 'closing' | 'error'
 
 export interface StateTransition {
   from: DialogueState

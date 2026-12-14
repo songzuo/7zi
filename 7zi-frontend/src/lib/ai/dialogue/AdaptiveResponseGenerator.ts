@@ -186,10 +186,7 @@ export class AdaptiveResponseGenerator {
   /**
    * 上下文适配
    */
-  private adaptToContext(
-    content: string,
-    context: DialogueContext
-  ): ContextAdaptation {
+  private adaptToContext(content: string, context: DialogueContext): ContextAdaptation {
     // 计算上下文相关性
     const relevanceScore = this.calculateRelevanceScore(content, context)
 
@@ -416,29 +413,17 @@ export class AdaptiveResponseGenerator {
       {
         strategy: 'empathetic',
         sentiment: 'negative',
-        templates: [
-          '非常抱歉给您带来不便',
-          '我理解您的困扰',
-          '抱歉让您遇到这个问题',
-        ],
+        templates: ['非常抱歉给您带来不便', '我理解您的困扰', '抱歉让您遇到这个问题'],
       },
       {
         strategy: 'conversational',
         sentiment: 'positive',
-        templates: [
-          '太好了！',
-          '很高兴听到这个',
-          '太棒了！',
-        ],
+        templates: ['太好了！', '很高兴听到这个', '太棒了！'],
       },
       {
         strategy: 'educational',
         sentiment: 'neutral',
-        templates: [
-          '这是一个很好的问题',
-          '让我来解释一下',
-          '关于这个问题',
-        ],
+        templates: ['这是一个很好的问题', '让我来解释一下', '关于这个问题'],
       },
     ]
   }
