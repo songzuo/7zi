@@ -506,3 +506,8 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 根因是生产契约不一致，而非仅测试问题：`exportToCSV` 的 manifest `tables` 实际写入文件名（`exportedFiles`，如 `users.csv`）；`importFromCSV` 已能按文件名打开文件，却把同一值 `users.csv` 继续用于 `INSERT INTO users.csv` / `DELETE FROM users.csv`。已有往返测试通过，是因为导出表多为空、不触发插入，属于假绿。现导入同时兼容文件名与裸表名，并将 `fileName`、`table` 分离（文件名去 `.csv` 后才作 SQL 表名）。
 - t704 两份夹具已从错误的双后缀 `users.csv.csv` 对齐为真实导出的 `users.csv`；quoted-field 与 header-only 两例现均通过。
 - 旁路 websocket/workflow 审计结论已在 R233 收尾中处理，不再重复登记。
+
+### R235 文档门禁收口（2026-12-14 18:44，已随历史提交链 push 至 477b34af44）
+- 核对发现本地领先 `origin/main` 7 个提交，其中包含他人/并行 worker 已落盘的格式化与测试收口；本次仅新增 `477b34af44 docs(index): 刷新自动文档清单至 1091 篇（R235）`，将已入库的 `docs/WORK_AUDIT_2026-12-14.md` 纳入自动清单。刷新后复验 `node scripts/gen-docs-index.mjs --check` 退出 0。
+- 旁路快速审计结论：根 type-check 通过；安全扫描未发现可确认真实硬编码密钥，`docs/cicd-pipeline.md:1054` 的截断私钥模板建议后续改为纯省略号（低优先级）；当前工作区审计时点约 635 件（631 修改 + 4 未跟踪），且 `.local-archive/` 有 2.9MB patch 备份，`7zi-frontend/fix-jwt-secret.patch` 为 ignored 文件，提交时勿误纳入、需确认无真实密钥。
+- README/CHANGELOG/INDEX 手工轮次段仍有历史快照口径（如 R202/R203、R204），与自动区块是两类问题；本次不改手工叙事，避免把审计过程文本当现状。后续如需更新轮次，应单独按提交记录补登。
