@@ -653,3 +653,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   - `webhook` 超时（C 类实现缺陷）：`delivery.ts:174` 仅认 `error.name==='AbortError'` 才映射 'timeout'，自研超时与外部超时无法区分 → 应加 timedOut 标记抛 TimeoutError 并映射 'timeout'，AbortError 路径保持不变。
 - **需决策 2 项**：①通知分组排序口径——实现 `client-notification-manager.ts:294` 按 updatedAt 倒序，测试假设插入/类型序，设计文档 `REPORT_NOTIFICATION_CENTER_v1122_20260404.md §5.2` 明定「紧急>高>中>低、同优先级按时间倒序」；方向 (a) 实现改优先级序 (b) 测试改顺序无关断言；后端 `notification-manager.ts:430` 同为纯 updatedAt 倒序，两端需一起定。②是否全局关闭 clearMocks（一劳永逸 vs 影响 149 文件 mock 语义）。
 - 产物在 /tmp/r257e/（triage.json、all.json、9 个探针），仓库零改动。
+
+### R258 收口：权限测试 34 例全灭 + 桩缺失四件套（2026-12-15 01:20，已 push 0024bc2e12）
+- `8940ae98bf` **根仓权限测试彻底修复**：`tests/unit/permissions/permissions.test.ts` 是 2026-03-21 新增当天即红的孤儿规格（期望 4 个从未存在的导出 + 参数顺序写反 + 角色名硬编码英文）。走 R257-B 方案 ①（只改测试对齐真实 API `canAccessResource`/`hasAllPermissions`/`createUserWithRoles`/`permissionManager.getPermissionsByRole`，不新增导出）和主管订正口径（5a3ccefe12：根仓 ROOT-DIR 36 生产引用禁止删、FE 子项目目录版可删、全仓 5 套副本）。主管 + R258-C 双重复跑 **49/49**，生产权限代码零改动。待决策实现侧四问题见 `reports/r258-c-permissions-alignment.md`：D-1 根仓权限表缺 project:read/team:read 却被 USER_ROLE/GUEST_ROLE 引用致恒拒绝；D-2 DEVELOPER_ROLE 凭空获得 project:create/update 写权限；D-3 RequirePermission 接受 checkOwnership 却静默忽略；D-4 文件版精确匹配 vs 目录版通配符双体系语义相反。
+- `17845a03c8` **桩缺失四件套**（R257-E 探针 A/B/C/D，断言零改动零删除零 skip）：useWorkflowTemplate 错误用例改 spy `templateManager.getAllTemplates` 抛错；STTRouter 新增 `installMediaStubs`（createObjectURL 轻量桩 + Audio.onended 异步触发 + webkitSpeechRecognition start 异步 onresult，try/finally 还原不污染「all providers fail」用例）；audio-utils getMetadata stub createObjectURL/revokeObjectURL；i18n client 把动态 import 移进用例体内避开 vitest v5 默认 clearMocks 清历史（**未改全局 clearMocks 配置**，须主管拍板）。主管复跑 4 文件 89/89 全绿。
+- `5e27477131`/`0024bc2e12` 报告归档：R258-C 权限验证、R257/R258 任务书、R258-B 子项目存量分诊（39 例/11 文件：A 期望对齐 13 零风险快修、B 桩缺失/jsdom 4，余见报告；与 R256 逐例一致无新增）。
+- **存量进度（子项目侧）**：lib+hooks 7 例 → 剩 2（notification 分组排序 D 待决策 + webhook 超时 C）；components 20 例、tests 非 api-integration 31 例、api-integration 55 例待处理；根仓主体 885 例下限待 R257-A 分片口径校准。
+- 已派 R259-B 修 webhook 超时映射（`delivery.ts` 只认 AbortError 致自研超时误判 retrying）。HEARTBEAT.md 有并行 worker 的编号错乱在制品（4,5,6,7,9,10,8 乱序），未提交、待其自行修。
