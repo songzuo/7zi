@@ -17,37 +17,37 @@ const makeDict = (map: Record<string, unknown>) => dict(map)
 
 describe('T912 getTeamMemberTranslations', () => {
   it('returns name/role/description/skills from dict', async () => {
-    const gt = vi.fn(async () => makeDict({ 'alice.name': 'Alice', 'alice.role': 'Dev', 'alice.description': 'desc', 'alice.skills': ['ts', 'react'] }))
+    const gt = vi.fn<GetTranslationsFunction>(async () => makeDict({ 'alice.name': 'Alice', 'alice.role': 'Dev', 'alice.description': 'desc', 'alice.skills': ['ts', 'react'] }))
     const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r).toEqual({ name: 'Alice', role: 'Dev', description: 'desc', skills: ['ts', 'react'] })
   })
   it('calls getTranslations with namespace team.members and locale', async () => {
-    const gt = vi.fn(async () => makeDict({}))
+    const gt = vi.fn<GetTranslationsFunction>(async () => makeDict({}))
     await getTeamMemberTranslations(member, gt, 'zh')
     expect(gt).toHaveBeenCalledWith({ locale: 'zh', namespace: 'team.members' })
   })
   it('missing skills raw -> [] fallback', async () => {
-    const gt = async () => makeDict({ 'alice.name': 'A' })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'alice.name': 'A' })
     const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r.skills).toEqual([])
   })
   it('null skills raw -> [] fallback (?? quirk invalid)', async () => {
-    const gt = async () => makeDict({ 'alice.skills': null })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'alice.skills': null })
     const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r.skills).toEqual([])
   })
   it('empty-string skills raw kept (not fallback)', async () => {
-    const gt = async () => makeDict({ 'alice.skills': '' })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'alice.skills': '' })
     const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r.skills).toBe('')
   })
   it('missing name -> undefined (no fallback quirk)', async () => {
-    const gt = async () => makeDict({})
+    const gt: GetTranslationsFunction = async () => makeDict({})
     const r = await getTeamMemberTranslations(member, gt, 'en')
     expect(r.name).toBeUndefined()
   })
   it('locale passed through verbatim', async () => {
-    const gt = vi.fn(async () => makeDict({}))
+    const gt = vi.fn<GetTranslationsFunction>(async () => makeDict({}))
     await getTeamMemberTranslations(member, gt, 'fr-CA')
     expect(gt).toHaveBeenCalledWith(expect.objectContaining({ locale: 'fr-CA' }))
   })
@@ -55,43 +55,43 @@ describe('T912 getTeamMemberTranslations', () => {
     const calls: string[] = []
     const d = ((k: string) => { calls.push(k); return k }) as unknown as ((k: string) => string) & { raw: (k: string) => unknown }
     d.raw = (k: string) => { calls.push(k); return [] }
-    const gt = async () => d
+    const gt: GetTranslationsFunction = async () => d
     await getTeamMemberTranslations({ key: 'bob' } as unknown as TeamMember, gt, 'en')
     expect(calls).toContain('bob.name'); expect(calls).toContain('bob.skills')
   })
   it('getTranslations rejection propagates', async () => {
-    const gt = async (): Promise<never> => { throw new Error('i18n down') }
+    const gt: GetTranslationsFunction = async (): Promise<never> => { throw new Error('i18n down') }
     await expect(getTeamMemberTranslations(member, gt, 'en')).rejects.toThrow('i18n down')
   })
 })
 
 describe('T912 getCollaborationTranslations', () => {
   it('returns title/description', async () => {
-    const gt = async () => makeDict({ 'collaboration.items.design.title': 'Design', 'collaboration.items.design.description': 'D' })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'collaboration.items.design.title': 'Design', 'collaboration.items.design.description': 'D' })
     const r = await getCollaborationTranslations(item, gt, 'en')
     expect(r).toEqual({ title: 'Design', description: 'D' })
   })
   it('calls with namespace team (not team.collaboration quirk)', async () => {
-    const gt = vi.fn(async () => makeDict({}))
+    const gt = vi.fn<GetTranslationsFunction>(async () => makeDict({}))
     await getCollaborationTranslations(item, gt, 'de')
     expect(gt).toHaveBeenCalledWith({ locale: 'de', namespace: 'team' })
   })
   it('missing keys -> undefined fields', async () => {
-    const gt = async () => makeDict({})
+    const gt: GetTranslationsFunction = async () => makeDict({})
     const r = await getCollaborationTranslations(item, gt, 'en')
     expect(r.title).toBeUndefined(); expect(r.description).toBeUndefined()
   })
   it('numeric dict values pass through as-is', async () => {
-    const gt = async () => makeDict({ 'collaboration.items.design.title': 42 })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'collaboration.items.design.title': 42 })
     const r = await getCollaborationTranslations(item, gt, 'en')
     expect(r.title).toBe(42 as never)
   })
   it('rejection propagates', async () => {
-    const gt = async (): Promise<never> => { throw new Error('nope') }
+    const gt: GetTranslationsFunction = async (): Promise<never> => { throw new Error('nope') }
     await expect(getCollaborationTranslations(item, gt, 'en')).rejects.toThrow('nope')
   })
   it('empty-string values preserved', async () => {
-    const gt = async () => makeDict({ 'collaboration.items.design.title': '', 'collaboration.items.design.description': '' })
+    const gt: GetTranslationsFunction = async () => makeDict({ 'collaboration.items.design.title': '', 'collaboration.items.design.description': '' })
     const r = await getCollaborationTranslations(item, gt, 'en')
     expect(r.title).toBe(''); expect(r.description).toBe('')
   })
