@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
 // @ts-expect-error - Mock type compatibility issues
  * @fileoverview Integration tests for API routes

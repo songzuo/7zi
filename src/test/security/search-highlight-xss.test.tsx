@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 搜索高亮 XSS 回归测试：
  * - highlightSearchTerm 的返回值作为 HTML 渲染时，用户/外部文本必须实体转义，
