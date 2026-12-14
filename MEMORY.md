@@ -415,3 +415,13 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 既有覆盖已高：search-filter 89.11%、escalation 91.54%（语句）。补聚焦补测两份并隔离提交：`845245b032` T1125-search-filter 21 例、`28e4ec8db9` T1126-escalation-policy 11 例；五份合跑 **202 例全绿**，覆盖率升至 search-filter **97.05%**（分支 91.56%）、escalation **98%**（分支 88.8%）；生产源码改动 0 行。
 - 锁定怪癖摘要（只锁不改）：① highlightSearchTerm 拼音分支用**带空格**的 toPinyin 串（'deng lu xi tong'），连续拼音查询 'denglu' 在高亮侧永不命中（searchItems 侧用 toCompactPinyin 故能命中，两侧不一致）；② EscalationPolicy 的 step.repeat 在单步策略下被守卫挡死——executeStep 末尾推进到无下一步时 isComplete=true，repeat 回调首查 !isComplete 直接返回，重复执行永不触发（多步策略下在非末步应可达，未穷尽验证）；③ 默认三策略（Critical priority=100）对 critical 告警总命中，匹配测试必须先 disableDefaults 否则断言被默认策略污染。
 - 剩余未覆盖（均为防御性短路径，低价值）：search-filter 行 57（extractOptions 空数组内部调用方已挡）、359/369/392（pinyinMatch 的 !isPinyin / compact 未命中细节）、928（applySearchFilterSort 空 items）；escalation 行 501/509/635（executeStep 的 onAlertUpdate 返回 null 分支与 repeat 守卫内层）。
+
+### R226 收口（2026-12-14 16:18，测试类型债第二批 6 份，已 push 1c8befd888）
+- 6 份测试文件类型债清零，7 个隔离提交：`6d104d3a53` webhook-plugin / `d6438a3e96` utils-object / `e536b54e3e` T822-web-vitals / `a0042fb827` unified-supplement / `79b732cbb7` auditlog-lifecycle-t558 / `ef6d4e887f` t553-timeout-retry / `1c8befd888` utils-object 嵌套补收。主管复验：**本批 6 份 144 例全绿**，定向 tsc 0 错误；全量 388→339（-49，中间版本）；生产源码改动 0 行。
+- 新增五类根因（可复用）：
+  1. **泛型参数用 `never` 反而废掉 input**：`plugin.execute<never, T>('act', {...})` → `input?: never` 退化成 `undefined`，报 TS2345 "not assignable to parameter of type 'undefined'"。正解是传**真实输入类型**（`execute<CreateEndpointInput, WebhookEndpoint>`）。
+  2. **`Partial<T>` 是浅层的**：`deepMerge(target, {cfg:{port:443}})` 里 Partial 只作用到顶层，嵌套 `cfg` 仍需完整形状 → 嵌套 source 必须按真实契约 cast（`as unknown as Partial<{cfg:{host;port;opts:{tls;retry}}}>`）。另：显式给 `T` 时 target 也必须满足 T，target 侧也要 cast。
+  3. **构造参数形状错配**：`new MemoryAuditStorage(100)` 真实签名是 `options?: {maxEvents?: number}` → 改 `new MemoryAuditStorage({ maxEvents: 100 })`。
+  4. **throw-only handler 推断 never**：无 return 的 async handler 推断 `Promise<never>`，包装器原样透传后调用点报 "Expected 0 arguments" + "Property 'status' does not exist on type 'never'" → 显式标注 `(): Promise<NextResponse>`。
+  5. **overload 首参为 `(...args: never[])`**：`withUnifiedErrorHandling` 的泛型重载 `T extends (...args: never[]) => Promise<NextResponse>` 会让零参 handler 推出零参 wrapper，调用 `handler(req)` 报 TS2554 → handler 必须声明一个 `NextRequest` 形参以命中第二段 overload。
+- **环境教训（重要）**：本机 7GB 内存 / 4 核，多个 worker 同时跑 `tsc -p tsconfig.test.json` 会 **OOM**（`Reached heap limit`）且输出文件为空 → 误读成 "total=0 全部通过"。可靠做法：① 用临时 tsconfig 只 include 目标文件做定向检查（继承主配置的 paths/types）；② 用 `setsid` 让 tsc 脱离会话独立跑，避免被工具超时 SIGTERM 杀掉；③ 任何 tsc 结果必须先看文件非空 + 退出码，再解读数字。
