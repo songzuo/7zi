@@ -200,7 +200,7 @@ describe('VisualWorkflowOrchestrator', () => {
 
       const state = bare.getExecutionState()
       expect(state).not.toBeNull()
-      const failedNode = Object.values(state!.nodeStates).find((n) => n.status === 'failed')
+      const failedNode = Object.values(state!.nodeStates).find(n => n.status === 'failed')
       expect(failedNode).toBeDefined()
       expect(failedNode!.result?.error).toContain('未装配')
       // 绝不能出现示例实现的 success+data 回执
@@ -213,9 +213,18 @@ describe('VisualWorkflowOrchestrator', () => {
       const wired = new VisualWorkflowOrchestrator({
         enablePersistence: false,
         nodeExecutors: {
-          start: async ({ node }) => { seen.push(node.id); return { success: true, data: { nodeId: node.id } } },
-          agent: async ({ node }) => { seen.push(node.id); return { success: true, data: { nodeId: node.id } } },
-          end: async ({ node }) => { seen.push(node.id); return { success: true, data: { nodeId: node.id } } },
+          start: async ({ node }) => {
+            seen.push(node.id)
+            return { success: true, data: { nodeId: node.id } }
+          },
+          agent: async ({ node }) => {
+            seen.push(node.id)
+            return { success: true, data: { nodeId: node.id } }
+          },
+          end: async ({ node }) => {
+            seen.push(node.id)
+            return { success: true, data: { nodeId: node.id } }
+          },
         },
       })
       wired.setWorkflow(makeWorkflow() as never)
@@ -230,12 +239,14 @@ describe('VisualWorkflowOrchestrator', () => {
 
     it('registerNodeExecutor 兜底执行器同样生效', async () => {
       const withDefault = new VisualWorkflowOrchestrator({ enablePersistence: false })
-      withDefault.registerNodeExecutor('*', async ({ node }) => ({ success: true, data: { nodeId: node.id } }))
+      withDefault.registerNodeExecutor('*', async ({ node }) => ({
+        success: true,
+        data: { nodeId: node.id },
+      }))
       withDefault.setWorkflow(makeWorkflow() as never)
 
       const result = await withDefault.startExecution()
       expect(result.success).toBe(true)
     })
   })
-
 })

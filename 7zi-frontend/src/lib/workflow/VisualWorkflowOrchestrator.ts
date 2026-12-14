@@ -8,8 +8,18 @@
  * @version 1.12.2
  */
 
-import type { WorkflowDefinition, WorkflowNodeData, WorkflowInstance, WorkflowVariable, NodeExecutionResult, ExecutionState } from '@/components/WorkflowEditor/types'
-import { executionStateStorage, type PersistentExecutionState } from '@/lib/storage/execution-state-storage'
+import type {
+  WorkflowDefinition,
+  WorkflowNodeData,
+  WorkflowInstance,
+  WorkflowVariable,
+  NodeExecutionResult,
+  ExecutionState,
+} from '@/components/WorkflowEditor/types'
+import {
+  executionStateStorage,
+  type PersistentExecutionState,
+} from '@/lib/storage/execution-state-storage'
 import { webhookManager } from '@/lib/webhook'
 import type { WebhookEvent } from '@/lib/webhook'
 import { logger } from '@/lib/logger'
@@ -150,7 +160,10 @@ export class VisualWorkflowOrchestrator {
       try {
         listener(event)
       } catch (error) {
-        logger.error('[VisualWorkflowOrchestrator] 事件监听器错误:', error instanceof Error ? error : undefined)
+        logger.error(
+          '[VisualWorkflowOrchestrator] 事件监听器错误:',
+          error instanceof Error ? error : undefined
+        )
       }
     })
   }
@@ -158,9 +171,7 @@ export class VisualWorkflowOrchestrator {
   /**
    * 开始执行工作流
    */
-  async startExecution(
-    inputs: Record<string, unknown> = {}
-  ): Promise<ExecutionResult> {
+  async startExecution(inputs: Record<string, unknown> = {}): Promise<ExecutionResult> {
     if (!this.workflow) {
       throw new Error('未设置工作流定义')
     }
@@ -258,9 +269,7 @@ export class VisualWorkflowOrchestrator {
   /**
    * 恢复执行
    */
-  private async resumeExecution(
-    savedState: PersistentExecutionState
-  ): Promise<ExecutionResult> {
+  private async resumeExecution(savedState: PersistentExecutionState): Promise<ExecutionResult> {
     logger.debug('[VisualWorkflowOrchestrator] 恢复执行:', { executionId: savedState.executionId })
 
     // 重建执行实例
@@ -281,7 +290,7 @@ export class VisualWorkflowOrchestrator {
       variables: Object.fromEntries(
         Object.entries(savedState.variables).map(([key, value]) => [
           key,
-          { name: key, value, type: typeof value as string }
+          { name: key, value, type: typeof value as string },
         ])
       ),
     }
@@ -372,19 +381,20 @@ export class VisualWorkflowOrchestrator {
 
       // 检查是否已执行
       const existingState = this.executionState?.nodeStates[nodeId]
-      if (existingState && (existingState.status === 'completed' || existingState.status === 'success')) {
+      if (
+        existingState &&
+        (existingState.status === 'completed' || existingState.status === 'success')
+      ) {
         logger.debug(`[VisualWorkflowOrchestrator] 节点 ${nodeId} 已完成，跳过`)
         continue
       }
 
       // 检查依赖是否完成
       const deps = dependencies.get(nodeId) || []
-      const allDepsCompleted = deps.every(
-        depId => {
-          const depState = this.executionState?.nodeStates[depId]
-          return depState && (depState.status === 'completed' || depState.status === 'success')
-        }
-      )
+      const allDepsCompleted = deps.every(depId => {
+        const depState = this.executionState?.nodeStates[depId]
+        return depState && (depState.status === 'completed' || depState.status === 'success')
+      })
 
       if (!allDepsCompleted) {
         logger.debug(`[VisualWorkflowOrchestrator] 节点 ${nodeId} 的依赖未完成，跳过`)
@@ -469,11 +479,13 @@ export class VisualWorkflowOrchestrator {
 
       // 触发 Webhook - 节点执行完成
       const nodeExecutionResult = result as NodeExecutionResult
-      this.triggerWebhook(this.createNodeExecutedEvent(nodeId, node, {
-        success: true,
-        data: nodeExecutionResult.data ?? nodeExecutionResult,
-        duration: nodeExecutionResult.duration ?? 100,
-      }))
+      this.triggerWebhook(
+        this.createNodeExecutedEvent(nodeId, node, {
+          success: true,
+          data: nodeExecutionResult.data ?? nodeExecutionResult,
+          duration: nodeExecutionResult.duration ?? 100,
+        })
+      )
 
       // 保存状态
       if (this.config.enablePersistence) {
@@ -652,9 +664,8 @@ export class VisualWorkflowOrchestrator {
     }
 
     // 找到当前运行的节点
-    const currentNodeId = Object.entries(nodeStates).find(
-      ([, state]) => state.status === 'running'
-    )?.[0] || null
+    const currentNodeId =
+      Object.entries(nodeStates).find(([, state]) => state.status === 'running')?.[0] || null
 
     const persistentState = executionStateStorage.createPersistentState(
       instance.id,
@@ -732,7 +743,10 @@ export class VisualWorkflowOrchestrator {
     try {
       await webhookManager.triggerEvent(event)
     } catch (error) {
-      logger.error('[VisualWorkflowOrchestrator] Webhook 触发失败:', error instanceof Error ? error : undefined)
+      logger.error(
+        '[VisualWorkflowOrchestrator] Webhook 触发失败:',
+        error instanceof Error ? error : undefined
+      )
       // 不阻塞工作流执行
     }
   }
@@ -749,7 +763,9 @@ export class VisualWorkflowOrchestrator {
       data: {
         workflowId: instance.workflowId,
         workflowName: this.workflow?.name || 'Unknown',
-        workflowVersion: this.workflow?.metadata?.version ? Number(this.workflow.metadata.version) : undefined,
+        workflowVersion: this.workflow?.metadata?.version
+          ? Number(this.workflow.metadata.version)
+          : undefined,
         executionId: instance.id,
         metadata: {
           inputs: instance.inputs,
@@ -771,9 +787,13 @@ export class VisualWorkflowOrchestrator {
       data: {
         workflowId: instance.workflowId,
         workflowName: this.workflow?.name || 'Unknown',
-        workflowVersion: this.workflow?.metadata?.version ? Number(this.workflow.metadata.version) : undefined,
+        workflowVersion: this.workflow?.metadata?.version
+          ? Number(this.workflow.metadata.version)
+          : undefined,
         executionId: instance.id,
-        duration: instance.endTime ? Number(instance.endTime) - Number(instance.startTime) : undefined,
+        duration: instance.endTime
+          ? Number(instance.endTime) - Number(instance.startTime)
+          : undefined,
         metadata: {
           outputs: instance.outputs,
           progress: instance.progress,
@@ -795,10 +815,14 @@ export class VisualWorkflowOrchestrator {
       data: {
         workflowId: instance.workflowId,
         workflowName: this.workflow?.name || 'Unknown',
-        workflowVersion: this.workflow?.metadata?.version ? Number(this.workflow.metadata.version) : undefined,
+        workflowVersion: this.workflow?.metadata?.version
+          ? Number(this.workflow.metadata.version)
+          : undefined,
         executionId: instance.id,
         error,
-        duration: instance.endTime ? Number(instance.endTime) - Number(instance.startTime) : undefined,
+        duration: instance.endTime
+          ? Number(instance.endTime) - Number(instance.startTime)
+          : undefined,
         metadata: {
           progress: instance.progress,
           endTime: instance.endTime,

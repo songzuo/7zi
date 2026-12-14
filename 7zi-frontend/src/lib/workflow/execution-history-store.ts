@@ -210,7 +210,7 @@ class ExecutionHistoryIndexedDB {
         resolve()
       }
 
-      request.onupgradeneeded = (event) => {
+      request.onupgradeneeded = event => {
         const db = (event.target as IDBOpenDBRequest).result
 
         // 创建 executions 存储
@@ -654,9 +654,7 @@ export class ExecutionHistoryStore {
     const cutoffTime = Date.now() - daysToKeep * 24 * 60 * 60 * 1000
     const allExecutions = await this.getAll()
 
-    const toDelete = allExecutions
-      .filter(e => e.startTime < cutoffTime)
-      .map(e => e.executionId)
+    const toDelete = allExecutions.filter(e => e.startTime < cutoffTime).map(e => e.executionId)
 
     await this.deleteMany(toDelete)
     return toDelete.length

@@ -4,10 +4,10 @@
  */
 
 // Types
-export * from './types';
+export * from './types'
 
 // Core
-export { WebhookManager, webhookManager } from './WebhookManager';
+export { WebhookManager, webhookManager } from './WebhookManager'
 
 // Delivery
 export {
@@ -18,4 +18,4 @@ export {
   shouldRetry,
   DEFAULT_TIMEOUT,
   DEFAULT_MAX_ATTEMPTS,
-} from './delivery';
+} from './delivery'

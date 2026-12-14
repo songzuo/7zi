@@ -78,7 +78,13 @@ describe('ExecutionHistoryStore', () => {
 
     describe('NodeExecutionStatus', () => {
       it('should have all expected status values', () => {
-        const statuses: NodeExecutionStatus[] = ['pending', 'running', 'completed', 'failed', 'skipped']
+        const statuses: NodeExecutionStatus[] = [
+          'pending',
+          'running',
+          'completed',
+          'failed',
+          'skipped',
+        ]
         expect(statuses).toHaveLength(5)
       })
     })

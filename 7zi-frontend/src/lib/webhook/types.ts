@@ -29,7 +29,7 @@ export type WebhookEventType =
   | 'monitoring.threshold.exceeded'
   | 'monitoring.service.down'
   // 自定义事件
-  | 'custom.event';
+  | 'custom.event'
 
 /**
  * 事件类型的中文描述映射
@@ -56,7 +56,7 @@ export const WEBHOOK_EVENT_TYPE_LABELS: Record<WebhookEventType, string> = {
   'monitoring.service.down': '服务宕机',
   // 自定义事件
   'custom.event': '自定义事件',
-};
+}
 
 // ==================== 事件数据结构 ====================
 
@@ -65,17 +65,17 @@ export const WEBHOOK_EVENT_TYPE_LABELS: Record<WebhookEventType, string> = {
  */
 export interface WebhookEventBase {
   /** 事件唯一 ID */
-  id: string;
+  id: string
   /** 事件类型 */
-  type: WebhookEventType;
+  type: WebhookEventType
   /** 事件发生时间 (ISO 8601) */
-  timestamp: string;
+  timestamp: string
   /** 事件来源 */
-  source: string;
+  source: string
   /** 租户 ID (可选) */
-  tenantId?: string;
+  tenantId?: string
   /** 用户 ID (可选) */
-  userId?: string;
+  userId?: string
 }
 
 /**
@@ -83,27 +83,27 @@ export interface WebhookEventBase {
  */
 export interface WorkflowEventData {
   /** 工作流 ID */
-  workflowId: string;
+  workflowId: string
   /** 工作流名称 */
-  workflowName: string;
+  workflowName: string
   /** 工作流版本 */
-  workflowVersion?: number;
+  workflowVersion?: number
   /** 执行 ID */
-  executionId: string;
+  executionId: string
   /** 节点 ID (用于节点事件) */
-  nodeId?: string;
+  nodeId?: string
   /** 节点名称 (用于节点事件) */
-  nodeName?: string;
+  nodeName?: string
   /** 节点类型 (用于节点事件) */
-  nodeType?: string;
+  nodeType?: string
   /** 错误信息 (用于失败事件) */
-  error?: string;
+  error?: string
   /** 错误堆栈 (用于失败事件) */
-  errorStack?: string;
+  errorStack?: string
   /** 执行时长 (毫秒) */
-  duration?: number;
+  duration?: number
   /** 额外数据 */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -111,21 +111,21 @@ export interface WorkflowEventData {
  */
 export interface AlertEventData {
   /** 告警 ID */
-  alertId: string;
+  alertId: string
   /** 告警名称 */
-  alertName: string;
+  alertName: string
   /** 告警级别 */
-  severity: 'info' | 'warning' | 'error' | 'critical';
+  severity: 'info' | 'warning' | 'error' | 'critical'
   /** 告警消息 */
-  message: string;
+  message: string
   /** 触发条件 */
-  condition?: string;
+  condition?: string
   /** 当前值 */
-  currentValue?: number;
+  currentValue?: number
   /** 阈值 */
-  threshold?: number;
+  threshold?: number
   /** 额外数据 */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -133,17 +133,17 @@ export interface AlertEventData {
  */
 export interface MonitoringEventData {
   /** 监控项名称 */
-  metricName: string;
+  metricName: string
   /** 监控项标签 */
-  labels?: Record<string, string>;
+  labels?: Record<string, string>
   /** 当前值 */
-  value: number;
+  value: number
   /** 阈值 */
-  threshold?: number;
+  threshold?: number
   /** 服务名称 */
-  serviceName?: string;
+  serviceName?: string
   /** 额外数据 */
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -151,95 +151,116 @@ export interface MonitoringEventData {
  */
 export interface CustomEventData {
   /** 事件名称 */
-  eventName: string;
+  eventName: string
   /** 事件数据 */
-  data: Record<string, unknown>;
+  data: Record<string, unknown>
 }
 
 /**
  * 完整的 Webhook 事件
  */
 export type WebhookEvent =
-  | (WebhookEventBase & { type: 'workflow.started' | 'workflow.completed' | 'workflow.paused' | 'workflow.resumed' | 'workflow.cancelled'; data: WorkflowEventData })
+  | (WebhookEventBase & {
+      type:
+        | 'workflow.started'
+        | 'workflow.completed'
+        | 'workflow.paused'
+        | 'workflow.resumed'
+        | 'workflow.cancelled'
+      data: WorkflowEventData
+    })
   | (WebhookEventBase & { type: 'workflow.failed'; data: WorkflowEventData })
-  | (WebhookEventBase & { type: 'workflow.node.executed' | 'workflow.node.started' | 'workflow.node.completed' | 'workflow.node.failed'; data: WorkflowEventData })
-  | (WebhookEventBase & { type: 'alert.triggered' | 'alert.resolved' | 'alert.escalated'; data: AlertEventData })
-  | (WebhookEventBase & { type: 'monitoring.threshold.exceeded' | 'monitoring.service.down'; data: MonitoringEventData })
-  | (WebhookEventBase & { type: 'custom.event'; data: CustomEventData });
+  | (WebhookEventBase & {
+      type:
+        | 'workflow.node.executed'
+        | 'workflow.node.started'
+        | 'workflow.node.completed'
+        | 'workflow.node.failed'
+      data: WorkflowEventData
+    })
+  | (WebhookEventBase & {
+      type: 'alert.triggered' | 'alert.resolved' | 'alert.escalated'
+      data: AlertEventData
+    })
+  | (WebhookEventBase & {
+      type: 'monitoring.threshold.exceeded' | 'monitoring.service.down'
+      data: MonitoringEventData
+    })
+  | (WebhookEventBase & { type: 'custom.event'; data: CustomEventData })
 
 // ==================== Webhook 配置 ====================
 
 /**
  * Webhook 配置状态
  */
-export type WebhookStatus = 'active' | 'inactive' | 'error';
+export type WebhookStatus = 'active' | 'inactive' | 'error'
 
 /**
  * Webhook 订阅配置
  */
 export interface WebhookSubscription {
   /** 订阅 ID */
-  id: string;
+  id: string
   /** Webhook 名称 */
-  name: string;
+  name: string
   /** Webhook 描述 */
-  description?: string;
+  description?: string
   /** 回调 URL */
-  url: string;
+  url: string
   /** 签名密钥 (用于 HMAC-SHA256) */
-  secret?: string;
+  secret?: string
   /** 订阅的事件类型列表 */
-  events: WebhookEventType[];
+  events: WebhookEventType[]
   /** 是否启用 */
-  isActive: boolean;
+  isActive: boolean
   /** 状态 */
-  status: WebhookStatus;
+  status: WebhookStatus
   /** 创建时间 */
-  createdAt: string;
+  createdAt: string
   /** 更新时间 */
-  updatedAt: string;
+  updatedAt: string
   /** 上次成功时间 */
-  lastSuccessAt?: string;
+  lastSuccessAt?: string
   /** 上次失败时间 */
-  lastErrorAt?: string;
+  lastErrorAt?: string
   /** 错误消息 */
-  lastErrorMessage?: string;
+  lastErrorMessage?: string
   /** 请求头 (自定义) */
-  headers?: Record<string, string>;
+  headers?: Record<string, string>
   /** 重试次数 */
-  retryCount?: number;
+  retryCount?: number
   /** 超时时间 (毫秒) */
-  timeout?: number;
+  timeout?: number
 }
 
 /**
  * 创建 Webhook 订阅的输入
  */
 export interface CreateWebhookInput {
-  name: string;
-  description?: string;
-  url: string;
-  secret?: string;
-  events: WebhookEventType[];
-  isActive?: boolean;
-  headers?: Record<string, string>;
-  retryCount?: number;
-  timeout?: number;
+  name: string
+  description?: string
+  url: string
+  secret?: string
+  events: WebhookEventType[]
+  isActive?: boolean
+  headers?: Record<string, string>
+  retryCount?: number
+  timeout?: number
 }
 
 /**
  * 更新 Webhook 订阅的输入
  */
 export interface UpdateWebhookInput {
-  name?: string;
-  description?: string;
-  url?: string;
-  secret?: string;
-  events?: WebhookEventType[];
-  isActive?: boolean;
-  headers?: Record<string, string>;
-  retryCount?: number;
-  timeout?: number;
+  name?: string
+  description?: string
+  url?: string
+  secret?: string
+  events?: WebhookEventType[]
+  isActive?: boolean
+  headers?: Record<string, string>
+  retryCount?: number
+  timeout?: number
 }
 
 // ==================== 交付记录 ====================
@@ -247,60 +268,60 @@ export interface UpdateWebhookInput {
 /**
  * Webhook 交付状态
  */
-export type DeliveryStatus = 'pending' | 'success' | 'failed' | 'retrying' | 'timeout';
+export type DeliveryStatus = 'pending' | 'success' | 'failed' | 'retrying' | 'timeout'
 
 /**
  * Webhook 交付记录
  */
 export interface WebhookDelivery {
   /** 交付 ID */
-  id: string;
+  id: string
   /** 订阅 ID */
-  subscriptionId: string;
+  subscriptionId: string
   /** 事件 ID */
-  eventId: string;
+  eventId: string
   /** 事件类型 */
-  eventType: WebhookEventType;
+  eventType: WebhookEventType
   /** 目标 URL */
-  url: string;
+  url: string
   /** 请求 payload */
-  payload: string;
+  payload: string
   /** 请求头 */
-  headers: Record<string, string>;
+  headers: Record<string, string>
   /** HTTP 状态码 */
-  statusCode?: number;
+  statusCode?: number
   /** 响应 body */
-  responseBody?: string;
+  responseBody?: string
   /** 交付状态 */
-  status: DeliveryStatus;
+  status: DeliveryStatus
   /** 尝试次数 */
-  attempt: number;
+  attempt: number
   /** 最大重试次数 */
-  maxAttempts: number;
+  maxAttempts: number
   /** 延迟 (毫秒) */
-  delay?: number;
+  delay?: number
   /** 错误消息 */
-  error?: string;
+  error?: string
   /** 开始时间 */
-  startedAt: string;
+  startedAt: string
   /** 完成时间 */
-  completedAt?: string;
+  completedAt?: string
   /** 耗时 (毫秒) */
-  duration?: number;
+  duration?: number
 }
 
 /**
  * 创建交付记录的输入
  */
 export interface CreateDeliveryInput {
-  subscriptionId: string;
-  eventId: string;
-  eventType: WebhookEventType;
-  url: string;
-  payload: string;
-  headers: Record<string, string>;
-  attempt: number;
-  maxAttempts: number;
+  subscriptionId: string
+  eventId: string
+  eventType: WebhookEventType
+  url: string
+  payload: string
+  headers: Record<string, string>
+  attempt: number
+  maxAttempts: number
 }
 
 // ==================== 日志记录 ====================
@@ -308,39 +329,39 @@ export interface CreateDeliveryInput {
 /**
  * Webhook 日志级别
  */
-export type WebhookLogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type WebhookLogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 /**
  * Webhook 日志条目
  */
 export interface WebhookLog {
   /** 日志 ID */
-  id: string;
+  id: string
   /** 级别 */
-  level: WebhookLogLevel;
+  level: WebhookLogLevel
   /** 消息 */
-  message: string;
+  message: string
   /** 上下文 */
-  context?: Record<string, unknown>;
+  context?: Record<string, unknown>
   /** 时间戳 */
-  timestamp: string;
+  timestamp: string
   /** 订阅 ID (可选) */
-  subscriptionId?: string;
+  subscriptionId?: string
   /** 交付 ID (可选) */
-  deliveryId?: string;
+  deliveryId?: string
 }
 
 /**
  * 日志过滤选项
  */
 export interface WebhookLogFilter {
-  subscriptionId?: string;
-  deliveryId?: string;
-  level?: WebhookLogLevel;
-  startTime?: string;
-  endTime?: string;
-  limit?: number;
-  offset?: number;
+  subscriptionId?: string
+  deliveryId?: string
+  level?: WebhookLogLevel
+  startTime?: string
+  endTime?: string
+  limit?: number
+  offset?: number
 }
 
 // ==================== 签名验证 ====================
@@ -349,10 +370,10 @@ export interface WebhookLogFilter {
  * 签名验证结果
  */
 export interface SignatureValidationResult {
-  isValid: boolean;
-  expectedSignature?: string;
-  actualSignature?: string;
-  algorithm?: string;
+  isValid: boolean
+  expectedSignature?: string
+  actualSignature?: string
+  algorithm?: string
 }
 
 // ==================== 批量操作 ====================
@@ -361,27 +382,27 @@ export interface SignatureValidationResult {
  * 批量更新 Webhook 状态
  */
 export interface BatchUpdateWebhookStatus {
-  subscriptionIds: string[];
-  isActive: boolean;
+  subscriptionIds: string[]
+  isActive: boolean
 }
 
 /**
  * 批量删除结果
  */
 export interface BatchDeleteResult {
-  deleted: string[];
-  failed: Array<{ id: string; error: string }>;
+  deleted: string[]
+  failed: Array<{ id: string; error: string }>
 }
 
 /**
  * 测试事件结果
  */
 export interface TestEventResult {
-  success: boolean;
-  deliveryId: string;
-  subscriptionId: string;
-  statusCode?: number;
-  responseBody?: string;
-  duration: number;
-  error?: string;
+  success: boolean
+  deliveryId: string
+  subscriptionId: string
+  statusCode?: number
+  responseBody?: string
+  duration: number
+  error?: string
 }

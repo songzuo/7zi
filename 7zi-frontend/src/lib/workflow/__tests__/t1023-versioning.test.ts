@@ -137,13 +137,13 @@ describe('T1023 WorkflowDiffEngine', () => {
       const diff = WorkflowDiffEngine.compare(baseDefinition, next)
 
       // n2 在新旧定义中都存在（内容不同）→ 只会是 modified，不会再出现在 removed 中
-      expect(diff.nodes.map((c) => `${c.type}:${c.path}`)).toEqual([
+      expect(diff.nodes.map(c => `${c.type}:${c.path}`)).toEqual([
         'modified:nodes.n2',
         'added:nodes.n3',
       ])
-      expect(diff.nodes.find((c) => c.type === 'modified')?.oldValue).toBeDefined()
-      expect(diff.nodes.find((c) => c.type === 'modified')?.newValue).toBeDefined()
-      expect(diff.nodes.find((c) => c.type === 'added')?.oldValue).toBeUndefined()
+      expect(diff.nodes.find(c => c.type === 'modified')?.oldValue).toBeDefined()
+      expect(diff.nodes.find(c => c.type === 'modified')?.newValue).toBeDefined()
+      expect(diff.nodes.find(c => c.type === 'added')?.oldValue).toBeUndefined()
     })
 
     it('边与变量分别落在 edges / variables，且 path 前缀不同', () => {
@@ -161,9 +161,7 @@ describe('T1023 WorkflowDiffEngine', () => {
       expect(diff.edges).toHaveLength(1)
       expect(diff.edges[0].type).toBe('modified')
       expect(diff.edges[0].path).toBe('edges.e1')
-      expect(diff.variables.map((c) => `${c.type}:${c.path}`)).toEqual([
-        'added:variables.v2',
-      ])
+      expect(diff.variables.map(c => `${c.type}:${c.path}`)).toEqual(['added:variables.v2'])
     })
 
     it('summary 汇总 nodes+edges+variables 三类变更总数（跨类累加）', () => {
@@ -187,7 +185,7 @@ describe('T1023 WorkflowDiffEngine', () => {
       expect(diff.variables).toEqual([])
       expect(diff.summary).toEqual({ added: 0, removed: 0, modified: 0 })
       // 'unchanged' 类型在实现中从未被产出
-      expect(diff.nodes.some((c) => c.type === 'unchanged')).toBe(false)
+      expect(diff.nodes.some(c => c.type === 'unchanged')).toBe(false)
     })
 
     it('variables 缺省时按空数组处理（undefined 不抛错）', () => {
@@ -287,7 +285,13 @@ describe('T1023 WorkflowBranchManager', () => {
 
   it('createBranch 生成 branch_ 前缀 id，currentVersionId 初始等于 baseVersionId', async () => {
     const branch = await manager.createBranch(
-      { name: 'feature/x', workflowId: 'wf-1', baseVersionId: 'v1', description: 'desc', color: '#fff' },
+      {
+        name: 'feature/x',
+        workflowId: 'wf-1',
+        baseVersionId: 'v1',
+        description: 'desc',
+        color: '#fff',
+      },
       'user-1'
     )
 
@@ -642,9 +646,7 @@ describe('T1023 VersionExportImportManager', () => {
     const originalRevoke = URL.revokeObjectURL
     URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL
     URL.revokeObjectURL = revokeObjectURL
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {})
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     try {
       manager.downloadExport({
@@ -667,11 +669,11 @@ describe('T1023 VersionExportImportManager', () => {
   })
 
   it('downloadExport 未指定文件名时使用带时间戳的默认名', () => {
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function (this: HTMLAnchorElement) {
-        expect(this.download).toMatch(/^workflow-versions-\d+\.json$/)
-      })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      expect(this.download).toMatch(/^workflow-versions-\d+\.json$/)
+    })
     const originalCreate = URL.createObjectURL
     const originalRevoke = URL.revokeObjectURL
     URL.createObjectURL = (() => 'blob:fake') as unknown as typeof URL.createObjectURL
@@ -733,7 +735,10 @@ describe('T1023 VersionCompressionManager', () => {
   }
 
   it('版本数不超过上限时原样返回（remaining 等于入参长度）', async () => {
-    const result = await manager.compressVersions([makeVersion('v1', '2026-04-04T00:00:00.000Z')], rule)
+    const result = await manager.compressVersions(
+      [makeVersion('v1', '2026-04-04T00:00:00.000Z')],
+      rule
+    )
 
     expect(result).toEqual({ compressed: 0, merged: 0, deleted: 0, remaining: 1 })
   })
@@ -803,7 +808,7 @@ describe('T1023 VersionCompressionManager', () => {
 
     await manager.compressVersions(versions, rule)
 
-    expect(versions.map((v) => v.id)).toEqual(['v2', 'v1'])
+    expect(versions.map(v => v.id)).toEqual(['v2', 'v1'])
   })
 
   it('getDefaultRule 返回固定的默认压缩策略', () => {

@@ -138,10 +138,7 @@ export class WorkflowDiffEngine {
   /**
    * Compare two workflow definitions and generate diff
    */
-  static compare(
-    oldDef: WorkflowDefinition,
-    newDef: WorkflowDefinition
-  ): WorkflowDiff {
+  static compare(oldDef: WorkflowDefinition, newDef: WorkflowDefinition): WorkflowDiff {
     const diff: WorkflowDiff = {
       nodes: [],
       edges: [],
@@ -150,8 +147,8 @@ export class WorkflowDiffEngine {
     }
 
     // Compare nodes
-    const oldNodeMap = new Map(oldDef.nodes.map((n) => [n.id, n]))
-    const newNodeMap = new Map(newDef.nodes.map((n) => [n.id, n]))
+    const oldNodeMap = new Map(oldDef.nodes.map(n => [n.id, n]))
+    const newNodeMap = new Map(newDef.nodes.map(n => [n.id, n]))
 
     // Check for removed nodes
     for (const [id, node] of oldNodeMap) {
@@ -187,8 +184,8 @@ export class WorkflowDiffEngine {
     }
 
     // Compare edges
-    const oldEdgeMap = new Map(oldDef.edges.map((e) => [e.id, e]))
-    const newEdgeMap = new Map(newDef.edges.map((e) => [e.id, e]))
+    const oldEdgeMap = new Map(oldDef.edges.map(e => [e.id, e]))
+    const newEdgeMap = new Map(newDef.edges.map(e => [e.id, e]))
 
     for (const [id, edge] of oldEdgeMap) {
       if (!newEdgeMap.has(id)) {
@@ -225,8 +222,8 @@ export class WorkflowDiffEngine {
     const oldVars = oldDef.variables || []
     const newVars = newDef.variables || []
 
-    const oldVarMap = new Map(oldVars.map((v) => [v.name, v]))
-    const newVarMap = new Map(newVars.map((v) => [v.name, v]))
+    const oldVarMap = new Map(oldVars.map(v => [v.name, v]))
+    const newVarMap = new Map(newVars.map(v => [v.name, v]))
 
     for (const [name, variable] of oldVarMap) {
       if (!newVarMap.has(name)) {
@@ -265,10 +262,7 @@ export class WorkflowDiffEngine {
   /**
    * Compare two versions
    */
-  static compareVersions(
-    oldVersion: WorkflowVersion,
-    newVersion: WorkflowVersion
-  ): WorkflowDiff {
+  static compareVersions(oldVersion: WorkflowVersion, newVersion: WorkflowVersion): WorkflowDiff {
     return this.compare(oldVersion.definition, newVersion.definition)
   }
 
@@ -387,18 +381,13 @@ export class WorkflowBranchManager {
    * Get all branches for a workflow
    */
   getWorkflowBranches(workflowId: string): VersionBranch[] {
-    return Array.from(this.branches.values()).filter(
-      (b) => b.workflowId === workflowId
-    )
+    return Array.from(this.branches.values()).filter(b => b.workflowId === workflowId)
   }
 
   /**
    * Update branch's current version
    */
-  async updateBranchVersion(
-    branchId: string,
-    versionId: string
-  ): Promise<void> {
+  async updateBranchVersion(branchId: string, versionId: string): Promise<void> {
     const branch = this.branches.get(branchId)
     if (!branch) {
       throw new Error(`Branch not found: ${branchId}`)
@@ -428,10 +417,7 @@ export class WorkflowBranchManager {
   /**
    * Merge a branch into main
    */
-  async mergeBranch(
-    branchId: string,
-    _mergedBy: string
-  ): Promise<WorkflowVersion> {
+  async mergeBranch(branchId: string, _mergedBy: string): Promise<WorkflowVersion> {
     const branch = this.branches.get(branchId)
     if (!branch) {
       throw new Error(`Branch not found: ${branchId}`)
@@ -570,7 +556,7 @@ export class SnapshotPolicyManager {
    * Get configuration for a workflow
    */
   getConfig(workflowId: string): SnapshotConfig | null {
-    return workflowId ? this.configs.get(workflowId) ?? null : null
+    return workflowId ? (this.configs.get(workflowId) ?? null) : null
   }
 
   private loadFromStorage(): void {
@@ -740,8 +726,7 @@ export class VersionCompressionManager {
       // Check if this is a small change that can be merged
       const prevVersion = sorted[i - 1]
       const timeDiff =
-        new Date(version.createdAt).getTime() -
-        new Date(prevVersion.createdAt).getTime()
+        new Date(version.createdAt).getTime() - new Date(prevVersion.createdAt).getTime()
       const timeDiffMinutes = timeDiff / (1000 * 60)
 
       if (timeDiffMinutes < rule.minTimeBetweenSnapshots) {

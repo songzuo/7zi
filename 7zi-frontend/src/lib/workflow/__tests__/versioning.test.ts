@@ -24,15 +24,8 @@ import {
   getExportImportManager,
   getCompressionManager,
 } from '@/lib/workflow/versioning'
-import type {
-  WorkflowVersion,
-  WorkflowDefinition,
-} from '@/types/workflow-version'
-import type {
-  VersionBranch,
-  SnapshotPolicy,
-  CompressionRule,
-} from '@/lib/workflow/versioning'
+import type { WorkflowVersion, WorkflowDefinition } from '@/types/workflow-version'
+import type { VersionBranch, SnapshotPolicy, CompressionRule } from '@/lib/workflow/versioning'
 
 // ============================================
 // Fixtures
@@ -158,7 +151,7 @@ describe('WorkflowDiffEngine', () => {
         mockModifiedWorkflowDefinition
       )
 
-      const addedNodes = diff.nodes.filter((n) => n.type === 'added')
+      const addedNodes = diff.nodes.filter(n => n.type === 'added')
       expect(addedNodes.length).toBe(1)
       expect(addedNodes[0].path).toBe('nodes.node-3')
     })
@@ -169,7 +162,7 @@ describe('WorkflowDiffEngine', () => {
         mockModifiedWorkflowDefinition
       )
 
-      const modifiedNodes = diff.nodes.filter((n) => n.type === 'modified')
+      const modifiedNodes = diff.nodes.filter(n => n.type === 'modified')
       expect(modifiedNodes.length).toBe(1)
       expect(modifiedNodes[0].path).toBe('nodes.node-2')
     })
@@ -180,7 +173,7 @@ describe('WorkflowDiffEngine', () => {
         mockModifiedWorkflowDefinition
       )
 
-      const addedEdges = diff.edges.filter((e) => e.type === 'added')
+      const addedEdges = diff.edges.filter(e => e.type === 'added')
       expect(addedEdges.length).toBe(1)
       expect(addedEdges[0].path).toBe('edges.edge-2')
     })
@@ -191,7 +184,7 @@ describe('WorkflowDiffEngine', () => {
         mockModifiedWorkflowDefinition
       )
 
-      const addedVars = diff.variables.filter((v) => v.type === 'added')
+      const addedVars = diff.variables.filter(v => v.type === 'added')
       expect(addedVars.length).toBe(1)
       expect(addedVars[0].path).toBe('variables.var2')
     })
@@ -212,10 +205,7 @@ describe('WorkflowDiffEngine', () => {
 
   describe('compareVersions', () => {
     it('should compare two workflow versions', () => {
-      const diff = WorkflowDiffEngine.compareVersions(
-        mockWorkflowVersion,
-        mockModifiedVersion
-      )
+      const diff = WorkflowDiffEngine.compareVersions(mockWorkflowVersion, mockModifiedVersion)
 
       expect(diff.summary.added).toBeGreaterThan(0)
       expect(diff.summary.modified).toBeGreaterThan(0)
@@ -376,9 +366,9 @@ describe('WorkflowBranchManager', () => {
     })
 
     it('should throw error for non-existent branch', async () => {
-      await expect(
-        manager.updateBranchVersion('non-existent', 'version-2')
-      ).rejects.toThrow('Branch not found')
+      await expect(manager.updateBranchVersion('non-existent', 'version-2')).rejects.toThrow(
+        'Branch not found'
+      )
     })
   })
 
@@ -415,9 +405,7 @@ describe('WorkflowBranchManager', () => {
       // Directly set the branch as main
       ;(manager as any).branches.set('main-branch', mainBranch)
 
-      await expect(manager.deleteBranch('main-branch')).rejects.toThrow(
-        'Cannot delete main branch'
-      )
+      await expect(manager.deleteBranch('main-branch')).rejects.toThrow('Cannot delete main branch')
     })
   })
 })
@@ -574,11 +562,7 @@ describe('VersionExportImportManager', () => {
       const versions = [mockWorkflowVersion, mockModifiedVersion]
       const branches: VersionBranch[] = []
 
-      const exportData = await manager.exportVersions(
-        versions,
-        branches,
-        'user-1'
-      )
+      const exportData = await manager.exportVersions(versions, branches, 'user-1')
 
       expect(exportData.versions).toHaveLength(2)
       expect(exportData.branches).toHaveLength(0)

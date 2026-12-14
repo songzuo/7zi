@@ -65,7 +65,14 @@ describe('TemplateManager', () => {
     it('应该能够搜索模板', () => {
       const results = manager.searchTemplates('AI')
       expect(results.length).toBeGreaterThan(0)
-      expect(results.every(t => t.name.includes('AI') || t.description.includes('AI') || t.tags.some(tag => tag.includes('AI')))).toBe(true)
+      expect(
+        results.every(
+          t =>
+            t.name.includes('AI') ||
+            t.description.includes('AI') ||
+            t.tags.some(tag => tag.includes('AI'))
+        )
+      ).toBe(true)
     })
   })
 

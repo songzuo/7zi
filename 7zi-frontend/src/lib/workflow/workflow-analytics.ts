@@ -11,7 +11,11 @@ import type { ExecutionHistory, ExecutionHistoryQuery } from './execution-histor
 import { executionHistoryStore } from './execution-history-store'
 
 // Re-export types from execution-history-store
-export type { ExecutionHistoryQuery, NodeExecutionStatus, TriggerType } from './execution-history-store'
+export type {
+  ExecutionHistoryQuery,
+  NodeExecutionStatus,
+  TriggerType,
+} from './execution-history-store'
 export type { ExecutionHistory, NodeExecution } from './execution-history-store'
 
 /**
@@ -408,7 +412,7 @@ export class WorkflowAnalytics {
       // 检查性能是否不稳定
       const coefficientOfVariation =
         node.averageDuration > 0
-          ? (Math.sqrt(this.calculateVariance(node, nodePerformance)) / node.averageDuration)
+          ? Math.sqrt(this.calculateVariance(node, nodePerformance)) / node.averageDuration
           : 0
 
       if (coefficientOfVariation > thresholds.inconsistencyThreshold) {
@@ -473,16 +477,11 @@ export class WorkflowAnalytics {
   /**
    * 获取最慢的节点
    */
-  async getSlowestNodes(
-    workflowId: string,
-    limit: number = 5
-  ): Promise<NodePerformanceMetrics[]> {
+  async getSlowestNodes(workflowId: string, limit: number = 5): Promise<NodePerformanceMetrics[]> {
     const histories = await this.store.query({ workflowId })
     const nodePerformance = this.analyzeNodePerformance(histories)
 
-    return nodePerformance
-      .sort((a, b) => b.averageDuration - a.averageDuration)
-      .slice(0, limit)
+    return nodePerformance.sort((a, b) => b.averageDuration - a.averageDuration).slice(0, limit)
   }
 
   /**
@@ -495,18 +494,13 @@ export class WorkflowAnalytics {
     const histories = await this.store.query({ workflowId })
     const nodePerformance = this.analyzeNodePerformance(histories)
 
-    return nodePerformance
-      .sort((a, b) => (a.successRate - b.successRate) / 100)
-      .slice(0, limit)
+    return nodePerformance.sort((a, b) => (a.successRate - b.successRate) / 100).slice(0, limit)
   }
 
   /**
    * 获取执行趋势数据
    */
-  async getExecutionTrend(
-    workflowId: string,
-    hours: number = 24
-  ): Promise<ExecutionTrend[]> {
+  async getExecutionTrend(workflowId: string, hours: number = 24): Promise<ExecutionTrend[]> {
     const to = Date.now()
     const from = to - hours * 60 * 60 * 1000
 
