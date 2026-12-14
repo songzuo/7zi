@@ -7,7 +7,7 @@
  * @version v1.12.2
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NotificationType, NotificationPriority } from '../notification-types'
 import { NotificationIndexedDBStorage } from '../notification-indexeddb'
 import { ClientNotificationManager } from '../client-notification-manager'
@@ -296,37 +296,65 @@ describe('Notification System', () => {
     })
 
     it('should group notifications by type', async () => {
-      await manager.addNotification({
-        type: NotificationType.INFO,
-        priority: NotificationPriority.MEDIUM,
-        title: 'Info 1',
-        message: 'Message 1',
-        userId: 'user-1',
-      })
+      // 时序钉死：分组排序键是 updatedAt（= 组内最新通知的 createdAt，见
+      // client-notification-manager.ts:270/292），而 createdAt 精度为毫秒。
+      // 真实时钟下三条通知可能落在同一毫秒 → updatedAt 相等 → 排序不稳定
+      // （getNotifications 的 createdAt 倒序在同值时退化为 IndexedDB 主键序，
+      // 而 id 是随机串），groups[0]/groups[1] 位置随机 → 该用例时序 flaky。
+      // 这里用假时钟给三条通知各自不同的 createdAt，消除这一不确定性。
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
 
-      await manager.addNotification({
-        type: NotificationType.INFO,
-        priority: NotificationPriority.MEDIUM,
-        title: 'Info 2',
-        message: 'Message 2',
-        userId: 'user-1',
-      })
+        await manager.addNotification({
+          type: NotificationType.INFO,
+          priority: NotificationPriority.MEDIUM,
+          title: 'Info 1',
+          message: 'Message 1',
+          userId: 'user-1',
+        })
 
-      await manager.addNotification({
-        type: NotificationType.SUCCESS,
-        priority: NotificationPriority.HIGH,
-        title: 'Success 1',
-        message: 'Message 3',
-        userId: 'user-1',
-      })
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.010Z'))
+        await manager.addNotification({
+          type: NotificationType.INFO,
+          priority: NotificationPriority.MEDIUM,
+          title: 'Info 2',
+          message: 'Message 2',
+          userId: 'user-1',
+        })
 
-      const groups = await manager.getGroups({ userId: 'user-1' })
+        vi.setSystemTime(new Date('2026-01-01T00:00:00.020Z'))
+        await manager.addNotification({
+          type: NotificationType.SUCCESS,
+          priority: NotificationPriority.HIGH,
+          title: 'Success 1',
+          message: 'Message 3',
+          userId: 'user-1',
+        })
 
-      expect(groups).toHaveLength(2)
-      expect(groups[0].count).toBe(2)
-      expect(groups[0].type).toBe(NotificationType.INFO)
-      expect(groups[1].count).toBe(1)
-      expect(groups[1].type).toBe(NotificationType.SUCCESS)
+        const groups = await manager.getGroups({ userId: 'user-1' })
+
+        expect(groups).toHaveLength(2)
+
+        // 分组语义：groupByType=true → 同类型同用户归为一组（grouping key
+        // = 'type:<type>|user:<userId>'，见 client-notification-manager.ts:309-340）
+        const infoGroup = groups.find(g => g.type === NotificationType.INFO)!
+        const successGroup = groups.find(g => g.type === NotificationType.SUCCESS)!
+        expect(infoGroup.count).toBe(2)
+        expect(infoGroup.notifications).toHaveLength(2)
+        expect(successGroup.count).toBe(1)
+        expect(successGroup.notifications).toHaveLength(1)
+
+        // 排序契约：按 updatedAt 倒序（client-notification-manager.ts:292）
+        // SUCCESS 组含最新通知（20ms）→ 排在 INFO 组（10ms）之前
+        expect(groups[0].type).toBe(NotificationType.SUCCESS)
+        expect(groups[0].count).toBe(1)
+        expect(groups[1].type).toBe(NotificationType.INFO)
+        expect(groups[1].count).toBe(2)
+        expect(groups[0].updatedAt).toBeGreaterThan(groups[1].updatedAt)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('should mark notification as read', async () => {

@@ -307,11 +307,33 @@ describe('认证模块', () => {
       })
 
       it('应该使用指定的过期时间', () => {
-        const oldSession = createSession('user-123', 60)
-        const newSession = refreshSession(oldSession, 120)
+        // 契约（依据 src/lib/auth.ts:218-231 refreshSession 实现）：
+        //   expiresAt = 「刷新时刻 now」 + expiresInMinutes，
+        //   而 createdAt 保持原会话的创建时刻不变。
+        //   ⇒ expiresAt - createdAt = TTL + (刷新时刻 - 创建时刻)，而非 TTL。
+        // 旧断言按 createdAt + TTL 计算，仅在「刷新与创建发生在同一毫秒」时成立，
+        // 属过时断言；此处用假时钟把刷新时刻钉死，保持毫秒级严格相等。
+        vi.useFakeTimers({ toFake: ['Date'] })
+        try {
+          vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+          const oldSession = createSession('user-123', 60)
 
-        const expectedExpiry = new Date(newSession.createdAt.getTime() + 120 * 60 * 1000)
-        expect(newSession.expiresAt.getTime()).toBe(expectedExpiry.getTime())
+          // 推进 5 分钟后刷新
+          vi.setSystemTime(new Date('2026-01-01T00:05:00.000Z'))
+          const newSession = refreshSession(oldSession, 120)
+
+          // 以「刷新时刻」为基准的到期时间
+          const expectedExpiry = new Date(Date.now() + 120 * 60 * 1000)
+          expect(newSession.expiresAt.getTime()).toBe(expectedExpiry.getTime())
+
+          // createdAt 不变，expiresAt 相对 createdAt 顺延 120min + 已过去的 5min
+          expect(newSession.createdAt.getTime()).toBe(oldSession.createdAt.getTime())
+          expect(newSession.expiresAt.getTime() - newSession.createdAt.getTime()).toBe(
+            125 * 60 * 1000
+          )
+        } finally {
+          vi.useRealTimers()
+        }
       })
     })
   })
