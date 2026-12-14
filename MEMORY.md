@@ -409,3 +409,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   3. **泛型类少给类型参数**（T814）：`MemoryAwareLRUCache<string>` → `<string, unknown>`（TS2558 Expected 2 type arguments）。
   4. **抛错组件被当 JSX 组件**（T773）：`function Boom(...): never` —— 显式标注返回类型 `never` 后 TS 2786 消除（`Boom` 总是抛错，可用作 JSX 组件）。
 - **重要教训（编排层）**：本轮首批 6 个子代理中 **4 个因 API 限流零产出失败**、2 个跑满 26 分钟零落盘被判定卡死；主管改为「自己动手 + 精确错误清单 + 预先给出根因假设」后，4 份文件（22+17+13+13=65 处错误）在主线程一轮内全部收口。另两个子代理（T1125/T1126）报「完成」但产出为截断空话、文件未动——**子代理完成事件必须以落盘文件/提交为准，不采信叙述**。
+
+### R225 收口（2026-12-14 15:16，T1125/T1126 补测，已 push 28e4ec8db9）
+- **纠正前判**：T1125/T1126 子代理不是空报告——search-filter（94+42 例）与 escalation-policy（34 例）直测早已真实存在且全绿；此前误判源于报告被截断且我未先核文件时间戳。教训：判子代理产出先看落盘文件/行数/测试结果，报告长短不可靠。
+- 既有覆盖已高：search-filter 89.11%、escalation 91.54%（语句）。补聚焦补测两份并隔离提交：`845245b032` T1125-search-filter 21 例、`28e4ec8db9` T1126-escalation-policy 11 例；五份合跑 **202 例全绿**，覆盖率升至 search-filter **97.05%**（分支 91.56%）、escalation **98%**（分支 88.8%）；生产源码改动 0 行。
+- 锁定怪癖摘要（只锁不改）：① highlightSearchTerm 拼音分支用**带空格**的 toPinyin 串（'deng lu xi tong'），连续拼音查询 'denglu' 在高亮侧永不命中（searchItems 侧用 toCompactPinyin 故能命中，两侧不一致）；② EscalationPolicy 的 step.repeat 在单步策略下被守卫挡死——executeStep 末尾推进到无下一步时 isComplete=true，repeat 回调首查 !isComplete 直接返回，重复执行永不触发（多步策略下在非末步应可达，未穷尽验证）；③ 默认三策略（Critical priority=100）对 critical 告警总命中，匹配测试必须先 disableDefaults 否则断言被默认策略污染。
+- 剩余未覆盖（均为防御性短路径，低价值）：search-filter 行 57（extractOptions 空数组内部调用方已挡）、359/369/392（pinyinMatch 的 !isPinyin / compact 未命中细节）、928（applySearchFilterSort 空 items）；escalation 行 501/509/635（executeStep 的 onAlertUpdate 返回 null 分支与 repeat 守卫内层）。
