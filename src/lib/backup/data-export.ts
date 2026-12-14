@@ -324,9 +324,13 @@ export async function importFromCSV(
     const db = getDatabase()
     let importedRecords = 0
 
-    // Import each CSV file
-    for (const table of manifest.tables) {
-      const csvPath = path.join(dirPath, table.endsWith('.csv') ? table : `${table}.csv`)
+    // Import each CSV file. Manifest entries produced by exportToCSV are
+    // filenames (e.g. users.csv), while older/manual manifests may contain
+    // bare table names (users). Keep filename and SQL table name separate.
+    for (const entry of manifest.tables) {
+      const fileName = entry.endsWith('.csv') ? entry : `${entry}.csv`
+      const table = entry.endsWith('.csv') ? entry.slice(0, -'.csv'.length) : entry
+      const csvPath = path.join(dirPath, fileName)
       const csvContent = await fs.readFile(csvPath, 'utf-8')
       const lines = csvContent.split('\n').filter(line => line.trim())
 
