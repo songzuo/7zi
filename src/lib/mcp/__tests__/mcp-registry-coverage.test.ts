@@ -31,7 +31,16 @@ import {
 } from '../streaming'
 import { MCPPromptsManager, MCPPromptsError, type PromptTemplate } from '../prompts'
 
-function makeTool(name: string, overrides: Partial<ToolDefinition> = {}): ToolDefinition {
+type TestToolSchema = z.ZodObject<{
+  q: z.ZodString
+  n: z.ZodOptional<z.ZodNumber>
+}>
+type TestTool = ToolDefinition<TestToolSchema>
+
+function makeTool(
+  name: string,
+  overrides: Partial<Omit<TestTool, 'metadata'>> & { metadata?: Partial<TestTool['metadata']> } = {}
+): TestTool {
   const base = defineTool({
     name,
     title: `${name} title`,
@@ -46,7 +55,7 @@ function makeTool(name: string, overrides: Partial<ToolDefinition> = {}): ToolDe
     ...base,
     ...overrides,
     metadata: { ...base.metadata, ...(overrides.metadata ?? {}) },
-  }
+  } as TestTool
 }
 
 describe('MCPToolRegistry lifecycle (T550)', () => {
@@ -343,6 +352,7 @@ describe('MCPResourceManager (T550)', () => {
     } as ResourceMetadata)
     const provider: ResourceProvider & { store: Map<string, ResourceContent> } = {
       name,
+      supportedTypes: ['file'],
       store,
       handles: uri => uri.startsWith('mem://'),
       async list() {
@@ -366,7 +376,7 @@ describe('MCPResourceManager (T550)', () => {
   function content(text: string, uri = 'mem://a.txt'): ResourceContent {
     return {
       uri,
-      content: text,
+      text,
       metadata: {
         uri,
         name: uri,
@@ -381,14 +391,14 @@ describe('MCPResourceManager (T550)', () => {
   it('read hits cache on second read (provider read called once); no-cache bypasses', async () => {
     const mgr = new MCPResourceManager()
     const p = memProvider()
-    await p.write('mem://a.txt', content('hello'))
+    await p.write?.('mem://a.txt', content('hello'))
     const readSpy = vi.spyOn(p, 'read')
     mgr.registerProvider(p)
 
     const first = await mgr.read('mem://a.txt')
     const second = await mgr.read('mem://a.txt')
-    expect(first.content).toBe('hello')
-    expect(second.content).toBe('hello')
+    expect(first.text).toBe('hello')
+    expect(second.text).toBe('hello')
     expect(readSpy).toHaveBeenCalledTimes(1)
     const stats = mgr.getCacheStats()
     expect(stats.hits).toBe(1)
@@ -404,13 +414,13 @@ describe('MCPResourceManager (T550)', () => {
     const mgr = new MCPResourceManager()
     await expect(mgr.read('nope://x')).rejects.toThrowError(/No provider/)
     const p = memProvider()
-    await p.write('mem://a.txt', content('A'))
-    await p.write('mem://b.txt', content('B', 'mem://b.txt'))
+    await p.write?.('mem://a.txt', content('A'))
+    await p.write?.('mem://b.txt', content('B', 'mem://b.txt'))
     mgr.registerProvider(p)
     expect(await mgr.list()).toHaveLength(2)
     expect((await mgr.list({ uris: ['mem://a.txt'] })).map(r => r.uri)).toEqual(['mem://a.txt'])
     expect((await mgr.list({ types: ['file'] }))).toHaveLength(2)
-    expect(await mgr.list({ types: ['other'] })).toEqual([])
+    expect(await mgr.list({ types: ['database'] })).toEqual([])
     expect((await mgr.list({ tags: ['t1'] }))).toHaveLength(2)
     expect(await mgr.list({ tags: ['zzz'] })).toEqual([])
   })
@@ -439,6 +449,7 @@ describe('MCPResourceManager (T550)', () => {
     const mgr = new MCPResourceManager()
     const readOnly: ResourceProvider = {
       name: 'ro',
+      supportedTypes: ['file'],
       handles: uri => uri.startsWith('ro://'),
       async read(uri) {
         return content('r', uri)
@@ -463,8 +474,8 @@ describe('MCPResourceManager (T550)', () => {
   it('clearCache(pattern) evicts matching keys only and counts evictions', async () => {
     const mgr = new MCPResourceManager()
     const p = memProvider()
-    await p.write('mem://a.txt', content('A'))
-    await p.write('mem://b.txt', content('B', 'mem://b.txt'))
+    await p.write?.('mem://a.txt', content('A'))
+    await p.write?.('mem://b.txt', content('B', 'mem://b.txt'))
     mgr.registerProvider(p)
     await mgr.read('mem://a.txt')
     await mgr.read('mem://b.txt')
@@ -495,7 +506,12 @@ describe('MCPStreamServer state machine (T550)', () => {
     const s = new MCPStreamServer()
     return s
   }
-  const ctx = { clientId: 'client-1', toolName: 't', arguments: {} }
+  const ctx = {
+    clientId: 'client-1',
+    sessionId: 'session-1',
+    requestId: 'request-1',
+    metadata: {},
+  }
 
   it('createStream starts pending; first sendEvent flips to active and emits event', async () => {
     const s = newServer()
@@ -600,7 +616,7 @@ describe('SSEParser (T550)', () => {
     const p = new SSEParser()
     const evs = p.parse(s.formatSSE({ event: 'tool/result', data: { ok: true } }))
     expect(evs).toHaveLength(1)
-    expect(JSON.parse(evs[0].data)).toEqual({ ok: true })
+    expect(JSON.parse(String(evs[0].data))).toEqual({ ok: true })
     s.stop()
   })
 })
@@ -651,7 +667,7 @@ describe('MCPPromptsManager compile edges (T550)', () => {
         id: 'p1',
         title: 'P1',
         description: 'demo',
-        category: 'code',
+        category: 'coding',
         tags: ['x'],
         version: '1.0.0',
         status: 'active',
@@ -661,8 +677,14 @@ describe('MCPPromptsManager compile edges (T550)', () => {
       },
       content: 'Hello {{name}}, you are {role}. Repeat: {{name}}',
       parameters: [
-        { name: 'name', type: 'string', required: true },
-        { name: 'role', type: 'string', required: false, default: 'dev' },
+        { name: 'name', type: 'string', required: true, description: 'Name' },
+        {
+          name: 'role',
+          type: 'string',
+          required: false,
+          description: 'Role',
+          default: 'dev',
+        },
       ],
       examples: [],
       ...over,
@@ -698,11 +720,29 @@ describe('MCPPromptsManager compile edges (T550)', () => {
         m.register(
           tmpl({
             metadata: { ...tmpl().metadata, id: `bad-${Math.random()}` },
-            parameters: [{ name: 'v', type: 'number', required: true, minimum: 5, maximum: 10 }],
+            parameters: [
+              {
+                name: 'v',
+                type: 'number',
+                required: true,
+                description: 'Value',
+                minimum: 5,
+                maximum: 10,
+              },
+            ],
           })
         )
     // direct validation (public API) — boundary values
-    const params = [{ name: 'v', type: 'number', required: true, minimum: 5, maximum: 10 }] as never[]
+    const params = [
+      {
+        name: 'v',
+        type: 'number' as const,
+        required: true,
+        description: 'Value',
+        minimum: 5,
+        maximum: 10,
+      },
+    ]
     expect(() => m.validateParameters(params, { v: 4 })).toThrowError(/must be >= 5/)
     expect(() => m.validateParameters(params, { v: 11 })).toThrowError(/must be <= 10/)
     expect(() => m.validateParameters(params, { v: 'x' })).toThrowError(/must be a number/)
@@ -710,10 +750,10 @@ describe('MCPPromptsManager compile edges (T550)', () => {
     expect(() => m.validateParameters(params, { v: 10 })).not.toThrow()
     expect(bad).toBeDefined()
 
-    expect(m.getByCategory('code')).toHaveLength(1)
+    expect(m.getByCategory('coding')).toHaveLength(1)
     expect(m.unregister('p1')).toBe(true)
     expect(m.unregister('p1')).toBe(false)
-    expect(m.getByCategory('code')).toEqual([])
+    expect(m.getByCategory('coding')).toEqual([])
     expect(m.has('p1')).toBe(false)
   })
 
