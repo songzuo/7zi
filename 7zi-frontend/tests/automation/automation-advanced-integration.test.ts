@@ -18,7 +18,14 @@ describe('AutomationEngine Advanced Integration Tests', () => {
   let engine: AutomationEngine
 
   beforeEach(() => {
-    engine = new AutomationEngine()
+    // 根因：零注入时 executeWorkflow/sendNotification/customHandler 均未装配，动作必然失败；照参照文件注入 DI 桩。
+    engine = new AutomationEngine({
+      executeWorkflow: vi.fn(async () => ({ success: true, executionId: 'exec-test' })),
+      sendNotification: vi.fn(async () => ({ success: true, notificationId: 'notif-test' })),
+      customHandlers: {
+        myCustomHandler: vi.fn(async () => ({ handled: true })),
+      },
+    })
   })
 
   afterEach(async () => {

@@ -184,7 +184,9 @@ describe('RAG QA Feature Tests', () => {
 
       const answer = await ragQA.ask('问题')
 
-      expect(answer.metadata?.retrievalTime).toBeGreaterThan(0)
+      // 根因：实现已填充 retrievalTime，但同步 mock 下 Date.now() 差可为 0，>0 断言受墙钟分辨率影响。
+      expect(typeof answer.metadata?.retrievalTime).toBe('number')
+      expect(answer.metadata?.retrievalTime).toBeGreaterThanOrEqual(0)
     })
   })
 

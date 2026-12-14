@@ -32,6 +32,8 @@ interface MockWorkflow {
   id: string
   definition: WorkflowDefinition
   state: WorkflowState
+  // 根因：cancel 无中断语义——executeSteps 收尾无条件覆盖 cancelled，必须有独立标志让其提前退出。
+  cancelled?: boolean
   tasks: Map<string, MockTask>
   context: WorkflowContext
 }
@@ -138,6 +140,8 @@ class MockWorkflowEngine {
     const { definition, tasks, context } = workflow
 
     for (const step of definition.steps) {
+      // 根因：cancelWorkflow 仅写 state，executeSteps 从不检查——每步前检查 cancelled 标志提前返回。
+      if (workflow.cancelled) return
       const task = tasks.get(step.id)
       if (!task) continue
 
@@ -185,6 +189,8 @@ class MockWorkflowEngine {
       }
     }
 
+    // 根因：收尾无条件覆盖 state 会抹掉 cancelled——已取消时提前返回、不覆盖状态。
+    if (workflow.cancelled) return
     // Check all tasks completed
     const allCompleted = Array.from(tasks.values()).every(
       t => t.status === 'completed' || t.status === 'skipped'
@@ -212,6 +218,8 @@ class MockWorkflowEngine {
   async cancelWorkflow(workflowId: string): Promise<void> {
     const workflow = this.workflows.get(workflowId)
     if (workflow) {
+      // 根因：仅写 state 无中断语义，executeSteps 后到覆盖——置 cancelled 标志供其检查。
+      workflow.cancelled = true
       workflow.state = 'cancelled'
     }
   }

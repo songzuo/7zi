@@ -754,7 +754,8 @@ describe('WebSocket Room System', () => {
       const room = roomManager.createRoom('Large Room', 'chat', 'public', testUser1.id)
 
       for (let i = 0; i < 100; i++) {
-        roomManager.joinRoom(room.id, `user-${i}`)
+        // 根因：`user-${i}` 在 i=1 时与 owner `user-1` 撞号被去重，成员数只有 100 而非 101。
+        roomManager.joinRoom(room.id, `member-${i}`)
       }
 
       const updatedRoom = roomManager.getRoom(room.id)
