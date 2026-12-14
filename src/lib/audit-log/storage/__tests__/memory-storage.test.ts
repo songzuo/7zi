@@ -12,7 +12,7 @@ function makeEvent(overrides: Partial<AuditEvent> = {}): AuditEvent {
     id: 'e1',
     timestamp: new Date('2026-01-01T00:00:00Z'),
     level: 'info',
-    category: 'auth',
+    category: 'security',
     action: 'login',
     status: 'success',
     severity: 'low',
@@ -102,7 +102,7 @@ describe('T537 MemoryAuditStorage - 过滤与排序', () => {
   beforeEach(async () => {
     storage = new MemoryAuditStorage()
     await storage.writeBatch([
-      makeEvent({ id: 'a', level: 'info', category: 'auth', action: 'login', status: 'success', severity: 'low' }),
+      makeEvent({ id: 'a', level: 'info', category: 'security', action: 'login', status: 'success', severity: 'low' }),
       makeEvent({
         id: 'b',
         level: 'error',
@@ -122,7 +122,7 @@ describe('T537 MemoryAuditStorage - 过滤与排序', () => {
   })
 
   it('按类别过滤', async () => {
-    const res = await storage.query({ filter: { categories: ['auth'] } })
+    const res = await storage.query({ filter: { categories: ['security'] } })
     expect(res.data[0].id).toBe('a')
   })
 
@@ -234,7 +234,7 @@ describe('T537 MemoryAuditStorage - 删除与统计', () => {
   beforeEach(async () => {
     storage = new MemoryAuditStorage()
     await storage.writeBatch([
-      makeEvent({ id: 'a', category: 'auth', level: 'info' }),
+      makeEvent({ id: 'a', category: 'security', level: 'info' }),
       makeEvent({ id: 'b', category: 'data', level: 'error' }),
     ])
   })
@@ -266,7 +266,7 @@ describe('T537 MemoryAuditStorage - 删除与统计', () => {
   it('getStats 统计总数与分类计数', async () => {
     const stats = await storage.getStats()
     expect(stats.totalEvents).toBe(2)
-    expect(stats.byCategory.auth).toBe(1)
+    expect(stats.byCategory.security).toBe(1)
     expect(stats.byCategory.data).toBe(1)
     expect(stats.byLevel.info).toBe(1)
     expect(stats.byLevel.error).toBe(1)
