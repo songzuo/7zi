@@ -680,3 +680,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 第 2 片 `fix(frontend)`（P1 两单）：D-2 `automation-engine.ts:1239` 给 `vm.runInNewContext` 结果加 await（async IIFE 跨 realm，须直接 await；原错误变 unhandled rejection 且无条件 success）；D-6 `rag-qa.ts:369` traceSourceChunks 阈值 >20→>8（中文句 11 字符探针实测），`substring(0,30)` 未动。连带订正 T985 特征测试（原把旧阈值 >20 钉为预期，改 8 字符句验新边界并注明依据——属实现口径变更后的同步，非放宽）。
 - 主管全量复跑（R260-A 四文件 + automation/knowledge 库，两目录共 9 文件/313 例）：**312 通过 / 1 失败**，唯一红为 **D-5**「应该在无文档时返回提示」`expected [] to include '[无相关文档]'`（askStream 空结果不 yield），文案口径仍停在确认门——已请主人裁决：补占位符与非流式 ask() 对齐（倾向）还是改测试期望为空。D-8 websocket 默认上限同属产品契约单（P2），与 D-7 测试修复解耦。
 - 子项目存量盘点：lib+hooks 剩通知分组排序 1 例；tests 非 api-integration 段 C 类清零（D-5 除外）；components 20 例、api-integration 55 例仍在 R257-C/D 手上；根仓主体待 R257-A 分片口径校准。
+
+### R261-A 全量复测校准（2026-12-15 02:35，已 push 79615219c3）
+- 只读复测四分片（JSON 在 /tmp/r261a/）：292 文件 / 6684 例，**6588 通过 / 77 失败 / 19 跳过**，主管独立复算分片 JSON 与报告逐项一致。报告：`reports/r261-a-frontend-full-retest.md`（含主管 3 条复核订正，主要是 §5「tests 31 例全部消除」表述矛盾——notification 分组例属 shard1 的 src/lib/services，以 §1 差值表为准）。
+- **R258-B 39 例口径 → 37 已消、仅 2 残留、0 新增**：残留为 D-5 流式空结果文案（knowledge-rag）与 notification 分组 count（期望 INFO=2 实得 1），均「已知待裁决」；重点核对区（webhook 19/19、automation 37/37+库四文件、knowledge T985 107/107、workflow 14/14、websocket 30/30、R259-C 六文件）全绿无回归。
+- 并行范围数字未变：components 20 例、api-integration 55 例（a2a 23 + notifications 32）与上一口径完全一致（两路尚无落盘修复）；套件级加载失败 3 文件：agents/collab 缺 ./helpers（存量）、`PerformanceMonitorDashboard.test.tsx` 的 vi.mock 工厂顶层变量错误（R258-B 未单列，待 components 路对账是存量还是其在制品引入）。
+- 已派 R261-B 只读探针定性 notification 分组例（含去重/排序契约与文档原文比对、选项收敛 ≤2，不得先斩后奏改实现）。
+- 待主人裁决清单（更新）：D-5 流式空结果文案（倾向补占位符对齐 ask()）；权限语义 D-1~D-4 是否立项；通知分组排序口径（R261-B 探针后 options 更具体）；全局 clearMocks 默认值；websocket 默认上限 D-8/P2。
