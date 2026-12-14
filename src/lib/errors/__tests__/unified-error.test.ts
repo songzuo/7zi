@@ -276,10 +276,10 @@ describe('unified-response envelope', () => {
   })
 
   it('withUnifiedErrorHandling 把异常转成 500 错误 envelope', async () => {
-    const handler = withUnifiedErrorHandling(async () => {
+    const handler = withUnifiedErrorHandling(async (_req: unknown) => {
       throw new Error('handler exploded')
     })
-    const res = await handler({} as never)
+    const res = (await handler({} as never)) as unknown as { status: number; json: () => Promise<{ success: boolean; error: { message: string } }> }
     const body = await res.json()
 
     expect(res.status).toBe(500)
@@ -288,8 +288,8 @@ describe('unified-response envelope', () => {
   })
 
   it('withUnifiedErrorHandling 正常时原样返回', async () => {
-    const handler = withUnifiedErrorHandling(async () => createUnifiedSuccessResponse({ ok: true }))
-    const res = await handler({} as never)
+    const handler = withUnifiedErrorHandling(async (_req: unknown) => createUnifiedSuccessResponse({ ok: true }))
+    const res = (await handler({} as never)) as unknown as { status: number; json: () => Promise<{ success: boolean }> }
 
     expect(res.status).toBe(200)
     expect((await res.json()).success).toBe(true)
