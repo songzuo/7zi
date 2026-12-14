@@ -687,3 +687,10 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - 并行范围数字未变：components 20 例、api-integration 55 例（a2a 23 + notifications 32）与上一口径完全一致（两路尚无落盘修复）；套件级加载失败 3 文件：agents/collab 缺 ./helpers（存量）、`PerformanceMonitorDashboard.test.tsx` 的 vi.mock 工厂顶层变量错误（R258-B 未单列，待 components 路对账是存量还是其在制品引入）。
 - 已派 R261-B 只读探针定性 notification 分组例（含去重/排序契约与文档原文比对、选项收敛 ≤2，不得先斩后奏改实现）。
 - 待主人裁决清单（更新）：D-5 流式空结果文案（倾向补占位符对齐 ask()）；权限语义 D-1~D-4 是否立项；通知分组排序口径（R261-B 探针后 options 更具体）；全局 clearMocks 默认值；websocket 默认上限 D-8/P2。
+
+### R261-B notification 分组定性 + R262 批次（2026-12-15 02:55，已 push 8454da0ca1）
+- **R261-B 探针结论（报告 reports/r261-b-notification-grouping-probe.md）**：根因不是实现丢条/去重——独立探针实测两条 INFO 同组 count=2、SUCCESS 独立成组、groups 长度 2 断言通过，`expected 1 to be 2` 纯粹是 `groups[0]` 恰为 SUCCESS 组（updatedAt 最大）的**顺序错位**，且同毫秒内排序不稳定。实现双端一致为 updatedAt 倒序（client-notification-manager.ts:292、notification-manager.ts:429-430）；文档 §5.1 只定义 GroupingConfig 未定组序，§5.2「紧急>高>中>低」语境是通知列表排序、未明示适用于分组。仓内无任何调用方/用例依赖「首组必为 INFO」。判定：契约未定、倾向测试期望有误。选项 ≤2：**A（推荐）**改测试为顺序无关断言（仅 notification-system.test.ts:325-329，零运行时影响）；B 双端改优先级序+同步文档+回归 UI。**须主人拍板后才可派单**，探针明令禁止先斩后奏。
+- **R262-B 独立复测**确认 R260 四个 P0 单 + 两个 P1 单全绿（257 例 256 过，唯一红=D-5，无回归）。
+- **R262-C 下一批探针（5 单建议）**：单1 components 20 例收口（须先与在途 P0 路对账；PerformanceChart tooltip 可能触实现须先定性）；单2 api-integration 先补缺失的 helpers.ts 再分三步收口 55 例（a2a 23/notifications 32 状态码口径须产品定）；单3 SEO robots 10 例 it.todo 空转改真实断言；单4 realtime-dashboard 解封（根仓，单例污染隔离，先串行验证）；单5 error-handling 10 例 it.skip 解封（副本侧，9 例测试侧+第10例状态码重试单列；base-alert-channel 4 例、batch-request 3 例同属 fake-timer 类可并入）。另：权限三副本合并（R252 P0）仍仅报告、WorkflowEditor 双版本（P1）未立项；fix-suggester 无限循环保护、feedback 中间件链类型 TODO 为低风险小单。
+- 已派 **R262-D** 执行单3（SEO robots 空转转真实断言，以子项目实现为准、两份漂移只列清单不取舍）。
+- 待主人裁决更新：第1项 D-5 流式空结果文案；第2项权限语义 D-1~D-4 修复立项；第3项 notification 选项 A/B（探针推荐 A）；第4项全局 clearMocks；第5项 websocket 默认上限 D-8。
