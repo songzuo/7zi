@@ -346,12 +346,7 @@ export function performanceMeasure(name: string, startMark: string, endMark?: st
 
   try {
     performance.measure(name, startMark, endMark)
-
-    // 获取测量结果
-    const measure = performance.getEntriesByName(name, 'measure')[0]
-    if (measure) {
-      console.log(`[Performance] ${name}: ${measure.duration.toFixed(2)}ms`)
-    }
+    // R255: 不再把每次测量打进 console（生产噪音）；结果仍保留在 Performance timeline 供 getEntriesByName 读取。
   } catch (error) {
     console.warn('[Performance] Measure failed:', name, error)
   }

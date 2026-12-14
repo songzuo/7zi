@@ -498,13 +498,15 @@ describe('performance-optimization.ts', () => {
       )
     })
 
-    it('should log measurement duration', () => {
-      const mockMeasure = { duration: 100 }
-      mockWindow.performance.getEntriesByName.mockReturnValue([mockMeasure])
+    it('should not log measurement duration to console (R255)', () => {
+      mockWindow.performance.getEntriesByName.mockReturnValue([{ duration: 100 }])
 
       performanceMeasure('test-measure', 'start', 'end')
 
-      expect(console.log).toHaveBeenCalled()
+      // R255: performanceMeasure 不再 console.log；measure 本身仍被调用（见上一例）
+      expect(console.log).not.toHaveBeenCalledWith(
+        expect.stringContaining('[Performance]'),
+      )
     })
 
     it('should clear specific marks', () => {
