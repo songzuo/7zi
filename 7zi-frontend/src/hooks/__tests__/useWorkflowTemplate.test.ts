@@ -374,11 +374,18 @@ describe('useWorkflowTemplate', () => {
 
   describe('错误处理', () => {
     it('应该处理加载错误', async () => {
-      // 模拟 localStorage 错误
-      const originalGetItem = localStorage.getItem
-      localStorage.getItem = vi.fn(() => {
-        throw new Error('Storage error')
-      })
+      // 为什么这样注入故障：
+      // templateManager 是模块级单例（template-system.ts 底部 `new TemplateManager()`），
+      // 其构造函数在模块首次 import 时就已经调用 loadTemplates() 读取过 localStorage；
+      // 而 getAllTemplates() 只读内存里的 Map，全程不再访问 localStorage。
+      // 因此「让 localStorage.getItem 抛错」这类注入永远打不到 hook 的 catch 分支
+      // （故障注入无效，error 恒为 null）。
+      // 正确做法：直接让 hook 真正调用的 templateManager.getAllTemplates() 抛错。
+      const getAllTemplatesSpy = vi
+        .spyOn(templateManager, 'getAllTemplates')
+        .mockImplementationOnce(() => {
+          throw new Error('Storage error')
+        })
 
       const { result } = renderHook(() => useWorkflowTemplate({ autoLoad: true }))
 
@@ -389,7 +396,7 @@ describe('useWorkflowTemplate', () => {
       expect(result.current.error).not.toBeNull()
 
       // 恢复
-      localStorage.getItem = originalGetItem
+      getAllTemplatesSpy.mockRestore()
     })
   })
 })

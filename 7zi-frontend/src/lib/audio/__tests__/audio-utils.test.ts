@@ -658,13 +658,28 @@ describe('AudioUtils', () => {
         }
       } as any
 
-      const metadata = await AudioUtils.getMetadata(blob)
+      // 为什么需要这个桩：
+      // vitest 5 + jsdom 兼容层里 `URL.createObjectURL(blob)` 会抛
+      // "Vitest cannot read the bytes of a jsdom Blob"（jsdom Blob 在 vitest 侧无法取字节），
+      // 于是 audio-utils.ts:646 的 createObjectURL 直接抛错，用例根本走不到 onloadedmetadata。
+      // 这里把 createObjectURL / revokeObjectURL 换成不触碰 Blob 字节的轻量实现，
+      // 让 getMetadata 能正常走完「创建 URL → 加载元数据 → 释放 URL」的流程。
+      const originalCreateObjectURL = URL.createObjectURL
+      const originalRevokeObjectURL = URL.revokeObjectURL
+      URL.createObjectURL = vi.fn(() => 'blob:mock://audio')
+      URL.revokeObjectURL = vi.fn()
 
-      expect(metadata).toHaveProperty('duration')
-      expect(metadata).toHaveProperty('format')
-      expect(metadata.fileSize).toBe(blob.size)
+      try {
+        const metadata = await AudioUtils.getMetadata(blob)
 
-      global.Audio = originalAudio
+        expect(metadata).toHaveProperty('duration')
+        expect(metadata).toHaveProperty('format')
+        expect(metadata.fileSize).toBe(blob.size)
+      } finally {
+        URL.createObjectURL = originalCreateObjectURL
+        URL.revokeObjectURL = originalRevokeObjectURL
+        global.Audio = originalAudio
+      }
     }, 20000)
   })
 

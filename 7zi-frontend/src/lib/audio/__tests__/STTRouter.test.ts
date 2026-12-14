@@ -52,6 +52,87 @@ Object.defineProperty(global.window, 'webkitSpeechRecognition', {
   configurable: true,
 })
 
+/**
+ * 为什么需要这套「浏览器媒体栈」桩：
+ *
+ * jsdom 没有真实的媒体实现，STTRouter.transcribeWithBrowser 依赖两件事才能跑通：
+ *  1) `new Audio(URL.createObjectURL(audioBlob))` —— 在 vitest + jsdom 下
+ *     `URL.createObjectURL(blob)` 会抛
+ *     "Vitest cannot read the bytes of a jsdom Blob"（jsdom Blob 在 vitest 侧读不到字节），
+ *     于是这一步直接同步抛错，browser provider 立刻失败 → 降级链断裂 → "All STT providers failed"。
+ *  2) `audio.onended` —— jsdom 的 HTMLAudioElement 永远不派发 'ended' 事件，
+ *     而 STTRouter 是靠 onended 才调用 `recognition.start()`；
+ *     即使 createObjectURL 不抛错，Promise 也会永不 settle（用例挂到超时）。
+ *
+ * 所以这里统一桩掉：
+ *  - URL.createObjectURL / URL.revokeObjectURL（不触碰 Blob 字节）
+ *  - global.Audio（play() 之后异步触发 onended，模拟真实播放结束）
+ *  - window.webkitSpeechRecognition（start() 之后异步回调 onresult，模拟识别出结果）
+ *
+ * 返回 restore() 用于在用例结束后还原，避免污染其它用例（例如
+ * 「should throw error if all providers fail」需要 browser provider 继续失败）。
+ */
+function installMediaStubs(
+  options: { transcript?: string; createRecognition?: () => MockSpeechRecognitionImpl } = {}
+): () => void {
+  const transcript = options.transcript ?? 'mock transcript'
+
+  const originalCreateObjectURL = URL.createObjectURL
+  const originalRevokeObjectURL = URL.revokeObjectURL
+  const originalAudio = global.Audio
+  const originalSpeechRecognition = Object.getOwnPropertyDescriptor(
+    global.window,
+    'webkitSpeechRecognition'
+  )
+
+  URL.createObjectURL = vi.fn(() => 'blob:mock://audio')
+  URL.revokeObjectURL = vi.fn()
+
+  global.Audio = class {
+    src = ''
+    onended: (() => void) | null = null
+    onerror: (() => void) | null = null
+    constructor(_src?: string) {}
+    play() {
+      // jsdom 不派发 ended 事件，这里手动补上，触发 STTRouter 注册的 onended → recognition.start()
+      setTimeout(() => {
+        this.onended?.()
+      }, 0)
+      return Promise.resolve()
+    }
+    pause() {}
+  } as unknown as typeof Audio
+
+  Object.defineProperty(global.window, 'webkitSpeechRecognition', {
+    value: function MockSpeechRecognition() {
+      if (options.createRecognition) {
+        return options.createRecognition()
+      }
+      const instance = new MockSpeechRecognitionImpl()
+      instance.start = vi.fn(() => {
+        setTimeout(() => {
+          instance.onresult?.({
+            results: [[{ transcript, confidence: 0.9 }]],
+          })
+        }, 10)
+      })
+      return instance
+    },
+    configurable: true,
+  })
+
+  return () => {
+    URL.createObjectURL = originalCreateObjectURL
+    URL.revokeObjectURL = originalRevokeObjectURL
+    global.Audio = originalAudio
+    if (originalSpeechRecognition) {
+      Object.defineProperty(global.window, 'webkitSpeechRecognition', originalSpeechRecognition)
+    } else {
+      delete (global.window as any).webkitSpeechRecognition
+    }
+  }
+}
+
 describe('STTRouter', () => {
   let router: STTRouter
 
@@ -114,34 +195,20 @@ describe('STTRouter', () => {
       // Whisper fails
       whisperClient.transcribe.mockRejectedValue(new Error('Whisper failed'))
 
-      // Browser speech recognition - use factory to create fresh instances with proper handlers
-      const createMockRecognition = () => {
-        const instance = new MockSpeechRecognitionImpl()
-        // Override start to simulate async result
-        instance.start = vi.fn(() => {
-          setTimeout(() => {
-            if (instance.onresult) {
-              instance.onresult({ results: [[{ transcript: 'fallback result', confidence: 0.9 }]] })
-            }
-          }, 10)
+      // Browser speech recognition - 装上完整媒体栈桩（createObjectURL + Audio.onended + onresult）
+      // 否则 jsdom 下 createObjectURL 抛错 / onended 不派发，browser provider 永远失败
+      const restoreMediaStubs = installMediaStubs({ transcript: 'fallback result' })
+
+      try {
+        const result = await router.transcribe(audioBlob, {
+          modelSize: 'tiny',
+          language: 'en',
         })
-        return instance
+
+        expect(result.usedFallback).toBe(true)
+      } finally {
+        restoreMediaStubs()
       }
-
-      // Replace the mock with factory
-      Object.defineProperty(global.window, 'webkitSpeechRecognition', {
-        value: function MockRecognitionFactory() {
-          return createMockRecognition()
-        },
-        configurable: true,
-      })
-
-      const result = await router.transcribe(audioBlob, {
-        modelSize: 'tiny',
-        language: 'en',
-      })
-
-      expect(result.usedFallback).toBe(true)
     })
 
     it('should throw error if all providers fail', async () => {
@@ -294,12 +361,33 @@ describe('STTRouter', () => {
         start: vi.fn(),
       }))
 
-      await routerWithMapping.transcribe(audioBlob, {
-        modelSize: 'tiny',
-        language: 'zh',
+      // 同样需要媒体栈桩：jsdom 下 URL.createObjectURL 抛错、Audio 不派发 onended，
+      // browser provider 无法完成转录，transcribe 会以 "All STT providers failed" 收场。
+      // 这里沿用本用例自己的 mockSpeechRecognition 实现（保留其 lang='zh-CN' 等设置），
+      // 只额外补上 start() 的异步 onresult 回调。
+      const restoreMediaStubs = installMediaStubs({
+        createRecognition: () => {
+          const instance = mockSpeechRecognition() as unknown as MockSpeechRecognitionImpl
+          instance.start = vi.fn(() => {
+            setTimeout(() => {
+              instance.onresult?.({
+                results: [[{ transcript: 'mock transcript', confidence: 0.9 }]],
+              })
+            }, 10)
+          })
+          return instance
+        },
       })
 
-      await routerWithMapping.destroy()
+      try {
+        await routerWithMapping.transcribe(audioBlob, {
+          modelSize: 'tiny',
+          language: 'zh',
+        })
+      } finally {
+        restoreMediaStubs()
+        await routerWithMapping.destroy()
+      }
     })
   })
 
