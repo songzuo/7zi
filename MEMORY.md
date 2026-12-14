@@ -526,3 +526,7 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 
 ### R239 并行分片同步（2026-12-14 19:05，已 push 至 1a5c1ca116）
 - 本地在 R238 后继续出现 5 个并行前端分片提交：features/agents/keyboard/websocket、performance/editor/mobile、notifications/pwa/rooms、monitoring/analytics/ui、api/stores/contexts/lib。已核对 ahead/behind、总量（首批 4 提交 147 文件）及后续单提交范围；敏感路径检查无 `.env`/`secret`/`credential`/`.patch`，`docs:index:check` 退出 0，仅快进推送，未改动提交内容。最终 HEAD 与 `origin/main` 同为 `1a5c1ca116`，工作区仍约 110 项在制品（时点值）。
+
+### R240 前端页面分片同步（2026-12-14 19:10，已 push 至 2667f29210）
+- 本地新增 2 个并行分片提交：`d0e78cb5ce` WorkflowEditor 与 `2667f29210` 页面/零散组件。已核对 ahead/behind 2/0、105 文件范围、无敏感路径，docs 门禁通过，仅快进推送。另在提交前对 56 个已跟踪前端文件做 Prettier 归一化语义对照，未发现语义差异（纯格式/分号/括号风格）。
+- 剩余未处理（刻意保留）：`HEARTBEAT.md`、`T1112_报告.md`、`botmem` 子模块指针、`.local-archive/` 本地 patch 备份、未跟踪 `7zi-frontend/src/components/pricing/`（PricingCard 从页面导入未导出的 Translations/PricingFeatures/PricingTier，且无其它引用；需其作者意图确认后再接线或删除，不能直接提交破损组件）。
