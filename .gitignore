@@ -307,3 +307,6 @@ next-env.d.ts
 public/uploads/feedback/
 public/uploads/feedback-t710-test/
 /package-lock.json
+
+# 本地在制品备份目录（铁律第 3 条：patch 备份留本地，禁止误入库）
+.local-archive/
