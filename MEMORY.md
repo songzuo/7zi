@@ -467,3 +467,14 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
   4. **okFetch 的 vi.fn 元组为 []**（TS2493）：零参实现让 `mock.calls[0][1]` 无元素 → `vi.fn(async (..._args: unknown[]) => ...)`。
   5. **动态 import 后类型丢失**（TS2749）：`await import(...)` 解构出的 `RedisAdapter`/`StorageError` 只是值 → 加 `as typeof import(...)` 后 `InstanceType<typeof ...>` 才可用。
   6. **全量 tsc OOM**（exit 134）：8GB 机器跑 `tsconfig.test.json` 全量会 abort；改为每批只建定向 tsconfig 增量验证，稳定可靠。
+
+### R231 收口（2026-12-14 17:50，测试类型债第七批 6 份，待 push 7d19193f7c 系列）
+- 6 份清零：`27a9272c52` T912-translations / `da7b86d4a5` permissions-core / `e592682fc0` middleware-rbac-coverage / `42f14adc9f` builtin-plugins-t686 / `7d19193f7c` redis-adapter / t661-gateway-utils-management（定向复核 0 错误）。复验：6 份定向 tsc 0 错误、**232 例全绿**，生产源码 0 改动，工作区 699 个他人未提交改动原样保留。
+- 本批根因：
+  1. **零参异步 gt 不符合函数类型签名**（T912）：`GetTranslationsFunction = (config:{namespace,locale}) => Promise<TranslationDict>`，裸 `async () => dict` 零参箭头与之不兼容 → 标注 `const gt: GetTranslationsFunction = ...` / `vi.fn<GetTranslationsFunction>(...)`。
+  2. **虚构枚举字面量**（permissions-core）：`hasRole(user, 'editor'/'r1')` 而 `Role` 枚举只有 ADMIN/MANAGER/MEMBER/GUEST/VIEWER；被测逻辑是 name/id 字符串比较 → 字面量 `as never` 收口（同 R230 教训：先查枚举成员）。
+  3. **mock.calls 元组为 []**（builtin）：`vi.fn(async () => ...)` 零参使 `mock.calls[0][1]` 报 TS2493 → 改 `vi.fn(async (..._args: unknown[]) => ...)`。
+  4. **动态 import 解构失去类型**（redis-adapter）：`const { RedisAdapter } = await import(...)` 使 `typeof RedisAdapter` 退化 → 解构后断言 `as typeof import('../storage/redis-adapter')`，同理 StorageError。
+  5. **可选上下文断言**（middleware-rbac）：`ctx.permissionContext` 可能 undefined 处补 `!`；handler 签名需含 `| null` 的 context。
+- 事故教训（如实记录）：中途一次定向 tsc「无输出」曾被误判为通过——实际 tsconfig 已被删、grep 空转；后用显式 include 列表重跑确认 exit 0/0 行才定案。今后定向复核必须看 exit code 与错误计数，不认静默。
+- 全量 tsc（tsconfig.test.json）本机 OOM（exit 134，8GB 内存）；后续全量统计需在内存充足环境或分片跑。
