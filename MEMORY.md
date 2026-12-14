@@ -500,3 +500,9 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - `api/ai` + `api/alerts` 抽查：12 文件全改但 TODO/FIXME/ts-ignore/eslint-disable 零命中，以重排为主；`alerts/rules/[id]/route.ts`（164 行）合并前须单独看非空白 diff。仓根无此路由，以 `7zi-frontend/src/app/api` 为准。
 - 前端测试抽查：login + rate-limit 相关 7 文件 83 例全绿；`7zi-frontend/tsconfig.json` 原 36 条错误集中于未跟踪 `performance/code-splitting.ts`，旁路已最小修复（重命名 `.tsx` 并提升 imports；该文件正被并行 worker 改动，勿重复落刀）。剩余 10 条仍在 pricing/performance 在制品：PricingCard 伪导入、performance barrel 三处不可解析、optimizer 引用不存在模块/未定义符号——等归属确认再修。
 - 后端观察项（未修）：`workflow-engine/server.js:resolvePort` 返回字符串/数字不一致，调用方已 `String(port)` 归一，当前无害；`collectCoverageFrom` 无阈值，覆盖率回归不拦截。`websocket/lib/handlers.js:applyOperation` 对 position 无下界/NaN 校验、未知类型也 bump revision，现有测试明确断言此行为，属设计约定。
+
+### R234 t704 CSV 导入既有失败修复（2026-12-14 18:16，已 push c2d934f6ec）
+- 2 份隔离提交：`a915e5e61a fix(backup): CSV 导入分离清单文件名与 SQL 表名（R234）`、`c2d934f6ec fix(test): 对齐 t704 CSV 导入夹具为真实导出文件名（R234，58 例复绿）`。复验：t704 + data-export 共 **58 例全绿**，定向 tsc 0 错误。
+- 根因是生产契约不一致，而非仅测试问题：`exportToCSV` 的 manifest `tables` 实际写入文件名（`exportedFiles`，如 `users.csv`）；`importFromCSV` 已能按文件名打开文件，却把同一值 `users.csv` 继续用于 `INSERT INTO users.csv` / `DELETE FROM users.csv`。已有往返测试通过，是因为导出表多为空、不触发插入，属于假绿。现导入同时兼容文件名与裸表名，并将 `fileName`、`table` 分离（文件名去 `.csv` 后才作 SQL 表名）。
+- t704 两份夹具已从错误的双后缀 `users.csv.csv` 对齐为真实导出的 `users.csv`；quoted-field 与 header-only 两例现均通过。
+- 旁路 websocket/workflow 审计结论已在 R233 收尾中处理，不再重复登记。
