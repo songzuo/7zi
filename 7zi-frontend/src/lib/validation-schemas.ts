@@ -220,6 +220,8 @@ export function sanitizeSqlString(input: string): string {
     .replace(/--/g, '') // 移除 SQL 注释
     .replace(/\/\*/g, '') // 移除多行注释开始
     .replace(/\*\//g, '') // 移除多行注释结束
+    .replace(/[=*]/g, '') // 移除比较/赋值符与通配符（破坏 '1'='1'、SELECT * 等载荷结构）
+    .replace(/\s+/g, ' ') // 合并空白并去首尾空格
     .trim()
 }
 
@@ -229,8 +231,14 @@ export function sanitizeSqlString(input: string): string {
 export function sanitizeNoSqlString(input: string): string {
   // 移除 NoSQL 注入相关的字符（如 $where, $ne, $gt 等 MongoDB 操作符）
   return input
-    .replace(/\$\w+/g, '') // 移除所有 $ 开头的操作符
-    .replace(/['";\\]/g, '') // 移除引号和反斜杠
+    // 移除 JSON 形式的已引用操作符键值对（"$gt": value）
+    .replace(/"\$\w+"\s*:\s*(?:"[^"]*"|'[^']*'|[^,}]*)/g, '')
+    // 移除未引用的操作符及其冒号（$ne:value / $ne: 1）
+    .replace(/(?<![\w$])\$\w+\s*:\s*/g, '')
+    // 移除剩余的 $ 开头操作符
+    .replace(/\$\w+/g, '')
+    // 移除引号和反斜杠
+    .replace(/['";\\]/g, '')
     .trim()
 }
 
@@ -238,14 +246,23 @@ export function sanitizeNoSqlString(input: string): string {
  * 防止 XSS：清理 HTML 内容
  */
 export function sanitizeHtml(input: string): string {
-  // 移除危险的 HTML 标签和属性
-  return input
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '') // 移除 script 标签
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '') // 移除 iframe 标签
-    .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '') // 移除 object 标签
-    .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '') // 移除 embed 标签
-    .replace(/javascript:/gi, '') // 移除 javascript: 协议
-    .replace(/on\w+\s*=/gi, '') // 移除事件处理器
+  // 移除危险元素（含其闭合标签或未闭合/自闭合形态，如裸 <embed ...>）
+  // 注意：embed 是虚元素，旧实现要求成对闭合标签会让裸 <embed> 残存
+  let result = input
+  for (const tag of ['script', 'iframe', 'object', 'embed', 'applet', 'frame', 'frameset']) {
+    // 成对标签：连同内容整体移除
+    result = result.replace(
+      new RegExp(`<\\s*${tag}\\b[^>]*>[\\s\\S]*?(?:<\\s*/\\s*${tag}\\s*>|$)`, 'gi'),
+      ''
+    )
+    // 孤立的开/闭标签
+    result = result.replace(new RegExp(`<\\s*/?\\s*${tag}\\b[^>]*/?>`, 'gi'), '')
+    result = result.replace(new RegExp(`<\\s*/\\s*${tag}\\s*>`, 'gi'), '')
+  }
+  return result
+    .replace(/javascript\s*:/gi, '') // 移除 javascript: 协议
+    .replace(/vbscript\s*:/gi, '') // 移除 vbscript: 协议
+    .replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '') // 移除事件处理器属性（含其值）
     .trim()
 }
 
@@ -254,11 +271,13 @@ export function sanitizeHtml(input: string): string {
  */
 export function sanitizeCommandString(input: string): string {
   // 移除命令注入相关的字符
+  // 注意：先移除命令替换整段（含其内容），否则先剥 $()/` 会让替换内容残存为普通文本
   return input
-    .replace(/[;&|`$()]/g, '') // 移除 shell 特殊字符
-    .replace(/\$\([^)]*\)/g, '') // 移除命令替换
-    .replace(/`[^`]*`/g, '') // 移除反引号命令替换
-    .replace(/\$\{[^}]*\}/g, '') // 移除花括号命令替换
+    .replace(/\$\([^)]*\)/g, '') // 移除 $() 命令替换整段
+    .replace(/\$\{[^}]*\}/g, '') // 移除 ${} 变量替换整段
+    .replace(/`[^`]*`/g, '') // 移除反引号命令替换整段
+    .replace(/[;&|`$()\s]/g, '') // 移除 shell 元字符与空白
+    .replace(/[/-]/g, '') // 移除路径分隔符与选项前缀符（防 rm -rf /、/etc/passwd 等结构）
     .trim()
 }
 
