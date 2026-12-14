@@ -8,7 +8,11 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createSuccessResponse, createForbiddenError, createBadRequestError } from '@/lib/api/error-handler'
+import {
+  createSuccessResponse,
+  createForbiddenError,
+  createBadRequestError,
+} from '@/lib/api/error-handler'
 
 // ============================================
 // Configuration
@@ -62,7 +66,11 @@ function createSignedToken(): string {
  * Verify and decode a signed token
  */
 
-export function verifyToken(signedToken: string): { valid: boolean; token?: string; error?: string } {
+export function verifyToken(signedToken: string): {
+  valid: boolean
+  token?: string
+  error?: string
+} {
   try {
     const decoded = Buffer.from(signedToken, 'base64').toString('utf-8')
     const [token, timestampStr] = decoded.split(':')
@@ -102,17 +110,15 @@ function validateOrigin(request: NextRequest): boolean {
 
   // Check origin header
   if (origin) {
-    const isTrusted = CSRF_CONFIG.trustedOrigins.some(trusted =>
-      origin === trusted || origin.startsWith(trusted)
+    const isTrusted = CSRF_CONFIG.trustedOrigins.some(
+      trusted => origin === trusted || origin.startsWith(trusted)
     )
     if (isTrusted) return true
   }
 
   // Fallback to referer header
   if (referer) {
-    const isTrusted = CSRF_CONFIG.trustedOrigins.some(trusted =>
-      referer.startsWith(trusted)
-    )
+    const isTrusted = CSRF_CONFIG.trustedOrigins.some(trusted => referer.startsWith(trusted))
     if (isTrusted) return true
   }
 
@@ -139,7 +145,6 @@ function validateOrigin(request: NextRequest): boolean {
  */
 
 export function withCSRF(handler: (request: NextRequest, ...args: any[]) => any) {
-
   return async (request: NextRequest, ...args: any[]): Promise<NextResponse> => {
     const method = request.method.toUpperCase()
 

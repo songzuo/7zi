@@ -8,7 +8,12 @@
  * @version 1.12.2
  */
 
-import type { WorkflowInstance, NodeStatus, NodeExecutionResult, WorkflowVariable } from '@/components/WorkflowEditor/types'
+import type {
+  WorkflowInstance,
+  NodeStatus,
+  NodeExecutionResult,
+  WorkflowVariable,
+} from '@/components/WorkflowEditor/types'
 import { logger } from '@/lib/logger'
 
 /**
@@ -127,7 +132,7 @@ export const executionStateStorage = {
   ): PersistentExecutionState {
     // 处理 variables - 可能是数组或对象
     let variables: Record<string, unknown> = {}
-    
+
     if (Array.isArray(instance.variables)) {
       // 数组格式: { name: string, value?: unknown, defaultValue?: unknown }[]
       for (const v of instance.variables) {
@@ -149,9 +154,10 @@ export const executionStateStorage = {
       currentNodeId,
       nodeStates,
       variables,
-      startedAt: typeof instance.startTime === 'string'
-        ? instance.startTime
-        : new Date(instance.startTime).toISOString(),
+      startedAt:
+        typeof instance.startTime === 'string'
+          ? instance.startTime
+          : new Date(instance.startTime).toISOString(),
       updatedAt: new Date().toISOString(),
     }
   },
@@ -332,7 +338,9 @@ export const executionStateStorage = {
 
     const nodeStatuses = Object.values(state.nodeStates)
     const totalNodes = nodeStatuses.length
-    const completedNodes = nodeStatuses.filter(n => n.status === 'completed' || n.status === 'success').length
+    const completedNodes = nodeStatuses.filter(
+      n => n.status === 'completed' || n.status === 'success'
+    ).length
     const runningNodes = nodeStatuses.filter(n => n.status === 'running').length
     const failedNodes = nodeStatuses.filter(n => n.status === 'failed').length
 
@@ -350,4 +358,3 @@ export const executionStateStorage = {
     }
   },
 }
-

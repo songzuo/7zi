@@ -23,22 +23,17 @@ import { logger } from '@/lib/logger'
  * 执行状态
  */
 export type ExecutionStatus =
-  | 'pending'     // 待执行
-  | 'running'     // 运行中
-  | 'paused'      // 已暂停
-  | 'completed'   // 已完成
-  | 'failed'      // 执行失败
-  | 'cancelled'   // 已取消
+  | 'pending' // 待执行
+  | 'running' // 运行中
+  | 'paused' // 已暂停
+  | 'completed' // 已完成
+  | 'failed' // 执行失败
+  | 'cancelled' // 已取消
 
 /**
  * 节点执行状态
  */
-export type NodeExecutionStatus =
-  | 'pending'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'skipped'
+export type NodeExecutionStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped'
 
 /**
  * 节点执行结果
@@ -216,10 +211,7 @@ export class ExecutionStorageManager {
   /**
    * 更新执行进度
    */
-  async updateExecutionProgress(
-    id: string,
-    progress: Partial<ExecutionProgress>
-  ): Promise<void> {
+  async updateExecutionProgress(id: string, progress: Partial<ExecutionProgress>): Promise<void> {
     const state = await this.loadExecutionState(id)
     if (!state) {
       throw new Error(`Execution state not found: ${id}`)
@@ -232,7 +224,10 @@ export class ExecutionStorageManager {
         ...progress,
         // 自动计算百分比
         percentage: progress.totalNodes
-          ? Math.round(((progress.completedNodes || state.progress.completedNodes) / progress.totalNodes) * 100)
+          ? Math.round(
+              ((progress.completedNodes || state.progress.completedNodes) / progress.totalNodes) *
+                100
+            )
           : state.progress.percentage,
       },
     }
@@ -530,14 +525,21 @@ export async function updateExecutionProgress(
 /**
  * 更新节点状态
  */
-export async function updateNodeState(id: string, nodeId: string, nodeState: NodeState): Promise<void> {
+export async function updateNodeState(
+  id: string,
+  nodeId: string,
+  nodeState: NodeState
+): Promise<void> {
   return getExecutionStorage().updateNodeState(id, nodeId, nodeState)
 }
 
 /**
  * 标记完成
  */
-export async function completeExecution(id: string, outputs?: Record<string, unknown>): Promise<void> {
+export async function completeExecution(
+  id: string,
+  outputs?: Record<string, unknown>
+): Promise<void> {
   return getExecutionStorage().completeExecution(id, outputs)
 }
 
@@ -584,14 +586,19 @@ export async function addExecutionLog(
 /**
  * 更新变量
  */
-export async function updateVariables(id: string, variables: Record<string, unknown>): Promise<void> {
+export async function updateVariables(
+  id: string,
+  variables: Record<string, unknown>
+): Promise<void> {
   return getExecutionStorage().updateVariables(id, variables)
 }
 
 /**
  * 列出所有执行状态
  */
-export async function listExecutions(workflowId?: string): Promise<Array<ExecutionStateData & { id: string }>> {
+export async function listExecutions(
+  workflowId?: string
+): Promise<Array<ExecutionStateData & { id: string }>> {
   return getExecutionStorage().listExecutions(workflowId)
 }
 
@@ -608,4 +615,3 @@ export async function deleteExecution(id: string): Promise<void> {
 export async function clearExpiredExecutions(): Promise<number> {
   return getExecutionStorage().clearExpiredExecutions()
 }
-

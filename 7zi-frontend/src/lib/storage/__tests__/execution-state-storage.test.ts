@@ -8,7 +8,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { executionStateStorage, type PersistentExecutionState } from '@/lib/storage/execution-state-storage'
+import {
+  executionStateStorage,
+  type PersistentExecutionState,
+} from '@/lib/storage/execution-state-storage'
 
 describe('Execution State Storage', () => {
   beforeEach(() => {

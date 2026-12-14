@@ -123,7 +123,8 @@ export function calculateOverviewMetrics(
   const avgExecutionTime = totalExecutions > 0 ? totalDuration / totalExecutions : 0
 
   // Today's executions (last data point)
-  const todayExecutions = workflowTrends.length > 0 ? workflowTrends[workflowTrends.length - 1].total : 0
+  const todayExecutions =
+    workflowTrends.length > 0 ? workflowTrends[workflowTrends.length - 1].total : 0
 
   return {
     totalExecutions,

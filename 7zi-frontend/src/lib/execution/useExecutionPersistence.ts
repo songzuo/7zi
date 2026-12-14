@@ -69,12 +69,7 @@ export function useExecutionPersistence(
   executionId: string | null = null,
   options: UseExecutionPersistenceOptions = {}
 ): UseExecutionPersistenceReturn {
-  const {
-    autoSaveInterval = 5000,
-    autoLoad = true,
-    onDelete,
-    onError,
-  } = options
+  const { autoSaveInterval = 5000, autoLoad = true, onDelete, onError } = options
 
   // 本地状态
   const [state, setState] = useState<ExecutionStateData | null>(null)
@@ -98,135 +93,149 @@ export function useExecutionPersistence(
 
   // loadExecution / saveState 的最新引用（通过 ref 承载，避免闭包捕获旧函数）
   const loadExecutionRef = useRef<((id: string) => Promise<void>) | null>(null)
-  const saveStateRef = useRef<((stateUpdate?: Partial<ExecutionStateData>) => Promise<void>) | null>(null)
+  const saveStateRef = useRef<
+    ((stateUpdate?: Partial<ExecutionStateData>) => Promise<void>) | null
+  >(null)
 
   /**
    * 初始化新执行
    */
-  const initializeExecution = useCallback(async (initialState: Partial<ExecutionStateData>): Promise<string> => {
-    setIsLoading(true)
-    setError(null)
+  const initializeExecution = useCallback(
+    async (initialState: Partial<ExecutionStateData>): Promise<string> => {
+      setIsLoading(true)
+      setError(null)
 
-    try {
-      const now = Date.now()
-      const newState: ExecutionStateData = {
-        workflowId: initialState.workflowId || '',
-        workflowName: initialState.workflowName || '',
-        instanceId: initialState.instanceId || '',
-        status: initialState.status || 'pending',
-        nodeStates: initialState.nodeStates || {},
-        progress: initialState.progress || {
-          totalNodes: 0,
-          completedNodes: 0,
-          failedNodes: 0,
-          skippedNodes: 0,
-          percentage: 0,
-        },
-        inputs: initialState.inputs || {},
-        outputs: initialState.outputs || {},
-        variables: initialState.variables || {},
-        logs: [],
-        startTime: initialState.startTime || now,
+      try {
+        const now = Date.now()
+        const newState: ExecutionStateData = {
+          workflowId: initialState.workflowId || '',
+          workflowName: initialState.workflowName || '',
+          instanceId: initialState.instanceId || '',
+          status: initialState.status || 'pending',
+          nodeStates: initialState.nodeStates || {},
+          progress: initialState.progress || {
+            totalNodes: 0,
+            completedNodes: 0,
+            failedNodes: 0,
+            skippedNodes: 0,
+            percentage: 0,
+          },
+          inputs: initialState.inputs || {},
+          outputs: initialState.outputs || {},
+          variables: initialState.variables || {},
+          logs: [],
+          startTime: initialState.startTime || now,
+        }
+
+        const id = (await storageRef.current?.saveExecutionState(newState)) || ''
+        setState(newState)
+        return id
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to initialize execution'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      } finally {
+        setIsLoading(false)
       }
-
-      const id = await storageRef.current?.saveExecutionState(newState) || ''
-      setState(newState)
-      return id
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to initialize execution'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    } finally {
-      setIsLoading(false)
-    }
-  }, [onError])
+    },
+    [onError]
+  )
 
   /**
    * 加载执行
    */
-  const loadExecution = useCallback(async (id: string) => {
-    setIsLoading(true)
-    setError(null)
+  const loadExecution = useCallback(
+    async (id: string) => {
+      setIsLoading(true)
+      setError(null)
 
-    try {
-      const loadedState = await storageRef.current?.loadExecutionState(id)
+      try {
+        const loadedState = await storageRef.current?.loadExecutionState(id)
 
-      if (!loadedState) {
-        setError('Execution not found')
-        onError?.('Execution not found')
-        return
+        if (!loadedState) {
+          setError('Execution not found')
+          onError?.('Execution not found')
+          return
+        }
+
+        setState(loadedState)
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to load execution'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      } finally {
+        setIsLoading(false)
       }
-
-      setState(loadedState)
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to load execution'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    } finally {
-      setIsLoading(false)
-    }
-  }, [onError])
+    },
+    [onError]
+  )
 
   /**
    * 保存状态
    */
-  const saveState = useCallback(async (stateUpdate?: Partial<ExecutionStateData>) => {
-    setError(null)
+  const saveState = useCallback(
+    async (stateUpdate?: Partial<ExecutionStateData>) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state to save')
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state to save')
+        }
+
+        const stateToSave: ExecutionStateData = stateUpdate
+          ? { ...currentState, ...stateUpdate }
+          : currentState
+
+        await storageRef.current?.saveExecutionState(stateToSave)
+        setState(stateToSave)
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to save execution state'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
       }
-
-      const stateToSave: ExecutionStateData = stateUpdate
-        ? { ...currentState, ...stateUpdate }
-        : currentState
-
-      await storageRef.current?.saveExecutionState(stateToSave)
-      setState(stateToSave)
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to save execution state'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+    },
+    [onError]
+  )
 
   /**
    * 更新进度
    */
-  const updateProgress = useCallback(async (progress: Partial<ExecutionProgress>) => {
-    setError(null)
+  const updateProgress = useCallback(
+    async (progress: Partial<ExecutionProgress>) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.updateExecutionProgress(currentState.instanceId, progress)
-
-      // 更新本地状态
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          progress: {
-            ...prev.progress,
-            ...progress,
-          },
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update progress'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.updateExecutionProgress(currentState.instanceId, progress)
+
+        // 更新本地状态
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            progress: {
+              ...prev.progress,
+              ...progress,
+            },
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to update progress'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   // 同步 loadExecution / saveState 的最新引用，供自动加载与自动保存使用
   useEffect(() => {
@@ -268,97 +277,106 @@ export function useExecutionPersistence(
   /**
    * 更新节点状态
    */
-  const updateNode = useCallback(async (nodeId: string, nodeState: NodeState) => {
-    setError(null)
+  const updateNode = useCallback(
+    async (nodeId: string, nodeState: NodeState) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.updateNodeState(currentState.instanceId, nodeId, nodeState)
-
-      // 更新本地状态
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          nodeStates: {
-            ...prev.nodeStates,
-            [nodeId]: nodeState,
-          },
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update node state'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.updateNodeState(currentState.instanceId, nodeId, nodeState)
+
+        // 更新本地状态
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            nodeStates: {
+              ...prev.nodeStates,
+              [nodeId]: nodeState,
+            },
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to update node state'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   /**
    * 标记完成
    */
-  const complete = useCallback(async (outputs?: Record<string, unknown>) => {
-    setError(null)
+  const complete = useCallback(
+    async (outputs?: Record<string, unknown>) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.completeExecution(currentState.instanceId, outputs)
-
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          status: 'completed',
-          endTime: Date.now(),
-          outputs: outputs || prev.outputs,
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to complete execution'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.completeExecution(currentState.instanceId, outputs)
+
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            status: 'completed',
+            endTime: Date.now(),
+            outputs: outputs || prev.outputs,
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to complete execution'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   /**
    * 标记失败
    */
-  const fail = useCallback(async (error: string) => {
-    setError(null)
+  const fail = useCallback(
+    async (error: string) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.failExecution(currentState.instanceId, error)
-
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          status: 'failed',
-          endTime: Date.now(),
-          error,
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fail execution'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.failExecution(currentState.instanceId, error)
+
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            status: 'failed',
+            endTime: Date.now(),
+            error,
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to fail execution'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   /**
    * 标记暂停
@@ -401,7 +419,7 @@ export function useExecutionPersistence(
         throw new Error('No execution state')
       }
 
-      const result = await storageRef.current?.resumeExecution(currentState.instanceId) || {
+      const result = (await storageRef.current?.resumeExecution(currentState.instanceId)) || {
         success: false,
         state: null,
         canResume: false,
@@ -459,67 +477,69 @@ export function useExecutionPersistence(
   /**
    * 添加日志
    */
-  const addLog = useCallback(async (
-    level: 'info' | 'warn' | 'error',
-    message: string,
-    nodeId?: string
-  ) => {
-    setError(null)
+  const addLog = useCallback(
+    async (level: 'info' | 'warn' | 'error', message: string, nodeId?: string) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.addExecutionLog(currentState.instanceId, level, message, nodeId)
-
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          logs: [...prev.logs, { timestamp: Date.now(), level, message, nodeId }].slice(-100),
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to add log'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.addExecutionLog(currentState.instanceId, level, message, nodeId)
+
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            logs: [...prev.logs, { timestamp: Date.now(), level, message, nodeId }].slice(-100),
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to add log'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   /**
    * 更新变量
    */
-  const updateVariables = useCallback(async (variables: Record<string, unknown>) => {
-    setError(null)
+  const updateVariables = useCallback(
+    async (variables: Record<string, unknown>) => {
+      setError(null)
 
-    try {
-      const currentState = stateRef.current
-      if (!currentState) {
-        throw new Error('No execution state')
-      }
-
-      await storageRef.current?.updateVariables(currentState.instanceId, variables)
-
-      setState(prev => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          variables: {
-            ...prev.variables,
-            ...variables,
-          },
+      try {
+        const currentState = stateRef.current
+        if (!currentState) {
+          throw new Error('No execution state')
         }
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to update variables'
-      setError(errorMessage)
-      onError?.(errorMessage)
-      throw err
-    }
-  }, [onError])
+
+        await storageRef.current?.updateVariables(currentState.instanceId, variables)
+
+        setState(prev => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            variables: {
+              ...prev.variables,
+              ...variables,
+            },
+          }
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to update variables'
+        setError(errorMessage)
+        onError?.(errorMessage)
+        throw err
+      }
+    },
+    [onError]
+  )
 
   /**
    * 删除执行

@@ -40,7 +40,7 @@ describe('WorkflowVersionStorageManager', () => {
     storage = new WorkflowVersionStorageManager()
 
     // Wait for initialization
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise(resolve => setTimeout(resolve, 100))
 
     // Clean up any existing data
     await storage.deleteWorkflowVersions('workflow-1')
@@ -93,7 +93,10 @@ describe('WorkflowVersionStorageManager', () => {
       }
 
       const version1 = await storage.createVersion(dto, 'admin@example.com')
-      const version2 = await storage.createVersion({ ...dto, version: '1.0.1' }, 'admin@example.com')
+      const version2 = await storage.createVersion(
+        { ...dto, version: '1.0.1' },
+        'admin@example.com'
+      )
 
       expect(version1.id).not.toBe(version2.id)
     })
@@ -136,10 +139,7 @@ describe('WorkflowVersionStorageManager', () => {
 
       // Create multiple versions
       for (let i = 0; i < 15; i++) {
-        await storage.createVersion(
-          { ...dto, version: `1.0.${i}` },
-          'admin@example.com'
-        )
+        await storage.createVersion({ ...dto, version: `1.0.${i}` }, 'admin@example.com')
       }
 
       const history = await storage.getHistory('workflow-1', { page: 1, pageSize: 10 })
@@ -200,9 +200,9 @@ describe('WorkflowVersionStorageManager', () => {
       }
 
       await storage.createVersion({ ...dto, version: '1.0.0' }, 'admin@example.com')
-      await new Promise((resolve) => setTimeout(resolve, 10)) // Small delay
+      await new Promise(resolve => setTimeout(resolve, 10)) // Small delay
       await storage.createVersion({ ...dto, version: '1.0.1' }, 'admin@example.com')
-      await new Promise((resolve) => setTimeout(resolve, 10)) // Small delay
+      await new Promise(resolve => setTimeout(resolve, 10)) // Small delay
       await storage.createVersion({ ...dto, version: '1.0.2' }, 'admin@example.com')
 
       const latest = await storage.getLatestVersion('workflow-1')
@@ -225,9 +225,9 @@ describe('WorkflowVersionStorageManager', () => {
       }
 
       const v1 = await storage.createVersion({ ...dto, version: '1.0.0' }, 'admin@example.com')
-      await new Promise((resolve) => setTimeout(resolve, 10))
+      await new Promise(resolve => setTimeout(resolve, 10))
       const v2 = await storage.createVersion({ ...dto, version: '1.0.1' }, 'admin@example.com')
-      await new Promise((resolve) => setTimeout(resolve, 10))
+      await new Promise(resolve => setTimeout(resolve, 10))
       const v3 = await storage.createVersion({ ...dto, version: '1.0.2' }, 'admin@example.com')
 
       const result = await storage.rollback(
@@ -263,9 +263,9 @@ describe('WorkflowVersionStorageManager', () => {
 
       const version = await storage.createVersion(dto, 'admin@example.com')
 
-      await expect(
-        storage.rollback('workflow-2', version.id, 'admin@example.com')
-      ).rejects.toThrow('Version does not belong to this workflow')
+      await expect(storage.rollback('workflow-2', version.id, 'admin@example.com')).rejects.toThrow(
+        'Version does not belong to this workflow'
+      )
     })
   })
 

@@ -276,10 +276,8 @@ export function createMissingTokenError(
  * });
  */
 export function withErrorHandling<
-  T extends (request: NextRequest, ...args: unknown[]) => Promise<NextResponse<unknown>>
->(
-  handler: T
-): T {
+  T extends (request: NextRequest, ...args: unknown[]) => Promise<NextResponse<unknown>>,
+>(handler: T): T {
   return (async (request: NextRequest, ...args: unknown[]) => {
     try {
       return await handler(request, ...args)

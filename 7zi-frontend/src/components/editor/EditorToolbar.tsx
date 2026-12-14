@@ -6,7 +6,23 @@
  */
 
 import React from 'react'
-import { Bold, Italic, Underline, Strikethrough, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code, Link, Undo, Redo, Link2Off as LinkOff } from 'lucide-react'
+import {
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  Heading1,
+  Heading2,
+  Heading3,
+  List,
+  ListOrdered,
+  Quote,
+  Code,
+  Link,
+  Undo,
+  Redo,
+  Link2Off as LinkOff,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface ToolbarButtonProps {
@@ -42,14 +58,7 @@ interface ToolbarDividerProps {
 }
 
 function ToolbarDivider({ className = '' }: ToolbarDividerProps) {
-  return (
-    <div
-      className={cn(
-        'mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600',
-        className
-      )}
-    />
-  )
+  return <div className={cn('mx-1 h-5 w-px bg-gray-200 dark:bg-gray-600', className)} />
 }
 
 export interface EditorToolbarProps {
@@ -249,7 +258,7 @@ export function EditorToolbar({
             icon={isLink ? <LinkOff className="h-4 w-4" /> : <Link className="h-4 w-4" />}
             label={isLink ? '取消链接' : '插入链接 (Ctrl+K)'}
             isActive={isLink}
-            onClick={isLink ? (onUnsetLink || (() => {})) : (onLink || (() => {}))}
+            onClick={isLink ? onUnsetLink || (() => {}) : onLink || (() => {})}
           />
         </>
       )}

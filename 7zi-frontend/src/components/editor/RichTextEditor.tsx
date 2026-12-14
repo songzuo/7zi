@@ -245,10 +245,7 @@ export function RichTextEditor({
       >
         {/* 编辑器内容 */}
         <div
-          className={cn(
-            'overflow-y-auto rounded-lg p-3',
-            showBorder && 'border-0'
-          )}
+          className={cn('overflow-y-auto rounded-lg p-3', showBorder && 'border-0')}
           style={{ minHeight, maxHeight }}
         >
           <EditorContent editor={editor} />
@@ -278,9 +275,7 @@ export function RichTextEditor({
         <p
           className={cn(
             'text-xs',
-            error
-              ? 'text-red-500 dark:text-red-400'
-              : 'text-gray-500 dark:text-gray-400'
+            error ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'
           )}
         >
           {error || helperText}

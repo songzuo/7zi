@@ -10,7 +10,7 @@ import {
   WorkflowContext,
   Workflow,
   WorkflowEngine,
-  WorkflowState
+  WorkflowState,
 } from '../types'
 
 describe('Workflow Types - 工作流类型定义', () => {
@@ -22,7 +22,7 @@ describe('Workflow Types - 工作流类型定义', () => {
         'paused',
         'completed',
         'failed',
-        'cancelled'
+        'cancelled',
       ]
 
       expect(states).toHaveLength(6)
@@ -44,9 +44,9 @@ describe('Workflow Types - 工作流类型定义', () => {
           {
             id: 'step-1',
             name: 'First Step',
-            type: 'task'
-          }
-        ]
+            type: 'task',
+          },
+        ],
       }
 
       expect(definition.id).toBe('test-workflow-1')
@@ -64,15 +64,15 @@ describe('Workflow Types - 工作流类型定义', () => {
           {
             id: 'step-1',
             name: 'First Step',
-            type: 'task'
+            type: 'task',
           },
           {
             id: 'step-2',
             name: 'Second Step',
             type: 'task',
-            dependsOn: ['step-1']
-          }
-        ]
+            dependsOn: ['step-1'],
+          },
+        ],
       }
 
       expect(definition.steps[1].dependsOn).toEqual(['step-1'])
@@ -91,10 +91,10 @@ describe('Workflow Types - 工作流类型定义', () => {
             retryPolicy: {
               maxRetries: 3,
               retryDelay: 1000,
-              backoffMultiplier: 2
-            }
-          }
-        ]
+              backoffMultiplier: 2,
+            },
+          },
+        ],
       }
 
       expect(definition.steps[0].retryPolicy?.maxRetries).toBe(3)
@@ -111,9 +111,9 @@ describe('Workflow Types - 工作流类型定义', () => {
             id: 'step-1',
             name: 'Conditional Step',
             type: 'task',
-            condition: 'input.value > 10'
-          }
-        ]
+            condition: 'input.value > 10',
+          },
+        ],
       }
 
       expect(definition.steps[0].condition).toBe('input.value > 10')
@@ -128,8 +128,8 @@ describe('Workflow Types - 工作流类型定义', () => {
         metadata: {
           author: 'Test Author',
           description: 'Test workflow',
-          tags: ['test', 'sample']
-        }
+          tags: ['test', 'sample'],
+        },
       }
 
       expect(definition.metadata?.author).toBe('Test Author')
@@ -145,11 +145,11 @@ describe('Workflow Types - 工作流类型定义', () => {
         type: 'task',
         inputs: {
           value: 42,
-          text: 'test'
+          text: 'test',
         },
         outputs: {
-          result: true
-        }
+          result: true,
+        },
       }
 
       expect(step.inputs?.value).toBe(42)
@@ -161,7 +161,7 @@ describe('Workflow Types - 工作流类型定义', () => {
         id: 'step-1',
         name: 'Step with Timeout',
         type: 'task',
-        timeout: 5000
+        timeout: 5000,
       }
 
       expect(step.timeout).toBe(5000)
@@ -175,15 +175,15 @@ describe('Workflow Types - 工作流类型定义', () => {
         dependsOn: ['step-1', 'step-2'],
         condition: 'input.status == "ready"',
         retryPolicy: {
-          maxRetries: 3
+          maxRetries: 3,
         },
         timeout: 3000,
         inputs: {
-          data: 'test'
+          data: 'test',
         },
         outputs: {
-          success: true
-        }
+          success: true,
+        },
       }
 
       expect(step.dependsOn).toHaveLength(2)
@@ -199,14 +199,14 @@ describe('Workflow Types - 工作流类型定义', () => {
     it('应该创建有效的工作流上下文', () => {
       const context: WorkflowContext = {
         inputs: {
-          input1: 'value1'
+          input1: 'value1',
         },
         outputs: {
-          output1: 'result1'
+          output1: 'result1',
         },
         variables: {
-          var1: 'variable1'
-        }
+          var1: 'variable1',
+        },
       }
 
       expect(context.inputs.input1).toBe('value1')
@@ -218,7 +218,7 @@ describe('Workflow Types - 工作流类型定义', () => {
       const context: WorkflowContext = {
         inputs: {},
         outputs: {},
-        variables: {}
+        variables: {},
       }
 
       expect(context.inputs).toEqual({})
@@ -237,9 +237,9 @@ describe('Workflow Types - 工作流类型定义', () => {
           {
             id: 'step-1',
             name: 'First Step',
-            type: 'task'
-          }
-        ]
+            type: 'task',
+          },
+        ],
       }
 
       const workflow: Workflow = {
@@ -249,10 +249,10 @@ describe('Workflow Types - 工作流类型定义', () => {
         context: {
           inputs: {},
           outputs: {},
-          variables: {}
+          variables: {},
         },
         createdAt: Date.now(),
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
       }
 
       expect(workflow.id).toBe('workflow-instance-1')
@@ -269,12 +269,13 @@ describe('Workflow Types - 工作流类型定义', () => {
         'completed',
         'failed',
         'cancelled',
-        'paused'
+        'paused',
       ]
 
       states.forEach(state => {
-        expect(['created', 'running', 'paused', 'completed', 'failed', 'cancelled'])
-          .toContain(state)
+        expect(['created', 'running', 'paused', 'completed', 'failed', 'cancelled']).toContain(
+          state
+        )
       })
     })
   })
@@ -296,34 +297,29 @@ describe('Workflow Types - 工作流类型定义', () => {
           id: 'test',
           name: 'Test',
           version: '1.0.0',
-          steps: []
+          steps: [],
         })
       ).rejects.toThrow('Not implemented')
     })
 
     it('startWorkflow 应该抛出错误(未实现)', async () => {
-      await expect(engine.startWorkflow('test-id'))
-        .rejects.toThrow('Not implemented')
+      await expect(engine.startWorkflow('test-id')).rejects.toThrow('Not implemented')
     })
 
     it('getWorkflow 应该抛出错误(未实现)', () => {
-      expect(() => engine.getWorkflow('test-id'))
-        .toThrow('Not implemented')
+      expect(() => engine.getWorkflow('test-id')).toThrow('Not implemented')
     })
 
     it('pauseWorkflow 应该抛出错误(未实现)', () => {
-      expect(() => engine.pauseWorkflow('test-id'))
-        .toThrow('Not implemented')
+      expect(() => engine.pauseWorkflow('test-id')).toThrow('Not implemented')
     })
 
     it('resumeWorkflow 应该抛出错误(未实现)', () => {
-      expect(() => engine.resumeWorkflow('test-id'))
-        .toThrow('Not implemented')
+      expect(() => engine.resumeWorkflow('test-id')).toThrow('Not implemented')
     })
 
     it('cancelWorkflow 应该抛出错误(未实现)', () => {
-      expect(() => engine.cancelWorkflow('test-id'))
-        .toThrow('Not implemented')
+      expect(() => engine.cancelWorkflow('test-id')).toThrow('Not implemented')
     })
   })
 })
@@ -334,7 +330,7 @@ describe('Workflow Types - 边界情况测试', () => {
       id: 'empty-workflow',
       name: 'Empty Workflow',
       version: '1.0.0',
-      steps: []
+      steps: [],
     }
 
     expect(definition.steps).toHaveLength(0)
@@ -344,14 +340,14 @@ describe('Workflow Types - 边界情况测试', () => {
     const steps: WorkflowStep[] = Array.from({ length: 100 }, (_, i) => ({
       id: `step-${i}`,
       name: `Step ${i}`,
-      type: 'task'
+      type: 'task',
     }))
 
     const definition: WorkflowDefinition = {
       id: 'large-workflow',
       name: 'Large Workflow',
       version: '1.0.0',
-      steps
+      steps,
     }
 
     expect(definition.steps).toHaveLength(100)
@@ -362,14 +358,14 @@ describe('Workflow Types - 边界情况测试', () => {
       id: `step-${i}`,
       name: `Step ${i}`,
       type: 'task',
-      dependsOn: i > 0 ? [`step-${i - 1}`] : undefined
+      dependsOn: i > 0 ? [`step-${i - 1}`] : undefined,
     }))
 
     const definition: WorkflowDefinition = {
       id: 'chain-workflow',
       name: 'Chain Workflow',
       version: '1.0.0',
-      steps
+      steps,
     }
 
     for (let i = 1; i < steps.length; i++) {
@@ -389,8 +385,8 @@ describe('Workflow Types - 边界情况测试', () => {
         description: 'A test workflow with complex metadata',
         tags: ['test', 'complex', 'metadata'],
         environment: 'production',
-        createdAt: new Date().toISOString()
-      }
+        createdAt: new Date().toISOString(),
+      },
     }
 
     expect(definition.metadata?.author).toBe('Test Author')
@@ -414,10 +410,10 @@ describe('Workflow Types - 类型安全测试', () => {
             string: 'text',
             boolean: true,
             array: [1, 2, 3],
-            object: { key: 'value' }
-          }
-        }
-      ]
+            object: { key: 'value' },
+          },
+        },
+      ],
     }
 
     expect(definition.steps[0].inputs?.number).toBe(42)
@@ -431,14 +427,14 @@ describe('Workflow Types - 类型安全测试', () => {
     const retryPolicy = {
       maxRetries: 5,
       retryDelay: 2000,
-      backoffMultiplier: 1.5
+      backoffMultiplier: 1.5,
     }
 
     const step: WorkflowStep = {
       id: 'retry-step',
       name: 'Retry Step',
       type: 'task',
-      retryPolicy
+      retryPolicy,
     }
 
     expect(step.retryPolicy?.maxRetries).toBe(5)

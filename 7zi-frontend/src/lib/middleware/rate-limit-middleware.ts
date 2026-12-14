@@ -345,15 +345,12 @@ export function createRateLimitMiddleware(config: RateLimitMiddlewareConfig = {}
     // Token Bucket: capacity = maxRequests, refillRate = maxRequests / windowMs
     limiter = new TokenBucketRateLimiter(
       finalConfig.maxRequests,
-      finalConfig.maxRequests / finalConfig.windowMs * 1000,
+      (finalConfig.maxRequests / finalConfig.windowMs) * 1000,
       finalConfig.windowMs
     )
   } else {
     // Sliding Window Counter
-    limiter = new SlidingWindowRateLimiter(
-      finalConfig.maxRequests,
-      finalConfig.windowMs
-    )
+    limiter = new SlidingWindowRateLimiter(finalConfig.maxRequests, finalConfig.windowMs)
   }
 
   // 启动定期清理
@@ -382,7 +379,9 @@ export function createRateLimitMiddleware(config: RateLimitMiddlewareConfig = {}
 
     // 记录日志
     if (finalConfig.enableLogging) {
-      logger.debug(`[Rate Limit] ${key}: ${result.count}/${result.limit} (remaining: ${result.remaining})`)
+      logger.debug(
+        `[Rate Limit] ${key}: ${result.count}/${result.limit} (remaining: ${result.remaining})`
+      )
     }
 
     // 检查是否超出限制

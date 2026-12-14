@@ -83,7 +83,7 @@ class WorkflowVersionIndexedDBStorage {
         resolve()
       }
 
-      request.onupgradeneeded = (event) => {
+      request.onupgradeneeded = event => {
         const db = (event.target as IDBOpenDBRequest).result
 
         if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -177,9 +177,7 @@ class WorkflowVersionIndexedDBStorage {
           cursor.continue()
         } else {
           // Sort by createdAt descending (newest first)
-          versions.sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          )
+          versions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
           resolve(versions)
         }
       }
@@ -301,7 +299,7 @@ class WorkflowVersionLocalStorage {
     const versions = this.getAll()
 
     return Object.values(versions)
-      .filter((v) => v.workflowId === workflowId)
+      .filter(v => v.workflowId === workflowId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
   }
 
@@ -313,9 +311,9 @@ class WorkflowVersionLocalStorage {
 
   async deleteByWorkflowId(workflowId: string): Promise<number> {
     const versions = this.getAll()
-    const toDelete = Object.keys(versions).filter((k) => versions[k].workflowId === workflowId)
+    const toDelete = Object.keys(versions).filter(k => versions[k].workflowId === workflowId)
 
-    toDelete.forEach((k) => delete versions[k])
+    toDelete.forEach(k => delete versions[k])
     this.saveAll(versions)
 
     return toDelete.length
@@ -356,17 +354,14 @@ export class WorkflowVersionStorageManager {
   private async ensureInitialized(): Promise<void> {
     if (!this.initialized) {
       // Wait a bit for IndexedDB to initialize
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise(resolve => setTimeout(resolve, 100))
     }
   }
 
   /**
    * Create a new version
    */
-  async createVersion(
-    dto: CreateWorkflowVersionDTO,
-    createdBy: string
-  ): Promise<WorkflowVersion> {
+  async createVersion(dto: CreateWorkflowVersionDTO, createdBy: string): Promise<WorkflowVersion> {
     await this.ensureInitialized()
 
     const version: WorkflowVersion = {
@@ -421,7 +416,7 @@ export class WorkflowVersionStorageManager {
 
     // Apply changeType filter
     if (changeType) {
-      versions = versions.filter((v) => v.metadata?.changeType === changeType)
+      versions = versions.filter(v => v.metadata?.changeType === changeType)
     }
 
     const total = versions.length
@@ -569,9 +564,7 @@ export async function rollbackWorkflow(
   return getWorkflowVersionStorage().rollback(workflowId, versionId, rollbackBy, rollbackReason)
 }
 
-export async function getWorkflowVersion(
-  id: string
-): Promise<WorkflowVersion | null> {
+export async function getWorkflowVersion(id: string): Promise<WorkflowVersion | null> {
   return getWorkflowVersionStorage().getVersion(id)
 }
 

@@ -2,20 +2,20 @@
 
 /**
  * AlertRuleForm Component - Form for creating/editing alert rules
- * 
+ *
  * @version 1.0.0
  * @date 2026-04-03
  */
 
 import React, { useState, useCallback } from 'react'
 import clsx from 'clsx'
-import { 
-  CreateAlertRuleDTO, 
+import {
+  CreateAlertRuleDTO,
   AlertRule,
   MetricType,
   Condition,
   Severity,
-  NotificationChannel
+  NotificationChannel,
 } from '@/types/alerts'
 import { Button } from '@/components/ui/Button'
 
@@ -28,7 +28,7 @@ const METRIC_TYPES: { value: MetricType; label: string; description: string }[] 
   { value: 'Memory', label: 'Memory', description: 'Memory usage percentage' },
   { value: 'ResponseTime', label: 'Response Time', description: 'Response time in milliseconds' },
   { value: 'ErrorRate', label: 'Error Rate', description: 'Error rate percentage' },
-  { value: 'Throughput', label: 'Throughput', description: 'Requests per second' }
+  { value: 'Throughput', label: 'Throughput', description: 'Requests per second' },
 ]
 
 const CONDITIONS: { value: Condition; label: string }[] = [
@@ -36,19 +36,19 @@ const CONDITIONS: { value: Condition; label: string }[] = [
   { value: '<', label: 'Less than (<)' },
   { value: '>=', label: 'Greater or equal (>=)' },
   { value: '<=', label: 'Less or equal (<=)' },
-  { value: '==', label: 'Equal (==)' }
+  { value: '==', label: 'Equal (==)' },
 ]
 
 const SEVERITIES: { value: Severity; label: string; color: string }[] = [
   { value: 'info', label: 'Info', color: 'bg-blue-500' },
   { value: 'warning', label: 'Warning', color: 'bg-yellow-500' },
-  { value: 'critical', label: 'Critical', color: 'bg-red-500' }
+  { value: 'critical', label: 'Critical', color: 'bg-red-500' },
 ]
 
 const NOTIFICATION_CHANNELS: { value: NotificationChannel; label: string; icon: string }[] = [
   { value: 'email', label: 'Email', icon: '📧' },
   { value: 'slack', label: 'Slack', icon: '💬' },
-  { value: 'webhook', label: 'Webhook', icon: '🔗' }
+  { value: 'webhook', label: 'Webhook', icon: '🔗' },
 ]
 
 // ============================================
@@ -74,14 +74,12 @@ interface FormFieldProps {
 
 const FormField: React.FC<FormFieldProps> = ({ label, required, error, children }) => (
   <div className="mb-4">
-    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+    <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
       {label}
-      {required && <span className="text-red-500 ml-1">*</span>}
+      {required && <span className="ml-1 text-red-500">*</span>}
     </label>
     {children}
-    {error && (
-      <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>
-    )}
+    {error && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
   </div>
 )
 
@@ -99,14 +97,10 @@ interface AlertRuleFormProps {
 // Component
 // ============================================
 
-export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ 
-  rule, 
-  onSave, 
-  onCancel 
-}) => {
+export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({ rule, onSave, onCancel }) => {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  
+
   // Form state
   const [name, setName] = useState(rule?.name || '')
   const [metricType, setMetricType] = useState<MetricType>(rule?.metricType || 'CPU')
@@ -149,7 +143,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
   // Handle submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!validate()) return
 
     setLoading(true)
@@ -163,7 +157,7 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
         severity,
         channels,
         enabled,
-        description: description.trim() || undefined
+        description: description.trim() || undefined,
       })
     } catch (err) {
       setErrors({ submit: err instanceof Error ? err.message : 'Failed to save' })
@@ -174,24 +168,19 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
 
   // Toggle channel
   const toggleChannel = (channel: NotificationChannel) => {
-    setChannels(prev => 
-      prev.includes(channel) 
-        ? prev.filter(c => c !== channel)
-        : [...prev, channel]
+    setChannels(prev =>
+      prev.includes(channel) ? prev.filter(c => c !== channel) : [...prev, channel]
     )
   }
 
   return (
     <div className="p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
           {rule ? 'Edit Alert Rule' : 'Create Alert Rule'}
         </h2>
-        <button
-          onClick={onCancel}
-          className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-        >
+        <button onClick={onCancel} className="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700">
           <CloseIcon />
         </button>
       </div>
@@ -203,12 +192,12 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={e => setName(e.target.value)}
             placeholder="e.g., High CPU Usage Alert"
             className={clsx(
-              'w-full px-4 py-2 border-2 rounded-lg',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-              'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100',
+              'w-full rounded-lg border-2 px-4 py-2',
+              'focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none',
+              'dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100',
               errors.name ? 'border-red-300' : 'border-gray-300'
             )}
           />
@@ -216,25 +205,21 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
 
         {/* Metric Type */}
         <FormField label="Metric Type" required>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {METRIC_TYPES.map((metric) => (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {METRIC_TYPES.map(metric => (
               <button
                 key={metric.value}
                 type="button"
                 onClick={() => setMetricType(metric.value)}
                 className={clsx(
-                  'p-3 border-2 rounded-lg text-left transition-all',
+                  'rounded-lg border-2 p-3 text-left transition-all',
                   metricType === metric.value
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 hover:border-gray-300 dark:border-gray-600 dark:hover:border-gray-500'
                 )}
               >
-                <div className="font-medium text-gray-900 dark:text-gray-100">
-                  {metric.label}
-                </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">
-                  {metric.description}
-                </div>
+                <div className="font-medium text-gray-900 dark:text-gray-100">{metric.label}</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">{metric.description}</div>
               </button>
             ))}
           </div>
@@ -245,14 +230,14 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
           <FormField label="Condition" required>
             <select
               value={condition}
-              onChange={(e) => setCondition(e.target.value as Condition)}
+              onChange={e => setCondition(e.target.value as Condition)}
               className={clsx(
-                'w-full px-4 py-2 border-2 rounded-lg',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-                'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100'
+                'w-full rounded-lg border-2 px-4 py-2',
+                'focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none',
+                'dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100'
               )}
             >
-              {CONDITIONS.map((c) => (
+              {CONDITIONS.map(c => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -264,13 +249,13 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
             <input
               type="number"
               value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
+              onChange={e => setThreshold(e.target.value)}
               placeholder="e.g., 80"
               min="0"
               className={clsx(
-                'w-full px-4 py-2 border-2 rounded-lg',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-                'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100',
+                'w-full rounded-lg border-2 px-4 py-2',
+                'focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none',
+                'dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100',
                 errors.threshold ? 'border-red-300' : 'border-gray-300'
               )}
             />
@@ -282,13 +267,13 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
           <input
             type="number"
             value={duration}
-            onChange={(e) => setDuration(e.target.value)}
+            onChange={e => setDuration(e.target.value)}
             placeholder="e.g., 300"
             min="0"
             className={clsx(
-              'w-full px-4 py-2 border-2 rounded-lg',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-              'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100',
+              'w-full rounded-lg border-2 px-4 py-2',
+              'focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none',
+              'dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100',
               errors.duration ? 'border-red-300' : 'border-gray-300'
             )}
           />
@@ -300,19 +285,19 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
         {/* Severity */}
         <FormField label="Severity" required>
           <div className="flex gap-2">
-            {SEVERITIES.map((s) => (
+            {SEVERITIES.map(s => (
               <button
                 key={s.value}
                 type="button"
                 onClick={() => setSeverity(s.value)}
                 className={clsx(
-                  'flex-1 py-2 px-4 border-2 rounded-lg font-medium transition-all',
+                  'flex-1 rounded-lg border-2 px-4 py-2 font-medium transition-all',
                   severity === s.value
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 hover:border-gray-300 dark:border-gray-600'
                 )}
               >
-                <span className={clsx('inline-block w-2 h-2 rounded-full mr-2', s.color)} />
+                <span className={clsx('mr-2 inline-block h-2 w-2 rounded-full', s.color)} />
                 {s.label}
               </button>
             ))}
@@ -322,13 +307,13 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
         {/* Notification Channels */}
         <FormField label="Notification Channels" required error={errors.channels}>
           <div className="flex gap-2">
-            {NOTIFICATION_CHANNELS.map((ch) => (
+            {NOTIFICATION_CHANNELS.map(ch => (
               <button
                 key={ch.value}
                 type="button"
                 onClick={() => toggleChannel(ch.value)}
                 className={clsx(
-                  'flex-1 py-3 px-4 border-2 rounded-lg font-medium transition-all',
+                  'flex-1 rounded-lg border-2 px-4 py-3 font-medium transition-all',
                   channels.includes(ch.value)
                     ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                     : 'border-gray-200 hover:border-gray-300 dark:border-gray-600'
@@ -345,23 +330,21 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
         <FormField label="Description">
           <textarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={e => setDescription(e.target.value)}
             placeholder="Optional description of this alert rule"
             rows={2}
             className={clsx(
-              'w-full px-4 py-2 border-2 rounded-lg resize-none',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-              'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100'
+              'w-full resize-none rounded-lg border-2 px-4 py-2',
+              'focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none',
+              'dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100'
             )}
           />
         </FormField>
 
         {/* Enabled Toggle */}
-        <div className="flex items-center justify-between py-3 px-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg mb-4">
+        <div className="mb-4 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-700/50">
           <div>
-            <div className="font-medium text-gray-900 dark:text-gray-100">
-              Enable Rule
-            </div>
+            <div className="font-medium text-gray-900 dark:text-gray-100">Enable Rule</div>
             <div className="text-sm text-gray-500 dark:text-gray-400">
               Active rules will trigger alerts when conditions are met
             </div>
@@ -385,26 +368,17 @@ export const AlertRuleForm: React.FC<AlertRuleFormProps> = ({
 
         {/* Error */}
         {errors.submit && (
-          <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20">
             <p className="text-sm text-red-600 dark:text-red-400">{errors.submit}</p>
           </div>
         )}
 
         {/* Actions */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={loading}
-          >
+        <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={loading}
-          >
+          <Button type="submit" variant="primary" loading={loading}>
             {rule ? 'Update Rule' : 'Create Rule'}
           </Button>
         </div>

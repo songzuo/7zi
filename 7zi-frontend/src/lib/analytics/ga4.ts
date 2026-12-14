@@ -73,7 +73,11 @@ export function trackEvent(eventName: string, params?: GA4EventParams): void {
       logger.warn('[GA4] gtag not found on window', { eventName })
     }
   } catch (error) {
-    logger.error('[GA4] Failed to track event', error instanceof Error ? error : new Error(String(error)), { eventName, params })
+    logger.error(
+      '[GA4] Failed to track event',
+      error instanceof Error ? error : new Error(String(error)),
+      { eventName, params }
+    )
   }
 }
 
@@ -118,7 +122,10 @@ export function setUserProperties(properties: GA4UserProperties): void {
       gtag('set', 'user_properties', properties)
     }
   } catch (error) {
-    logger.error('[GA4] Failed to set user properties', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[GA4] Failed to set user properties',
+      error instanceof Error ? error : new Error(String(error))
+    )
   }
 }
 
@@ -139,7 +146,11 @@ export function identifyUser(userId: string, properties?: GA4UserProperties): vo
       logger.debug('[GA4] User identified', { userId })
     }
   } catch (error) {
-    logger.error('[GA4] Failed to identify user', error instanceof Error ? error : new Error(String(error)), { userId })
+    logger.error(
+      '[GA4] Failed to identify user',
+      error instanceof Error ? error : new Error(String(error)),
+      { userId }
+    )
   }
 }
 
@@ -158,6 +169,9 @@ export function clearUser(): void {
       logger.debug('[GA4] User cleared')
     }
   } catch (error) {
-    logger.error('[GA4] Failed to clear user', error instanceof Error ? error : new Error(String(error)))
+    logger.error(
+      '[GA4] Failed to clear user',
+      error instanceof Error ? error : new Error(String(error))
+    )
   }
 }

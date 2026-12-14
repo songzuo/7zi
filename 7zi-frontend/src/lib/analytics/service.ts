@@ -138,10 +138,7 @@ class AnalyticsService {
    *
    * 基于趋势数据聚合出执行总数、成功率、平均耗时、失败数。
    */
-  async getWorkflowStats(
-    workflowId?: string,
-    timeRange: TimeRange = '7d'
-  ): Promise<WorkflowStats> {
+  async getWorkflowStats(workflowId?: string, timeRange: TimeRange = '7d'): Promise<WorkflowStats> {
     const days = TIME_RANGE_TO_DAYS[timeRange] ?? 7
     const cacheKey = `workflow-stats-${workflowId || 'all'}-${timeRange}`
     const cached = this.getFromCache<WorkflowStats>(cacheKey)
@@ -154,9 +151,7 @@ class AnalyticsService {
     const failedCount = trends.reduce((sum, t) => sum + t.failed, 0)
     const successCount = trends.reduce((sum, t) => sum + t.success, 0)
     const avgExecutionTime =
-      trends.length > 0
-        ? trends.reduce((sum, t) => sum + t.avgDuration, 0) / trends.length
-        : 0
+      trends.length > 0 ? trends.reduce((sum, t) => sum + t.avgDuration, 0) / trends.length : 0
 
     const stats: WorkflowStats = {
       totalExecutions,

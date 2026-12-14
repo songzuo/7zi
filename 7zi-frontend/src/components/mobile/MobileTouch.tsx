@@ -137,7 +137,7 @@ export function Touchable({
       className={clsx(
         'touchable',
         // 触控区域最小尺寸
-        'min-w-[44px] min-h-[44px]',
+        'min-h-[44px] min-w-[44px]',
         // 防止双击缩放
         noDoubleTapZoom && 'touch-manipulation',
         // 触摸反馈
@@ -145,7 +145,7 @@ export function Touchable({
         // 过渡动画
         'transition-transform duration-100 ease-out',
         // 禁用状态
-        disabled && 'opacity-50 cursor-not-allowed',
+        disabled && 'cursor-not-allowed opacity-50',
         // 激活状态
         active && 'bg-blue-50 dark:bg-blue-900/20',
         className
@@ -339,7 +339,7 @@ export function PullToRefresh({
       {/* 刷新指示器 */}
       <div
         className={clsx(
-          'absolute left-0 right-0 top-0 z-10',
+          'absolute top-0 right-0 left-0 z-10',
           'flex items-center justify-center',
           'bg-blue-50 dark:bg-blue-900/20',
           'transition-transform duration-200 ease-out',
@@ -378,12 +378,7 @@ export function PullToRefresh({
       </div>
 
       {/* 内容区域 */}
-      <div
-        className={clsx(
-          'transition-transform duration-200',
-          isRefreshing && 'translate-y-16'
-        )}
-      >
+      <div className={clsx('transition-transform duration-200', isRefreshing && 'translate-y-16')}>
         {children}
       </div>
     </div>
@@ -460,7 +455,9 @@ export function MobileTouchStyles() {
         border-radius: 50%;
         background: rgba(0, 0, 0, 0.1);
         transform: translate(-50%, -50%);
-        transition: width 0.3s, height 0.3s;
+        transition:
+          width 0.3s,
+          height 0.3s;
       }
 
       .ripple-effect:active::after {

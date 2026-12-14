@@ -91,10 +91,7 @@ export function VersionHistoryPanel({
         if (selectedVersions[0].id !== version.id) {
           setSelectedVersions([...selectedVersions, version])
           // Generate diff
-          const newDiff = WorkflowDiffEngine.compareVersions(
-            selectedVersions[0],
-            version
-          )
+          const newDiff = WorkflowDiffEngine.compareVersions(selectedVersions[0], version)
           setDiff(newDiff)
           setShowDiff(true)
         } else {
@@ -167,7 +164,7 @@ export function VersionHistoryPanel({
   if (loading) {
     return (
       <div className={`p-6 ${className}`}>
-        <div className="flex items-center justify-center h-64">
+        <div className="flex h-64 items-center justify-center">
           <div className="text-gray-500">Loading version history...</div>
         </div>
       </div>
@@ -177,7 +174,7 @@ export function VersionHistoryPanel({
   if (error) {
     return (
       <div className={`p-6 ${className}`}>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
           <div className="text-red-800">{error}</div>
         </div>
       </div>
@@ -185,7 +182,7 @@ export function VersionHistoryPanel({
   }
 
   return (
-    <div className={`bg-white rounded-lg shadow-lg ${className}`}>
+    <div className={`rounded-lg bg-white shadow-lg ${className}`}>
       {/* Header */}
       <div className="border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
@@ -193,16 +190,16 @@ export function VersionHistoryPanel({
           <div className="flex gap-2">
             <button
               onClick={handleExport}
-              className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+              className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
             >
               Export
             </button>
-            <label className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700 cursor-pointer">
+            <label className="cursor-pointer rounded bg-green-600 px-3 py-1.5 text-sm text-white hover:bg-green-700">
               Import
               <input
                 type="file"
                 accept=".json"
-                onChange={(e) => {
+                onChange={e => {
                   const file = e.target.files?.[0]
                   if (file) handleImport(file)
                 }}
@@ -211,7 +208,7 @@ export function VersionHistoryPanel({
             </label>
             <button
               onClick={handleCompress}
-              className="px-3 py-1.5 text-sm bg-purple-600 text-white rounded hover:bg-purple-700"
+              className="rounded bg-purple-600 px-3 py-1.5 text-sm text-white hover:bg-purple-700"
             >
               Compress
             </button>
@@ -219,10 +216,10 @@ export function VersionHistoryPanel({
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-4 mt-4">
+        <div className="mt-4 flex gap-4">
           <button
             onClick={() => setActiveTab('history')}
-            className={`px-3 py-1.5 text-sm rounded ${
+            className={`rounded px-3 py-1.5 text-sm ${
               activeTab === 'history'
                 ? 'bg-blue-100 text-blue-700'
                 : 'text-gray-600 hover:bg-gray-100'
@@ -232,7 +229,7 @@ export function VersionHistoryPanel({
           </button>
           <button
             onClick={() => setActiveTab('branches')}
-            className={`px-3 py-1.5 text-sm rounded ${
+            className={`rounded px-3 py-1.5 text-sm ${
               activeTab === 'branches'
                 ? 'bg-blue-100 text-blue-700'
                 : 'text-gray-600 hover:bg-gray-100'
@@ -242,7 +239,7 @@ export function VersionHistoryPanel({
           </button>
           <button
             onClick={() => setActiveTab('settings')}
-            className={`px-3 py-1.5 text-sm rounded ${
+            className={`rounded px-3 py-1.5 text-sm ${
               activeTab === 'settings'
                 ? 'bg-blue-100 text-blue-700'
                 : 'text-gray-600 hover:bg-gray-100'
@@ -266,16 +263,10 @@ export function VersionHistoryPanel({
         )}
 
         {activeTab === 'branches' && (
-          <BranchesTab
-            branches={branches}
-            workflowId={workflowId}
-            onRefresh={loadData}
-          />
+          <BranchesTab branches={branches} workflowId={workflowId} onRefresh={loadData} />
         )}
 
-        {activeTab === 'settings' && (
-          <SettingsTab workflowId={workflowId} />
-        )}
+        {activeTab === 'settings' && <SettingsTab workflowId={workflowId} />}
       </div>
 
       {/* Diff View */}
@@ -315,61 +306,53 @@ function HistoryTab({
   return (
     <div className="space-y-2">
       {versions.length === 0 ? (
-        <div className="text-center text-gray-500 py-8">
-          No versions yet
-        </div>
+        <div className="py-8 text-center text-gray-500">No versions yet</div>
       ) : (
-        versions.map((version) => {
-          const isSelected = selectedVersions.some((v) => v.id === version.id)
+        versions.map(version => {
+          const isSelected = selectedVersions.some(v => v.id === version.id)
           const isCurrent = version.id === currentVersionId
 
           return (
             <div
               key={version.id}
-              className={`border rounded-lg p-4 cursor-pointer transition-colors ${
+              className={`cursor-pointer rounded-lg border p-4 transition-colors ${
                 isSelected
                   ? 'border-blue-500 bg-blue-50'
                   : isCurrent
-                  ? 'border-green-500 bg-green-50'
-                  : 'border-gray-200 hover:border-gray-300'
+                    ? 'border-green-500 bg-green-50'
+                    : 'border-gray-200 hover:border-gray-300'
               }`}
               onClick={() => onVersionSelect(version)}
             >
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">
-                      {version.version}
-                    </span>
-                    <span className="text-sm text-gray-600">
-                      {version.name}
-                    </span>
+                    <span className="font-semibold text-gray-900">{version.version}</span>
+                    <span className="text-sm text-gray-600">{version.name}</span>
                     {isCurrent && (
-                      <span className="px-2 py-0.5 text-xs bg-green-100 text-green-700 rounded">
+                      <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700">
                         Current
                       </span>
                     )}
                     {version.metadata?.changeType && (
-                      <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded">
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
                         {version.metadata.changeType}
                       </span>
                     )}
                   </div>
                   {version.description && (
-                    <p className="text-sm text-gray-600 mt-1">
-                      {version.description}
-                    </p>
+                    <p className="mt-1 text-sm text-gray-600">{version.description}</p>
                   )}
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className="mt-2 text-xs text-gray-500">
                     {new Date(version.createdAt).toLocaleString()} by {version.createdBy}
                   </div>
                 </div>
                 <button
-                  onClick={(e) => {
+                  onClick={e => {
                     e.stopPropagation()
                     onRollback(version)
                   }}
-                  className="px-3 py-1 text-sm bg-orange-600 text-white rounded hover:bg-orange-700"
+                  className="rounded bg-orange-600 px-3 py-1 text-sm text-white hover:bg-orange-700"
                 >
                   Rollback
                 </button>
@@ -433,48 +416,39 @@ function BranchesTab({ branches, workflowId, onRefresh }: BranchesTabProps) {
       <div className="flex justify-end">
         <button
           onClick={() => setShowCreateDialog(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
         >
           Create Branch
         </button>
       </div>
 
       {branches.length === 0 ? (
-        <div className="text-center text-gray-500 py-8">
-          No branches yet
-        </div>
+        <div className="py-8 text-center text-gray-500">No branches yet</div>
       ) : (
         <div className="space-y-2">
-          {branches.map((branch) => (
-            <div
-              key={branch.id}
-              className="border border-gray-200 rounded-lg p-4"
-            >
+          {branches.map(branch => (
+            <div key={branch.id} className="rounded-lg border border-gray-200 p-4">
               <div className="flex items-start justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">
-                      {branch.name}
-                    </span>
+                    <span className="font-semibold text-gray-900">{branch.name}</span>
                     {branch.isMain && (
-                      <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">
+                      <span className="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
                         Main
                       </span>
                     )}
                   </div>
                   {branch.metadata?.description && (
-                    <p className="text-sm text-gray-600 mt-1">
-                      {branch.metadata.description}
-                    </p>
+                    <p className="mt-1 text-sm text-gray-600">{branch.metadata.description}</p>
                   )}
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className="mt-2 text-xs text-gray-500">
                     Created {new Date(branch.createdAt).toLocaleString()} by {branch.createdBy}
                   </div>
                 </div>
                 {!branch.isMain && (
                   <button
                     onClick={() => handleDeleteBranch(branch.id)}
-                    className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700"
+                    className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
                   >
                     Delete
                   </button>
@@ -487,45 +461,41 @@ function BranchesTab({ branches, workflowId, onRefresh }: BranchesTabProps) {
 
       {/* Create Branch Dialog */}
       {showCreateDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Create New Branch</h3>
+        <div className="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
+          <div className="w-full max-w-md rounded-lg bg-white p-6">
+            <h3 className="mb-4 text-lg font-semibold">Create New Branch</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Branch Name
-                </label>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Branch Name</label>
                 <input
                   type="text"
                   value={newBranchName}
-                  onChange={(e) => setNewBranchName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  onChange={e => setNewBranchName(e.target.value)}
+                  className="w-full rounded border border-gray-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
                   placeholder="feature/new-feature"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Description
-                </label>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Description</label>
                 <textarea
                   value={newBranchDescription}
-                  onChange={(e) => setNewBranchDescription(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  onChange={e => setNewBranchDescription(e.target.value)}
+                  className="w-full rounded border border-gray-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
                   rows={3}
                   placeholder="Describe this branch..."
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 mt-6">
+            <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => setShowCreateDialog(false)}
-                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded"
+                className="rounded px-4 py-2 text-gray-700 hover:bg-gray-100"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateBranch}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
               >
                 Create
               </button>
@@ -569,15 +539,15 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold mb-4">Snapshot Policy</h3>
+        <h3 className="mb-4 text-lg font-semibold">Snapshot Policy</h3>
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
               id="enable-snapshots"
               checked={policy.enabled}
-              onChange={(e) => setPolicy({ ...policy, enabled: e.target.checked })}
-              className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+              onChange={e => setPolicy({ ...policy, enabled: e.target.checked })}
+              className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
             />
             <label htmlFor="enable-snapshots" className="text-sm font-medium text-gray-700">
               Enable automatic snapshots
@@ -587,13 +557,13 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
           {policy.enabled && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   Time-based interval (minutes)
                 </label>
                 <input
                   type="number"
                   value={policy.timeBased?.intervalMinutes || 30}
-                  onChange={(e) =>
+                  onChange={e =>
                     setPolicy({
                       ...policy,
                       timeBased: {
@@ -602,18 +572,18 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
                       },
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="w-full rounded border border-gray-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   Operation-based threshold
                 </label>
                 <input
                   type="number"
                   value={policy.operationBased?.operationsCount || 10}
-                  onChange={(e) =>
+                  onChange={e =>
                     setPolicy({
                       ...policy,
                       operationBased: {
@@ -622,18 +592,18 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
                       },
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="w-full rounded border border-gray-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-gray-700">
                   Maximum snapshots to keep
                 </label>
                 <input
                   type="number"
                   value={policy.retention?.maxSnapshots || 100}
-                  onChange={(e) =>
+                  onChange={e =>
                     setPolicy({
                       ...policy,
                       retention: {
@@ -642,7 +612,7 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
                       },
                     })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="w-full rounded border border-gray-300 px-3 py-2 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
                 />
               </div>
             </>
@@ -653,7 +623,7 @@ function SettingsTab({ workflowId }: SettingsTabProps) {
       <div className="flex justify-end">
         <button
           onClick={handleSavePolicy}
-          className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
         >
           Save Settings
         </button>
@@ -673,33 +643,30 @@ interface DiffViewProps {
 
 function DiffView({ diff, onClose }: DiffViewProps) {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg w-full max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b">
+    <div className="bg-opacity-50 fixed inset-0 z-50 flex items-center justify-center bg-black">
+      <div className="flex max-h-[80vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg bg-white">
+        <div className="flex items-center justify-between border-b px-6 py-4">
           <h3 className="text-lg font-semibold">Version Diff</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
-          >
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
             ✕
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="flex-1 overflow-y-auto p-6">
           {/* Summary */}
-          <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+          <div className="mb-6 rounded-lg bg-gray-50 p-4">
             <div className="flex gap-6">
               <div>
-                <span className="text-green-600 font-semibold">+{diff.summary.added}</span>
-                <span className="text-gray-600 ml-1">added</span>
+                <span className="font-semibold text-green-600">+{diff.summary.added}</span>
+                <span className="ml-1 text-gray-600">added</span>
               </div>
               <div>
-                <span className="text-red-600 font-semibold">-{diff.summary.removed}</span>
-                <span className="text-gray-600 ml-1">removed</span>
+                <span className="font-semibold text-red-600">-{diff.summary.removed}</span>
+                <span className="ml-1 text-gray-600">removed</span>
               </div>
               <div>
-                <span className="text-orange-600 font-semibold">~{diff.summary.modified}</span>
-                <span className="text-gray-600 ml-1">modified</span>
+                <span className="font-semibold text-orange-600">~{diff.summary.modified}</span>
+                <span className="ml-1 text-gray-600">modified</span>
               </div>
             </div>
           </div>
@@ -707,27 +674,29 @@ function DiffView({ diff, onClose }: DiffViewProps) {
           {/* Nodes Diff */}
           {diff.nodes.length > 0 && (
             <div className="mb-6">
-              <h4 className="font-semibold mb-3">Nodes</h4>
+              <h4 className="mb-3 font-semibold">Nodes</h4>
               <div className="space-y-2">
                 {diff.nodes.map((change, index) => (
                   <div
                     key={index}
-                    className={`p-3 rounded ${
+                    className={`rounded p-3 ${
                       change.type === 'added'
-                        ? 'bg-green-50 border border-green-200'
+                        ? 'border border-green-200 bg-green-50'
                         : change.type === 'removed'
-                        ? 'bg-red-50 border border-red-200'
-                        : 'bg-orange-50 border border-orange-200'
+                          ? 'border border-red-200 bg-red-50'
+                          : 'border border-orange-200 bg-orange-50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`font-semibold ${
-                        change.type === 'added'
-                          ? 'text-green-700'
-                          : change.type === 'removed'
-                          ? 'text-red-700'
-                          : 'text-orange-700'
-                      }`}>
+                      <span
+                        className={`font-semibold ${
+                          change.type === 'added'
+                            ? 'text-green-700'
+                            : change.type === 'removed'
+                              ? 'text-red-700'
+                              : 'text-orange-700'
+                        }`}
+                      >
                         {change.type.toUpperCase()}
                       </span>
                       <span className="text-sm text-gray-600">{change.path}</span>
@@ -741,27 +710,29 @@ function DiffView({ diff, onClose }: DiffViewProps) {
           {/* Edges Diff */}
           {diff.edges.length > 0 && (
             <div className="mb-6">
-              <h4 className="font-semibold mb-3">Edges</h4>
+              <h4 className="mb-3 font-semibold">Edges</h4>
               <div className="space-y-2">
                 {diff.edges.map((change, index) => (
                   <div
                     key={index}
-                    className={`p-3 rounded ${
+                    className={`rounded p-3 ${
                       change.type === 'added'
-                        ? 'bg-green-50 border border-green-200'
+                        ? 'border border-green-200 bg-green-50'
                         : change.type === 'removed'
-                        ? 'bg-red-50 border border-red-200'
-                        : 'bg-orange-50 border border-orange-200'
+                          ? 'border border-red-200 bg-red-50'
+                          : 'border border-orange-200 bg-orange-50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`font-semibold ${
-                        change.type === 'added'
-                          ? 'text-green-700'
-                          : change.type === 'removed'
-                          ? 'text-red-700'
-                          : 'text-orange-700'
-                      }`}>
+                      <span
+                        className={`font-semibold ${
+                          change.type === 'added'
+                            ? 'text-green-700'
+                            : change.type === 'removed'
+                              ? 'text-red-700'
+                              : 'text-orange-700'
+                        }`}
+                      >
                         {change.type.toUpperCase()}
                       </span>
                       <span className="text-sm text-gray-600">{change.path}</span>
@@ -775,27 +746,29 @@ function DiffView({ diff, onClose }: DiffViewProps) {
           {/* Variables Diff */}
           {diff.variables.length > 0 && (
             <div>
-              <h4 className="font-semibold mb-3">Variables</h4>
+              <h4 className="mb-3 font-semibold">Variables</h4>
               <div className="space-y-2">
                 {diff.variables.map((change, index) => (
                   <div
                     key={index}
-                    className={`p-3 rounded ${
+                    className={`rounded p-3 ${
                       change.type === 'added'
-                        ? 'bg-green-50 border border-green-200'
+                        ? 'border border-green-200 bg-green-50'
                         : change.type === 'removed'
-                        ? 'bg-red-50 border border-red-200'
-                        : 'bg-orange-50 border border-orange-200'
+                          ? 'border border-red-200 bg-red-50'
+                          : 'border border-orange-200 bg-orange-50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`font-semibold ${
-                        change.type === 'added'
-                          ? 'text-green-700'
-                          : change.type === 'removed'
-                          ? 'text-red-700'
-                          : 'text-orange-700'
-                      }`}>
+                      <span
+                        className={`font-semibold ${
+                          change.type === 'added'
+                            ? 'text-green-700'
+                            : change.type === 'removed'
+                              ? 'text-red-700'
+                              : 'text-orange-700'
+                        }`}
+                      >
                         {change.type.toUpperCase()}
                       </span>
                       <span className="text-sm text-gray-600">{change.path}</span>
@@ -806,12 +779,8 @@ function DiffView({ diff, onClose }: DiffViewProps) {
             </div>
           )}
 
-          {diff.nodes.length === 0 &&
-           diff.edges.length === 0 &&
-           diff.variables.length === 0 && (
-            <div className="text-center text-gray-500 py-8">
-              No changes detected
-            </div>
+          {diff.nodes.length === 0 && diff.edges.length === 0 && diff.variables.length === 0 && (
+            <div className="py-8 text-center text-gray-500">No changes detected</div>
           )}
         </div>
       </div>

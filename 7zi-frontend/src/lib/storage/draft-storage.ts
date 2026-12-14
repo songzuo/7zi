@@ -1,8 +1,8 @@
 /**
  * Draft Storage - IndexedDB 封装
- * 
+ *
  * 用于工作流草稿的持久化存储
- * 
+ *
  * @package 7zi-frontend
  */
 
@@ -97,7 +97,7 @@ async function getDB(): Promise<IDBPDatabase<WorkflowDraftDB>> {
         // 创建草稿存储区
         if (!db.objectStoreNames.contains('drafts')) {
           const store = db.createObjectStore('drafts', { keyPath: 'id' })
-          
+
           // 创建索引
           store.createIndex('by-workflow', 'workflowId', { unique: false })
           store.createIndex('by-updated', 'metadata.updatedAt', { unique: false })
@@ -114,19 +114,24 @@ async function getDB(): Promise<IDBPDatabase<WorkflowDraftDB>> {
 export const draftStorage = {
   /**
    * 保存草稿
-   * 
+   *
    * @param workflowId - 工作流 ID
    * @param data - 草稿数据
    * @returns 保存后的草稿
    */
-  async saveDraft(workflowId: string, data: Omit<WorkflowDraft, 'id' | 'workflowId' | 'metadata'> & { metadata?: Partial<WorkflowDraft['metadata']> }): Promise<WorkflowDraft> {
+  async saveDraft(
+    workflowId: string,
+    data: Omit<WorkflowDraft, 'id' | 'workflowId' | 'metadata'> & {
+      metadata?: Partial<WorkflowDraft['metadata']>
+    }
+  ): Promise<WorkflowDraft> {
     try {
       const db = await getDB()
       const now = new Date().toISOString()
-      
+
       // 检查是否已存在草稿
       const existing = await this.loadDraft(workflowId)
-      
+
       const draft: WorkflowDraft = {
         id: existing?.id || `draft-${workflowId}-${Date.now()}`,
         workflowId,
@@ -141,12 +146,12 @@ export const draftStorage = {
         },
         autoSavedAt: now,
       }
-      
+
       await db.put('drafts', draft)
-      
+
       // 自动清理最旧的草稿
       await this.cleanupOldDrafts(workflowId)
-      
+
       logger.debug(`[DraftStorage] 草稿已保存: ${draft.id}`)
       return draft
     } catch (error) {
@@ -157,24 +162,24 @@ export const draftStorage = {
 
   /**
    * 加载草稿
-   * 
+   *
    * @param workflowId - 工作流 ID
    * @returns 草稿数据，不存在则返回 null
    */
   async loadDraft(workflowId: string): Promise<WorkflowDraft | null> {
     try {
       const db = await getDB()
-      
+
       // 使用索引查找
       const tx = db.transaction('drafts', 'readonly')
       const index = tx.store.index('by-workflow')
       const cursor = await index.openCursor(IDBKeyRange.only(workflowId))
-      
+
       if (cursor) {
         logger.debug(`[DraftStorage] 草稿已加载: ${cursor.value.id}`)
         return cursor.value
       }
-      
+
       return null
     } catch (error) {
       console.error('[DraftStorage] 加载草稿失败:', error)
@@ -184,25 +189,25 @@ export const draftStorage = {
 
   /**
    * 删除草稿
-   * 
+   *
    * @param workflowId - 工作流 ID
    * @returns 是否删除成功
    */
   async deleteDraft(workflowId: string): Promise<boolean> {
     try {
       const db = await getDB()
-      
+
       // 查找并删除
       const tx = db.transaction('drafts', 'readwrite')
       const index = tx.store.index('by-workflow')
       const cursor = await index.openCursor(IDBKeyRange.only(workflowId))
-      
+
       if (cursor) {
         await cursor.delete()
         logger.debug(`[DraftStorage] 草稿已删除: ${cursor.value.id}`)
         return true
       }
-      
+
       return false
     } catch (error) {
       console.error('[DraftStorage] 删除草稿失败:', error)
@@ -212,14 +217,14 @@ export const draftStorage = {
 
   /**
    * 列出所有草稿
-   * 
+   *
    * @returns 所有草稿列表
    */
   async listDrafts(): Promise<WorkflowDraft[]> {
     try {
       const db = await getDB()
       const drafts = await db.getAllFromIndex('drafts', 'by-updated')
-      
+
       // 按更新时间倒序排列
       return drafts.sort((a, b) => {
         const dateA = new Date(a.metadata?.updatedAt || 0).getTime()
@@ -234,7 +239,7 @@ export const draftStorage = {
 
   /**
    * 检查是否存在草稿
-   * 
+   *
    * @param workflowId - 工作流 ID
    * @returns 是否存在草稿
    */
@@ -249,7 +254,7 @@ export const draftStorage = {
 
   /**
    * 清空所有草稿
-   * 
+   *
    * @returns 删除的草稿数量
    */
   async clearAllDrafts(): Promise<number> {
@@ -257,11 +262,11 @@ export const draftStorage = {
       const db = await getDB()
       const drafts = await db.getAll('drafts')
       const tx = db.transaction('drafts', 'readwrite')
-      
+
       for (const draft of drafts) {
         await tx.store.delete(draft.id)
       }
-      
+
       await tx.done
       logger.debug(`[DraftStorage] 已清空所有草稿，共 ${drafts.length} 个`)
       return drafts.length
@@ -273,7 +278,7 @@ export const draftStorage = {
 
   /**
    * 清理最旧的草稿，确保不超过最大数量限制
-   * 
+   *
    * @param keepWorkflowId - 需要保留的草稿 workflowId（可选）
    * @returns 删除的草稿数量
    */
@@ -281,25 +286,25 @@ export const draftStorage = {
     try {
       const db = await getDB()
       const allDrafts = await db.getAll('drafts')
-      
+
       // 如果没有超过限制，不需要清理
       if (allDrafts.length <= DRAFT_CONFIG.MAX_DRAFTS) {
         return 0
       }
-      
+
       // 按更新时间排序，最旧的排在前面
       const sortedDrafts = allDrafts.sort((a, b) => {
         const dateA = new Date(a.metadata?.updatedAt || 0).getTime()
         const dateB = new Date(b.metadata?.updatedAt || 0).getTime()
         return dateA - dateB
       })
-      
+
       // 需要删除的数量
       const deleteCount = allDrafts.length - DRAFT_CONFIG.MAX_DRAFTS
       let deletedCount = 0
-      
+
       const tx = db.transaction('drafts', 'readwrite')
-      
+
       for (let i = 0; i < deleteCount; i++) {
         const draft = sortedDrafts[i]
         // 如果这个草稿是需要保留的，跳过
@@ -309,13 +314,13 @@ export const draftStorage = {
         await tx.store.delete(draft.id)
         deletedCount++
       }
-      
+
       await tx.done
-      
+
       if (deletedCount > 0) {
         logger.debug(`[DraftStorage] 已清理 ${deletedCount} 个最旧的草稿`)
       }
-      
+
       return deletedCount
     } catch (error) {
       console.error('[DraftStorage] 清理草稿失败:', error)
@@ -325,7 +330,7 @@ export const draftStorage = {
 
   /**
    * 获取当前草稿数量
-   * 
+   *
    * @returns 草稿数量
    */
   async getDraftCount(): Promise<number> {

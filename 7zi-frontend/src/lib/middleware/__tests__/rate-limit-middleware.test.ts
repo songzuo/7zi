@@ -5,7 +5,12 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { TokenBucketRateLimiter, SlidingWindowRateLimiter, RateLimitAlgorithm, createRateLimitMiddleware } from '../rate-limit-middleware'
+import {
+  TokenBucketRateLimiter,
+  SlidingWindowRateLimiter,
+  RateLimitAlgorithm,
+  createRateLimitMiddleware,
+} from '../rate-limit-middleware'
 import { NextRequest, NextResponse } from 'next/server'
 
 describe('TokenBucketRateLimiter', () => {
@@ -22,7 +27,7 @@ describe('TokenBucketRateLimiter', () => {
 
   it('should allow requests within limit', async () => {
     const result = await limiter.consume('test-key')
-    
+
     expect(result.allowed).toBe(true)
     expect(result.remaining).toBe(4)
     expect(result.limit).toBe(5)
@@ -34,10 +39,10 @@ describe('TokenBucketRateLimiter', () => {
     for (let i = 0; i < 5; i++) {
       await limiter.consume('test-key')
     }
-    
+
     // Next request should be blocked
     const result = await limiter.consume('test-key')
-    
+
     expect(result.allowed).toBe(false)
     expect(result.remaining).toBe(0)
     expect(result.exceeded).toBe(true)
@@ -46,7 +51,7 @@ describe('TokenBucketRateLimiter', () => {
   it('should track different keys separately', async () => {
     const result1 = await limiter.consume('key1')
     const result2 = await limiter.consume('key2')
-    
+
     expect(result1.remaining).toBe(4)
     expect(result2.remaining).toBe(4)
   })
@@ -56,10 +61,10 @@ describe('TokenBucketRateLimiter', () => {
     for (let i = 0; i < 5; i++) {
       await limiter.consume('test-key')
     }
-    
+
     // Wait for refill (100ms should give 0.5 tokens, rounded to 0)
     await new Promise(resolve => setTimeout(resolve, 100))
-    
+
     const result = await limiter.consume('test-key')
     // Should still be blocked because tokens < 1
     expect(result.allowed).toBe(false)
@@ -69,20 +74,20 @@ describe('TokenBucketRateLimiter', () => {
     // Consume some tokens
     await limiter.consume('test-key')
     await limiter.consume('test-key')
-    
+
     // Reset
     limiter.reset('test-key')
-    
+
     // Should have full capacity again
     const result = await limiter.consume('test-key')
-    
+
     expect(result.remaining).toBe(4)
     expect(result.allowed).toBe(true)
   })
 
   it('should cleanup expired entries', async () => {
     await limiter.consume('test-key')
-    
+
     // Manually set old timestamp by creating new limiter
     const oldLimiter = new TokenBucketRateLimiter(5, 5, 60000)
     oldLimiter.cleanup()
@@ -102,7 +107,7 @@ describe('SlidingWindowRateLimiter', () => {
 
   it('should allow requests within limit', async () => {
     const result = await limiter.increment('test-key')
-    
+
     expect(result.allowed).toBe(true)
     expect(result.remaining).toBe(4)
     expect(result.limit).toBe(5)
@@ -115,10 +120,10 @@ describe('SlidingWindowRateLimiter', () => {
       const result = await limiter.increment('test-key')
       expect(result.allowed).toBe(true)
     }
-    
+
     // Next request should be blocked
     const result = await limiter.increment('test-key')
-    
+
     expect(result.allowed).toBe(false)
     expect(result.remaining).toBe(0)
     expect(result.exceeded).toBe(true)
@@ -128,10 +133,10 @@ describe('SlidingWindowRateLimiter', () => {
     await limiter.increment('key1')
     await limiter.increment('key1')
     await limiter.increment('key2')
-    
+
     const result1 = await limiter.increment('key1')
     const result2 = await limiter.increment('key2')
-    
+
     expect(result1.remaining).toBe(2) // key1: 3/5
     expect(result2.remaining).toBe(3) // key2: 2/5
   })
@@ -140,22 +145,22 @@ describe('SlidingWindowRateLimiter', () => {
     // Make some requests
     await limiter.increment('test-key')
     await limiter.increment('test-key')
-    
+
     // Reset
     limiter.reset('test-key')
-    
+
     // Should be allowed again
     const result = await limiter.increment('test-key')
-    
+
     expect(result.remaining).toBe(4)
     expect(result.allowed).toBe(true)
   })
 
   it('should cleanup expired entries', async () => {
     await limiter.increment('test-key')
-    
+
     const cleaned = limiter.cleanup()
-    
+
     // Should clean some entries (implementation dependent)
     expect(typeof cleaned).toBe('number')
   })
@@ -176,7 +181,7 @@ describe('RateLimitMiddleware', () => {
       enableHeaders: true,
       enableLogging: false,
     })
-    
+
     expect(middleware).toBeDefined()
   })
 
@@ -187,17 +192,17 @@ describe('RateLimitMiddleware', () => {
       enableHeaders: true,
       enableLogging: false,
     })
-    
+
     // First request should pass
     const request1 = new NextRequest('http://localhost/api/test')
     const response1 = await middleware(request1)
     expect(response1.status).toBe(200)
-    
+
     // Second request should be blocked
     const request2 = new NextRequest('http://localhost/api/test')
     const response2 = await middleware(request2)
     expect(response2.status).toBe(429)
-    
+
     // Should have rate limit headers
     expect(response2.headers.get('X-RateLimit-Limit')).toBe('1')
     expect(response2.headers.get('X-RateLimit-Remaining')).toBe('0')
@@ -211,10 +216,10 @@ describe('RateLimitMiddleware', () => {
       enableHeaders: true,
       enableLogging: false,
     })
-    
+
     const request = new NextRequest('http://localhost/api/test')
     const response = await middleware(request)
-    
+
     expect(response.headers.get('X-RateLimit-Limit')).toBe('100')
     expect(response.headers.get('X-RateLimit-Remaining')).toBeDefined()
     expect(response.headers.get('X-RateLimit-Reset')).toBeDefined()
@@ -224,23 +229,23 @@ describe('RateLimitMiddleware', () => {
     middleware = createRateLimitMiddleware({
       maxRequests: 1,
       windowMs: 60000,
-      skip: (request) => {
+      skip: request => {
         return request.headers.get('x-skip-rate-limit') === 'true'
       },
       enableLogging: false,
     })
-    
+
     // Request with skip header should pass
     const request1 = new NextRequest('http://localhost/api/test')
     request1.headers.set('x-skip-rate-limit', 'true')
     const response1 = await middleware(request1)
     expect(response1.status).toBe(200)
-    
+
     // First normal request should pass
     const request2 = new NextRequest('http://localhost/api/test')
     const response2 = await middleware(request2)
     expect(response2.status).toBe(200)
-    
+
     // Second normal request should be blocked
     const request3 = new NextRequest('http://localhost/api/test')
     const response3 = await middleware(request3)
@@ -251,24 +256,24 @@ describe('RateLimitMiddleware', () => {
     middleware = createRateLimitMiddleware({
       maxRequests: 1,
       windowMs: 60000,
-      keyGenerator: (request) => {
+      keyGenerator: request => {
         return `custom:${request.headers.get('x-user-id') || 'anonymous'}`
       },
       enableLogging: false,
     })
-    
+
     // First request from user 1
     const request1 = new NextRequest('http://localhost/api/test')
     request1.headers.set('x-user-id', 'user1')
     const response1 = await middleware(request1)
     expect(response1.status).toBe(200)
-    
+
     // Second request from user 1 should be blocked
     const request2 = new NextRequest('http://localhost/api/test')
     request2.headers.set('x-user-id', 'user1')
     const response2 = await middleware(request2)
     expect(response2.status).toBe(429)
-    
+
     // First request from user 2 should pass
     const request3 = new NextRequest('http://localhost/api/test')
     request3.headers.set('x-user-id', 'user2')
@@ -284,17 +289,17 @@ describe('RateLimitMiddleware', () => {
       message: customMessage,
       enableLogging: false,
     })
-    
+
     // First request
     const request1 = new NextRequest('http://localhost/api/test')
     await middleware(request1)
-    
+
     // Second request
     const request2 = new NextRequest('http://localhost/api/test')
     const response2 = await middleware(request2)
-    
+
     expect(response2.status).toBe(429)
-    
+
     // Check response body (if using default onLimitReached)
     const body = await response2.json()
     expect(body.message).toBeDefined()
@@ -308,19 +313,19 @@ describe('RateLimitMiddleware', () => {
       windowMs: 60000,
       enableLogging: false,
     })
-    
+
     const request1 = new NextRequest('http://localhost/api/test')
     const response1 = await tokenBucketMiddleware(request1)
     expect(response1.status).toBe(200)
-    
+
     const request2 = new NextRequest('http://localhost/api/test')
     const response2 = await tokenBucketMiddleware(request2)
     expect(response2.status).toBe(200)
-    
+
     const request3 = new NextRequest('http://localhost/api/test')
     const response3 = await tokenBucketMiddleware(request3)
     expect(response3.status).toBe(429)
-    
+
     // Test Sliding Window
     const slidingWindowMiddleware = createRateLimitMiddleware({
       algorithm: RateLimitAlgorithm.SLIDING_WINDOW,
@@ -328,15 +333,15 @@ describe('RateLimitMiddleware', () => {
       windowMs: 60000,
       enableLogging: false,
     })
-    
+
     const request4 = new NextRequest('http://localhost/api/test2')
     const response4 = await slidingWindowMiddleware(request4)
     expect(response4.status).toBe(200)
-    
+
     const request5 = new NextRequest('http://localhost/api/test2')
     const response5 = await slidingWindowMiddleware(request5)
     expect(response5.status).toBe(200)
-    
+
     const request6 = new NextRequest('http://localhost/api/test2')
     const response6 = await slidingWindowMiddleware(request6)
     expect(response6.status).toBe(429)
@@ -351,14 +356,14 @@ describe('Rate Limit Headers', () => {
       enableHeaders: true,
       enableLogging: false,
     })
-    
+
     const request = new NextRequest('http://localhost/api/test')
     const response = await middleware(request)
-    
+
     const limit = response.headers.get('X-RateLimit-Limit')
     const remaining = response.headers.get('X-RateLimit-Remaining')
     const reset = response.headers.get('X-RateLimit-Reset')
-    
+
     expect(limit).toBe('100')
     expect(remaining).toBe('99')
     expect(reset).toBeDefined()
@@ -372,15 +377,15 @@ describe('Rate Limit Headers', () => {
       enableHeaders: true,
       enableLogging: false,
     })
-    
+
     // First request
     const request1 = new NextRequest('http://localhost/api/test')
     await middleware(request1)
-    
+
     // Second request should be blocked
     const request2 = new NextRequest('http://localhost/api/test')
     const response2 = await middleware(request2)
-    
+
     expect(response2.headers.get('Retry-After')).toBeDefined()
   })
 })
@@ -393,7 +398,7 @@ describe('Algorithm Selection', () => {
       windowMs: 60000,
       enableLogging: false,
     })
-    
+
     // Token Bucket allows some burst
     let allowed = 0
     for (let i = 0; i < 15; i++) {
@@ -401,7 +406,7 @@ describe('Algorithm Selection', () => {
       const response = await middleware(request)
       if (response.status === 200) allowed++
     }
-    
+
     // Token Bucket should allow more requests initially
     expect(allowed).toBeGreaterThan(0)
   })
@@ -413,7 +418,7 @@ describe('Algorithm Selection', () => {
       windowMs: 60000,
       enableLogging: false,
     })
-    
+
     // Sliding Window is stricter
     let allowed = 0
     for (let i = 0; i < 10; i++) {
@@ -421,7 +426,7 @@ describe('Algorithm Selection', () => {
       const response = await middleware(request)
       if (response.status === 200) allowed++
     }
-    
+
     // Should allow exactly maxRequests
     expect(allowed).toBe(5)
   })

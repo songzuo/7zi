@@ -96,9 +96,7 @@ describe('PerformanceDashboard', () => {
       render(<PerformanceDashboard />)
 
       expect(screen.getByText('Performance Dashboard')).toBeInTheDocument()
-      expect(
-        screen.getByText('Real-time performance monitoring and analysis')
-      ).toBeInTheDocument()
+      expect(screen.getByText('Real-time performance monitoring and analysis')).toBeInTheDocument()
     })
 
     it('should render tabs', () => {
@@ -320,11 +318,7 @@ describe('PerformanceDashboard', () => {
         resourceScore: 70,
         status: 'warning',
         violations: [],
-        recommendations: [
-          'Optimize LCP',
-          'Reduce memory usage',
-          'Improve API response time',
-        ],
+        recommendations: ['Optimize LCP', 'Reduce memory usage', 'Improve API response time'],
       })
       ;(budgetManager.getActiveNotifications as Mock).mockReturnValue([])
 

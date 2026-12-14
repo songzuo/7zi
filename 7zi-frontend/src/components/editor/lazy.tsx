@@ -22,7 +22,12 @@ import { cn } from '@/lib/utils'
 
 function EditorSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn('animate-pulse rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800', className)}>
+    <div
+      className={cn(
+        'animate-pulse rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800',
+        className
+      )}
+    >
       <div className="flex flex-wrap items-center gap-1 rounded-t-lg border-b border-gray-200 bg-gray-100 p-2 dark:border-gray-700 dark:bg-gray-700">
         {[...Array(8)].map((_, i) => (
           <div key={i} className="h-6 w-6 rounded bg-gray-300 dark:bg-gray-600" />
@@ -39,7 +44,12 @@ function EditorSkeleton({ className }: { className?: string }) {
 
 function SimpleEditorSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn('animate-pulse rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800', className)}>
+    <div
+      className={cn(
+        'animate-pulse rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800',
+        className
+      )}
+    >
       <div className="min-h-[100px]">
         <div className="mb-2 h-4 w-3/4 rounded bg-gray-200 dark:bg-gray-700" />
         <div className="h-4 w-1/2 rounded bg-gray-200 dark:bg-gray-700" />
@@ -57,9 +67,9 @@ export const LazyRichTextEditor = dynamic(
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">Editor failed to load</div>
+      if (error) return <div className="p-4 text-red-500">Editor failed to load</div>
       return <EditorSkeleton className="w-full" />
-    }
+    },
   }
 )
 
@@ -68,9 +78,9 @@ export const LazyRichTextEditorSimple = dynamic(
   {
     ssr: false,
     loading: ({ error }) => {
-      if (error) return <div className="text-red-500 p-4">Editor failed to load</div>
+      if (error) return <div className="p-4 text-red-500">Editor failed to load</div>
       return <SimpleEditorSkeleton className="w-full" />
-    }
+    },
   }
 )
 
@@ -78,7 +88,7 @@ export const LazyRichTextEditorReadOnly = dynamic(
   () => import('./RichTextEditor').then(mod => mod.RichTextEditorReadOnly),
   {
     ssr: false,
-    loading: () => <SimpleEditorSkeleton className="w-full" />
+    loading: () => <SimpleEditorSkeleton className="w-full" />,
   }
 )
 
@@ -88,7 +98,7 @@ export const LazyRichTextEditorWithHook = dynamic(
   () => import('./RichTextEditor').then(mod => mod.RichTextEditor),
   {
     ssr: false,
-    loading: () => <EditorSkeleton className="w-full" />
+    loading: () => <EditorSkeleton className="w-full" />,
   }
 )
 

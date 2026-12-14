@@ -2,7 +2,7 @@
 
 /**
  * AlertHistory Component - Displays alert history list
- * 
+ *
  * @version 1.0.0
  * @date 2026-04-03
  */
@@ -19,19 +19,34 @@ import { Button } from '@/components/ui/Button'
 
 const AlertCircleIcon = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
   </svg>
 )
 
 const CheckCircleIcon = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
   </svg>
 )
 
 const ClockIcon = () => (
   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
   </svg>
 )
 
@@ -45,24 +60,24 @@ const formatTime = (isoString: string) => {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   })
 }
 
 const formatDuration = (startTime: string, endTime?: string) => {
   if (!endTime) return 'Active'
-  
+
   const start = new Date(startTime).getTime()
   const end = new Date(endTime).getTime()
   const durationMs = end - start
-  
+
   const minutes = Math.floor(durationMs / 60000)
   if (minutes < 60) return `${minutes}m`
-  
+
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
   if (hours < 24) return `${hours}h ${remainingMinutes}m`
-  
+
   const days = Math.floor(hours / 24)
   const remainingHours = hours % 24
   return `${days}d ${remainingHours}h`
@@ -80,14 +95,16 @@ const SeverityBadge: React.FC<SeverityBadgeProps> = ({ severity }) => {
   const styles = {
     info: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
     warning: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
-    critical: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+    critical: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
   }
 
   return (
-    <span className={clsx(
-      'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
-      styles[severity]
-    )}>
+    <span
+      className={clsx(
+        'inline-flex items-center rounded px-2 py-0.5 text-xs font-medium',
+        styles[severity]
+      )}
+    >
       {severity.toUpperCase()}
     </span>
   )
@@ -105,20 +122,22 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
   const styles = {
     active: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
     resolved: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    acknowledged: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+    acknowledged: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
   }
 
   const icons = {
     active: <AlertCircleIcon />,
     resolved: <CheckCircleIcon />,
-    acknowledged: <ClockIcon />
+    acknowledged: <ClockIcon />,
   }
 
   return (
-    <span className={clsx(
-      'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium',
-      styles[status]
-    )}>
+    <span
+      className={clsx(
+        'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium',
+        styles[status]
+      )}
+    >
       {icons[status]}
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
@@ -153,24 +172,20 @@ const AlertHistoryItem: React.FC<AlertHistoryItemProps> = ({ alert, onAcknowledg
         <div className="flex items-start justify-between">
           <div className="flex-1">
             {/* Header */}
-            <div className="flex items-center gap-2 mb-2">
-              <h4 className="font-medium text-gray-900 dark:text-gray-100">
-                {alert.ruleName}
-              </h4>
+            <div className="mb-2 flex items-center gap-2">
+              <h4 className="font-medium text-gray-900 dark:text-gray-100">{alert.ruleName}</h4>
               <SeverityBadge severity={alert.severity} />
               <StatusBadge status={alert.status} />
             </div>
 
             {/* Details */}
-            <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 dark:text-gray-400 mb-2">
+            <div className="mb-2 flex flex-wrap items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
               <span>
-                <code className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-800 rounded">
+                <code className="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
                   {alert.metricType} {alert.condition} {alert.threshold}
                 </code>
                 {' → '}
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {alert.value}
-                </span>
+                <span className="font-medium text-gray-900 dark:text-gray-100">{alert.value}</span>
               </span>
             </div>
 
@@ -182,15 +197,11 @@ const AlertHistoryItem: React.FC<AlertHistoryItemProps> = ({ alert, onAcknowledg
               </span>
               {alert.resolvedAt && (
                 <span>
-                  Resolved: {formatTime(alert.resolvedAt)}
-                  {' '}({formatDuration(alert.triggeredAt, alert.resolvedAt)})
+                  Resolved: {formatTime(alert.resolvedAt)} (
+                  {formatDuration(alert.triggeredAt, alert.resolvedAt)})
                 </span>
               )}
-              {alert.acknowledgedBy && (
-                <span>
-                  Acknowledged by: {alert.acknowledgedBy}
-                </span>
-              )}
+              {alert.acknowledgedBy && <span>Acknowledged by: {alert.acknowledgedBy}</span>}
             </div>
           </div>
 
@@ -220,18 +231,15 @@ interface AlertHistoryListProps {
   onAcknowledge?: (id: string) => Promise<void>
 }
 
-export const AlertHistoryList: React.FC<AlertHistoryListProps> = ({ 
-  history,
-  onAcknowledge 
-}) => {
+export const AlertHistoryList: React.FC<AlertHistoryListProps> = ({ history, onAcknowledge }) => {
   if (history.length === 0) {
     return (
       <Card>
         <CardBody className="p-12 text-center">
-          <div className="text-gray-400 mb-4">
+          <div className="mb-4 text-gray-400">
             <CheckCircleIcon />
           </div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+          <h3 className="mb-2 text-lg font-medium text-gray-900 dark:text-gray-100">
             No Alert History
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -243,35 +251,32 @@ export const AlertHistoryList: React.FC<AlertHistoryListProps> = ({
   }
 
   // Group alerts by date
-  const groupedHistory = history.reduce((groups, alert) => {
-    const date = new Date(alert.triggeredAt).toLocaleDateString(undefined, {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
-    
-    if (!groups[date]) {
-      groups[date] = []
-    }
-    groups[date].push(alert)
-    
-    return groups
-  }, {} as Record<string, AlertHistoryType[]>)
+  const groupedHistory = history.reduce(
+    (groups, alert) => {
+      const date = new Date(alert.triggeredAt).toLocaleDateString(undefined, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+
+      if (!groups[date]) {
+        groups[date] = []
+      }
+      groups[date].push(alert)
+
+      return groups
+    },
+    {} as Record<string, AlertHistoryType[]>
+  )
 
   return (
     <div>
       {Object.entries(groupedHistory).map(([date, alerts]) => (
         <div key={date} className="mb-6">
-          <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">
-            {date}
-          </h3>
-          {alerts.map((alert) => (
-            <AlertHistoryItem 
-              key={alert.id} 
-              alert={alert}
-              onAcknowledge={onAcknowledge}
-            />
+          <h3 className="mb-3 text-sm font-medium text-gray-500 dark:text-gray-400">{date}</h3>
+          {alerts.map(alert => (
+            <AlertHistoryItem key={alert.id} alert={alert} onAcknowledge={onAcknowledge} />
           ))}
         </div>
       ))}
@@ -296,18 +301,20 @@ interface AlertHistoryFilterProps {
 
 export const AlertHistoryFilter: React.FC<AlertHistoryFilterProps> = ({
   filters,
-  onFilterChange
+  onFilterChange,
 }) => {
   return (
-    <div className="flex flex-wrap gap-2 mb-4">
+    <div className="mb-4 flex flex-wrap gap-2">
       {/* Status Filter */}
       <select
         value={filters.status || ''}
-        onChange={(e) => onFilterChange({ 
-          ...filters, 
-          status: e.target.value as AlertHistoryFilters['status'] || undefined 
-        })}
-        className="px-3 py-2 border rounded-lg text-sm dark:bg-gray-700 dark:border-gray-600"
+        onChange={e =>
+          onFilterChange({
+            ...filters,
+            status: (e.target.value as AlertHistoryFilters['status']) || undefined,
+          })
+        }
+        className="rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700"
       >
         <option value="">All Status</option>
         <option value="active">Active</option>
@@ -318,11 +325,13 @@ export const AlertHistoryFilter: React.FC<AlertHistoryFilterProps> = ({
       {/* Severity Filter */}
       <select
         value={filters.severity || ''}
-        onChange={(e) => onFilterChange({ 
-          ...filters, 
-          severity: e.target.value as Severity || undefined 
-        })}
-        className="px-3 py-2 border rounded-lg text-sm dark:bg-gray-700 dark:border-gray-600"
+        onChange={e =>
+          onFilterChange({
+            ...filters,
+            severity: (e.target.value as Severity) || undefined,
+          })
+        }
+        className="rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700"
       >
         <option value="">All Severity</option>
         <option value="info">Info</option>
@@ -333,11 +342,13 @@ export const AlertHistoryFilter: React.FC<AlertHistoryFilterProps> = ({
       {/* Metric Type Filter */}
       <select
         value={filters.metricType || ''}
-        onChange={(e) => onFilterChange({ 
-          ...filters, 
-          metricType: e.target.value as MetricType || undefined 
-        })}
-        className="px-3 py-2 border rounded-lg text-sm dark:bg-gray-700 dark:border-gray-600"
+        onChange={e =>
+          onFilterChange({
+            ...filters,
+            metricType: (e.target.value as MetricType) || undefined,
+          })
+        }
+        className="rounded-lg border px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700"
       >
         <option value="">All Metrics</option>
         <option value="CPU">CPU</option>

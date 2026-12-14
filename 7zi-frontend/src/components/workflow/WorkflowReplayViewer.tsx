@@ -56,22 +56,18 @@ const NodeDetailsPanel: React.FC<{
   step: ReplayStep | null
 }> = ({ step }) => {
   if (!step) {
-    return (
-      <div className="p-4 text-center text-muted-foreground">
-        选择节点查看详情
-      </div>
-    )
+    return <div className="text-muted-foreground p-4 text-center">选择节点查看详情</div>
   }
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="space-y-4 p-4">
       {/* 节点基本信息 */}
       <div className="space-y-2">
         <div className="text-sm font-medium">{step.nodeName}</div>
-        <div className="text-xs text-muted-foreground">
+        <div className="text-muted-foreground text-xs">
           类型: {step.nodeType} | ID: {step.nodeId}
         </div>
-        <div className="text-xs text-muted-foreground">
+        <div className="text-muted-foreground text-xs">
           时间: {new Date(step.timestamp).toLocaleString()}
         </div>
       </div>
@@ -80,7 +76,7 @@ const NodeDetailsPanel: React.FC<{
       <div className="flex items-center gap-2">
         <span
           className={cn(
-            'px-2 py-1 text-xs rounded',
+            'rounded px-2 py-1 text-xs',
             step.type === 'enter'
               ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
               : 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
@@ -88,7 +84,7 @@ const NodeDetailsPanel: React.FC<{
         >
           {step.type === 'enter' ? '进入' : '退出'}
         </span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           相对时间: {(step.relativeTime / 1000).toFixed(2)}s
         </span>
       </div>
@@ -99,8 +95,8 @@ const NodeDetailsPanel: React.FC<{
           {/* 输入数据 */}
           {step.data.input !== undefined && (
             <div>
-              <div className="text-xs font-medium mb-1">输入数据</div>
-              <pre className="bg-muted p-2 rounded text-xs overflow-auto max-h-32">
+              <div className="mb-1 text-xs font-medium">输入数据</div>
+              <pre className="bg-muted max-h-32 overflow-auto rounded p-2 text-xs">
                 {JSON.stringify(step.data.input, null, 2)}
               </pre>
             </div>
@@ -109,8 +105,8 @@ const NodeDetailsPanel: React.FC<{
           {/* 输出数据 */}
           {step.data.output !== undefined && (
             <div>
-              <div className="text-xs font-medium mb-1">输出数据</div>
-              <pre className="bg-muted p-2 rounded text-xs overflow-auto max-h-32">
+              <div className="mb-1 text-xs font-medium">输出数据</div>
+              <pre className="bg-muted max-h-32 overflow-auto rounded p-2 text-xs">
                 {JSON.stringify(step.data.output, null, 2)}
               </pre>
             </div>
@@ -119,8 +115,8 @@ const NodeDetailsPanel: React.FC<{
           {/* 错误信息 */}
           {step.data.error && (
             <div>
-              <div className="text-xs font-medium mb-1 text-destructive">错误信息</div>
-              <div className="bg-destructive/10 p-2 rounded text-xs text-destructive">
+              <div className="text-destructive mb-1 text-xs font-medium">错误信息</div>
+              <div className="bg-destructive/10 text-destructive rounded p-2 text-xs">
                 {step.data.error}
               </div>
             </div>
@@ -129,7 +125,7 @@ const NodeDetailsPanel: React.FC<{
           {/* 状态 */}
           {step.data.status && (
             <div>
-              <div className="text-xs font-medium mb-1">状态</div>
+              <div className="mb-1 text-xs font-medium">状态</div>
               <span className="text-xs">{step.data.status}</span>
             </div>
           )}
@@ -157,15 +153,9 @@ const WorkflowGraph: React.FC<{
     style: {
       ...node.style,
       opacity: currentNodeId && node.id !== currentNodeId ? 0.4 : 1,
-      boxShadow:
-        node.id === currentNodeId
-          ? '0 0 0 3px rgba(59, 130, 246, 0.5)'
-          : undefined,
+      boxShadow: node.id === currentNodeId ? '0 0 0 3px rgba(59, 130, 246, 0.5)' : undefined,
     },
-    className: cn(
-      node.className,
-      node.id === currentNodeId && 'ring-2 ring-primary'
-    ),
+    className: cn(node.className, node.id === currentNodeId && 'ring-2 ring-primary'),
     data: {
       ...node.data,
       status: nodeStatus[node.id] || 'pending',
@@ -355,7 +345,7 @@ export const WorkflowReplayViewer: React.FC<WorkflowReplayViewerProps> = ({
       style={{ height: typeof height === 'number' ? `${height}px` : height }}
     >
       {/* 工作流图 */}
-      <div className="flex-1 relative border rounded-lg overflow-hidden bg-background">
+      <div className="bg-background relative flex-1 overflow-hidden rounded-lg border">
         <WorkflowGraph
           nodes={nodes}
           edges={edges}
@@ -383,10 +373,8 @@ export const WorkflowReplayViewer: React.FC<WorkflowReplayViewerProps> = ({
       />
 
       {/* 节点详情面板 */}
-      <div className="border rounded-lg bg-card">
-        <div className="px-4 py-2 border-b font-medium text-sm">
-          节点详情
-        </div>
+      <div className="bg-card rounded-lg border">
+        <div className="border-b px-4 py-2 text-sm font-medium">节点详情</div>
         <NodeDetailsPanel step={currentStep} />
       </div>
     </div>

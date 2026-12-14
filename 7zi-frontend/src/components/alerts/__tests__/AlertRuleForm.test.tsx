@@ -28,7 +28,21 @@ vi.mock('@/components/ui/Button', () => ({
 
 // Mock the Input component
 vi.mock('@/components/ui/Input', () => ({
-  Input: ({ label, error, size, prefix, suffix, helperText, success, warning, fullWidth, validationState, showValidationIcon, animated, ...props }: InputProps) => (
+  Input: ({
+    label,
+    error,
+    size,
+    prefix,
+    suffix,
+    helperText,
+    success,
+    warning,
+    fullWidth,
+    validationState,
+    showValidationIcon,
+    animated,
+    ...props
+  }: InputProps) => (
     <div>
       {label && <label>{label}</label>}
       <input {...props} />
@@ -47,26 +61,14 @@ describe('AlertRuleForm', () => {
 
   describe('Create Mode', () => {
     it('should render form with default values', () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       expect(screen.getByText('Create Alert Rule')).toBeInTheDocument()
       expect(screen.getByPlaceholderText('e.g., High CPU Usage Alert')).toBeInTheDocument()
     })
 
     it('should show validation errors for empty required fields', async () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       const submitButton = screen.getByRole('button', { name: /create rule/i })
       fireEvent.click(submitButton)
@@ -80,13 +82,7 @@ describe('AlertRuleForm', () => {
     it('should call onSave with correct data when form is valid', async () => {
       mockOnSave.mockResolvedValueOnce(undefined)
 
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Fill the form
       const nameInput = screen.getByPlaceholderText('e.g., High CPU Usage Alert')
@@ -116,13 +112,7 @@ describe('AlertRuleForm', () => {
     })
 
     it('should allow selecting different metric types', () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Click Memory metric
       const memoryButton = screen.getByRole('button', { name: /memory/i })
@@ -133,13 +123,7 @@ describe('AlertRuleForm', () => {
     })
 
     it('should allow toggling notification channels', () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Slack should not be selected by default
       const slackButton = screen.getByRole('button', { name: /slack/i })
@@ -150,13 +134,7 @@ describe('AlertRuleForm', () => {
     })
 
     it('should allow toggling enabled state', () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Find the enabled toggle by text content
       const enabledToggle = screen.getByText('Enable Rule')
@@ -182,13 +160,7 @@ describe('AlertRuleForm', () => {
     }
 
     it('should render form with existing rule data', () => {
-      render(
-        <AlertRuleForm 
-          rule={existingRule} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={existingRule} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       expect(screen.getByText('Edit Alert Rule')).toBeInTheDocument()
       expect(screen.getByDisplayValue('Existing Rule')).toBeInTheDocument()
@@ -198,13 +170,7 @@ describe('AlertRuleForm', () => {
     it('should call onSave with updated data', async () => {
       mockOnSave.mockResolvedValueOnce(undefined)
 
-      render(
-        <AlertRuleForm 
-          rule={existingRule} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={existingRule} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Update name
       const nameInput = screen.getByDisplayValue('Existing Rule')
@@ -226,13 +192,7 @@ describe('AlertRuleForm', () => {
 
   describe('Form Validation', () => {
     it('should validate name length', async () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       const nameInput = screen.getByPlaceholderText('e.g., High CPU Usage Alert')
       const longName = 'a'.repeat(101)
@@ -249,13 +209,7 @@ describe('AlertRuleForm', () => {
     it('should validate threshold is positive', () => {
       // Test that empty threshold shows validation error
       // (The component validates that threshold is not negative when provided)
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Fill name only
       const nameInput = screen.getByPlaceholderText('e.g., High CPU Usage Alert')
@@ -270,13 +224,7 @@ describe('AlertRuleForm', () => {
     })
 
     it('should validate at least one channel is selected', async () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       // Fill required fields
       const nameInput = screen.getByPlaceholderText('e.g., High CPU Usage Alert')
@@ -300,13 +248,7 @@ describe('AlertRuleForm', () => {
 
   describe('Form Actions', () => {
     it('should call onCancel when cancel button is clicked', () => {
-      render(
-        <AlertRuleForm 
-          rule={null} 
-          onSave={mockOnSave} 
-          onCancel={mockOnCancel} 
-        />
-      )
+      render(<AlertRuleForm rule={null} onSave={mockOnSave} onCancel={mockOnCancel} />)
 
       const cancelButton = screen.getByRole('button', { name: /cancel/i })
       fireEvent.click(cancelButton)

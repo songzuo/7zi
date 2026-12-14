@@ -25,7 +25,13 @@ import {
 import { webVitalsMonitor, calculateWebVitalsScore } from '@/lib/performance/web-vitals'
 import { customMetricsTracker } from '@/lib/performance/custom-metrics'
 import { budgetManager } from '@/lib/performance/budget-manager'
-import type { WebVitalsMetrics, CustomMetrics, BudgetViolation, AlarmNotification, PerformanceBudgetReport } from '@/lib/performance'
+import type {
+  WebVitalsMetrics,
+  CustomMetrics,
+  BudgetViolation,
+  AlarmNotification,
+  PerformanceBudgetReport,
+} from '@/lib/performance'
 
 /**
  * Run `fn` immediately on mount, then poll every `intervalMs`.
@@ -235,7 +241,13 @@ function CustomMetricsDashboard(): React.ReactElement {
             title="Page Load Time"
             value={metrics.pageLoadTime}
             unit="ms"
-            status={metrics.pageLoadTime < 3000 ? 'good' : metrics.pageLoadTime < 5000 ? 'warning' : 'poor'}
+            status={
+              metrics.pageLoadTime < 3000
+                ? 'good'
+                : metrics.pageLoadTime < 5000
+                  ? 'warning'
+                  : 'poor'
+            }
             icon={<Clock className="h-4 w-4" />}
           />
         )}
@@ -268,7 +280,13 @@ function CustomMetricsDashboard(): React.ReactElement {
             title="API Success Rate"
             value={metrics.apiSuccessRate * 100}
             unit="%"
-            status={metrics.apiSuccessRate > 0.95 ? 'good' : metrics.apiSuccessRate > 0.9 ? 'warning' : 'poor'}
+            status={
+              metrics.apiSuccessRate > 0.95
+                ? 'good'
+                : metrics.apiSuccessRate > 0.9
+                  ? 'warning'
+                  : 'poor'
+            }
             icon={<CheckCircle className="h-4 w-4" />}
           />
         )}
@@ -381,9 +399,7 @@ function PerformanceBudgetDashboard(): React.ReactElement {
               <AlertTriangle className="h-5 w-5 text-yellow-500" />
               Budget Violations
             </CardTitle>
-            <CardDescription>
-              {report.violations.length} violation(s) detected
-            </CardDescription>
+            <CardDescription>{report.violations.length} violation(s) detected</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
@@ -417,9 +433,7 @@ function PerformanceBudgetDashboard(): React.ReactElement {
                         ? violation.currentValue.toFixed(2)
                         : violation.currentValue}
                     </div>
-                    <div className="text-xs text-gray-500">
-                      Threshold: {violation.threshold}
-                    </div>
+                    <div className="text-xs text-gray-500">Threshold: {violation.threshold}</div>
                   </div>
                 </div>
               ))}

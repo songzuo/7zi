@@ -2,28 +2,28 @@
  * Tests for LazyLoadImage component
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import LazyLoadImage from '../LazyLoadImage';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import LazyLoadImage from '../LazyLoadImage'
 
 // Mock IntersectionObserver
 const mockIntersectionObserver = vi.fn((_callback?: IntersectionObserverCallback) => ({
   observe: vi.fn(),
   unobserve: vi.fn(),
   disconnect: vi.fn(),
-}));
+}))
 
-vi.stubGlobal('IntersectionObserver', mockIntersectionObserver);
+vi.stubGlobal('IntersectionObserver', mockIntersectionObserver)
 
 describe('LazyLoadImage', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-  });
+    vi.clearAllMocks()
+  })
 
   afterEach(() => {
-    vi.resetAllMocks();
-  });
+    vi.resetAllMocks()
+  })
 
   it('renders with placeholder when image is loading', () => {
     render(
@@ -32,82 +32,67 @@ describe('LazyLoadImage', () => {
         alt="Test Image"
         placeholder="data:image/svg+xml;base64,test"
       />
-    );
+    )
 
-    const placeholder = screen.getByRole('img', { hidden: true });
-    expect(placeholder).toBeInTheDocument();
-  });
+    const placeholder = screen.getByRole('img', { hidden: true })
+    expect(placeholder).toBeInTheDocument()
+  })
 
   it('loads image when in viewport', async () => {
-    const mockEntry = { isIntersecting: true };
-    let observerCallback: IntersectionObserverCallback = () => {};
+    const mockEntry = { isIntersecting: true }
+    let observerCallback: IntersectionObserverCallback = () => {}
 
     mockIntersectionObserver.mockImplementation((callback?: IntersectionObserverCallback) => {
       if (callback) {
-        observerCallback = callback;
+        observerCallback = callback
       }
       return {
         observe: vi.fn(),
         unobserve: vi.fn(),
         disconnect: vi.fn(),
-      };
-    });
+      }
+    })
 
-    render(
-      <LazyLoadImage
-        src="test-image.jpg"
-        alt="Test Image"
-        priority={false}
-      />
-    );
+    render(<LazyLoadImage src="test-image.jpg" alt="Test Image" priority={false} />)
 
     // Simulate intersection
     act(() => {
-      observerCallback([mockEntry as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
-    });
+      observerCallback(
+        [mockEntry as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver
+      )
+    })
 
     await waitFor(() => {
-      const img = screen.getByAltText('Test Image');
-      expect(img).toBeInTheDocument();
-    });
-  });
+      const img = screen.getByAltText('Test Image')
+      expect(img).toBeInTheDocument()
+    })
+  })
 
   it('loads image immediately when priority is true', async () => {
-    render(
-      <LazyLoadImage
-        src="test-image.jpg"
-        alt="Test Image"
-        priority={true}
-      />
-    );
+    render(<LazyLoadImage src="test-image.jpg" alt="Test Image" priority={true} />)
 
     await waitFor(() => {
-      const img = screen.getByAltText('Test Image');
-      expect(img).toBeInTheDocument();
-    });
-  });
+      const img = screen.getByAltText('Test Image')
+      expect(img).toBeInTheDocument()
+    })
+  })
 
   it('handles image load error', async () => {
-    render(
-      <LazyLoadImage
-        src="test-image.jpg"
-        alt="Test Image"
-        priority={true}
-      />
-    );
+    render(<LazyLoadImage src="test-image.jpg" alt="Test Image" priority={true} />)
 
-    const img = await screen.findByAltText('Test Image');
+    const img = await screen.findByAltText('Test Image')
 
     // Simulate error
     act(() => {
-      img.dispatchEvent(new Event('error'));
-    });
+      img.dispatchEvent(new Event('error'))
+    })
 
     await waitFor(() => {
-      const errorIcon = screen.getByRole('img', { name: /Failed to load/i });
-      expect(errorIcon).toBeInTheDocument();
-    });
-  });
+      const errorIcon = screen.getByRole('img', { name: /Failed to load/i })
+      expect(errorIcon).toBeInTheDocument()
+    })
+  })
 
   it('applies custom className', () => {
     render(
@@ -117,11 +102,11 @@ describe('LazyLoadImage', () => {
         className="custom-class"
         priority={true}
       />
-    );
+    )
 
-    const container = screen.getByRole('img').parentElement;
-    expect(container).toHaveClass('custom-class');
-  });
+    const container = screen.getByRole('img').parentElement
+    expect(container).toHaveClass('custom-class')
+  })
 
   it('respects width and height props', () => {
     render(
@@ -132,9 +117,9 @@ describe('LazyLoadImage', () => {
         height={150}
         priority={true}
       />
-    );
+    )
 
-    const container = screen.getByRole('img').parentElement;
-    expect(container).toHaveStyle({ width: '200px', height: '150px' });
-  });
-});
+    const container = screen.getByRole('img').parentElement
+    expect(container).toHaveStyle({ width: '200px', height: '150px' })
+  })
+})

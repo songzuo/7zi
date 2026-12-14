@@ -98,34 +98,27 @@ const PlaybackControls: React.FC<{
   onReset?: () => void
   onPreviousStep?: () => void
   onNextStep?: () => void
-}> = ({
-  isPlaying,
-  onPlay,
-  onPause,
-  onReset,
-  onPreviousStep,
-  onNextStep,
-}) => {
+}> = ({ isPlaying, onPlay, onPause, onReset, onPreviousStep, onNextStep }) => {
   return (
     <div className="flex items-center gap-2">
       {/* 重置 */}
       <button
         type="button"
         onClick={onReset}
-        className="p-2 rounded-md hover:bg-muted transition-colors"
+        className="hover:bg-muted rounded-md p-2 transition-colors"
         title="重置"
       >
-        <RotateCcw className="w-4 h-4" />
+        <RotateCcw className="h-4 w-4" />
       </button>
 
       {/* 上一步 */}
       <button
         type="button"
         onClick={onPreviousStep}
-        className="p-2 rounded-md hover:bg-muted transition-colors"
+        className="hover:bg-muted rounded-md p-2 transition-colors"
         title="上一步"
       >
-        <SkipBack className="w-4 h-4" />
+        <SkipBack className="h-4 w-4" />
       </button>
 
       {/* 播放/暂停 */}
@@ -133,27 +126,23 @@ const PlaybackControls: React.FC<{
         type="button"
         onClick={isPlaying ? onPause : onPlay}
         className={cn(
-          'p-2 rounded-full transition-all',
+          'rounded-full p-2 transition-all',
           'hover:bg-primary hover:text-primary-foreground',
           isPlaying && 'bg-primary text-primary-foreground'
         )}
         title={isPlaying ? '暂停' : '播放'}
       >
-        {isPlaying ? (
-          <Pause className="w-4 h-4" />
-        ) : (
-          <Play className="w-4 h-4 ml-0.5" />
-        )}
+        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
 
       {/* 下一步 */}
       <button
         type="button"
         onClick={onNextStep}
-        className="p-2 rounded-md hover:bg-muted transition-colors"
+        className="hover:bg-muted rounded-md p-2 transition-colors"
         title="下一步"
       >
-        <SkipForward className="w-4 h-4" />
+        <SkipForward className="h-4 w-4" />
       </button>
     </div>
   )
@@ -170,7 +159,7 @@ const SpeedControl: React.FC<{
 
   return (
     <div className="flex items-center gap-1">
-      <FastForward className="w-3 h-3 text-muted-foreground" />
+      <FastForward className="text-muted-foreground h-3 w-3" />
       <div className="flex items-center gap-1">
         {speeds.map(s => (
           <button
@@ -178,10 +167,8 @@ const SpeedControl: React.FC<{
             type="button"
             onClick={() => onChange?.(s)}
             className={cn(
-              'px-2 py-1 text-xs rounded transition-colors',
-              speed === s
-                ? 'bg-primary text-primary-foreground'
-                : 'hover:bg-muted'
+              'rounded px-2 py-1 text-xs transition-colors',
+              speed === s ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
             )}
           >
             {s}x
@@ -203,9 +190,7 @@ const TimeDisplay: React.FC<{
     <div className="flex items-center gap-2 text-sm">
       <span className="font-mono">{formatTime(currentTime)}</span>
       <span className="text-muted-foreground">/</span>
-      <span className="font-mono text-muted-foreground">
-        {formatTime(totalTime)}
-      </span>
+      <span className="text-muted-foreground font-mono">{formatTime(totalTime)}</span>
     </div>
   )
 }
@@ -231,10 +216,10 @@ const TimelineSlider: React.FC<{
   return (
     <div className="relative">
       {/* 时间轴轨道 */}
-      <div className="relative h-2 bg-muted rounded-full">
+      <div className="bg-muted relative h-2 rounded-full">
         {/* 进度 */}
         <div
-          className="absolute left-0 top-0 h-full bg-primary rounded-full transition-all"
+          className="bg-primary absolute top-0 left-0 h-full rounded-full transition-all"
           style={{ width: `${position}%` }}
         />
 
@@ -246,15 +231,15 @@ const TimelineSlider: React.FC<{
           step={0.1}
           value={position}
           onChange={handleSeek}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
 
         {/* 滑块指示器 */}
         <div
-          className="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-primary rounded-full shadow-lg cursor-grab transition-transform"
+          className="bg-primary absolute top-1/2 h-4 w-4 -translate-y-1/2 cursor-grab rounded-full shadow-lg transition-transform"
           style={{ left: `${position}%`, transform: 'translate(-50%, -50%)' }}
         >
-          <div className="absolute inset-0.5 bg-primary-foreground rounded-full" />
+          <div className="bg-primary-foreground absolute inset-0.5 rounded-full" />
         </div>
       </div>
 
@@ -262,7 +247,7 @@ const TimelineSlider: React.FC<{
       {marks.map((mark, index) => (
         <div
           key={index}
-          className="absolute top-6 text-xs text-muted-foreground"
+          className="text-muted-foreground absolute top-6 text-xs"
           style={{ left: `${mark.position}%`, transform: 'translateX(-50%)' }}
         >
           {mark.label}
@@ -294,12 +279,7 @@ export const WorkflowExecutionTimeline: React.FC<ExecutionTimelineProps> = ({
   const currentTime = (duration * position) / 100
 
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-3 p-4 bg-card border rounded-lg',
-        className
-      )}
-    >
+    <div className={cn('bg-card flex flex-col gap-3 rounded-lg border p-4', className)}>
       {/* 顶部：时间显示和控制 */}
       <div className="flex items-center justify-between">
         <TimeDisplay currentTime={currentTime} totalTime={duration} />
@@ -319,15 +299,11 @@ export const WorkflowExecutionTimeline: React.FC<ExecutionTimelineProps> = ({
 
       {/* 时间轴滑块 */}
       <div className="pt-2">
-        <TimelineSlider
-          duration={duration}
-          position={position}
-          onSeek={onSeek}
-        />
+        <TimelineSlider duration={duration} position={position} onSeek={onSeek} />
       </div>
 
       {/* 步骤指示器 */}
-      <div className="text-xs text-muted-foreground text-center">
+      <div className="text-muted-foreground text-center text-xs">
         步骤 {currentStepIndex + 1} / {Object.keys(history.nodeExecutions).length}
       </div>
     </div>

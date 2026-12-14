@@ -127,9 +127,7 @@ describe('MobileBottomNav', () => {
 
   it('数字徽章超过 99 时截断为 99+', () => {
     render(
-      <MobileBottomNav
-        items={[{ id: 'x', label: '消息', icon: '💬', href: '/x', badge: 150 }]}
-      />
+      <MobileBottomNav items={[{ id: 'x', label: '消息', icon: '💬', href: '/x', badge: 150 }]} />
     )
     expect(screen.getByText('99+')).toBeInTheDocument()
   })

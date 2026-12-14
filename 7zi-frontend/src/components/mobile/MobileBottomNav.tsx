@@ -65,7 +65,7 @@ export function MobileBottomNav({
   return (
     <nav
       className={clsx(
-        'fixed bottom-0 left-0 right-0 z-50',
+        'fixed right-0 bottom-0 left-0 z-50',
         'bg-white/95 dark:bg-gray-900/95',
         'border-t border-gray-200 dark:border-gray-800',
         'backdrop-blur-md',
@@ -116,16 +116,14 @@ function NavItem({ item, isActive, onClick }: NavItemProps) {
       tabIndex={item.disabled ? -1 : undefined}
       className={clsx(
         'relative flex flex-col items-center justify-center',
-        'w-full h-full min-w-[44px] min-h-[44px]', // 最小触控区域
+        'h-full min-h-[44px] w-full min-w-[44px]', // 最小触控区域
         'transition-colors duration-200',
         'rounded-lg',
         'mx-1',
         item.disabled
           ? 'cursor-not-allowed opacity-50'
           : 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800',
-        isActive
-          ? 'text-blue-600 dark:text-blue-400'
-          : 'text-gray-500 dark:text-gray-400'
+        isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
       )}
       aria-disabled={item.disabled}
       aria-current={isActive && !item.disabled ? 'page' : undefined}
@@ -134,7 +132,7 @@ function NavItem({ item, isActive, onClick }: NavItemProps) {
       <span
         aria-hidden="true"
         className={clsx(
-          'text-2xl mb-0.5 transition-transform duration-200',
+          'mb-0.5 text-2xl transition-transform duration-200',
           isActive ? 'scale-110' : 'scale-100'
         )}
       >
@@ -156,7 +154,7 @@ function NavItem({ item, isActive, onClick }: NavItemProps) {
         <div
           className={clsx(
             'absolute -top-0.5 left-1/2 -translate-x-1/2',
-            'w-1 h-1 rounded-full',
+            'h-1 w-1 rounded-full',
             'bg-blue-600 dark:bg-blue-400'
           )}
         />
@@ -167,7 +165,7 @@ function NavItem({ item, isActive, onClick }: NavItemProps) {
         <span
           className={clsx(
             'absolute -top-1 right-2',
-            'min-w-[18px] h-[18px]',
+            'h-[18px] min-w-[18px]',
             'flex items-center justify-center',
             'text-[10px] font-bold',
             'rounded-full',
@@ -228,7 +226,7 @@ export function MobileHeader({
               href={backHref}
               className={clsx(
                 'flex items-center justify-center',
-                'w-11 h-11 min-w-[44px] min-h-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
+                'h-11 min-h-[44px] w-11 min-w-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
                 'rounded-full',
                 'hover:bg-gray-100 dark:hover:bg-gray-800',
                 'transition-colors'
@@ -236,7 +234,7 @@ export function MobileHeader({
               aria-label="Back"
             >
               <svg
-                className="w-5 h-5 text-gray-600 dark:text-gray-300"
+                className="h-5 w-5 text-gray-600 dark:text-gray-300"
                 aria-hidden="true"
                 focusable="false"
                 fill="none"
@@ -256,7 +254,7 @@ export function MobileHeader({
               onClick={onMenuClick}
               className={clsx(
                 'flex items-center justify-center',
-                'w-11 h-11 min-w-[44px] min-h-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
+                'h-11 min-h-[44px] w-11 min-w-[44px]', // 44px 最小触控区域（WCAG 2.5.8）
                 'rounded-full',
                 'hover:bg-gray-100 dark:hover:bg-gray-800',
                 'transition-colors'
@@ -264,7 +262,7 @@ export function MobileHeader({
               aria-label="Menu"
             >
               <svg
-                className="w-5 h-5 text-gray-600 dark:text-gray-300"
+                className="h-5 w-5 text-gray-600 dark:text-gray-300"
                 aria-hidden="true"
                 focusable="false"
                 fill="none"
@@ -283,13 +281,13 @@ export function MobileHeader({
         </div>
 
         {/* 中间：标题 */}
-        <h1 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate px-4">
+        <h1 className="truncate px-4 text-base font-semibold text-gray-900 dark:text-gray-100">
           {title}
         </h1>
 
         {/* 右侧：操作按钮 */}
         <div className="flex items-center gap-2">
-          {actions || <div className="w-11 h-11" aria-hidden="true" />} {/* 占位符保持居中 */}
+          {actions || <div className="h-11 w-11" aria-hidden="true" />} {/* 占位符保持居中 */}
         </div>
       </div>
     </header>

@@ -56,8 +56,16 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const payload: unknown = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    const e = (payload ?? {}) as { message?: string; code?: string; error?: { message?: string; code?: string } }
-    throw new RoomAPIError(e.error?.message || e.message || 'Request failed', response.status, e.error?.code || e.code)
+    const e = (payload ?? {}) as {
+      message?: string
+      code?: string
+      error?: { message?: string; code?: string }
+    }
+    throw new RoomAPIError(
+      e.error?.message || e.message || 'Request failed',
+      response.status,
+      e.error?.code || e.code
+    )
   }
 
   // 标准后端形为 { success, data }；历史扁平形直接返回对象本体，两者均兼容。
@@ -220,12 +228,17 @@ export class RoomWebSocket {
         const message: RoomEvent = JSON.parse(event.data)
         this.emit(message.type, message)
       } catch (error) {
-        logger.error('Failed to parse WebSocket message', error instanceof Error ? error : new Error(String(error)))
+        logger.error(
+          'Failed to parse WebSocket message',
+          error instanceof Error ? error : new Error(String(error))
+        )
       }
     }
 
     this.ws.onerror = error => {
-      logger.error('WebSocket error', new Error('WebSocket error occurred'), { error: String(error) })
+      logger.error('WebSocket error', new Error('WebSocket error occurred'), {
+        error: String(error),
+      })
     }
 
     this.ws.onclose = () => {

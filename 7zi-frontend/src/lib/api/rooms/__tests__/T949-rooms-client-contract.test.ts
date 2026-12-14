@@ -50,7 +50,15 @@ describe('T949 roomsClient contract', () => {
     const fetchMock = mockFetchOnce({
       data: {
         members: [
-          { id: 'u1', userId: 'u1', name: '甲', role: 'owner', isOnline: true, joinedAt: '2026-01-01', lastActiveAt: '2026-01-02' },
+          {
+            id: 'u1',
+            userId: 'u1',
+            name: '甲',
+            role: 'owner',
+            isOnline: true,
+            joinedAt: '2026-01-01',
+            lastActiveAt: '2026-01-02',
+          },
           { id: 'u2', userId: 'u2', name: '乙', role: 'member', isOnline: false },
         ],
         participantCount: 2,
@@ -61,7 +69,12 @@ describe('T949 roomsClient contract', () => {
     expect(url).toBe('/api/rooms/r1')
     expect(res.total).toBe(2)
     expect(res.participants).toHaveLength(2)
-    expect(res.participants[0]).toMatchObject({ id: 'u1', userName: '甲', role: 'owner', isOnline: true })
+    expect(res.participants[0]).toMatchObject({
+      id: 'u1',
+      userName: '甲',
+      role: 'owner',
+      isOnline: true,
+    })
   })
 
   it('error path rejects with status for standard nested error body', async () => {
