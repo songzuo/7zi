@@ -96,17 +96,17 @@ describe('T670 AlertIntegration 未覆盖分支', () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('bad'), expect.any(Error))
   })
   it('SlackAlertHandler high → 橙色 #FFA500', async () => {
-    const fetchMock = vi.fn(async () => new Response('ok'))
+    const fetchMock = vi.fn(async (..._args: unknown[]) => new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
     await new SlackAlertHandler('https://hooks.slack.com/x').handle(mkAlert('high'))
-    const payload = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+    const payload = JSON.parse((fetchMock.mock.calls[0]![1] as unknown as RequestInit).body as string)
     expect(payload.attachments[0].color).toBe('#FFA500')
   })
   it('SlackAlertHandler medium → 黄色 #FFFF00', async () => {
-    const fetchMock = vi.fn(async () => new Response('ok'))
+    const fetchMock = vi.fn(async (..._args: unknown[]) => new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
     await new SlackAlertHandler('https://hooks.slack.com/x').handle(mkAlert('medium'))
-    const payload = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)
+    const payload = JSON.parse((fetchMock.mock.calls[0]![1] as unknown as RequestInit).body as string)
     expect(payload.attachments[0].color).toBe('#FFFF00')
   })
   it('WebhookAlertHandler fetch 返回非 2xx 不抛错（仅 catch 网络异常）', async () => {
