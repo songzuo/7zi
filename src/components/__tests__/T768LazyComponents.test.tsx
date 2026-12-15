@@ -174,7 +174,7 @@ describe('T768 LazyComponents', () => {
     })
 
     it('LazyLazyLoadImage 使用自定义 fallback（minHeight 200px）', () => {
-      render(<LazyLazyLoadImage />)
+      render(<LazyLazyLoadImage src="/x.png" alt="X" />)
       const el = document.querySelector('div[style*="min-height: 200px"]')
       expect(el).toBeTruthy()
     })

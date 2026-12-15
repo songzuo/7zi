@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import PageLoading, { MinimalPageLoading, DashboardPageLoading, BlogPageLoading, TablePageLoading, SettingsPageLoading, CardGridLoading, DashboardLoading, TasksLoading } from '../PageLoadingTemplate'
 import { FeedbackModal } from '../FeedbackModal'
 import { EnhancedFeedbackModal } from '../EnhancedFeedbackModal'
-import { FeedbackType } from '@/types/feedback'
+import { FeedbackType, type CreateFeedbackDto } from '@/types/feedback'
 
 
 vi.mock('next/image', () => ({
@@ -285,7 +285,7 @@ describe('T785 EnhancedFeedbackModal', () => {
     expect(previewCount()).toBe(0)
   })
   it('32 图片删除 revoke+预览消失, payload仅剩1图', async () => {
-    const onSubmit = vi.fn(async () => {})
+    const onSubmit = vi.fn<(feedback: CreateFeedbackDto) => Promise<void>>(async () => {})
     open({ onSubmit })
     await settle()
     const input = document.querySelector('#feedback-images') as HTMLInputElement
@@ -301,7 +301,7 @@ describe('T785 EnhancedFeedbackModal', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const payload = onSubmit.mock.calls[0][0]
     expect(payload.images).toHaveLength(1)
-    expect(payload.images[0].name).toBe('b.png')
+    expect(payload.images?.[0].name).toBe('b.png')
   })
   it('33 含图成功提交后 revoke 所有预览URL', async () => {
     const onSubmit = vi.fn(async () => {})
