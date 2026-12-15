@@ -30,10 +30,15 @@ export function formatFileSize(bytes: number, decimals: number = 1): string {
   const isNegative = bytes < 0
   const absBytes = Math.abs(bytes)
 
-  // Clamp to the largest unit so values beyond PB don't index past the array.
-  const i = Math.min(
-    Math.floor(Math.log2(absBytes) / LOG2_BYTES_PER_UNIT),
-    FILE_SIZE_UNITS.length - 1
+  // Clamp to [0, largest unit]: values beyond PB don't index past the array,
+  // and sub-byte values (0 < bytes < 1) don't underflow to unit index -1
+  // (previously returned e.g. '512.0 undefined').
+  const i = Math.max(
+    0,
+    Math.min(
+      Math.floor(Math.log2(absBytes) / LOG2_BYTES_PER_UNIT),
+      FILE_SIZE_UNITS.length - 1
+    )
   )
 
   const value = absBytes / 1024 ** i
