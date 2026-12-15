@@ -844,10 +844,12 @@ export function validateIPv6(
  * @returns 验证结果
  */
 export function validateUsername(
-  username: string,
-  config?: ValidationRuleConfig & { reservedNames?: string[] }
+  username: string | null | undefined,
+  config?: (ValidationRuleConfig & { reservedNames?: string[] }) | null
 ): ValidationResult {
-  const value = username?.trim() ?? ''
+  // Defensive: JS callers may pass null/undefined/non-strings despite TS type;
+  // treat missing/non-string input as invalid instead of crashing on .trim()
+  const value = typeof username === 'string' ? username.trim() : ''
 
   if (isEmpty(value)) {
     return createResult(

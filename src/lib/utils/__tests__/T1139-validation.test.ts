@@ -604,6 +604,16 @@ describe('T1139 validation', () => {
       })
     })
 
+    it('validateUsername 对 null/undefined/非字符串输入返回 REQUIRED 而不抛错', async () => {
+      // Bugfix: defensive null-safety — JS callers bypassing TS types must not crash on .trim()
+      expect(validateUsername(null)).toMatchObject({ message: '用户名不能为空', code: 'REQUIRED' })
+      expect(validateUsername(undefined)).toMatchObject({ code: 'REQUIRED' })
+      expect(validateUsername(123 as unknown as string)).toMatchObject({ code: 'REQUIRED' })
+      expect(validateUsername('   ')).toMatchObject({ code: 'REQUIRED' })
+      expect(validateUsername(null, null)).toMatchObject({ code: 'REQUIRED' })
+      expect(() => validateUsername(null)).not.toThrow()
+    })
+
     it('validateUsername 的保留名比较会先 toLowerCase（怪癖：只对值转小写）', async () => {
       // 锁定：config.reservedNames?.includes(value.toLowerCase())
       //       → 保留名列表里写 'admin' 能拦下 'Admin'；

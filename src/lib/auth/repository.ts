@@ -478,8 +478,11 @@ export async function createUserToken(
  * Validate user token
  */
 export async function validateUserToken(
-  token: string
+  token: string | null | undefined
 ): Promise<{ user: User; token: UserToken } | null> {
+  // Defensive: missing/empty/non-string token is invalid, never query the DB
+  if (!token || typeof token !== 'string' || token.trim().length === 0) return null
+
   const db = await getDatabaseAsync()
   await initializeUserTables()
 
