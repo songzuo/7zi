@@ -25,6 +25,7 @@ import {
   // 全部报 TS2339。
   Plugin,
 } from './types';
+import { deepClone as utilsDeepClone } from '@/lib/utils/clone';
 
 /**
  * Plugin Logger Implementation
@@ -477,7 +478,9 @@ export class PluginUtilsImpl implements PluginUtils {
   }
 
   deepClone<T>(obj: T): T {
-    return JSON.parse(JSON.stringify(obj));
+    // 委托中央实现（与 collab/utils 同口径）：保留 Date/RegExp/Map/Set、
+    // undefined 值与循环引用；旧 JSON 往返会静默丢弃/字符串化这些类型。
+    return utilsDeepClone(obj);
   }
 
   merge<T>(target: T, source: Partial<T>): T {

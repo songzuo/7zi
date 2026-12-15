@@ -66,6 +66,32 @@ export interface BoundedParamOptions {
 }
 
 /**
+ * 四个公开解析器的共享前置步骤：把 raw 归一化为有限数值。
+ *
+ * - null / undefined / 空串 / 纯空白 -> { kind: 'missing' }（由调用方回退默认值）
+ * - 非数字 / 非有限值（含 "10abc" 这类尾随垃圾，Number() 全串语义）-> { kind: 'invalid' }
+ * - 其余 -> { kind: 'value', value }（尚未截断/钳制）
+ *
+ * 此前每个解析器各抄一遍这段逻辑，改为单点实现以保证四者口径永远一致；
+ * 对外行为（回退值、NaN、截断、钳制）与拆分前逐项等价，
+ * 由 pagination.test.ts / pagination-contract.test.ts 覆盖回归。
+ */
+function normalizeNumericParam(
+  raw: string | number | null | undefined
+): { kind: 'missing' } | { kind: 'invalid' } | { kind: 'value'; value: number } {
+  if (raw === null || raw === undefined) return { kind: 'missing' }
+  let num: number
+  if (typeof raw === 'string') {
+    if (raw.trim() === '') return { kind: 'missing' }
+    num = Number(raw)
+  } else {
+    num = raw
+  }
+  if (!Number.isFinite(num)) return { kind: 'invalid' }
+  return { kind: 'value', value: num }
+}
+
+/**
  * 解析带上下界的整数参数。
  *
  * - 缺失 / 空串 / 纯空白 / 非数字 / 非有限值 -> defaultValue
@@ -76,20 +102,9 @@ export function parseBoundedIntParam(
   raw: string | number | null | undefined,
   opts: BoundedParamOptions
 ): number {
-  let num: number
-  if (raw === null || raw === undefined) {
-    return opts.defaultValue
-  }
-  if (typeof raw === 'string') {
-    if (raw.trim() === '') return opts.defaultValue
-    num = Number(raw)
-  } else {
-    num = raw
-  }
-  if (!Number.isFinite(num)) {
-    return opts.defaultValue
-  }
-  return Math.min(opts.max, Math.max(opts.min, Math.trunc(num)))
+  const r = normalizeNumericParam(raw)
+  if (r.kind !== 'value') return opts.defaultValue
+  return Math.min(opts.max, Math.max(opts.min, Math.trunc(r.value)))
 }
 
 /**
@@ -101,20 +116,9 @@ export function parseBoundedFloatParam(
   raw: string | number | null | undefined,
   opts: BoundedParamOptions
 ): number {
-  let num: number
-  if (raw === null || raw === undefined) {
-    return opts.defaultValue
-  }
-  if (typeof raw === 'string') {
-    if (raw.trim() === '') return opts.defaultValue
-    num = Number(raw)
-  } else {
-    num = raw
-  }
-  if (!Number.isFinite(num)) {
-    return opts.defaultValue
-  }
-  return Math.min(opts.max, Math.max(opts.min, num))
+  const r = normalizeNumericParam(raw)
+  if (r.kind !== 'value') return opts.defaultValue
+  return Math.min(opts.max, Math.max(opts.min, r.value))
 }
 
 /**
@@ -129,20 +133,10 @@ export function parseIntParamStrict(
   raw: string | number | null | undefined,
   opts: { defaultValue: number }
 ): number {
-  if (raw === null || raw === undefined) {
-    return opts.defaultValue
-  }
-  let num: number
-  if (typeof raw === 'string') {
-    if (raw.trim() === '') return opts.defaultValue
-    num = Number(raw)
-  } else {
-    num = raw
-  }
-  if (!Number.isFinite(num)) {
-    return Number.NaN
-  }
-  return Math.trunc(num)
+  const r = normalizeNumericParam(raw)
+  if (r.kind === 'missing') return opts.defaultValue
+  if (r.kind === 'invalid') return Number.NaN
+  return Math.trunc(r.value)
 }
 
 /**
@@ -158,18 +152,8 @@ export function parseFloatParamStrict(
   raw: string | number | null | undefined,
   opts: { defaultValue: number }
 ): number {
-  if (raw === null || raw === undefined) {
-    return opts.defaultValue
-  }
-  let num: number
-  if (typeof raw === 'string') {
-    if (raw.trim() === '') return opts.defaultValue
-    num = Number(raw)
-  } else {
-    num = raw
-  }
-  if (!Number.isFinite(num)) {
-    return Number.NaN
-  }
-  return num
+  const r = normalizeNumericParam(raw)
+  if (r.kind === 'missing') return opts.defaultValue
+  if (r.kind === 'invalid') return Number.NaN
+  return r.value
 }
