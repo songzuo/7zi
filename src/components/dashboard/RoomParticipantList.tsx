@@ -458,12 +458,6 @@ export const RoomParticipantList: React.FC<RoomParticipantListProps> = ({
                 onClick={() => {
                   // 显示全部参与者
                   onLoadMore?.()
-                  console.log(
-                    '显示全部参与者, 当前:',
-                    displayedParticipants.length,
-                    '总计:',
-                    sortedParticipants.length
-                  )
                 }}
                 className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
               >

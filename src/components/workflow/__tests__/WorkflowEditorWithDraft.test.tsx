@@ -79,7 +79,8 @@ describe('WorkflowEditorWithDraft 草稿 hook 配置与初始化', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     expect(() => H.hookOpts.onAutoSave({ name: 'X', updatedAt: '2026-01-01' })).not.toThrow()
     expect(() => H.hookOpts.onError(new Error('boom'))).not.toThrow()
-    expect(log).toHaveBeenCalled(); expect(err).toHaveBeenCalled()
+    // onAutoSave 为正常路径不再打日志（避免生产控制台噪音），仅断言不抛；onError 仍走 console.error
+    expect(log).not.toHaveBeenCalled(); expect(err).toHaveBeenCalled()
   })
   it('initialWorkflow 透传内层编辑器；无时为 undefined；readOnly/className 透传', () => {
     const { rerender } = render(<WorkflowEditorWithDraft initialWorkflow={wf()} readOnly className="wd-x" />)

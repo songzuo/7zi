@@ -96,7 +96,6 @@ export default function PerformanceDashboard() {
         socket = new WebSocket(wsUrl)
 
         socket.onopen = () => {
-          console.log('[PerformanceDashboard] Connected')
           setConnected(true)
           setLoading(false)
 
@@ -136,12 +135,10 @@ export default function PerformanceDashboard() {
 
         socket.onclose = () => {
           if (disposed) return
-          console.log('[PerformanceDashboard] Disconnected')
           setConnected(false)
 
           // 尝试重连
           reconnectTimer = setTimeout(() => {
-            console.log('[PerformanceDashboard] Reconnecting...')
             connect()
           }, RECONNECT_DELAY_MS)
         }

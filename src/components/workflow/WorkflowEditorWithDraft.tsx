@@ -58,7 +58,8 @@ export function WorkflowEditorWithDraft({
     autoSaveInterval: 30000,
     enableAutoSave: true,
     onAutoSave: (draft) => {
-      console.log('Auto-saved draft:', draft.name, 'at', draft.updatedAt)
+      // 自动保存成功为正常路径，无需日志（避免生产控制台噪音）
+      void draft
     },
     onError: (error) => {
       console.error('Draft storage error:', error)
