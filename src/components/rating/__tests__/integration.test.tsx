@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * Integration Tests for Rating System
  * Tests interaction between components and API
@@ -9,7 +9,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import { RatingList } from '../RatingList'
 import { RatingStats } from '../RatingStats'
 import { StarRating } from '../StarRating'
-import { Rating, RatingStats as RatingStatsType } from '@/types/feedback'
+import { Rating, RatingStats as RatingStatsType, FeedbackStatus } from '@/types/feedback'
 
 // Mock fetch
 global.fetch = vi.fn()
@@ -25,7 +25,7 @@ const mockRatings: Rating[] = [
     description: 'Great experience',
     helpful_count: 10,
     not_helpful_count: 0,
-    status: 'approved',
+    status: FeedbackStatus.APPROVED,
     created_at: '2024-01-15T10:00:00Z',
     updated_at: '2024-01-15T10:00:00Z',
     verified: true,

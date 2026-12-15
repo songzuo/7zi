@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * CollaborationItemCard Component Tests
  */
@@ -6,13 +6,14 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { CollaborationItemCard } from './CollaborationItemCard'
+import type { CollaborationItem } from './types'
 
 describe('CollaborationItemCard', () => {
   const mockItem = {
-    id: '1',
+    key: '1',
     emoji: '💬',
     color: 'from-green-400 to-blue-500',
-  }
+  } satisfies CollaborationItem
 
   const mockTranslations = {
     title: 'Real-time Chat',

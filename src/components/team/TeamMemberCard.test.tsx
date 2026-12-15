@@ -1,4 +1,4 @@
-// @ts-nocheck - Test file with complex type issues
+
 /**
  * TeamMemberCard Component Tests
  */
@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { TeamMemberCard } from './TeamMemberCard'
+import type { TeamMember } from './types'
 
 describe('TeamMemberCard', () => {
   const mockMember = {
@@ -16,7 +17,8 @@ describe('TeamMemberCard', () => {
     color: 'from-blue-500 to-purple-600',
     status: 'online',
     key: 'alice',
-  }
+    category: 'tech',
+  } satisfies TeamMember
 
   const mockTranslations = {
     name: 'Alice',

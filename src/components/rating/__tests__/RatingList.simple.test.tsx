@@ -1,8 +1,8 @@
-// @ts-nocheck - Test file with complex type issues
+
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
 import { RatingList } from '../RatingList'
-import { Rating } from '@/types/feedback'
+import { Rating, FeedbackStatus } from '@/types/feedback'
 
 // Mock fetch
 global.fetch = vi.fn()
@@ -18,7 +18,7 @@ const mockRatings: Rating[] = [
     description: 'Really great experience overall.',
     helpful_count: 10,
     not_helpful_count: 0,
-    status: 'approved',
+    status: FeedbackStatus.APPROVED,
     created_at: '2024-01-15T10:00:00Z',
     updated_at: '2024-01-15T10:00:00Z',
     verified: true,
@@ -33,7 +33,7 @@ const mockRatings: Rating[] = [
     description: 'It was okay, nothing special.',
     helpful_count: 2,
     not_helpful_count: 1,
-    status: 'approved',
+    status: FeedbackStatus.APPROVED,
     created_at: '2024-01-14T10:00:00Z',
     updated_at: '2024-01-14T10:00:00Z',
   },
