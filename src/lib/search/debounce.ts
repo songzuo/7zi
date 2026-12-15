@@ -17,20 +17,9 @@ export function debounce<T extends (...args: unknown[]) => unknown>(
   fn: T,
   delay: number
 ): (...args: Parameters<T>) => void {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null
-
-  return function (this: unknown, ...args: Parameters<T>) {
-    // 清除之前的定时器
-    if (timeoutId !== null) {
-      clearTimeout(timeoutId)
-    }
-
-    // 设置新的定时器
-    timeoutId = setTimeout(() => {
-      fn.apply(this, args)
-      timeoutId = null
-    }, delay)
-  }
+  // 复用可取消版本实现（委托后额外带 cancel/flush 属性，向后兼容）；
+  // 两者均在调用时捕获 this 与最新参数，语义一致，避免重复维护定时器逻辑。
+  return debounceCancellable(fn, delay)
 }
 
 /**
