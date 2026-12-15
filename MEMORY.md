@@ -790,3 +790,16 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 - R273-C 0 错区 plugins 真修复（PluginLoader/Manager/Sandbox/CachePlugin）+ api/prefetch（55bba641e7）；R273-B websocket 类型真修复 StoredCursor/StoredSelection + compression logger 补导入 + rate-limit 测试改 NextResponse（1a0769d12f，1659/1659）；R273-A monitoring 35 摘标记 + 4 文件真修 14→0（d5598df5b9，t1020 既存 1 错未动）。
 - **教训：子代理报告的"0 错误"不可裸信**——R273-A 报告称 tsc 0 错，实测分片 14 错；C 区 42 文件中 23 个摘标记后有 5–289 错。入库存流程不变：逐区分片实测 + vitest + HEAD 基线对比。
 - 待真修复清单见 reports/r273-deferred-ts-nocheck.md；@ts-nocheck 残存 32（undo-redo 3 + RoomCard + 小量区 23 + 从未触碰 components 5）。
+
+### R274 子代理执行状态（2026-12-15 09:25）
+- **R274-A (components 11 文件)**: 已修改，移除 @ts-nocheck 标记。**问题**: NetworkErrorBoundary 仍有 13 个类型错误（分片 src/components/__tests__ 失败）。子代理仅删除标记，未真修复剩余错误。
+- **R274-B (contexts+hooks 4 文件)**: 已修改，移除 @ts-nocheck 标记（ChatContext/PermissionContext/useThemeEnhanced/useWebRTCMeeting）。需验证类型检查。
+- **R274-D (undo-redo 3 文件)**: 已修改。需验证类型错误清除情况（原 middleware 110 错）。
+- **R274-C (lib 14 文件)**: **从未运行** — 未出现在 subagents 列表，文件未动。需重新派单或主代亲自处理：collaboration/manager.test.ts, data-import-export(.smoke).test.ts, db/index.test.ts, export 2 件, logger/activity-types.test.ts, multimodal/multimodal-service.test.ts, performance-optimization.test.ts, performance/.../t385-regression.test.ts, search-filter-enhanced.test.ts, services/notification-*.test.ts (2), timing.test.ts。
+- **Unauthorized changes 已回滚**: HEARTBEAT.md (item 8 位置重排 2 行)、tests/api-integration/a2a-jsonrpc.test.ts (33+/22- JSON-RPC 契约期望)、botmem submodule commit。`git checkout --` 三文件已恢复。
+- **当前状态**: 18 文件修改待复核入库；14 文件 (R274-C) 未启动；@ts-nocheck 残存 = 32 - 18 = **14**（lib 杂项）+ 潜在类型错误未清文件。
+
+### R274 复核待办
+1. 对 R274-A/B/D 各组跑分片 typecheck + vitest，确认真 0 错；不达标退回补修。
+2. R274-C 重新派单（lib 14 文件）或主代亲修。
+3. 入库后更新 MEMORY 残存计数，同步 reports/r273-deferred-ts-nocheck.md。

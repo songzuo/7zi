@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Simple smoke test for data import/export functionality
  */
@@ -14,6 +13,13 @@ import {
   exportToCSV,
   exportToJSON,
 } from './data-import-export'
+
+// parseCSV 返回 Record<string, unknown[]>（src/lib/data-import-export.ts:335），
+// 行元素运行时是「表头 -> 单元格值」的键值对象；测试需按键取值，
+// 故用此助手把 unknown 行收窄为 Record<string, unknown>。
+function csvRow(rows: unknown[], index: number): Record<string, unknown> {
+  return rows[index] as Record<string, unknown>
+}
 
 describe('Data Import/Export - Smoke Tests', () => {
   describe('Basic Functions', () => {
@@ -86,8 +92,8 @@ id,description
 2,"Normal item"
 `
       const result = parseCSV(csv)
-      expect(result.test[0].description).toBe('Item with, comma')
-      expect(result.test[1].description).toBe('Normal item')
+      expect(csvRow(result.test, 0).description).toBe('Item with, comma')
+      expect(csvRow(result.test, 1).description).toBe('Normal item')
     })
   })
 
@@ -102,7 +108,7 @@ id,description
       })
       const result = parseJSON(json)
       expect(result.tables).toEqual(['test'])
-      expect(result.data.test[0].name).toBe('Test')
+      expect(csvRow(result.data.test, 0).name).toBe('Test')
     })
   })
 

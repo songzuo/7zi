@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * performance-optimization.ts Tests
  * Performance Optimization Module

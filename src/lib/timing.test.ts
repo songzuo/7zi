@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * timing.ts Tests
  * Performance Timing API Utilities
