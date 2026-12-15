@@ -1,8 +1,8 @@
 # 📚 7zi Studio 文档中心索引
 
-**最后更新**: 2026-12-15（R267-C 补登：README 版本历史与 CHANGELOG 补登 R206–R266（依据 git log 与 `docs/reports/` 已归档报告，区间概述不臆造逐轮数字）、手工计数重扫刷新至 2026-12-15；R252「`dispatch/` 结构条目与根目录散落报告索引建议」不变；版本口径不变，仍未 bump 版本号）
+**最后更新**: 2026-12-15（R278 补登：README 版本历史与 CHANGELOG 补登 R267–R275（依据 git log、`reports/r267`–`r273` 已归档报告与 R275 提交 diff，文件数/例数取自 diff 实测）、手工计数重扫刷新至 2026-12-15；R252「`dispatch/` 结构条目与根目录散落报告索引建议」不变；版本口径不变，仍未 bump 版本号）
 **版本**: 当前根 `package.json` 为 v1.14.4（与 `README.md` 徽章、`CHANGELOG.md` 一致）| v1.15.0 📋 规划中（历史版本 v1.14.3 见文末版本历史）
-**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-15（R267-C 复核；上轮 2026-12-15 R265）
+**文档仓库**: https://github.com/songzuo/7zi · **审查日期**: 2026-12-15（R278 复核；上轮 2026-12-15 R267-C）
 **自动清单**: `node scripts/gen-docs-index.mjs --write`（`--check` 用于校验是否漂移）
 **版本口径唯一事实源**: 根 `package.json` 的 `version` 字段（当前 `1.14.4`）。`README.md` 徽章 / README「版本历史」表 / `CHANGELOG.md` / 本文件四处版本号均以此为准；2026-12-10 ~ 12-12 的 R160–R173 收口成果属**未发布**工作，尚未 bump 版本号（见 `README.md` 的「🛡️ R160–R168 质量收口摘要」章节及「R169 补充」小节、「🛡️ R170–R171 质量收口摘要」章节、`CHANGELOG.md` 的 `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落与 `docs/QUALITY-GATES.md` 质量门禁运行手册）
 
@@ -315,7 +315,7 @@
 
 > 📌 **报告归档唯一目录（R187-D 起）**：`docs/reports/` 是**唯一报告归档目录**，新报告一律写入此目录；**仓库根目录冻结，不再新增 `T*_报告.md`**（R187-D 已用 `git mv` 把根目录存量 280 篇迁入 `docs/reports/`，历史保留可 `git log --follow` 追溯）。归档约定与命名规范见 **[`docs/reports/README.md`](./reports/README.md)**（含轮次后缀规则）。
 >
-> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件为 R185-C 时点数；2026-12-15 实测 tracked 文件 322 个，其中 `.md/.yaml` 318 个（含 `local-archive-20261212/` 等非 md 文件 4 个），精确篇数以 `git ls-files reports` 为准）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `./reports/R186-A-performance-gate-fix.md`、`./reports/R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
+> ⚠️ **两处报告目录并存（R185-C 审计登记；2026-12-12 巡检更正后半句）**：仓库根 `reports/`（216 篇跟踪文件为 R185-C 时点数；2026-12-15 R278 实测 tracked 文件 337 个，其中 `.md/.yaml` 333 个（含 `local-archive-20261212/` 等非 md 文件 4 个），精确篇数以 `git ls-files reports` 为准）与 `docs/reports/`（见下方自动清单）是两个不同的归档目录，不要混淆。R183/R184 系列报告实际位于**根 `reports/`，不在 `docs/reports/`**；R185 起报告已改入 `docs/reports/`，R186/R187 报告亦在 `docs/reports/`（如 `./reports/R186-A-performance-gate-fix.md`、`./reports/R187-D-reports-archive-migration.md`）——R185-C 当时「`docs/reports/` 下按 `R18*` 无任何文件」已过期。根 `reports/` 下的后续增量需同步登记到此节；根 `reports/` 的冻结与后续迁移批次见 `docs/reports/R186-D-repo-governance.md` §4。
 >
 > **R183/R184 系列（根 `reports/`；R185-C 登记，此前 INDEX/README 均无条目）**
 >
@@ -468,9 +468,9 @@ docs/
 
 ### 🗂️ 根目录散落报告索引建议（R252，2026-12-14）
 
-> 范围：仓库根目录 `*_REPORT_*.md` / `*_ANALYSIS_*.md`（磁盘 39 篇：`git ls-files` 跟踪 14 篇、未跟踪 25 篇）。
+> 范围：仓库根目录 `*_REPORT_*.md` / `*_ANALYSIS_*.md`（磁盘 39 篇：`git ls-files` 跟踪 14 篇、未跟踪 25 篇——2026-12-15 R278 复核实为**被 `.gitignore` 排除**的本地快照 25 篇，非「未跟踪但待入库」）。
 > 本节仅补索引标注与去重建议，**不删除、不移动任何文件**；是否迁移/收编须另行人工确认（参照根目录文档治理方案 `docs/reports/root-docs-governance-plan.md`）。
-> 根目录 `*.md` 总量以脚本统计为准（磁盘 550 篇、跟踪 500 篇，2026-12-15 R267-C 重扫核对 `ls *.md` / `git ls-files '*.md'`（根层））；`DEV_TASK_*.md` 本地流水账被 `.gitignore` 排除、不入库，口径不变（见上方 `DEV_TASK_LOG_20261212.md` 条目）。
+> 根目录 `*.md` 总量以脚本统计为准（磁盘 556 篇、跟踪 504 篇，2026-12-15 R278 重扫核对 `ls *.md` / `git ls-files '*.md'`（根层））；`DEV_TASK_*.md` 本地流水账被 `.gitignore` 排除、不入库，口径不变（见上方 `DEV_TASK_LOG_20261212.md` 条目）。
 
 - **同名多版（建议只保留最新版为现行入口，其余标注历史）**：`BUNDLE_ANALYSIS_20260324.md` / `BUNDLE_ANALYSIS_20260326.md` / `BUNDLE_ANALYSIS_20261020.md`（跟踪 3 篇）、`TEST_COVERAGE_ANALYSIS_20261019.md` / `TEST_COVERAGE_ANALYSIS_v2.md`（跟踪 2 篇）；`COST_ANALYSIS` 与 `COST_BENEFIT_ANALYSIS` 主题相邻，建议交叉标注而非合并删除。
 - **明显重复标题（根目录 `T*_报告.md` 等，建议按任务号区分、不要仅按标题去重）**：28 篇 `T*_报告.md` 仅靠编号区分；同标题重复组如 `T249`/`T253_导出接口接真实数据库`、`T260`/`T260R_智能体核心仓库重复实现收敛`、`T261`/`T261R_工作流执行器重复实现收敛`、`T262`/`T271_计费服务测试补齐与缺陷修复`、`T79/T86/T115/T121_DOCS_SYNC`、`T81/T135_DEPLOY_READINESS` —— `R` 后缀疑为重跑/修订对，建议在索引中标「修订对，保留两者可追溯」。
@@ -1080,7 +1080,22 @@ docs/
 
 - **R206–R245（2026-12-14，区间概述）** — 前端各分片按 HEAD 基线对照收口、T1111–T1126 零覆盖补测批次、测试类型债分批收口（R226–R232 等）、R233 后端格式化复绿、R234 CSV 导入修复、R235 文档门禁与自动清单刷新、R241 PricingCard 入库、R243 忽略规则、R244/R245 INDEX 计数与顶层目录登记表补全。
 - **R246–R266（2026-12-14 ~ 2026-12-15）** — botmem 指针处置（R246）、ESLint 缓存（R247）、凭据轮换清单（R250）、R251–R256 存量失败与真实缺陷续修、R257–R258 权限对齐（34 例孤儿规格消除）、R259–R264 测试存量定性解封、R265-A errors 双份收敛 shim 与 R265-B skip-worktree 表述对齐、R266 只读审计（rooms 定性、CORS 定级、CSRF 误报）。
-- **手工计数刷新（R267-C，2026-12-15 重扫）** — 根目录 `*.md` 磁盘 550 篇、跟踪 500 篇（根层）；根 `reports/` tracked 322 个（其中 `.md/.yaml` 318 个）；`docs/` 已跟踪 1093 篇、磁盘 1094 篇（`.md/.yaml`，自动清单口径见脚本）。头部「最后更新/审查日期」与文末「最后审查」已统一为 2026-12-15。
+- **手工计数刷新（R267-C，2026-12-15 重扫；R278 复核订正）** — 根目录 `*.md` 磁盘 556 篇、跟踪 504 篇（根层）；根 `reports/` tracked 337 个（其中 `.md/.yaml` 333 个）；`docs/` 已跟踪 1093 篇、磁盘 1094 篇（`.md/.yaml`，自动清单口径见脚本）。头部「最后更新/审查日期」与文末「最后审查」已统一为 2026-12-15。（R278 订正：R267-C 原记 550/500、322/318，与 2026-12-15 实测不符，已按实测刷新。）
+
+#### R267–R275 增量（2026-12-15，`@ts-nocheck` 分片摘除收官、契约对齐与生产 CORS 加固，R278 补登）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump。本段依据 `git log`（2026-12-15，区间 `702f884ee4` ~ `f31651f3a2`）与 `reports/r267`–`r273` 已归档报告及 R275 提交 diff 补登；文件数/例数均取自提交 diff 与报告实测值，不臆造。R206–R266 段见上方 R267-C 补登条目。
+
+- **R267-D 试点与分片门禁** — 4 个搜索组件测试摘除整文件 `@ts-nocheck`；新增 `scripts/type-check-tests.mjs`（378 行）分片类型检查脚本入库，并确立「本机全量 `tsc -p tsconfig.test.json` 不可行（OOM/超时）」的分片约束。
+- **R268 组件契约对齐 + 第二批摘除** — 9 个组件测试的 mock 载荷与断言对齐真实实现契约（`reports/r268-a-components-alignment.md`）；`search`/`utils`/`cache`/`permissions` 27 个测试文件摘除 `@ts-nocheck`。
+- **R269 websocket + permissions 摘除与前端 flaky** — 实测整文件 `@ts-nocheck` 测试为 **14 个**（websocket 7 + permissions 7；任务书「17」含 10 个生产文件里的注释文本命中，属误报）；另修复 auth 续期竞态与分组排序两例时序 flaky。
+- **R270 OT 桩透传与 API 集成契约** — `src/test/vi-mocks.ts` 协作桩改 `importOriginal` 透传真实 OT 实现（基线 19 failed → 15 failed）；`7zi-frontend/tests/api-integration` 五件套同片收口 **176/176 通过**。
+- **R271 websocket 归零 + middleware 摘除 + 幽灵重连守卫** — websocket 剩余 15 例按已锁生产契约对齐（三文件 96/96，全量护栏 31 文件 / 1192 例 **0 failed**）；middleware 6 个测试摘除（类型错误 88 → 0，vitest 201 passed）；`PerformanceDashboard` 幽灵重连守卫。
+- **R272 realtime / app-api / lib-agents 三片摘除** — 合计 45 个测试文件摘除整文件 `@ts-nocheck`，分片类型检查均 **pass / 0 错误**。
+- **R273 monitoring / websocket / plugins 摘除与生产真修复** — monitoring 35 个测试文件摘除整文件 `@ts-nocheck`；websocket + rate-limit 摘除 3 个 `@ts-nocheck` + 24 处遗留行级 `@ts-expect-error`（含 compression 缺失 `logger` 导入的真实运行期 bug 修复）；`src/lib/plugins` 4 个生产文件类型收窄 + `src/lib/api`/`src/lib/prefetch` 2 个测试文件摘除（提交 diff 实测 6 个 `src/` 文件）；主 `tsc --noEmit` **0 错误**、`tsconfig.tests.json` **0 错误**（按 R273-C 报告实测值）。⚠️ R273-C 报告自述的其余 38 个测试文件截至 HEAD `4941ca0df0` 尚未入库（工作区在制品）。
+- **R275 生产 CORS 禁止回退通配 origin（`f31651f3a2`）** — `src/middleware/cors.ts` 生产环境剔除通配 origin `*`、`credentials: true` 时绝不输出 `*`；`src/lib/middleware/cors.ts` 生产路径回退到显式白名单 `ALLOWED_ORIGINS`；开发通配策略保留并加显式「仅限开发」注释；补测试覆盖「生产 + credentials 不得返回 `*`」（`src/lib/middleware/__tests__/cors.test.ts` 38 个用例）。本轮尚无归档报告（`reports/` 下无 `r274`/`r275` 文件），结论以提交 diff 为准。
+- **摘除总量与残留（按提交 diff 实测）** — R267-D ~ R273-C 合计删除整文件 `@ts-nocheck` 指令行 **118 处**、遗留行级 `@ts-expect-error` **40 处**；按 HEAD（`4941ca0df0`）实测 `src/**/*.test.ts(x)` 仍带整文件 `@ts-nocheck` 者 **32 个**（含 R273-C 因暴露真实类型错误而主动恢复标记者），另 `src/lib/plugins/PluginLoader.ts`（2 处）与 `src/lib/plugins/PluginManager.ts`（1 处）保留行级 `@ts-expect-error` 历史残留待真修复，详见 `reports/r273-deferred-ts-nocheck.md`。
+- **手工计数刷新（R278，2026-12-15 重扫）** — 根目录 `*.md` 磁盘 **556** 篇、跟踪 **504** 篇（根层）；根 `reports/` tracked **337** 个（其中 `.md/.yaml` **333** 个）；`docs/` 已跟踪 **1093** 篇、磁盘 **1094** 篇（`.md/.yaml`；磁盘多出的 1 篇为未跟踪的 `docs/DEV_TASK_LOG_20261212.md`，以 `scripts/gen-docs-index.mjs` 自动清单口径为准）。头部「最后更新/审查日期」与文末「最后审查」已统一为 2026-12-15。
 
 #### 2026-12-13 本轮任务台账框架（T969 / T970 / T971）
 
@@ -1208,7 +1223,7 @@ docs/
 > （2026-04-03 / v1.10.0 与 2026-03-29 / v1.3.0），现已统一为下面这一份。
 
 - **维护者**: 📚 咨询师 (AI 团队)
-- **最后审查**: 2026-12-15（R267-C 补登 R206–R266 与手工计数重扫；头部「审查日期」同口径）
+- **最后审查**: 2026-12-15（R278 补登 R267–R275 与手工计数重扫；头部「审查日期」同口径）
 - **下次审查**: 2027-03-10（下一季度）
 - **文档版本**: v1.14.4（与根 `package.json` 一致）
 - **GitHub 仓库**: https://github.com/songzuo/7zi

@@ -7,6 +7,47 @@
 
 ---
 
+## [未发布] / 2026-12-15（R267–R275 补登：`@ts-nocheck` 分片摘除收官、websocket/组件契约对齐与类型门禁入库）
+
+> 本段由 **R278 子代理**于 2026-12-15 依据 `git log`（2026-12-15，区间 `702f884ee4` ~ `f31651f3a2`）与 `reports/` 已归档报告（`r267`–`r273` 系列）+ R275 提交 diff 补登，接续 R267-C 的 R206–R266 段。版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。下述轮次/文件数均取自提交 diff 与归档报告实测值，不臆造。
+> 注：R267-C 已补登 R206–R266，故本段只覆盖其后的 **R267–R275**；R206–R266 详见下方 `[未发布] / 2026-12-15（R206–R266 补登…）` 段。
+
+### 🧪 Tests
+
+- **R267-D `@ts-nocheck` 摘除试点（`702f884ee4`）** — 4 个搜索组件测试文件（`GlobalSearch`/`SearchHistory`/`SearchResults`/`T791-GlobalSearch-gap`）各摘除整文件 `// @ts-nocheck`；同步落地分片门禁脚本 `scripts/type-check-tests.mjs`（378 行，`e5dda1877b`），并记录「本机全量 `tsc -p tsconfig.test.json` 不可行（OOM/超时）」的硬约束。
+- **R268-A 组件契约对齐（`e16a9f6acc`）** — 9 个组件测试的 mock 载荷与断言对齐真实实现契约（`Toolbar`/`EmotionSelector`/`AlarmConfigPanel`/`HistoryDataPanel`/`PerformanceChart`/`PerformanceMonitorDashboard`/`LazyLoadImage`/`VirtualizedList`/`ErrorFallback`），报告 `reports/r268-a-components-alignment.md`。
+- **R268-C 第二批类型摘除（`a2fb5c2dd7`）** — `search`/`utils`/`cache`/`permissions` 共 27 个测试文件摘除整文件 `@ts-nocheck`（diff 实测删除 20 处 `@ts-nocheck` 指令行）。
+- **R269-A websocket + permissions 摘除（`a64ec3d695`）** — 实测带整文件 `@ts-nocheck` 的测试为 **14 个**（websocket 7 + permissions 7；任务书「17」含 10 个生产文件里的注释文本命中，属误报）；报告 `reports/r269-a-ts-nocheck-websocket-permissions.md`。
+- **R269-B 前端时序 flaky 修复（`ad41094fe6`）** — 修复 auth 续期竞态与分组排序两例时序 flaky，报告 `reports/r269-b-frontend-lib-fixes.md`。
+- **R270-B OT 桩透传（`a6cccd5fc5`）** — `src/test/vi-mocks.ts` 的协作桩改为 `importOriginal` 透传真实 `transform`/`composeOperations`/`applyOperationToContent`，消除手写桩的假逻辑（基线 19 failed → 15 failed）。
+- **R270-C API 集成契约对齐（`231e48659c`）** — `7zi-frontend/tests/api-integration` 五件套同片收口，**176/176 通过**（新增 `helpers.ts` 适配层与 CSRF double-submit 桩），报告 `reports/r270-c-api-integration-contract.md`。
+- **R271-A websocket 剩余 15 例归零（`7eb62e603b`）** — 按已锁生产契约对齐期望与 harness，**96/96 通过**；全量护栏 `src/lib/websocket` + `src/lib/collaboration` **31 文件 / 1192 例全绿、0 failed**，报告 `reports/r271-a-websocket-remaining.md`。
+- **R271-B middleware 摘除（`0821a351b3`）** — `src/lib/middleware` 6 个测试文件全部摘除 `@ts-nocheck`，类型错误 88 → 48 → 35 → **0**；vitest 6 文件 **201 passed**，报告 `reports/r271-b-middleware-ts-nocheck.md`。
+- **R272-A/B/C 三片摘除（`4c0a1b9df5`/`bb001e618d`/`e4e593aabe`）** — `src/lib/realtime` + `src/components/realtime` 14 个测试文件、`src/app/api` 13 个、`src/lib/__tests__` + `src/lib/agents` 18 个，各摘除整文件 `@ts-nocheck`（合计 45 个指令行），分片类型检查均 **pass / 0 错误**；报告 `reports/r272-a-realtime-ts-nocheck.md`、`reports/r272-b-app-api-ts-nocheck.md`、`reports/r272-c-lib-agents-ts-nocheck.md`。
+- **R273-A/B/C 三片摘除（`d5598df5b9`/`1a0769d12f`/`55bba641e7`/`e60e7b57fd`）** — R273-A monitoring 35 个测试文件（提交 diff 实测 35 个 `src/` 文件）摘除整文件 `@ts-nocheck`，分片类型检查 0 错；R273-B websocket + rate-limit（3 个 `@ts-nocheck` + 24 处遗留行级 `@ts-expect-error`）见上条；R273-C `src/lib/plugins` 4 个生产文件（`PluginLoader`/`PluginManager`/`PluginSandbox`/`CachePlugin`）类型收窄 + `src/lib/api`、`src/lib/prefetch` 2 个测试文件摘除，提交 diff 实测 6 个 `src/` 文件；主 `tsc --noEmit` **0 错误**、`tsconfig.tests.json` **0 错误**（按 R273-C 报告实测值）。⚠️ R273-C 报告自述的其余分区 38 个测试文件（root-cause、undo-redo、rating、team、room、contexts、hooks、export、services、logger、db、collaboration、data-import-export、performance、search-filter、timing、multimodal 等）**截至 HEAD `4941ca0df0` 尚未入库**，属工作区在制品；R273 已按 `reports/r273-deferred-ts-nocheck.md` 将 32 个高错文件恢复原 `@ts-nocheck` 标记，不做裸摘留红。报告：`reports/r273-a-monitoring-ts-nocheck.md`、`reports/r273-b-websocket-ts-nocheck.md`、`reports/r273-c-rest-ts-nocheck.md`。
+
+### 🔧 Fixed / 🛠️ Changed
+
+- **R275 生产 CORS 禁止回退通配 origin（`f31651f3a2`）** — `src/middleware/cors.ts` 生产环境剔除通配 origin `*`、`credentials: true` 时绝不输出 `*`；`src/lib/middleware/cors.ts` 生产路径回退到显式白名单 `ALLOWED_ORIGINS`；开发通配策略保留并加显式「仅限开发」注释；补测试覆盖「生产 + credentials 不得返回 `*`」（`src/lib/middleware/__tests__/cors.test.ts` 38 个用例）。
+- **R271-C 幽灵重连守卫（`70f4677445`）** — `PerformanceDashboard` 增加幽灵重连守卫并抽取常量，补 `src/lib/url-query-params.test.ts`（78 行）。
+- **R273-B websocket 生产类型真修复（`1a0769d12f`）** — 3 个 rate-limit 测试文件摘除整文件 `@ts-nocheck`，并真修 14 个 websocket 生产文件（提交 diff 实测 19 个 `src/` 文件 = 3 个 rate-limit 测试 + 14 个 websocket 生产 + 2 个 websocket 测试）：24 处遗留行级 `@ts-expect-error` 全清，其中含 compression 缺失 `logger` 导入的真实运行期 bug 修复、collab-session/collab-doc-sync 光标/选区两形并存根因收口，非纯删标记交付。
+- **R273-C plugins 类型收窄（`55bba641e7`）** — `PluginLoader` 改 `import type` 并用构造签名 `(new () => Plugin)`、`PluginManager.execute` 收窄为 `result as TOutput`、`PluginSandbox` 用 `error instanceof Error` 收窄、`CachePlugin` 实现 `Plugin<CachePluginConfig>` 并补 `HookRegistry` 导入，删去已失效的 `@ts-expect-error`。
+- **R267-D ~ R273-C 摘除总量（按提交 diff 实测）** — 上列 11 个提交合计删除整文件 `@ts-nocheck` 指令行 **118 处**（4+20+7+6+13+13+13+35+3+2+2），另删除遗留行级 `@ts-expect-error` 40 处（R268-C 1、R271-B 3、R273-A 1、R273-B 27、R273-C 8）；按 HEAD（`4941ca0df0`）实测，`src/**/*.test.ts(x)` 仍带整文件 `@ts-nocheck` 者 **32 个**，另 3 处生产文件保留行级 `@ts-expect-error`（`src/lib/plugins/PluginLoader.ts` 2 处、`src/lib/plugins/PluginManager.ts` 1 处，均为「file 级 `@ts-nocheck` 迁移时留下的历史残留」注释；`src/lib/websocket/compression/message-cache.ts` 仅在注释中提及该词、无实际指令），属动态加载/泛型历史遗留，已在 `reports/r273-deferred-ts-nocheck.md` 登记为待真修复单。
+
+### 🛡️ Security / 🔍 Audit
+
+- **R271-C 在制品盘点（只读审计）** — `reports/r271-c-wip-inventory.md`：仅做工作区未提交在制品盘点，未编辑/暂存/提交任何代码文件。
+- **R273 待真修复清单** — `reports/r273-deferred-ts-nocheck.md`：逐区列出摘标记后仍暴露真实类型错误的文件（undo-redo 110 错、RoomCard 66 错等），并区分「既存错误非本批」与「从未触碰」两类，本轮恢复原 `@ts-nocheck`、不开裸摘留红。
+- **R271 归档教训** — `docs(memory)` 归档「提交信息以 diff 为准」「并行派单撞车」两条教训（`3b51a25d4e`/`71a2ed7ca7`/`2d1665b8cc`）。
+- **HEARTBEAT §66 OOM cgroup 连带根治（`10fb7b6b87`）** — 沉淀 OOM cgroup 连带根治与 oom-guard 三盲区修复记录，并加 `.gitignore` 忽略分片类型检查运行产物（`88d597f0b6`）。
+
+### 📚 Docs
+
+- **R271 归档（`e95d834a25`）** — 归档 R268–R271 任务书（`DEV_TASKS_20261215_0534_R268.md` 等 4 篇）与 bot6 巡检流水账至 `memory/`。
+- **本补登（R278）** — 根 `README.md`「版本历史」表新增 **R267–R275** 行与「R267–R275 增量补登」小节；`docs/INDEX.md` 同步登记并刷新手工计数（核对日期 2026-12-15），头部「最后更新 / 审查日期」与文末「最后审查」统一为 2026-12-15。
+
+---
+
 ## [未发布] / 2026-12-15（R206–R266 补登：分片收口、零覆盖补测、类型债、存量失败解封与安全续修）
 
 > 本段由 **R267-C 子代理**于 2026-12-15 依据 `git log`（2026-12-13 ~ 2026-12-15）与 `docs/reports/` 已归档报告补登，消除「提交已推进至 R266、手工登记停在 R203」漂移。版本口径不变：根 `package.json` = **1.14.4**，仍未 bump。R206–R219 提交信息未逐轮编号，下述按区间合并概述，不臆造逐轮数字。

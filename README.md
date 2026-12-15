@@ -1298,6 +1298,20 @@ node scripts/gen-docs-index.mjs --check
 - **R206–R245（2026-12-14，区间概述）** — 前端各分片按 HEAD 基线对照收口（monitoring/analytics、notifications/pwa/rooms、validation/db、search/knowledge、WorkflowEditor、api/stores 等，存量失败逐片登记不变/清零）；零覆盖/零直测补测 T1111–T1126 批次（RealtimeService、RoomView、调度器 Dashboard、多模态鉴权、CompilerDiagnostics、MessageBuilder 等）；测试类型债分批收口（R226–R232 等多批 `fix(types)`）；R233 后端格式化复绿、R234 CSV 导入清单/表名分离、R235 文档门禁与自动清单刷新、R241 PricingCard 类型补齐入库、R243 `.local-archive/` 忽略、R244/R245 INDEX 手工计数与顶层目录登记表补全。
 - **R246–R266（2026-12-14 ~ 2026-12-15）** — R246 botmem 指针漂移处置、R247 ESLint 缓存启用、R249 health 用例桩接 route handler、R250 环境变量凭据轮换清单（仅变量名）、R251–R255 存量失败与真实缺陷集中修复（校验/原型污染/webhook 超时带标等）、R256 五路由参数守卫回归、R257–R258 根仓权限测试对齐真实 API（34 例孤儿规格消除）、R259–R264 测试存量逐批解封（fake-timer 误判、空壳断言、顺序错位等定性后修复）、R265-A errors 大小写双份收敛为正本+re-export shim、R265-B README skip-worktree 表述对齐 AGENTS 正本、R266 只读审计收口（rooms 三副本定性、CORS 四处定级、CSRF 误报确认）。详见 `CHANGELOG.md` 的 R206–R266 补登段。
 
+### R267–R275 增量补登（2026-12-15，`@ts-nocheck` 分片摘除收官与契约对齐）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，仍未 bump。本段为 R278 补登，依据 `git log`（2026-12-15，区间 `702f884ee4` ~ `f31651f3a2`）与 `reports/r267`–`r273` 已归档报告及 R275 提交 diff；文件数/例数均取自提交 diff 与报告实测值。
+
+- **R267-D 试点与分片门禁（`702f884ee4`/`e5dda1877b`）** — 4 个搜索组件测试摘除整文件 `@ts-nocheck`；新增分片类型检查脚本 `scripts/type-check-tests.mjs`（378 行），并确立「本机全量 `tsc -p tsconfig.test.json` 不可行（OOM/超时）」的分片约束。
+- **R268 组件契约对齐 + 第二批摘除（`e16a9f6acc`/`a2fb5c2dd7`）** — 9 个组件测试的 mock 载荷与断言对齐真实实现契约；`search`/`utils`/`cache`/`permissions` 27 个测试文件摘除 `@ts-nocheck`。
+- **R269 websocket + permissions 摘除与前端 flaky（`a64ec3d695`/`ad41094fe6`）** — 实测整文件 `@ts-nocheck` 测试为 14 个（websocket 7 + permissions 7，任务书「17」为注释文本误报）；修复 auth 续期竞态与分组排序两例时序 flaky。
+- **R270 OT 桩透传与 API 集成契约（`a6cccd5fc5`/`231e48659c`）** — 协作桩改 `importOriginal` 透传真实 OT 实现，消除手写桩假逻辑（19 failed → 15 failed）；`7zi-frontend/tests/api-integration` 五件套同片收口 **176/176 通过**。
+- **R271 websocket 归零 + middleware 摘除（`7eb62e603b`/`0821a351b3`/`70f4677445`）** — websocket 剩余 15 例按已锁生产契约对齐，三文件 **96/96 通过**，全量护栏 **31 文件 / 1192 例 0 failed**；middleware 6 个测试摘除（类型错误 88 → 0，vitest 201 passed）；`PerformanceDashboard` 幽灵重连守卫。
+- **R272 realtime / app-api / lib-agents 三片摘除（`4c0a1b9df5`/`bb001e618d`/`e4e593aabe`）** — 合计 45 个测试文件摘除整文件 `@ts-nocheck`，分片类型检查均 **pass / 0 错误**。
+- **R273 monitoring / websocket / plugins 摘除与真修复（`d5598df5b9`/`1a0769d12f`/`55bba641e7`/`e60e7b57fd`）** — monitoring 35 个测试文件、websocket + rate-limit（3 个 `@ts-nocheck` + 24 处遗留行级 `@ts-expect-error`）、`src/lib/plugins` 4 个生产文件类型收窄 + `src/lib/api`/`src/lib/prefetch` 2 个测试文件摘除（提交 diff 实测 6 个 `src/` 文件）；主 `tsc --noEmit` **0 错误**、`tsconfig.tests.json` **0 错误**（按 R273-C 报告实测值）。⚠️ R273-C 报告自述的其余 38 个测试文件截至 HEAD `4941ca0df0` 尚未入库（工作区在制品）。
+- **R275 生产 CORS 禁止回退通配 origin（`f31651f3a2`）** — `src/middleware/cors.ts` 生产环境剔除通配 origin `*`、`credentials: true` 时绝不输出 `*`；`src/lib/middleware/cors.ts` 生产路径回退到显式白名单 `ALLOWED_ORIGINS`；开发通配策略保留并加显式「仅限开发」注释；补测试覆盖「生产 + credentials 不得返回 `*`」。
+- **摘除总量与残留（按提交 diff 实测）** — R267-D ~ R273-C 合计删除整文件 `@ts-nocheck` 指令行 **118 处**、遗留行级 `@ts-expect-error` **40 处**；按 HEAD（`4941ca0df0`）实测 `src/**/*.test.ts(x)` 仍带整文件 `@ts-nocheck` 者 **32 个**（含 R273-C 因暴露真实类型错误而主动恢复标记者，详见 `reports/r273-deferred-ts-nocheck.md`），另 `src/lib/plugins/PluginLoader.ts`（2 处）与 `src/lib/plugins/PluginManager.ts`（1 处）保留行级 `@ts-expect-error` 历史残留待真修复。
+
 ---
 
 ## 📋 版本历史
@@ -1318,6 +1332,7 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-13 (R204–R205) | 📄 统一分页迁移收尾与路由级契约补测（R204）、🧭 裸数值解析守卫脚本（扫描 132 路由无未豁免命中）与枚举参数审计（新发现 11 项仅登记，R205）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-14 (R206–R245) | 🧩 前端各分片按基线对照收口、🧪 零覆盖补测 T1111–T1126 批次与测试类型债分批收口（R226–R232 等）、🔧 后端格式化复绿（R233）与 CSV 导入修复（R234）、📄 文档门禁/自动清单与 INDEX 计数登记补全（R235、R244/R245）、🎫 PricingCard 入库（R241）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-15 (R246–R266) | 🧹 ESLint 缓存与 health 桩接（R247/R249）、🔐 凭据轮换清单（仅变量名，R250）、🐛 R251–R256 存量失败/真实缺陷与参数守卫续修、🧪 R257–R264 权限对齐与测试存量逐批解封定性、♻️ errors 双份收敛 shim（R265-A）、🔍 R266 只读审计（rooms 定性、CORS 定级、CSRF 误报）；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-15 (R267–R275) | 🧪 `@ts-nocheck` 分片摘除收官（R267-D 试点 → R273-A/B/C）：11 个提交按 diff 实测删除整文件指令行 118 处、遗留行级 `@ts-expect-error` 40 处，分片门禁脚本 `scripts/type-check-tests.mjs` 入库、🔗 websocket 剩余 15 例对齐生产契约归零（1192 例 0 failed）、🌐 API 集成契约 176/176、🩹 websocket/plugins 生产类型真修复非纯删标记、🔐 R275 生产 CORS 禁止回退通配 origin、📋 待真修复清单 `reports/r273-deferred-ts-nocheck.md`；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |
@@ -1962,7 +1977,7 @@ vercel --prod
 
 1. **`.env.production` 仅存在于各副本本地，不入库**
    实测 `git ls-files` 未跟踪该文件，`.gitignore` 的 `.env.*` 规则已将其排除；
-   当前工作副本中该文件未被 git 跟踪、仅靠 `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先 `git update-index --skip-worktree` 再同步），改端口/密钥只改本地文件。
+   当前工作副本中该文件未被 git 追踪、仅靠 `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先 `git update-index --skip-worktree` 再同步）。改端口/密钥只改本地文件，不提交。
 2. **`prisma/` 尚未安装 prisma**
    `prisma/schema.prisma` 已就位，但依赖未装；未安装前 `prisma migrate` / `db seed` 不可用
    （`node prisma/verify-t605.cjs` 仍可直接跑通，它不依赖 Prisma）。
@@ -1992,7 +2007,7 @@ vercel --prod
 3. **未提交改动 = 其他 worker 的在制品，一律不丢**：先 `git diff HEAD > patch` 备份，
    未跟踪文件逐个判断，再建留档分支，最后才对齐上游。
 
-另：`.env.production` 不跟上游走（本地文件、被 `.gitignore` 排除，无 skip-worktree 标记），改端口/密钥只改本地文件。
+另：`.env.production` 不跟上游走：当前工作副本中该文件未被 git 追踪、仅靠 `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先 `git update-index --skip-worktree` 再同步）。改端口/密钥只改本地文件，不提交。
 
 ### 贡献流程
 
