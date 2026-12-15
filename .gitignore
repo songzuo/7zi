@@ -314,3 +314,6 @@ public/uploads/feedback-t710-test/
 # type-check-tests 分片运行产物（可重生成，勿跟踪）
 reports/type-check-shards/
 .tsc-shards/
+
+# R275-R278 分片类型检查运行产物
+reports/type-check-shards-r275-*/

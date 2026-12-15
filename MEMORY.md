@@ -803,3 +803,16 @@ sshpass -p "$SSH_PASSWORD" ssh root@7zi.com
 1. 对 R274-A/B/D 各组跑分片 typecheck + vitest，确认真 0 错；不达标退回补修。
 2. R274-C 重新派单（lib 14 文件）或主代亲修。
 3. 入库后更新 MEMORY 残存计数，同步 reports/r273-deferred-ts-nocheck.md。
+
+### R274 收口（2026-12-15 10:25）— 四路子代理交付不可信，主代理逐区实测复核
+- **R274-A/B/C/D 交付多为「纯删标记、未做真修复」**：32 文件摘标记后，HEAD 基线 `src/components` 从 **0 错变 145 错**（裸摘即回退）。主代理 `git stash` 回 HEAD 同口径复跑做基线对比后重新定性。
+- **入库（8 文件）**：agent-dashboard、knowledge-lattice、data-import-export(.smoke)、multimodal-service、performance-optimization、search-filter-enhanced、timing —— 分片 0 错 + vitest **247/247** 全绿（`4999f4caec`）。
+- **恢复 @ts-nocheck（24 文件）**：摘标记后暴露真实类型错误（undo-redo/middleware 110、room/T793_RoomCard 66、useThemeEnhanced 13、NetworkErrorBoundary 9 等），恢复标记 + 登记待真修复单，禁止裸摘留红。**@ts-nocheck 残存 24**。
+- **新教训（重要）**：`scripts/type-check-tests.mjs` 输出的 **`output` 字段会截断**，逐文件错误计数必须读每分片 JSON 的 **`errorFiles` 字段**；本轮曾据 `output` 误判 13 个含错文件为干净并差点入库。另一教训：摘标记必须同时给出 **HEAD 基线**，否则分不清「既存红」与「本批暴露」。
+- 报告：`reports/r274-ts-nocheck-verified.md`（含 24 文件错误数清单与错误类型分类）。
+
+### R275/R277/R278（他人子代理，已入库本地未推）
+- `f31651f3a2` R275 生产 CORS 禁止回退通配 origin（credentials:true 绝不输出 `*`，两套 CORS 实现各自加固，未合并）。
+- `9775097afb` R277 关闭 `poweredByHeader` + vercel.json 统一 pnpm（仓库唯一 lockfile 为 pnpm-lock.yaml，`packageManager: pnpm@10.32.1`）。
+  核实 vercel.json 删除的 3 个安全头**非回退**：HEAD 的 `next.config.ts headers()` 已含 `source: '/(.*)'` 的 X-Frame-Options/X-Content-Type-Options/Referrer-Policy 及另外 5 个头，vercel.json 那份是更弱的重复副本。
+- R275 遗留风险（待主人确认）：生产 `ALLOWED_ORIGINS`/`CORS_ALLOWED_ORIGINS` 若未配置，收紧后会变成 CORS 全拒（fail-closed 安全但会断跨域）；`src/app/api/database/health/route.ts:133` 用 `withCors` 未传 origin，生产拿到 localhost 白名单 → 该健康接口实际 403，建议单独开单改用 `corsPolicies.strict(getEnvironmentOrigins())`。
