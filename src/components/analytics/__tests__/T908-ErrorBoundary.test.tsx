@@ -117,7 +117,9 @@ describe('AnalyticsErrorBoundary', () => {
       </AnalyticsErrorBoundary>,
     )
     expect(consoleErrorSpy).toHaveBeenCalled()
-    const flat = consoleErrorSpy.mock.calls.map((c) => c.map((a) => String(a)).join(' ')).join(' | ')
+    const flat = consoleErrorSpy.mock.calls
+      .map((c: unknown[]) => c.map((a: unknown) => String(a)).join(' '))
+      .join(' | ')
     expect(flat).toContain('AnalyticsErrorBoundary')
   })
 

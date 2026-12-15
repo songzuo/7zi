@@ -182,7 +182,7 @@ describe('RealtimeMetricsDashboard', () => {
 
 // ---------------- VirtualizedList (14) ----------------
 const rows = Array.from({ length: 100 }, (_, i) => ({ id: i, name: `row-${i}` }))
-const renderRow = (item: any) => <span>{item.name}</span>
+const renderRow = (item: { id: number; name: string }) => <span>{item.name}</span>
 function scrollTo(container: HTMLElement, top: number) {
   const el = container.firstChild as HTMLElement
   Object.defineProperty(el, 'scrollTop', { value: top, configurable: true })
@@ -248,11 +248,11 @@ describe('VirtualizedList window math', () => {
     expect(screen.queryByText('row-1')).toBeNull()
   })
   it('renderItem receives absolute index after scroll', () => {
-    const renderItem = vi.fn((item: any) => <span>{item.name}</span>)
+    const renderItem = vi.fn((item: { id: number; name: string }, _index: number) => <span>{item.name}</span>)
     const { container } = render(<VirtualizedList items={rows} renderItem={renderItem} itemHeight={20} containerHeight={200} />)
     act(() => scrollTo(container, 500))
     const calls = renderItem.mock.calls.slice(-21)
-    expect(calls.map((c:any[])=>c[1])[0]).toBe(20)
+    expect(calls.map((c) => c[1])[0]).toBe(20)
     expect(calls[calls.length-1][1]).toBe(40)
     expect(calls[0][0].name).toBe('row-20')
   })

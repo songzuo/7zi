@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
 // @ts-expect-error - Mock type compatibility issues
  * Tests for Activity Types
@@ -320,14 +319,37 @@ describe('ActivityFilters Interface', () => {
 })
 
 describe('ActivityStatistics Interface', () => {
+  /**
+   * ActivityStatistics.activitiesByType / activitiesByCategory 的契约是
+   * 「满分键」Record<ActivityType, number>（见 activity-types.ts:146-147）。
+   * 测试只关心少数几个键，故用下面两个助手把稀疏输入补全成满分键记录。
+   */
+  function fullTypeRecord(partial: Partial<Record<ActivityType, number>>): Record<ActivityType, number> {
+    const record = {} as Record<ActivityType, number>
+    for (const key of Object.values(ActivityType)) {
+      record[key] = 0
+    }
+    return Object.assign(record, partial)
+  }
+
+  function fullCategoryRecord(
+    partial: Partial<Record<ActivityCategory, number>>
+  ): Record<ActivityCategory, number> {
+    const record = {} as Record<ActivityCategory, number>
+    for (const key of Object.values(ActivityCategory)) {
+      record[key] = 0
+    }
+    return Object.assign(record, partial)
+  }
+
   it('should create statistics with required fields', () => {
     const stats: ActivityStatistics = {
       period: 'day',
       startDate: '2024-01-01T00:00:00Z',
       endDate: '2024-01-01T23:59:59Z',
       totalActivities: 150,
-      activitiesByType: {},
-      activitiesByCategory: {},
+      activitiesByType: fullTypeRecord({}),
+      activitiesByCategory: fullCategoryRecord({}),
       activitiesByUser: [],
       activitiesByDay: [],
       successRate: 0.95,
@@ -349,8 +371,8 @@ describe('ActivityStatistics Interface', () => {
         startDate: '2024-01-01T00:00:00Z',
         endDate: '2024-12-31T23:59:59Z',
         totalActivities: 0,
-        activitiesByType: {},
-        activitiesByCategory: {},
+        activitiesByType: fullTypeRecord({}),
+        activitiesByCategory: fullCategoryRecord({}),
         activitiesByUser: [],
         activitiesByDay: [],
         successRate: 0,
@@ -367,12 +389,12 @@ describe('ActivityStatistics Interface', () => {
       startDate: '2024-01-01T00:00:00Z',
       endDate: '2024-01-01T23:59:59Z',
       totalActivities: 100,
-      activitiesByType: {
+      activitiesByType: fullTypeRecord({
         [ActivityType.TASK_CREATE]: 30,
         [ActivityType.TASK_UPDATE]: 25,
         [ActivityType.AUTH_LOGIN]: 45,
-      },
-      activitiesByCategory: {},
+      }),
+      activitiesByCategory: fullCategoryRecord({}),
       activitiesByUser: [],
       activitiesByDay: [],
       successRate: 0.95,
@@ -390,8 +412,8 @@ describe('ActivityStatistics Interface', () => {
       startDate: '2024-01-01T00:00:00Z',
       endDate: '2024-01-01T23:59:59Z',
       totalActivities: 50,
-      activitiesByType: {},
-      activitiesByCategory: {},
+      activitiesByType: fullTypeRecord({}),
+      activitiesByCategory: fullCategoryRecord({}),
       activitiesByUser: [
         { userId: 'user-1', userName: 'John', count: 30 },
         { userId: 'user-2', userName: 'Jane', count: 20 },

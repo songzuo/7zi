@@ -569,10 +569,12 @@ describe('T796 RoomSettings — 缺口补齐', () => {
       // 查找所有参与者卡片，找到 owner 卡片
       const allItems = screen.getAllByTestId('participant-item')
       const ownerItem = allItems.find(item => {
-        const nameEl = within(item).getByText('张三')
-        return nameEl !== undefined
+        const nameEl = within(item).queryByText('张三')
+        return nameEl !== null
       })
       // 检查 owner 卡片是否有「所有者」标记
+      expect(ownerItem).toBeDefined()
+      if (!ownerItem) throw new Error('未找到 owner 参与者卡片')
       expect(within(ownerItem).getByText('所有者')).toBeInTheDocument()
     })
 

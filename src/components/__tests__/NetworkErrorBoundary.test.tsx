@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * NetworkErrorBoundary 组件单元测试
  * @description 测试网络错误边界的网络检测和恢复功能
@@ -9,15 +8,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NetworkErrorBoundary } from '../NetworkErrorBoundary'
 
-// Mock fetch
-const mockFetch = vi.fn() as unknown as (
-  input: RequestInfo | URL,
-  init?: RequestInit
-) => Promise<Response> & {
-  mockResolvedValue: (value: Response) => typeof mockFetch
-  mockRejectedValue: (error: Error) => typeof mockFetch
-  mockImplementation: (fn: () => Promise<Response>) => typeof mockFetch
-}
+// Mock fetch —— 组件只读取 response.status，故用真实 Response 构造
+const mockFetch = vi.fn<typeof fetch>()
 global.fetch = mockFetch
 
 // Mock navigator
@@ -33,13 +25,15 @@ Object.defineProperty(window, 'navigator', {
   value: mockNavigator,
 })
 
+/** 构造一个仅含 status 的真实 Response（组件只读 status） */
+const responseWithStatus = (status: number): Response => new Response(null, { status })
+
 describe('NetworkErrorBoundary', () => {
-  let mockOnRetry: ReturnType<typeof vi.fn> & {
-    mockResolvedValue: (value: void) => typeof mockOnRetry
-  }
+  /** onRetry 契约：`() => Promise<void> | void` */
+  let mockOnRetry: ReturnType<typeof vi.fn<() => Promise<void>>>
 
   beforeEach(() => {
-    mockOnRetry = vi.fn().mockResolvedValue(undefined) as any
+    mockOnRetry = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     vi.clearAllMocks()
     // Reset navigator state
     Object.defineProperty(window.navigator, 'onLine', {
@@ -62,7 +56,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -78,7 +72,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -90,10 +84,7 @@ describe('NetworkErrorBoundary', () => {
 
   describe('网络检测', () => {
     it('健康检查成功应该认为在线', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       render(
         <NetworkErrorBoundary onRetry={mockOnRetry} pingUrl="/api/health">
@@ -106,10 +97,7 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('健康检查 5xx 错误应该认为离线', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 503,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(503))
 
       render(
         <NetworkErrorBoundary onRetry={mockOnRetry} pingUrl="/api/health">
@@ -133,10 +121,7 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('健康检查 4xx 错误应该认为在线', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 404,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(404))
 
       render(
         <NetworkErrorBoundary onRetry={mockOnRetry} pingUrl="/api/health">
@@ -151,7 +136,7 @@ describe('NetworkErrorBoundary', () => {
     it('健康检查超时应该认为离线', async () => {
       const abortError = new Error('Request aborted')
       abortError.name = 'AbortError'
-      ;(global.fetch as any).mockRejectedValue(abortError)
+      mockFetch.mockRejectedValue(abortError)
 
       render(
         <NetworkErrorBoundary onRetry={mockOnRetry} pingUrl="/api/health">
@@ -177,7 +162,7 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('网络错误应该认为离线', async () => {
-      ;(global.fetch as any).mockRejectedValue(new Error('Network error'))
+      mockFetch.mockRejectedValue(new Error('Network error'))
 
       Object.defineProperty(window.navigator, 'onLine', {
         writable: true,
@@ -197,10 +182,7 @@ describe('NetworkErrorBoundary', () => {
 
   describe('重试功能', () => {
     it('点击重试应该检测网络', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       // 先设置为离线
       Object.defineProperty(window.navigator, 'onLine', {
@@ -210,7 +192,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -226,16 +208,13 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('重试成功应该恢复在线状态', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       // 先设置为离线
       Object.assign(window.navigator, { onLine: false })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -261,10 +240,7 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('重试失败应该保持离线状态', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: false,
-        status: 503,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(503))
 
       // 先设置为离线
       Object.defineProperty(window.navigator, 'onLine', {
@@ -274,7 +250,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -297,7 +273,7 @@ describe('NetworkErrorBoundary', () => {
     it('重试超时应该保持离线状态', async () => {
       const abortError = new Error('Request aborted')
       abortError.name = 'AbortError'
-      ;(global.fetch as any).mockRejectedValue(abortError)
+      mockFetch.mockRejectedValue(abortError)
 
       // 先设置为离线
       Object.defineProperty(window.navigator, 'onLine', {
@@ -307,7 +283,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -333,7 +309,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -349,7 +325,7 @@ describe('NetworkErrorBoundary', () => {
 
     it('offline 事件应该更新离线状态', () => {
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -366,8 +342,11 @@ describe('NetworkErrorBoundary', () => {
 
   describe('检测状态', () => {
     it('检测中应该显示检测状态', async () => {
-      ;(global.fetch as any).mockImplementation(
-        () => new Promise(resolve => setTimeout(() => resolve({ ok: true, status: 200 }), 100))
+      mockFetch.mockImplementation(
+        () =>
+          new Promise<Response>(resolve =>
+            setTimeout(() => resolve(responseWithStatus(200)), 100)
+          )
       )
 
       Object.defineProperty(window.navigator, 'onLine', {
@@ -377,7 +356,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -396,10 +375,7 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('检测完成后应该更新状态', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       Object.defineProperty(window.navigator, 'onLine', {
         writable: true,
@@ -408,7 +384,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -430,10 +406,7 @@ describe('NetworkErrorBoundary', () => {
 
   describe('自定义配置', () => {
     it('应该使用自定义的 pingUrl', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       Object.defineProperty(window.navigator, 'onLine', {
         writable: true,
@@ -456,12 +429,11 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('onRetry 失败不应该影响网络状态', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
-      const failingRetry = vi.fn().mockRejectedValue(new Error('Retry failed')) // @ts-expect-error
+      const failingRetry = vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValue(new Error('Retry failed'))
 
       // 先设置为离线
       Object.assign(window.navigator, { onLine: false })
@@ -508,16 +480,13 @@ describe('NetworkErrorBoundary', () => {
 
   describe('错误恢复', () => {
     it('在线检测成功且之前有错误时应该恢复', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       // 先设置为离线
       Object.assign(window.navigator, { onLine: false })
 
       const { rerender } = render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -544,13 +513,10 @@ describe('NetworkErrorBoundary', () => {
     })
 
     it('在线检测成功且之前无错误时不应该调用 onRetry', async () => {
-      ;(global.fetch as any).mockResolvedValue({
-        ok: true,
-        status: 200,
-      })
+      mockFetch.mockResolvedValue(responseWithStatus(200))
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -572,7 +538,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -588,7 +554,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -604,7 +570,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -620,7 +586,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
@@ -640,7 +606,7 @@ describe('NetworkErrorBoundary', () => {
       })
 
       render(
-        <NetworkErrorBoundary onRetry={mockOnRetry as any}>
+        <NetworkErrorBoundary onRetry={mockOnRetry}>
           <div>子组件内容</div>
         </NetworkErrorBoundary>
       )
