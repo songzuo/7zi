@@ -150,6 +150,68 @@ describe('setCORSHeaders', () => {
   })
 })
 
+// R275：生产环境禁止回退到通配 origin
+describe('生产环境通配 origin 收紧（R275）', () => {
+  const prevEnv = process.env.NODE_ENV
+  const prevOrigins = process.env.ALLOWED_ORIGINS
+
+  afterEach(() => {
+    setNodeEnv(prevEnv as string)
+    if (prevOrigins === undefined) {
+      delete process.env.ALLOWED_ORIGINS
+    } else {
+      process.env.ALLOWED_ORIGINS = prevOrigins
+    }
+  })
+
+  it('生产 + credentials:true + 通配 origin → 不输出 "*"', () => {
+    setNodeEnv('production')
+    process.env.ALLOWED_ORIGINS = 'https://app.example.com'
+    const r = req('http://localhost/api/x', { headers: { origin: 'https://evil.example.com' } })
+    const res = setCORSHeaders(NextResponse.next(), r, {
+      allowedOrigins: ['*'],
+      credentials: true,
+    })
+    expect(res.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
+    expect(res.headers.get('Access-Control-Allow-Credentials')).toBe('true')
+  })
+
+  it('生产 + credentials:true + 通配 origin + 白名单命中 → 回显白名单来源', () => {
+    setNodeEnv('production')
+    process.env.ALLOWED_ORIGINS = 'https://app.example.com'
+    const r = req('http://localhost/api/x', { headers: { origin: 'https://app.example.com' } })
+    const res = setCORSHeaders(NextResponse.next(), r, {
+      allowedOrigins: ['*'],
+      credentials: true,
+    })
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example.com')
+  })
+
+  it('生产 + credentials:false + 通配 origin → 仍不输出通配（生产一律禁止）', () => {
+    setNodeEnv('production')
+    process.env.ALLOWED_ORIGINS = ''
+    const r = req('http://localhost/api/x')
+    const res = setCORSHeaders(NextResponse.next(), r, {
+      allowedOrigins: ['*'],
+      credentials: false,
+    })
+    expect(res.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
+  })
+
+  it('开发环境保留通配行为（仅开发）', () => {
+    setNodeEnv('development')
+    process.env.ALLOWED_ORIGINS = ''
+    const r = req('http://localhost/api/x')
+    const res = setCORSHeaders(NextResponse.next(), r, {
+      allowedOrigins: ['*'],
+      credentials: false,
+    })
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+  })
+})
+
 describe('handlePreflight', () => {
   const cfg = createCORSConfig({ allowedOrigins: [LEGIT], credentials: true })
 

@@ -93,6 +93,48 @@ function getDefaultConfig(): CORSConfig {
 }
 
 /**
+ * 是否为生产环境
+ *
+ * 生产路径一律不允许回退到通配 origin（'*'）。
+ */
+function isProductionEnv(): boolean {
+  return process.env.NODE_ENV === 'production'
+}
+
+/**
+ * 解析最终生效的 origin 白名单
+ *
+ * 安全约束（R275）：
+ * - 生产环境一律不允许回退到通配 origin（'*'）：若配置中存在 '*'，
+ *   则用环境变量显式配置的白名单替代，避免「任意来源 + 携带凭证」。
+ * - 非生产环境保留原有通配行为（开发便利）。
+ */
+function resolveAllowedOrigins(config: CORSConfig): string[] {
+  const origins = Array.isArray(config.allowedOrigins) ? config.allowedOrigins : []
+
+  if (!isProductionEnv()) {
+    return origins
+  }
+
+  if (!origins.includes('*')) {
+    return origins
+  }
+
+  // 注意：显式白名单本身也不允许包含 '*'，避免与生产兜底逻辑自相矛盾
+  const explicit = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(o => o.length > 0 && o !== '*')
+
+  logger.warn('CORS: 生产环境已禁用通配 origin "*"，改用显式白名单', {
+    allowedOrigins: explicit,
+    credentials: Boolean(config.credentials),
+  })
+
+  return explicit
+}
+
+/**
  * Check if origin is allowed
  */
 export function isOriginAllowed(origin: string | null, allowedOrigins: string[]): boolean {
@@ -138,12 +180,16 @@ export function setCORSHeaders(
     ...getDefaultConfig(),
     ...config,
   }
+  // R275：生产环境 + credentials 时不允许回退到通配 origin
+  finalConfig.allowedOrigins = resolveAllowedOrigins(finalConfig)
   const origin = getRequestHeader(request, 'origin')
 
   // Set Access-Control-Allow-Origin
   if (origin && isOriginAllowed(origin, finalConfig.allowedOrigins)) {
     safeSetHeader(response, 'Access-Control-Allow-Origin', origin)
-  } else if (finalConfig.allowedOrigins.includes('*')) {
+  } else if (finalConfig.allowedOrigins.includes('*') && !finalConfig.credentials) {
+    // R275：credentials 为 true 时绝不输出通配 origin '*'
+    // （生产环境已由 resolveAllowedOrigins 剔除 '*'，此处兜底其余环境）
     safeSetHeader(response, 'Access-Control-Allow-Origin', '*')
   }
 
@@ -217,6 +263,8 @@ export function withCORS(
       ...getDefaultConfig(),
       ...config,
     }
+    // R275：生产环境 + 通配 origin 时回退到显式白名单，不再回退 '*'
+    finalConfig.allowedOrigins = resolveAllowedOrigins(finalConfig)
 
     // Handle preflight request
     const preflightResponse = handlePreflight(request, finalConfig)

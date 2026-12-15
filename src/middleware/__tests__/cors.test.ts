@@ -9,7 +9,7 @@
  * - createCorsMiddleware / corsPolicies / createCorsErrorResponse / getEnvironmentOrigins
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   withCors,
@@ -237,6 +237,94 @@ describe('CORS middleware', () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
       expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('false')
+    })
+
+    // R275：生产环境禁止回退到通配 origin
+    describe('生产环境（CORS R275）', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs()
+      })
+
+      it('生产环境 + credentials:true 不得返回通配 origin "*"', async () => {
+        vi.stubEnv('NODE_ENV', 'production')
+        vi.stubEnv('CORS_ALLOWED_ORIGINS', 'https://app.7zi.com')
+
+        const handler = vi.fn().mockResolvedValue(NextResponse.json({ success: true }))
+        const wrapped = withCors(handler, { origin: '*', credentials: true })
+
+        const response = await wrapped(
+          makeRequest('http://localhost:3000/api/test', { origin: 'http://any.example.com' })
+        )
+
+        // 非白名单来源被直接拒绝，响应中不得出现通配 origin
+        expect(response.status).toBe(403)
+        expect(response.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+        expect(response.headers.get('Access-Control-Allow-Origin')).not.toBe('https://app.7zi.com')
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull()
+      })
+
+      it('生产环境 + credentials:true + 显式白名单时回显白名单来源', async () => {
+        vi.stubEnv('NODE_ENV', 'production')
+        vi.stubEnv('CORS_ALLOWED_ORIGINS', 'https://app.7zi.com')
+
+        const handler = vi.fn().mockResolvedValue(NextResponse.json({ success: true }))
+        const wrapped = withCors(handler, { origin: '*', credentials: true })
+
+        const response = await wrapped(
+          makeRequest('http://localhost:3000/api/test', { origin: 'https://app.7zi.com' })
+        )
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://app.7zi.com')
+        expect(response.headers.get('Access-Control-Allow-Credentials')).toBe('true')
+      })
+
+      it('生产环境 + 无白名单配置时不输出通配 origin 头', async () => {
+        vi.stubEnv('NODE_ENV', 'production')
+        vi.stubEnv('CORS_ALLOWED_ORIGINS', '')
+
+        const handler = vi.fn().mockResolvedValue(NextResponse.json({ success: true }))
+        const wrapped = withCors(handler, { origin: '*', credentials: false })
+
+        const response = await wrapped(
+          makeRequest('http://localhost:3000/api/test', { origin: 'http://any.example.com' })
+        )
+
+        expect(response.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+      })
+
+      it('生产环境 corsPolicies.development / public 不回退到通配 origin', async () => {
+        vi.stubEnv('NODE_ENV', 'production')
+        vi.stubEnv('CORS_ALLOWED_ORIGINS', 'https://app.7zi.com')
+
+        const dev = await corsPolicies.development(
+          makeRequest('http://localhost:3000/api/test', { origin: 'https://app.7zi.com' })
+        )
+        expect(dev.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+
+        const pub = await corsPolicies.public(
+          makeRequest('http://localhost:3000/api/test', { origin: 'https://app.7zi.com' })
+        )
+        expect(pub.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+      })
+
+      it('生产环境预检请求同样不回退到通配 origin', async () => {
+        vi.stubEnv('NODE_ENV', 'production')
+        vi.stubEnv('CORS_ALLOWED_ORIGINS', 'https://app.7zi.com')
+
+        const handler = vi.fn()
+        const wrapped = withCors(handler, { origin: '*', credentials: true })
+
+        const response = await wrapped(
+          makeRequest('http://localhost:3000/api/test', {
+            method: 'OPTIONS',
+            origin: 'http://any.example.com',
+            headers: { 'access-control-request-method': 'POST' },
+          })
+        )
+
+        expect(response.headers.get('Access-Control-Allow-Origin')).not.toBe('*')
+      })
     })
 
     it('corsPolicies.strict 只放行白名单来源', async () => {

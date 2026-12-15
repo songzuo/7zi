@@ -115,14 +115,74 @@ function isOriginAllowed(
 }
 
 /**
+ * 是否为生产环境
+ */
+function isProductionEnv(): boolean {
+  return process.env.NODE_ENV === 'production'
+}
+
+/**
+ * 生产环境显式来源白名单
+ */
+function getProductionOrigins(): string[] {
+  const raw = process.env.CORS_ALLOWED_ORIGINS || process.env.ALLOWED_ORIGINS || ''
+  return raw
+    .split(',')
+    .map(o => o.trim())
+    .filter(o => o.length > 0 && o !== '*')
+}
+
+/**
+ * 生产环境安全约束（R275）
+ *
+ * - 禁止通配 origin '*'：若配置中出现 '*'，一律替换为显式白名单
+ *   （CORS_ALLOWED_ORIGINS / ALLOWED_ORIGINS）；未配置时视为「不允许任何跨域来源」。
+ * - credentials 为 true 时永远不输出 '*'。
+ *
+ * 非生产环境保留原有通配行为（开发便利）。
+ */
+function sanitizeConfigForEnv(config: Required<CorsConfig>): Required<CorsConfig> {
+  if (!isProductionEnv()) {
+    return config
+  }
+
+  let origin = config.origin
+
+  if (origin === '*' || (Array.isArray(origin) && origin.includes('*'))) {
+    const explicit = getProductionOrigins()
+    logger.warn('CORS: 生产环境已禁用通配 origin "*"，改用显式白名单', {
+      allowedOrigins: explicit,
+      credentials: Boolean(config.credentials),
+    })
+    origin = Array.isArray(origin)
+      ? explicit.concat(origin.filter(o => o !== '*'))
+      : explicit
+  }
+
+  if (config.credentials && origin === '*') {
+    logger.warn('CORS: 生产环境 credentials 已开启，禁止使用通配 origin "*"')
+    origin = getProductionOrigins()
+  }
+
+  return { ...config, origin }
+}
+
+/**
  * Get allowed origins for the current request
  */
 function getOriginHeader(
   requestOrigin: string | null,
-  allowedOrigin: CorsConfig['origin']
+  allowedOrigin: CorsConfig['origin'],
+  credentials = false,
+  production = isProductionEnv()
 ): string {
   if (allowedOrigin === '*') {
-    return '*'
+    // credentials 与通配 origin 的组合在任何情况下都不允许输出 '*'
+    if (credentials) {
+      return ''
+    }
+    // 生产环境不回退到通配 origin
+    return production ? '' : '*'
   }
 
   if (typeof allowedOrigin === 'string') {
@@ -138,6 +198,10 @@ function getOriginHeader(
   }
 
   // Fallback for when origin check fails
+  // 生产环境不回退到通配 origin（避免「任意来源 + 携带凭证」）
+  if (credentials || production) {
+    return ''
+  }
   return '*'
 }
 
@@ -150,7 +214,11 @@ function applyCorsHeaders(
   config: Required<CorsConfig>
 ): NextResponse {
   // Access-Control-Allow-Origin
-  response.headers.set('Access-Control-Allow-Origin', getOriginHeader(requestOrigin, config.origin))
+  // 空字符串表示「不应输出该头」（生产环境禁止通配回退 / credentials 组合）
+  const allowOrigin = getOriginHeader(requestOrigin, config.origin, config.credentials)
+  if (allowOrigin) {
+    response.headers.set('Access-Control-Allow-Origin', allowOrigin)
+  }
 
   // Access-Control-Allow-Methods
   response.headers.set('Access-Control-Allow-Methods', config.methods.join(', '))
@@ -183,12 +251,12 @@ export function withCors(
   config?: Partial<CorsConfig>
 ) {
   return async (req: NextRequest): Promise<NextResponse> => {
-    const finalConfig: Required<CorsConfig> = {
+    const finalConfig: Required<CorsConfig> = sanitizeConfigForEnv({
       ...DEFAULT_CORS_CONFIG,
       ...config,
       // Override origin if specifically provided in config
       origin: config?.origin ?? DEFAULT_CORS_CONFIG.origin,
-    }
+    })
 
     // Handle case where headers might be undefined (e.g., in test mocks)
     const requestOrigin = req?.headers?.get('origin') ?? null
@@ -269,6 +337,9 @@ export const corsPolicies = {
   /**
    * Permissive CORS policy for development
    * Allows all origins
+   *
+   * ⚠️ 仅限开发环境使用：通配 origin '*'。生产环境（NODE_ENV=production）
+   * 下 withCors 会自动把 '*' 替换为显式白名单，且不携带凭证。
    */
   development: (req: NextRequest) =>
     withCors(async _request => NextResponse.next(), {
@@ -293,6 +364,8 @@ export const corsPolicies = {
   /**
    * Public API CORS policy
    * Allows all origins but no credentials
+   *
+   * ⚠️ 通配 origin '*' 仅限开发环境使用；生产环境会被替换为显式白名单。
    */
   public: (req: NextRequest) =>
     withCors(async _request => NextResponse.next(), {
