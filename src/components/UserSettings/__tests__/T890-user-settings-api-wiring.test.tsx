@@ -200,7 +200,7 @@ describe('T890 UserSettingsPage API wiring', () => {
   })
 
   it('change password success calls API, clears form, records time, redirects to /login', async () => {
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/auth/change-password') return resp(200, { success: true, requireReLogin: true })
       return resp(401, { success: false, error: 'Authorization required' })
     })
@@ -222,10 +222,11 @@ describe('T890 UserSettingsPage API wiring', () => {
       fireEvent.change(screen.getByPlaceholderText('请再次输入新密码'), { target: { value: 'Abcdef12' } })
       fireEvent.click(screen.getByRole('button', { name: '更新密码' }))
       await flush()
-      const cpCall = fetchMock.mock.calls.find(([url]) => url === '/api/auth/change-password')
+      const cpCall = fetchMock.mock.calls.find(call => call[0] === '/api/auth/change-password')
       expect(cpCall).toBeTruthy()
-      expect(cpCall![1]).toMatchObject({ method: 'POST', credentials: 'same-origin' })
-      expect(JSON.parse((cpCall![1] as RequestInit).body as string)).toEqual({ currentPassword: 'OldPass1', newPassword: 'Abcdef12' })
+      const cpInit = cpCall?.[1]
+      expect(cpInit).toMatchObject({ method: 'POST', credentials: 'same-origin' })
+      expect(JSON.parse((cpInit as RequestInit).body as string)).toEqual({ currentPassword: 'OldPass1', newPassword: 'Abcdef12' })
       expect((screen.getByPlaceholderText('请输入新密码') as HTMLInputElement).value).toBe('')
       expect(JSON.parse(localStorage.getItem('user-security')!).lastPasswordChange).toBeTruthy()
       expect(assigned).toBe('/login')

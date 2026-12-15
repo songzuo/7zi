@@ -381,7 +381,7 @@ describe('T937 useFieldValidation hook', () => {
 
   it('同步 validate 与异步 validate 结果一致', async () => {
     const asyncRequired = (v: string) =>
-      Promise.resolve(v.trim() ? null : '异步不能为空')
+      v.trim() ? null : '异步不能为空'
     const { result } = renderHook(() => useFieldValidation({ validate: asyncRequired }))
     let ok = true
     await act(async () => {

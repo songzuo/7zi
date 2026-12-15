@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 import { act } from 'react'
 import { render } from '@testing-library/react'
 
@@ -13,7 +12,7 @@ global.fetch = vi.fn()
 
 // Mock localStorage
 const localStorageMock = {
-  getItem: vi.fn(() => null),
+  getItem: vi.fn<() => string | null>(() => null),
   setItem: vi.fn(),
   removeItem: vi.fn(),
   clear: vi.fn(),
@@ -255,12 +254,10 @@ const setMockUser = (user: MockUser | null) => {
     currentIsAdmin = mockStore.roles.includes('admin')
     currentIsManagerOrAdmin = mockStore.roles.includes('admin') || mockStore.roles.includes('manager')
     currentIsMemberOrHigher = mockStore.roles.includes('admin') || mockStore.roles.includes('manager') || mockStore.roles.includes('member')
-    mockStore.getContext.mockImplementation(() => ({
-      userId: mockStore.userId,
-      roles: mockStore.roles,
-      permissions: mockStore.permissions,
-      customPermissions: mockStore.customPermissions || undefined,
-    }))
+        mockStore.getContext.mockImplementation(() => {
+      const userId = mockStore.userId
+      return userId ? { userId: userId, roles: mockStore.roles, permissions: mockStore.permissions, customPermissions: mockStore.customPermissions || undefined } : null
+    })
   } else {
     mockStore.userId = null
     mockStore.permissions = []

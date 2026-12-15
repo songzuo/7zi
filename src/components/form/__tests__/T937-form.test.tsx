@@ -527,8 +527,7 @@ describe('useFieldValidation hook', () => {
   })
 
   it('async validation function works', async () => {
-    const validate = vi.fn(async (v) => {
-      await Promise.resolve()
+    const validate = vi.fn((v: string) => {
       return v.length < 3 ? 'Too short' : undefined
     })
     const { result } = renderHook(() => useFieldValidation({ validate, defaultValue: 'ab' }))

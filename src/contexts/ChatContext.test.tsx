@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview ChatContext Tests
  * @description Tests for Chat Context Provider and Hooks
@@ -6,13 +5,14 @@
 
 import { renderHook, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+
 import {
   ChatProvider,
   useChatContext,
   useChatMembers,
-  type UnifiedTeamMember,
-  type Message,
 } from './ChatContext'
+import type { UnifiedTeamMember } from '@/types/members'
+import type { Message } from '@/components/chat/types'
 
 // ============================================================================
 // Test Data
@@ -22,40 +22,40 @@ const mockTeamMembers: UnifiedTeamMember[] = [
   {
     id: '1',
     name: 'John Doe',
-    email: 'john@example.com',
+    role: 'developer',
+    emoji: '👨‍💻',
     avatar: '/avatar1.jpg',
     status: 'online',
-    role: 'developer',
   },
   {
     id: '2',
     name: 'Jane Smith',
-    email: 'jane@example.com',
+    role: 'designer',
+    emoji: '🎨',
     avatar: '/avatar2.jpg',
     status: 'working',
-    role: 'designer',
   },
   {
     id: '3',
     name: 'Bob Wilson',
-    email: 'bob@example.com',
+    role: 'manager',
+    emoji: '👔',
     avatar: '/avatar3.jpg',
     status: 'offline',
-    role: 'manager',
   },
 ]
 
 const mockMessages: Message[] = [
   {
     id: '1',
+    role: 'user',
     content: 'Hello world',
-    sender: '1',
     timestamp: new Date('2024-01-01T10:00:00Z'),
   },
   {
     id: '2',
+    role: 'assistant',
     content: 'How are you?',
-    sender: '2',
     timestamp: new Date('2024-01-01T10:01:00Z'),
   },
 ]
@@ -64,6 +64,19 @@ const mockMessages: Message[] = [
 // Test Utilities
 // ============================================================================
 
+type ChatWrapperProps = {
+  children: React.ReactNode
+  teamMembers?: UnifiedTeamMember[]
+  messages?: Message[]
+  inputValue?: string
+  isTyping?: boolean
+  selectedMemberId?: string
+  setInputValue?: (value: string) => void
+  handleSend?: () => void
+  handleQuickAction?: (action: string) => void
+  setSelectedMemberId?: (memberId: string) => void
+}
+
 const wrapper = ({
   children,
   teamMembers = mockTeamMembers,
@@ -71,19 +84,11 @@ const wrapper = ({
   inputValue = '',
   isTyping = false,
   selectedMemberId = '',
-}: {
-  children: React.ReactNode
-  teamMembers?: UnifiedTeamMember[]
-  messages?: Message[]
-  inputValue?: string
-  isTyping?: boolean
-  selectedMemberId?: string
-}) => {
-  const setInputValue = vi.fn()
-  const handleSend = vi.fn()
-  const handleQuickAction = vi.fn()
-  const setSelectedMemberId = vi.fn()
-
+  setInputValue = vi.fn(),
+  handleSend = vi.fn(),
+  handleQuickAction = vi.fn(),
+  setSelectedMemberId = vi.fn(),
+}: ChatWrapperProps) => {
   return (
     <ChatProvider
       teamMembers={teamMembers}
@@ -155,18 +160,18 @@ describe('ChatContext', () => {
         {
           id: '1',
           name: 'John Doe',
-          email: 'john@example.com',
+          role: 'developer',
+          emoji: '👨‍💻',
           avatar: '/avatar1.jpg',
           status: 'online',
-          role: 'developer',
         },
         {
           id: '2',
           name: 'Jane Smith',
-          email: 'jane@example.com',
-          avatar: '/avatar2.jpg',
-          status: 'online',
           role: 'designer',
+          emoji: '🎨',
+          avatar: '/avatar2.jpg',
+          status: 'working',
         },
       ]
 
@@ -182,10 +187,10 @@ describe('ChatContext', () => {
         {
           id: '1',
           name: 'John Doe',
-          email: 'john@example.com',
+          role: 'developer',
+          emoji: '👨‍💻',
           avatar: '/avatar1.jpg',
           status: 'offline',
-          role: 'developer',
         },
       ]
 
@@ -216,7 +221,7 @@ describe('ChatContext', () => {
       const { result } = renderHook(() => useChatContext(), { wrapper })
 
       mockTeamMembers.forEach(member => {
-        const found = result.current.getMemberById(member.id)
+        const found = result.current.getMemberById(String(member.id))
         expect(found).toEqual(member)
       })
     })
@@ -237,10 +242,10 @@ describe('ChatContext', () => {
         {
           id: '1',
           name: 'John Doe',
-          email: 'john@example.com',
+          role: 'developer',
+          emoji: '👨‍💻',
           avatar: '/avatar1.jpg',
           status: 'offline',
-          role: 'developer',
         },
       ]
 
@@ -257,10 +262,10 @@ describe('ChatContext', () => {
         {
           id: '1',
           name: 'John Doe',
-          email: 'john@example.com',
+          role: 'developer',
+          emoji: '👨‍💻',
           avatar: '/avatar1.jpg',
           status: 'working',
-          role: 'developer',
         },
       ]
 
@@ -358,10 +363,10 @@ describe('useChatMembers', () => {
   it('should not provide chat-specific values', () => {
     const { result } = renderHook(() => useChatMembers(), { wrapper })
 
-    expect(result.current as any).not.toHaveProperty('messages')
-    expect(result.current as any).not.toHaveProperty('inputValue')
-    expect(result.current as any).not.toHaveProperty('isTyping')
-    expect(result.current as any).not.toHaveProperty('handleSend')
+    expect('messages' in result.current).toBe(false)
+    expect('inputValue' in result.current).toBe(false)
+    expect('isTyping' in result.current).toBe(false)
+    expect('handleSend' in result.current).toBe(false)
   })
 
   it('should find member by ID through useChatMembers', () => {

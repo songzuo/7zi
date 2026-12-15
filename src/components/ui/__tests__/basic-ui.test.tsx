@@ -199,7 +199,7 @@ describe('Select', () => {
     expect(container.querySelector('label')).toBeNull()
   })
   it('controlled value selects matching option', () => {
-    render(<Select options={opts} value="b" readOnly />)
+    render(<Select options={opts} value="b" />)
     expect(screen.getByRole('combobox')).toHaveValue('b')
   })
   it('custom className applied to select element', () => {
