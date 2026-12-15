@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: false },
   reactStrictMode: true,
 
+  // R277：不返回 `X-Powered-By: Next.js` 响应头。
+  // 该头向外部暴露所用框架与版本指纹，便于攻击者做针对性利用；
+  // 关闭后 Next 不再写入该响应头，对功能零影响。
+  poweredByHeader: false,
+
   // v1.14.5: 服务端外部包
   // unzipper@0.12.5 在函数体内 `require('@aws-sdk/client-s3')`（上游可选 S3 路径，
   // 该包从未进入依赖树）。Turbopack 静态分析仍会解析这处 require 并导致构建失败：
