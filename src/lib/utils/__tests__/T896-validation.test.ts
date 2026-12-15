@@ -143,13 +143,13 @@ describe('ip/username/password',()=>{
     expect(validateUsername('ab').valid).toBe(false) // 需至少4
     expect(validateUsername('Admin',{reservedNames:['admin']}).code).toBe('CUSTOM')
   })
-  it('password: <6 TOO_SHORT, >128 TOO_LONG, weak/medium/strong 经 requireStrong 体现(怪癖点)',()=>{
-    // 怪癖: validatePassword 成功时 createSuccessResult 丢弃 strength 计算结果, 返回仅 {valid:true}
+  it('password: <6 TOO_SHORT, >128 TOO_LONG, weak/medium/strong 并经 formatted.strength 返回',()=>{
+    // validatePassword 成功时通过 formatted.strength 返回已计算强度
     expect(validatePassword('abc').code).toBe('TOO_SHORT')
     expect(validatePassword('a'.repeat(129)).code).toBe('TOO_LONG')
-    expect(validatePassword('abcdef')) .toEqual({valid:true}) // 无 formatted/strength 字段!
+    expect(validatePassword('abcdef')) .toEqual({valid:true, formatted:{strength:'weak'}})
     expect(validatePassword('Abcdef1').valid).toBe(true)
-    expect(validatePassword('Abcdef1!',{requireStrong:true})).toEqual({valid:true})
+    expect(validatePassword('Abcdef1!',{requireStrong:true})).toEqual({valid:true, formatted:{strength:'strong'}})
     expect(validatePassword('Abcdef1',{requireStrong:true}).valid).toBe(false) // medium 不达 strong
   })
 })

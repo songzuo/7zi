@@ -12,12 +12,12 @@
  *   3. `validateString` 的 `pattern` 若带 `g` 标志，`lastIndex` 会被复用 → **同值第二次判定结果翻转**
  *   4. `validateNumber` 用 parseFloat → '12abc'/'0x10'/'Infinity' 全部判定通过；
  *      `null` 走 `Number(null)===0` → 通过；`undefined` → INVALID_TYPE
- *   5. `isEmpty` 对 Map / Set / Symbol 键对象判为「空」（Object.keys 口径），
+ *   5. `isEmpty` 对 Map/Set 按 size、Symbol 键对象按自有键判定（已修复）。
  *      但对普通函数判为「非空」
  *   6. `validateBatch` 的 rule 抛错时**异常向上冒泡**（无 try/catch）；
  *      rule 对应的数据键缺失时，validate 收到 undefined
  *   7. `validateChinaBankCard` 不接受连字符；19 位数字过格式但可能过不了 Luhn
- *   8. `validateChineseName` 允许纯间隔号（'··' 合法）
+ *   8. `validateChineseName` 要求至少一个汉字，纯间隔号被拒绝（已修复）。
  *   9. `validateIPv4` 允许前导零（'01.02.03.04' 合法）；`validateIPv6` 大写十六进制合法
  *  10. `validateUsername` 传 `null` config 不抛错；`reservedNames: []` 不影响判定
  *
@@ -153,11 +153,13 @@ describe('R279-B validateNumber 解析语义', () => {
 })
 
 describe('R279-B isEmpty 口径', () => {
-  it('Map / Set / 仅含 Symbol 键的对象都被判为「空」', () => {
-    // 怪癖：object 分支只看 Object.keys(value).length
+  it('Map / Set 按 size 判定，仅含 Symbol 键的对象非空', () => {
     expect(isEmpty(new Map())).toBe(true)
+    expect(isEmpty(new Map([['a', 1]]))).toBe(false)
     expect(isEmpty(new Set())).toBe(true)
-    expect(isEmpty({ [Symbol('a')]: 1 })).toBe(true)
+    expect(isEmpty(new Set([1]))).toBe(false)
+    expect(isEmpty({ [Symbol('a')]: 1 })).toBe(false)
+    expect(isEmpty(new Date())).toBe(false)
   })
 
   it('普通函数被判为「非空」（函数分支直接返回 false）', () => {
@@ -210,9 +212,9 @@ describe('R279-B 中国规则边界', () => {
     })
   })
 
-  it('validateChineseName 允许纯间隔号', () => {
-    // 缺陷候选：正则 /^[一-龥·]{2,20}$/ 允许 '··' 这类无汉字的名字。
-    expect(validateChineseName('··')).toEqual({ valid: true })
+  it('validateChineseName 拒绝纯间隔号（必须至少包含一个汉字）', () => {
+    expect(validateChineseName('··')).toMatchObject({ code: 'INVALID_FORMAT' })
+    expect(validateChineseName('张·三')).toEqual({ valid: true })
     expect(validateChineseName('张 三')).toMatchObject({ code: 'INVALID_FORMAT' })
   })
 
@@ -257,10 +259,10 @@ describe('R279-B validatePassword 边界', () => {
     })
   })
 
-  it('7 位含大小写数字特殊字符的密码仍判为强（长度门槛按 ≥8 才计强）', () => {
-    // 锁定：STRONG 正则要求长度 ≥8，因此 'Abc123!' 属于 medium，
-    // 但 requireStrong=false 时不校验强度 → 通过。
-    expect(validatePassword('Abc123!')).toEqual({ valid: true })
+  it('7 位密码不满足 strong 长度门槛，但默认仍可通过并返回 strength', () => {
+    // STRONG 正则要求 ≥8：'Abc123!' 仅 7 位，实际强度为 weak；
+    // requireStrong=false 时仍通过，formatted.strength 暴露实际等级。
+    expect(validatePassword('Abc123!')).toEqual({ valid: true, formatted: { strength: 'weak' } })
     expect(validatePassword('Abc123!', { requireStrong: true })).toMatchObject({
       code: 'INVALID_FORMAT',
     })

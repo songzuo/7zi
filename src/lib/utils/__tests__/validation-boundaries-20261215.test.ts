@@ -160,11 +160,12 @@ describe('validateChinaMobile', () => {
     expect(validateChinaMobile('12345').code).toBe('INVALID_FORMAT')
   })
 
-  it('strict 模式校验号段（199/166/196 等号段在白名单内）', () => {
+  it('strict 模式校验号段（199/166/196/149 等号段在白名单内）', () => {
     expect(validateChinaMobile('13800138000', { strict: true }).valid).toBe(true)
     expect(validateChinaMobile('19900138000', { strict: true }).valid).toBe(true)
-    // 号段白名单未含 149 → strict 模式拒绝
-    expect(validateChinaMobile('14900138000', { strict: true }).code).toBe('INVALID_FORMAT')
+    expect(validateChinaMobile('14900138000', { strict: true }).valid).toBe(true)
+    // 144 为未收录号段 → strict 模式拒绝
+    expect(validateChinaMobile('14400138000', { strict: true }).code).toBe('INVALID_FORMAT')
   })
 })
 
@@ -318,11 +319,12 @@ describe('批量校验与规则工厂', () => {
 })
 
 describe('isEmpty 边界补充', () => {
-  it('Map / Set 等对象按自有可枚举键数判定（无键即为空）', () => {
-    // 现状锁定：isEmpty 用 Object.keys(obj).length，Map/Set 的内容不在自有键里，
-    // 因此空 Map/Set 被判为空（与直觉不同，但属既有契约，未改实现）。
+  it('Map / Set 按 size 判定，Date 视为非空', () => {
     expect(isEmpty(new Map())).toBe(true)
+    expect(isEmpty(new Map([['a', 1]]))).toBe(false)
     expect(isEmpty(new Set())).toBe(true)
+    expect(isEmpty(new Set([1]))).toBe(false)
+    expect(isEmpty(new Date())).toBe(false)
   })
 
   it('数字与布尔非空', () => {

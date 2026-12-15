@@ -66,10 +66,8 @@ describe('T1139 validation', () => {
       expect(isEmpty([1])).toBe(false)
     })
 
-    it('isEmpty 对 Date 这类「无可枚举自有键」的对象返回 true（怪癖）', async () => {
-      // 锁定：怪癖 —— object 分支用 Object.keys(value).length === 0 判断，
-      //       new Date() 没有自有可枚举属性 → 被判成「空」
-      expect(isEmpty(new Date())).toBe(true)
+    it('isEmpty 对 Date 返回 false（Date 视为有值对象）', async () => {
+      expect(isEmpty(new Date())).toBe(false)
     })
   })
 
@@ -641,14 +639,10 @@ describe('T1139 validation', () => {
       })
     })
 
-    it('validatePassword 算出了 strength 却**不返回**（返回值里没有 strength 字段）', async () => {
-      // 锁定：怪癖 —— 内部用 PASSWORD_STRONG/MEDIUM 正则算 strength，
-      //       但成功分支走 createSuccessResult()，结果里只有 { valid: true }，
-      //       formatted/strength 从未暴露给调用方
-      const strong = validatePassword('Abc12345!')
-      expect(strong).toEqual({ valid: true })
-      expect(Object.keys(strong)).toEqual(['valid'])
-      expect((strong as { strength?: string }).strength).toBeUndefined()
+    it('validatePassword 成功时通过 formatted.strength 返回强度', async () => {
+      expect(validatePassword('Abc12345!')).toEqual({ valid: true, formatted: { strength: 'strong' } })
+      expect(validatePassword('abcdefgh')).toEqual({ valid: true, formatted: { strength: 'weak' } })
+      expect(validatePassword('Abcdef1')).toEqual({ valid: true, formatted: { strength: 'medium' } })
     })
 
     it('validatePassword 的 requireStrong 对弱/中密码返回 INVALID_FORMAT', async () => {

@@ -118,7 +118,7 @@ const CHINA_POSTAL_CODE_REGEX = /^[1-9]\d{5}$/
 const CHINA_BANK_CARD_REGEX = /^[1-9]\d{15,18}$/
 
 // 中文姓名正则（2-20个中文字符）
-const CHINESE_NAME_REGEX = /^[\u4e00-\u9fa5·]{2,20}$/
+const CHINESE_NAME_REGEX = /^(?=.*[\u4e00-\u9fa5])[\u4e00-\u9fa5·]{2,20}$/
 
 // 统一社会信用代码正则
 const CHINA_SOCIAL_CREDIT_CODE_REGEX = /^[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}$/
@@ -149,7 +149,9 @@ export function isEmpty(value: unknown): boolean {
   if (value === null || value === undefined) return true
   if (typeof value === 'string') return value.trim().length === 0
   if (Array.isArray(value)) return value.length === 0
-  if (typeof value === 'object') return Object.keys(value).length === 0
+  if (value instanceof Map || value instanceof Set) return value.size === 0
+  if (value instanceof Date) return false
+  if (typeof value === 'object') return Reflect.ownKeys(value).length === 0
   return false
 }
 
@@ -162,13 +164,6 @@ function createResult<T>(
   code?: ValidationErrorCode
 ): ValidationResult<T> {
   return valid ? { valid } as ValidationResult<T> : { valid, message, code } as ValidationResult<T>
-}
-
-/**
- * 创建成功验证结果（带泛型）
- */
-function createSuccessResult<T>(): ValidationResult<T> {
-  return { valid: true } as ValidationResult<T>
 }
 
 // ============================================================================
@@ -454,7 +449,7 @@ export function validateChinaMobile(
   phone: string,
   config?: ChineseValidationConfig
 ): ValidationResult<string> {
-  const value = phone?.trim().replace(/[\s-]/g, '') ?? ''
+  const value = typeof phone === 'string' ? phone.trim().replace(/[\s-]/g, '') : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -481,7 +476,7 @@ export function validateChinaMobile(
     // 2024年有效号段
     const validPrefixes = [
       // 中国移动
-      '134', '135', '136', '137', '138', '139', '147', '150', '151', '152',
+      '134', '135', '136', '137', '138', '139', '147', '149', '150', '151', '152',
       '157', '158', '159', '182', '183', '184', '187', '188', '178', '198',
       // 中国联通
       '130', '131', '132', '145', '155', '156', '166', '171', '175', '176',
@@ -517,7 +512,7 @@ export function validateChinaIdCard(
   idCard: string,
   config?: ChineseValidationConfig
 ): ValidationResult<string> {
-  const value = idCard?.trim().toUpperCase() ?? ''
+  const value = typeof idCard === 'string' ? idCard.trim().toUpperCase() : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -597,7 +592,7 @@ export function validateChinaPostalCode(
   postalCode: string,
   config?: ChineseValidationConfig
 ): ValidationResult {
-  const value = postalCode?.trim() ?? ''
+  const value = typeof postalCode === 'string' ? postalCode.trim() : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -628,7 +623,7 @@ export function validateChinaBankCard(
   cardNumber: string,
   config?: ChineseValidationConfig
 ): ValidationResult<string> {
-  const value = cardNumber?.trim().replace(/\s/g, '') ?? ''
+  const value = typeof cardNumber === 'string' ? cardNumber.trim().replace(/\s/g, '') : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -685,7 +680,7 @@ export function validateChineseName(
   name: string,
   config?: ChineseValidationConfig & { minLength?: number; maxLength?: number }
 ): ValidationResult {
-  const value = name?.trim() ?? ''
+  const value = typeof name === 'string' ? name.trim() : ''
   const minLen = config?.minLength ?? 2
   const maxLen = config?.maxLength ?? 20
 
@@ -726,7 +721,7 @@ export function validateChinaSocialCreditCode(
   code: string,
   config?: ChineseValidationConfig
 ): ValidationResult<string> {
-  const value = code?.trim().toUpperCase() ?? ''
+  const value = typeof code === 'string' ? code.trim().toUpperCase() : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -787,7 +782,7 @@ export function validateIPv4(
   ip: string,
   config?: ValidationRuleConfig
 ): ValidationResult {
-  const value = ip?.trim() ?? ''
+  const value = typeof ip === 'string' ? ip.trim() : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -818,7 +813,7 @@ export function validateIPv6(
   ip: string,
   config?: ValidationRuleConfig
 ): ValidationResult {
-  const value = ip?.trim() ?? ''
+  const value = typeof ip === 'string' ? ip.trim() : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -898,7 +893,7 @@ export function validatePassword(
     requireSpecial?: boolean
   }
 ): ValidationResult<{ strength: 'weak' | 'medium' | 'strong' }> {
-  const value = password ?? ''
+  const value = typeof password === 'string' ? password : ''
 
   if (isEmpty(value)) {
     return createResult(
@@ -942,7 +937,7 @@ export function validatePassword(
     )
   }
 
-  return createSuccessResult<{ strength: 'weak' | 'medium' | 'strong' }>()
+  return { valid: true, formatted: { strength } }
 }
 
 // ============================================================================
