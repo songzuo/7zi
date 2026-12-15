@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview Collaboration Manager Tests
  * @description Tests for real-time collaboration features including OT, cursor management, and presence tracking
@@ -26,6 +25,7 @@ import {
   type Cursor,
   type Presence,
 } from './manager'
+import type { RoomUser } from './server'
 
 // ============================================================================
 // Test Data
@@ -491,7 +491,8 @@ describe('PresenceManager', () => {
 
   it('should get all online users', () => {
     presenceManager.updatePresence('user1', 'John Doe', 'online')
-    presenceManager.updatePresence('user2', 'Jane Doe', 'working')
+    // Presence['status'] 契约：'online' | 'offline' | 'away' | 'busy'（见 manager.ts:52）
+    presenceManager.updatePresence('user2', 'Jane Doe', 'busy')
     presenceManager.updatePresence('user3', 'Bob Wilson', 'offline')
 
     const onlineUsers = presenceManager.getOnlineUsers()
@@ -505,9 +506,10 @@ describe('PresenceManager', () => {
     presenceManager.updatePresence('user1', 'John Doe', 'online')
     presenceManager.updatePresence('user2', 'Jane Doe', 'online')
 
-    const roomUsers = new Map([
-      ['user1', { userId: 'user1', userName: 'John Doe' }],
-      ['user2', { userId: 'user2', userName: 'Jane Doe' }],
+    // RoomUser 契约：{ id, name, lastActive }（见 collaboration/server.ts:7）
+    const roomUsers = new Map<string, RoomUser>([
+      ['user1', { id: 'user1', name: 'John Doe', lastActive: Date.now() }],
+      ['user2', { id: 'user2', name: 'Jane Doe', lastActive: Date.now() }],
     ])
 
     const users = presenceManager.getRoomUsers('room1', roomUsers)

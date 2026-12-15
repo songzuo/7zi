@@ -162,7 +162,13 @@ describe('TaskEditor (collaboration degradation locked)', () => {
 })
 
 describe('TaskEditorCollaboration + toggle/status', () => {
-  const task = { id: 't9', number: 9, title: 'Collab Task', body: 'body text', state: 'open' }
+  const task = {
+    id: 't9',
+    number: 9,
+    title: 'Collab Task',
+    body: 'body text',
+    state: 'open',
+  } as const
   it('showCollaboration=false: editable offline, header hidden, onTaskUpdate called', () => {
     const onTaskUpdate = vi.fn()
     render(<TaskEditorCollaboration task={task as any} showCollaboration={false} onTaskUpdate={onTaskUpdate} />)

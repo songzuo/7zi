@@ -1,4 +1,3 @@
-// @ts-nocheck - Mock type compatibility issues
 /**
  * Tests for Database Index Module
  * Tests types, interfaces, and helper functions
@@ -59,15 +58,16 @@ vi.mock('@/lib/middleware/db-performance', () => ({
 describe('Database Types', () => {
   describe('DatabaseResult', () => {
     it('should have changes property', () => {
-      const result = { changes: 5, lastInsertRowid: 123 }
+      const result: DatabaseResult = { changes: 5, lastInsertRowid: 123 }
       expect(result.changes).toBe(5)
     })
 
     it('should have optional lastInsertRowid', () => {
-      const resultWithRowid = { changes: 1, lastInsertRowid: 1 }
+      const resultWithRowid: DatabaseResult = { changes: 1, lastInsertRowid: 1 }
       expect(resultWithRowid.lastInsertRowid).toBe(1)
 
-      const resultWithoutRowid = { changes: 0 }
+      // DatabaseResult.lastInsertRowid 是可选属性（见 db/types.ts:15）
+      const resultWithoutRowid: DatabaseResult = { changes: 0 }
       expect(resultWithoutRowid.lastInsertRowid).toBeUndefined()
     })
   })

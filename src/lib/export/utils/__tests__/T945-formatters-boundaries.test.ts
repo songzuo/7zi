@@ -230,11 +230,13 @@ describe('T945 formatters boundaries', () => {
     it('分支返回循环对象 JSON.stringify 抛错未捕获 [怪癖]', () => {
       const circ: Record<string, unknown> = {}
       circ.self = circ
-      const f = conditionalFormatter<number>(() => true, circ, null)
+      // ConditionalBranch 只接受字面量或函数；对象/数组分支由实现层 resolveBranch
+      // 处理（见 formatters.ts:298），故用返回对象的函数分支表达同一运行时行为。
+      const f = conditionalFormatter<number>(() => true, () => circ, null)
       expect(() => f(1)).toThrow(TypeError)
     })
     it('分支返回数组被 JSON 序列化为字符串', () => {
-      const f = conditionalFormatter<number>(() => true, [1, 2], null)
+      const f = conditionalFormatter<number>(() => true, () => [1, 2], null)
       expect(f(1)).toBe('[1,2]')
     })
   })

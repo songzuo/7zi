@@ -93,10 +93,19 @@ interface CollabState {
   >
   document: { content: string; revision: number } | null
   typingUsers: string[]
+  connect: () => void
+  disconnect: () => void
+  reconnect: () => void
+  joinRoom: (...args: unknown[]) => void
+  leaveRoom: () => void
+  sendOperation: (...args: unknown[]) => void
+  moveCursor: (...args: unknown[]) => void
+  setTyping: (isTyping: boolean) => void
+  onDocumentUpdate: (cb: (doc: { content: string; revision: number }) => void) => () => void
 }
 
-function setState(over: Partial<CollabState> = {}) {
-  collab.state = {
+function setState(over: Partial<CollabState> = {}): CollabState {
+  const state: CollabState = {
     connectionState: 'connected',
     isConnected: true,
     isInRoom: true,
@@ -118,7 +127,8 @@ function setState(over: Partial<CollabState> = {}) {
       return collab.unsubscribe
     },
   }
-  return collab.state
+  collab.state = state
+  return state
 }
 
 interface Task {

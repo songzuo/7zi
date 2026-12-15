@@ -277,7 +277,8 @@ describe('export/utils/formatters', () => {
     })
 
     it('空值应返回空字符串', () => {
-      expect(enumFormatter({ a: 'A' })(null)).toBe('')
+      // 泛型参数显式标注为 string | null：实现内部用 isBlank 判空返回 ''（formatters.ts:249）
+      expect(enumFormatter<string | null>({ a: 'A' })(null)).toBe('')
     })
   })
 
@@ -334,7 +335,9 @@ describe('export/utils/formatters', () => {
     })
 
     it('分支返回对象时应 JSON 序列化', () => {
-      const f = conditionalFormatter<number>(() => true, { a: 1 }, null)
+      // ConditionalBranch 只允许字面量或函数；返回对象的能力由实现层的
+      // resolveBranch 处理（见 formatters.ts:298），因此这里用返回对象的函数分支表达。
+      const f = conditionalFormatter<number>(() => true, () => ({ a: 1 }), null)
       expect(f(1)).toBe('{"a":1}')
     })
 

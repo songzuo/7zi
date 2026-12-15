@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview 数据导出工具单元测试
  * @version 2.0.0 - 增强版测试
@@ -406,8 +405,13 @@ describe('格式化器', () => {
       const formatter = truncateFormatter(10)
       const result = formatter('这是一个很长的字符串需要被截断')
 
-      expect(result.length).toBe(13) // 10 + '...'
-      expect(result.endsWith('...')).toBe(true)
+      // FieldFormatter 返回 string | number | boolean | null（见 formatters.ts:26），
+      // 但 truncateFormatter 的实现签名固定返回 string（见 formatters.ts:133）。
+      // 这里做窄化收窄，避免断言直接作用在联合类型上。
+      expect(typeof result).toBe('string')
+      const text = result as string
+      expect(text.length).toBe(13) // 10 + '...'
+      expect(text.endsWith('...')).toBe(true)
     })
 
     it('不应该截断短字符串', () => {
