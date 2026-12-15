@@ -57,6 +57,7 @@ src/lib/utils/
 ├── env.ts          (120 行) 平台与设备检测
 ├── clone.ts         (92 行) deepClone
 ├── object.ts        (42 行) deepMerge
+├── string.ts        (R279-C) escapeRegExp / truncate / slugify / capitalize
 ├── perf.ts          (57 行) 图片优化 / 资源预载
 ├── ui.ts            (41 行) cn
 ├── math.ts          (58 行) clamp / mapRange / lerp
@@ -431,6 +432,48 @@ import { formatTimeAgo, formatDate, formatDateTime, isToday, isYesterday } from 
 
 ---
 
+## 十七、字符串工具（`@/lib/utils/string`）
+
+新增于 R279-C。四个纯函数，均不修改入参、不依赖运行环境。
+
+**导出清单**：`escapeRegExp`、`truncate`、`slugify`、`capitalize`
+
+**签名**：
+
+```typescript
+escapeRegExp(input: string): string
+truncate(input: string, maxLength: number, ellipsis?: string): string   // ellipsis 默认 '…'
+slugify(input: string): string
+capitalize(input: string): string
+```
+
+**示例**：
+
+```typescript
+import { escapeRegExp, truncate, slugify, capitalize } from '@/lib/utils/string'
+
+escapeRegExp('a.b')          // 'a\\.b'   —— 转义正则元字符，可安全嵌入 new RegExp()
+truncate('Hello World', 8)   // 'Hello W…' —— 结果总长 ≤ maxLength（省略号计入总长）
+truncate('Hello World', 8, '...') // 'Hello...' —— 自定义省略号
+slugify('Hello World!')      // 'hello-world' —— 小写 + 非字母数字转连字符 + 去首尾连字符
+capitalize('hello')          // 'Hello'  —— 仅首字母大写，其余字符保持原样
+```
+
+**边界行为**：
+
+| 函数 | 边界情况 | 结果 |
+|---|---|---|
+| `escapeRegExp` | 空串 | `''` |
+| `truncate` | `maxLength <= 0` | `''` |
+| `truncate` | 原文长度 ≤ `maxLength` | 原样返回（不追加省略号） |
+| `truncate` | `ellipsis` 长度 ≥ `maxLength` | 只返回省略号的前 `maxLength` 个字符 |
+| `truncate` | `maxLength` 为 `NaN` / `Infinity` | `''` / 原串 |
+| `slugify` | 空串 / 全空白 / 全符号 | `''` |
+| `slugify` | 中文等非 ASCII 字符 | 转为 `-` 并去首尾连字符（纯中文结果为 `''`） |
+| `capitalize` | 空串 / 首字符非字母 | `''` / 原样返回 |
+
+---
+
 ## 完整导出总表（`@/lib/utils/index`）
 
 > 以下为 `src/lib/utils/index.ts` 的**实测**导出清单。
@@ -449,6 +492,7 @@ import { formatTimeAgo, formatDate, formatDateTime, isToday, isYesterday } from 
 **性能**：`optimizeImageUrl`、`preloadResources`、`lazyLoadComponent`
 **UI**：`cn`
 **日期**：`formatTimeAgo`、`formatDate`、`formatDateTime`、`isToday`、`isYesterday`
+**字符串**：`escapeRegExp`、`truncate`、`slugify`、`capitalize`
 
 ### ⚠️ 不存在于 `@/lib/utils/index` 的名称（旧文档曾错误列出）
 

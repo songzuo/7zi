@@ -12,6 +12,7 @@
  *            - @/lib/date (formatTimeAgo, formatDate, formatDateTime, isToday, isYesterday)
  *            - @/lib/utils/array (batch, shuffle, randomItem, unique, groupBy, pick, omit)
  *            - @/lib/utils/math (clamp, mapRange, lerp)
+ *            - @/lib/utils/string (escapeRegExp, truncate, slugify, capitalize)
  */
 
 // Async utilities
@@ -37,6 +38,9 @@ export { batch, shuffle, randomItem, unique, groupBy, pick, omit } from './array
 
 // Math utilities
 export { clamp, mapRange, lerp } from './math'
+
+// String utilities
+export { escapeRegExp, truncate, slugify, capitalize } from './string'
 
 // Validation utilities
 export { isEmpty, isValidEmail, isValidUrl } from './validation'
