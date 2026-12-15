@@ -8,7 +8,26 @@
 
 /** 可递归合并的对象：非 null、非数组的 object（两值均满足才深合并）。 */
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  // Only plain objects participate in recursive merging. Dates, class instances,
+  // and other objects with a custom prototype are treated as leaf values.
+  const prototype = Object.getPrototypeOf(value) as unknown
+  return prototype === Object.prototype || prototype === null
+}
+
+function cloneMergeValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneMergeValue(item)) as T
+  }
+  if (isMergeableObject(value)) {
+    const copy: Record<string, unknown> = {}
+    for (const key of Object.keys(value)) {
+      if (isUnsafeKey(key)) continue
+      copy[key] = cloneMergeValue((value as Record<string, unknown>)[key])
+    }
+    return copy as T
+  }
+  return value
 }
 
 /**
@@ -34,14 +53,31 @@ export function deepMerge<T extends Record<string, unknown>>(
   target: T,
   source: Partial<T>
 ): T {
-  const result = { ...target };
+  const result = {} as T;
+  const targetKeys = target !== null && typeof target === 'object'
+    ? Reflect.ownKeys(target) as Array<Extract<keyof T, string | symbol>>
+    : [];
+  for (const key of targetKeys) {
+    if (typeof key === 'string' && isUnsafeKey(key)) continue
+    const descriptor = Object.getOwnPropertyDescriptor(target, key)
+    if (descriptor?.enumerable) {
+      // Preserve enumerable symbol keys too; clone only data-property values.
+      const cloned = 'value' in descriptor
+        ? cloneMergeValue(descriptor.value)
+        : descriptor.get?.call(target)
+      Object.defineProperty(result, key, {
+        ...descriptor,
+        value: cloned,
+      })
+    }
+  }
   // Object.keys 等价于原 for...in + hasOwnProperty（均只取自有可枚举键），
   // 且避免在循环内反复 lookup hasOwnProperty。
   for (const key of Object.keys(source)) {
     // 原型污染高危键一律跳过，不写入结果对象（R279-A）。
     if (isUnsafeKey(key)) continue
 
-    const sourceValue = source[key as keyof T];
+    const sourceValue = cloneMergeValue(source[key as keyof T]);
     const targetValue = result[key as keyof T];
 
     if (isMergeableObject(sourceValue) && isMergeableObject(targetValue)) {

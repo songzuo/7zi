@@ -55,13 +55,12 @@ describe('R279-B deepMerge 嵌套深合并', () => {
 })
 
 describe('R279-B deepMerge 引用共享（浅拷贝语义）', () => {
-  it('未出现在 source 的嵌套分支与 target 共享同一引用', () => {
-    // 实现是 `{ ...target }` 的浅拷贝 + 「只对被写到的路径」递归复制，
-    // 因此未被 source 触及的嵌套对象在结果里仍是 target 的同一个对象。
+  it('未出现在 source 的嵌套分支也会复制，不与 target 共享引用', () => {
     const target = { cfg: { host: 'a' }, other: { deep: { leaf: 1 } } }
     const out = deepMerge(target, { cfg: { host: 'b' } } as unknown as Partial<typeof target>)
-    expect(out.other).toBe(target.other)
-    expect(out.other.deep).toBe(target.other.deep)
+    expect(out.other).toEqual(target.other)
+    expect(out.other).not.toBe(target.other)
+    expect(out.other.deep).not.toBe(target.other.deep)
   })
 
   it('被 source 触及的嵌套分支会被复制（不再是 target 的同一引用）', () => {
@@ -71,19 +70,20 @@ describe('R279-B deepMerge 引用共享（浅拷贝语义）', () => {
     expect(target.cfg).toEqual({ host: 'a', port: 80 })
   })
 
-  it('source 未触及的数组也共享引用（数组不做拷贝）', () => {
+  it('source 未触及的数组也会复制，不与 target 共享引用', () => {
     const list = [1, 2, 3]
     const target = { list, other: 1 }
     const out = deepMerge(target, { other: 2 } as unknown as Partial<typeof target>)
-    expect(out.list).toBe(list)
+    expect(out.list).toEqual(list)
+    expect(out.list).not.toBe(list)
   })
 
-  it('source 中的数组按引用整体替换 target 的数组', () => {
+  it('source 中的数组会复制后整体替换 target 的数组', () => {
     const sourceList = [4, 5]
     const target = { list: [1, 2, 3] }
     const out = deepMerge(target, { list: sourceList } as unknown as Partial<typeof target>)
     expect(out.list).toEqual([4, 5])
-    expect(out.list).toBe(sourceList)
+    expect(out.list).not.toBe(sourceList)
     expect(target.list).toEqual([1, 2, 3])
   })
 })
@@ -193,19 +193,19 @@ describe('R279-B deepMerge 入参不可变性与属性可见性', () => {
     expect(out).toEqual({ a: 1, g: 42 })
   })
 
-  it('Date 实例作为 source 值时会被当成普通对象深合并（丢失 Date 原型，怪癖）', () => {
-    // Date 是「非 null、非数组的 object」→ 触发深合并分支；
-    // 但 Date 没有自有可枚举属性，合并结果是 target 那个普通对象的浅拷贝，
-    // Date 的原型与内部时间槽都丢了。
-    const out = deepMerge({ d: { x: 1 } } as never, { d: new Date(0) } as never)
-    expect(out.d).toEqual({ x: 1 })
-    expect(out.d).not.toBeInstanceOf(Date)
-    expect(typeof (out.d as Date).getTime).toBe('undefined')
+  it('Date / 类实例作为 source 值时按叶子值处理，保留原型与内部状态', () => {
+    const date = new Date(0)
+    const out = deepMerge({ d: { x: 1 } } as never, { d: date } as never)
+    expect(out.d).toBe(date)
+    expect(out.d).toBeInstanceOf(Date)
+    expect((out.d as Date).getTime()).toBe(0)
   })
 
-  it('target 是 Date、source 是普通对象时，结果是普通对象而非 Date', () => {
-    const out = deepMerge({ d: new Date(0) } as never, { d: { x: 1 } } as never)
+  it('target 是 Date、source 是普通对象时，source 整体替换 target', () => {
+    const source = { x: 1 }
+    const out = deepMerge({ d: new Date(0) } as never, { d: source } as never)
     expect(out.d).toEqual({ x: 1 })
     expect(out.d).not.toBeInstanceOf(Date)
+    expect(out.d).not.toBe(source)
   })
 })

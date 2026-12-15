@@ -224,7 +224,7 @@ export function validateEmail(
   email: string,
   config?: ValidationRuleConfig
 ): ValidationResult {
-  const value = email?.trim() ?? ''
+  const value = typeof email === 'string' ? email.trim() : ''
 
   // 必填检查
   if (isEmpty(value)) {
@@ -237,7 +237,7 @@ export function validateEmail(
   }
 
   // 长度检查
-  if (config?.minLength && value.length < config.minLength) {
+  if (config?.minLength !== undefined && value.length < config.minLength) {
     return createResult(
       false,
       `邮箱长度不能少于 ${config.minLength} 个字符`,
@@ -245,7 +245,7 @@ export function validateEmail(
     )
   }
 
-  if (config?.maxLength && value.length > config.maxLength) {
+  if (config?.maxLength !== undefined && value.length > config.maxLength) {
     return createResult(
       false,
       `邮箱长度不能超过 ${config.maxLength} 个字符`,
@@ -289,7 +289,7 @@ export function validateUrl(
   url: string,
   config?: ValidationRuleConfig & { strict?: boolean }
 ): ValidationResult {
-  const value = url?.trim() ?? ''
+  const value = typeof url === 'string' ? url.trim() : ''
 
   if (isEmpty(value)) {
     if (config?.allowEmpty) return createResult(true)
@@ -322,7 +322,7 @@ export function validateString(
   value: string,
   config?: ValidationRuleConfig
 ): ValidationResult {
-  const trimmed = value?.trim() ?? ''
+  const trimmed = typeof value === 'string' ? value.trim() : ''
 
   if (isEmpty(trimmed)) {
     if (config?.allowEmpty) return createResult(true)
@@ -333,7 +333,7 @@ export function validateString(
     )
   }
 
-  if (config?.minLength && trimmed.length < config.minLength) {
+  if (config?.minLength !== undefined && trimmed.length < config.minLength) {
     return createResult(
       false,
       `长度不能少于 ${config.minLength} 个字符`,
@@ -341,7 +341,7 @@ export function validateString(
     )
   }
 
-  if (config?.maxLength && trimmed.length > config.maxLength) {
+  if (config?.maxLength !== undefined && trimmed.length > config.maxLength) {
     return createResult(
       false,
       `长度不能超过 ${config.maxLength} 个字符`,
@@ -349,12 +349,18 @@ export function validateString(
     )
   }
 
-  if (config?.pattern && !config.pattern.test(trimmed)) {
-    return createResult(
-      false,
-      config?.message ?? '格式不正确',
-      'INVALID_FORMAT'
-    )
+  if (config?.pattern) {
+    // Global/sticky regexes carry mutable lastIndex between calls; always restart at 0.
+    config.pattern.lastIndex = 0
+    const matches = config.pattern.test(trimmed)
+    config.pattern.lastIndex = 0
+    if (!matches) {
+      return createResult(
+        false,
+        config?.message ?? '格式不正确',
+        'INVALID_FORMAT'
+      )
+    }
   }
 
   if (config?.custom && !config.custom(trimmed)) {
@@ -386,7 +392,7 @@ export function validateNumber(
 ): ValidationResult {
   const num = typeof value === 'string' ? parseFloat(value) : value
 
-  if (isNaN(num)) {
+  if (typeof num !== 'number' || isNaN(num)) {
     return createResult(
       false,
       config?.message ?? '必须是有效的数字',
@@ -397,7 +403,7 @@ export function validateNumber(
   if (config?.integer && !Number.isInteger(num)) {
     return createResult(
       false,
-      '必须是整数',
+      config?.message ?? '必须是整数',
       'INVALID_FORMAT'
     )
   }
@@ -405,7 +411,7 @@ export function validateNumber(
   if (config?.positive && num <= 0) {
     return createResult(
       false,
-      '必须是正数',
+      config?.message ?? '必须是正数',
       'INVALID_RANGE'
     )
   }
@@ -413,7 +419,7 @@ export function validateNumber(
   if (config?.min !== undefined && num < config.min) {
     return createResult(
       false,
-      `不能小于 ${config.min}`,
+      config?.message ?? `不能小于 ${config.min}`,
       'INVALID_RANGE'
     )
   }
@@ -421,7 +427,7 @@ export function validateNumber(
   if (config?.max !== undefined && num > config.max) {
     return createResult(
       false,
-      `不能大于 ${config.max}`,
+      config?.message ?? `不能大于 ${config.max}`,
       'INVALID_RANGE'
     )
   }
@@ -966,7 +972,16 @@ export function validateBatch<T extends Record<string, unknown>>(
 
   for (const [key, rule] of Object.entries(rules)) {
     const value = data[key]
-    const result = rule.validate(value)
+    let result: ValidationResult<unknown>
+    try {
+      result = rule.validate(value)
+    } catch {
+      result = createResult(
+        false,
+        rule.message,
+        'CUSTOM'
+      )
+    }
     fields[key] = result
 
     if (!result.valid) {

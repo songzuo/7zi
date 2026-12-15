@@ -281,8 +281,8 @@ describe('T1139 validation', () => {
       expect(validateNumber('0x10')).toEqual({ valid: true })
     })
 
-    it('validateNumber 非数字返回 INVALID_TYPE，且这是唯一读 config.message 的分支', async () => {
-      // 锁定：message 只在 INVALID_TYPE 分支被使用
+    it('validateNumber 非数字返回 INVALID_TYPE 且读取 config.message', async () => {
+      // validateNumber 所有失败分支均读取 config.message
       expect(validateNumber('abc')).toMatchObject({
         message: '必须是有效的数字',
         code: 'INVALID_TYPE',
@@ -295,22 +295,21 @@ describe('T1139 validation', () => {
       expect(validateNumber('')).toMatchObject({ code: 'INVALID_TYPE' })
     })
 
-    it('validateNumber 的 integer/positive/min/max 分支忽略 config.message（怪癖）', async () => {
-      // 锁定：这四个分支的文案是硬编码的，config.message 一律不生效
+    it('validateNumber 的 integer/positive/min/max 分支均读取 config.message', async () => {
       expect(validateNumber(12.5, { integer: true, message: '我的文案' })).toMatchObject({
-        message: '必须是整数',
+        message: '我的文案',
         code: 'INVALID_FORMAT',
       })
       expect(validateNumber(0, { positive: true, message: '我的文案' })).toMatchObject({
-        message: '必须是正数',
+        message: '我的文案',
         code: 'INVALID_RANGE',
       })
       expect(validateNumber(1, { min: 5, message: '我的文案' })).toMatchObject({
-        message: '不能小于 5',
+        message: '我的文案',
         code: 'INVALID_RANGE',
       })
       expect(validateNumber(9, { max: 5, message: '我的文案' })).toMatchObject({
-        message: '不能大于 5',
+        message: '我的文案',
         code: 'INVALID_RANGE',
       })
     })

@@ -21,7 +21,7 @@
  *   9. `validateIPv4` 允许前导零（'01.02.03.04' 合法）；`validateIPv6` 大写十六进制合法
  *  10. `validateUsername` 传 `null` config 不抛错；`reservedNames: []` 不影响判定
  *
- * 策略：**只锁现状，不改生产实现**。发现的实现缺陷在报告中标注。
+ * 策略：**修复后契约**（R279 后续修复）——本文件断言已与生产实现同步；
  */
 import { describe, it, expect } from 'vitest'
 import {
@@ -47,18 +47,17 @@ import {
 } from '../validation'
 
 describe('R279-B validation 非字符串入参', () => {
-  it('validateEmail 传数字/对象时抛 TypeError（内部直接调 .trim()）', () => {
-    // 缺陷候选：validateUsername 已做过 null-safe，validateEmail/validateUrl/validateString 没有。
-    expect(() => validateEmail(123 as unknown as string)).toThrow(TypeError)
-    expect(() => validateEmail({} as unknown as string)).toThrow(TypeError)
+  it('validateEmail 传数字/对象时返回 REQUIRED，不抛错', () => {
+    expect(validateEmail(123 as unknown as string)).toMatchObject({ code: 'REQUIRED' })
+    expect(validateEmail({} as unknown as string)).toMatchObject({ code: 'REQUIRED' })
   })
 
-  it('validateUrl 传数字时抛 TypeError', () => {
-    expect(() => validateUrl(123 as unknown as string)).toThrow(TypeError)
+  it('validateUrl 传数字时返回 REQUIRED，不抛错', () => {
+    expect(validateUrl(123 as unknown as string)).toMatchObject({ code: 'REQUIRED' })
   })
 
-  it('validateString 传数字时抛 TypeError', () => {
-    expect(() => validateString(123 as unknown as string)).toThrow(TypeError)
+  it('validateString 传数字时返回 REQUIRED，不抛错', () => {
+    expect(validateString(123 as unknown as string)).toMatchObject({ code: 'REQUIRED' })
   })
 
   it('validateEmail / validateUrl 传 null、undefined 时返回 REQUIRED（可选链兜住）', () => {
@@ -77,18 +76,17 @@ describe('R279-B validation 非字符串入参', () => {
 })
 
 describe('R279-B validation 长度配置边界', () => {
-  it('validateEmail 的 minLength 为 0 时不生效（0 被当成 falsy 跳过）', () => {
-    // 缺陷候选：`config.minLength && value.length < config.minLength`
+  it('validateEmail 的 minLength 为 0 时不限制（空值已先被 REQUIRED/allowEmpty 处理）', () => {
     expect(validateEmail('a@b.co', { minLength: 0 })).toEqual({ valid: true })
   })
 
-  it('validateEmail 的 maxLength 为 0 时不生效', () => {
-    expect(validateEmail('a@b.co', { maxLength: 0 })).toEqual({ valid: true })
+  it('validateEmail 的 maxLength 为 0 时字符串一律超限', () => {
+    expect(validateEmail('a@b.co', { maxLength: 0 })).toMatchObject({ code: 'TOO_LONG' })
   })
 
-  it('validateString 的 minLength/maxLength 为 0 时同样不生效', () => {
+  it('validateString 的 minLength/maxLength 为 0 边界', () => {
     expect(validateString('abc', { minLength: 0 }).valid).toBe(true)
-    expect(validateString('abc', { maxLength: 0 }).valid).toBe(true)
+    expect(validateString('abc', { maxLength: 0 })).toMatchObject({ code: 'TOO_LONG' })
   })
 
   it('validateEmail 的 allowEmpty 与空值判定组合：先 trim 再判空，空白串同样被放行', () => {
@@ -101,11 +99,11 @@ describe('R279-B validation 长度配置边界', () => {
 })
 
 describe('R279-B validateString 带 g 标志的 pattern', () => {
-  it('带 g 标志的 pattern 会复用 lastIndex：同值第二次判定结果翻转（怪癖）', () => {
-    // 缺陷候选：pattern.test() 对 /g 正则会推进 lastIndex，未重置。
+  it('带 g 标志的 pattern 在每次调用前重置 lastIndex，结果稳定', () => {
     const pattern = /abc/g
     expect(validateString('abc', { pattern }).valid).toBe(true)
-    expect(validateString('abc', { pattern }).valid).toBe(false)
+    expect(validateString('abc', { pattern }).valid).toBe(true)
+    expect(pattern.lastIndex).toBe(0)
   })
 
   it('带 g 标志且匹配失败的 pattern 每次都失败（失败时 lastIndex 被重置为 0）', () => {
@@ -132,15 +130,15 @@ describe('R279-B validateNumber 解析语义', () => {
     expect(validateNumber('Infinity')).toEqual({ valid: true })
   })
 
-  it('null 被转成 0 判定通过，undefined 判 INVALID_TYPE', () => {
-    // 缺陷候选：Number(null) === 0 → 通过；Number(undefined) === NaN → INVALID_TYPE
-    expect(validateNumber(null as unknown as number)).toEqual({ valid: true })
+  it('null / undefined 返回 INVALID_TYPE，不再被转成数字', () => {
+    expect(validateNumber(null as unknown as number)).toMatchObject({ code: 'INVALID_TYPE' })
     expect(validateNumber(undefined as unknown as number)).toMatchObject({ code: 'INVALID_TYPE' })
+    expect(validateNumber({} as unknown as number)).toMatchObject({ code: 'INVALID_TYPE' })
   })
 
-  it('布尔值被当成 0/1 判定通过', () => {
-    expect(validateNumber(false as unknown as number)).toEqual({ valid: true })
-    expect(validateNumber(true as unknown as number)).toEqual({ valid: true })
+  it('布尔值返回 INVALID_TYPE，不再被当成 0/1', () => {
+    expect(validateNumber(false as unknown as number)).toMatchObject({ code: 'INVALID_TYPE' })
+    expect(validateNumber(true as unknown as number)).toMatchObject({ code: 'INVALID_TYPE' })
   })
 
   it('空串与 NaN 字符串判 INVALID_TYPE', () => {
@@ -275,22 +273,28 @@ describe('R279-B validatePassword 边界', () => {
 })
 
 describe('R279-B validateBatch 异常路径', () => {
-  it('rule 内部抛错时异常向上冒泡（validateBatch 不捕获）', () => {
-    // 缺陷候选：批量校验里任一 rule 抛错，整批调用直接失败。
-    expect(() =>
-      validateBatch(
-        { a: 1 },
-        {
-          a: {
-            name: 'a',
-            message: 'm',
-            validate: () => {
-              throw new Error('boom')
-            },
+  it('rule 内部抛错时隔离为单字段 CUSTOM 失败，其余字段继续校验', () => {
+    const result = validateBatch(
+      { a: 1, b: 2 } as Record<string, unknown>,
+      {
+        a: {
+          name: 'a',
+          message: '规则 a 异常',
+          validate: () => {
+            throw new Error('boom')
           },
-        }
-      )
-    ).toThrow('boom')
+        },
+        b: {
+          name: 'b',
+          message: 'b 失败',
+          validate: () => ({ valid: true }),
+        },
+      }
+    )
+    expect(result.valid).toBe(false)
+    expect(result.fields.a).toMatchObject({ valid: false, code: 'CUSTOM', message: '规则 a 异常' })
+    expect(result.fields.b).toEqual({ valid: true })
+    expect(result.errors).toEqual([{ field: 'a', message: '规则 a 异常', code: 'CUSTOM' }])
   })
 
   it('数据键缺失时 rule 收到的值是 undefined', () => {
