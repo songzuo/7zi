@@ -1787,14 +1787,14 @@ node prisma/verify-t605.cjs
 | 目的               | 命令                                         | 备注                                   |
 | ------------------ | -------------------------------------------- | -------------------------------------- |
 | Lint               | `pnpm run lint` / `pnpm run lint:fix`          | ESLint（Flat Config：`eslint.config.mjs`）|
-| 类型检查           | `pnpm run type-check`                         | `tsc --noEmit`                         |
+| 类型检查           | `pnpm run type-check`                         | `tsc --noEmit`（别名：`pnpm run typecheck` = `pnpm run type-check`） |
 | 单元测试（单次）   | `pnpm run test:run`                           | Vitest；也可 `pnpm exec vitest run <路径>`    |
 | 单元测试（监听）   | `pnpm test`                                   | Vitest watch                           |
 | 覆盖率             | `pnpm run test:coverage`                      | Vitest + coverage                      |
-| E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`） |
+| E2E                | `pnpm run test:e2e`                           | Playwright（`npx playwright install`；仅 Chromium project：`pnpm run test:e2e:chromium` = `playwright test --project=chromium`） |
 | 构建               | `pnpm run build`                              | `NODE_ENV=production next build && node scripts/strip-standalone-env.mjs` |
 | 构建 + 包体检查    | `pnpm run build:check`                        | 追加 `node scripts/check-bundle-size.mjs`|
-| 构建变体           | `pnpm run build:turbo` / `build:webpack` / `build:analyze`（含 `:turbo/:webpack/:check` 变体） | Turbopack / Webpack / bundle 分析构建，均已在根 `package.json` 声明 |
+| 构建变体           | `pnpm run build:turbo` / `build:webpack` / `build:analyze` / `build:analyze:turbo` / `build:analyze:webpack` / `build:analyze:check` | Turbopack / Webpack / bundle 分析构建变体，逐项定义以根 `package.json` `scripts` 为准：`build:turbo`=`TURBOPACK=1 next build --turbopack`、`build:webpack`=`USE_WEBPACK=true next build --webpack`、`build:analyze:turbo`=`ANALYZE=true TURBOPACK=1 next build --turbopack`、`build:analyze:webpack`=`ANALYZE=true USE_WEBPACK=true next build --webpack`（均追加 `node scripts/strip-standalone-env.mjs`）；`build:analyze:check`=`pnpm run build:analyze && node scripts/check-bundle-size.mjs`（`build:check` 同理为 `pnpm run build` + 包体检查，见上一行） |
 | 文档索引维护       | `pnpm run docs:index:write` / `docs:index:check` | 生成/校验 `docs/INDEX.md` 自动清单区块（`scripts/gen-docs-index.mjs`；CI 门禁脚本另见 `ci:gate:gen` / `ci:gate:check`）|
 | 开发服务器         | `pnpm run dev` / `dev:turbo` / `dev:webpack`  | Next.js dev                            |
 | 格式化             | `pnpm run format` / `pnpm run format:check`    | Prettier                               |
