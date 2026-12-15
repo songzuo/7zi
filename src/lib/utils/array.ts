@@ -147,11 +147,12 @@ export function pick<T extends object, K extends keyof T>(obj: T, keys: K[]): Pi
  * omit({ a: 1, b: 2, c: 3 }, ['b']) // { a: 1, c: 3 }
  */
 export function omit<T, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> {
-  if (keys.length === 0) return { ...obj }
   const excluded = new Set<PropertyKey>(keys)
-  const result = {} as Record<string, unknown>
-  for (const key of Object.keys(obj as object)) {
-    if (!excluded.has(key)) result[key] = (obj as Record<string, unknown>)[key]
+  const result = {} as Record<PropertyKey, unknown>
+  // 用 Reflect.ownKeys 遍历（含 Symbol 键），与 deepClone / pick 的语义对齐：
+  // 原实现用 Object.keys，只取自有可枚举字符串键，会静默丢掉 Symbol 键（R279-A）。
+  for (const key of Reflect.ownKeys(obj as object)) {
+    if (!excluded.has(key)) result[key] = (obj as Record<PropertyKey, unknown>)[key]
   }
   return result as Omit<T, K>
 }

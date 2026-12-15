@@ -12,6 +12,22 @@ function isMergeableObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * 原型污染（prototype pollution）高危键名。
+ *
+ * - `__proto__` 在普通对象上存在 setter（`Object.prototype.__proto__` 的 accessor），
+ *   `result['__proto__'] = value` 会改写结果对象的原型链，而不是写入一个普通自有属性；
+ * - `constructor` / `prototype` 可能把恶意对象挂到构造器上，影响下游 `new` 调用。
+ *
+ * 这三者一律跳过，不写入结果对象（R279-A）。
+ */
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+/** 判断键名是否为原型污染高危键。 */
+function isUnsafeKey(key: PropertyKey): boolean {
+  return typeof key === 'string' && UNSAFE_KEYS.has(key)
+}
+
+/**
  * 深度合并对象
  */
 export function deepMerge<T extends Record<string, unknown>>(
@@ -22,6 +38,9 @@ export function deepMerge<T extends Record<string, unknown>>(
   // Object.keys 等价于原 for...in + hasOwnProperty（均只取自有可枚举键），
   // 且避免在循环内反复 lookup hasOwnProperty。
   for (const key of Object.keys(source)) {
+    // 原型污染高危键一律跳过，不写入结果对象（R279-A）。
+    if (isUnsafeKey(key)) continue
+
     const sourceValue = source[key as keyof T];
     const targetValue = result[key as keyof T];
 

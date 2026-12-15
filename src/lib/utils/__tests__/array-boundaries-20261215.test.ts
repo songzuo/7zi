@@ -3,8 +3,12 @@
  *
  * Complements array.test.ts / pure-utils.test.ts / tests/lib/utils/array-uniqueBy.test.ts.
  * Pins CURRENT behaviour for paths those suites do not touch, so a future
- * semantic change (e.g. fixing the batch(NaN) or omit(Symbol) quirks) fails
- * loudly here first instead of silently changing callers.
+ * semantic change (e.g. fixing the batch(NaN) quirk) fails loudly here first
+ * instead of silently changing callers.
+ *
+ * Update 2026-12-15 (R279-A): the omit(Symbol) expectation was intentionally
+ * flipped — omit now uses Reflect.ownKeys and retains Symbol keys (aligned
+ * with deepClone/pick), so the old "drops symbol keys" pin is gone.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { batch, shuffle, randomItem, uniqueBy, groupBy, pick, omit } from '../array'
@@ -133,11 +137,19 @@ describe('array.omit symbol keys', () => {
     expect(out).not.toBe(obj)
   })
 
-  it('non-empty omit drops symbol keys (pinned quirk: Object.keys only)', () => {
+  it('non-empty omit retains symbol keys (R279-A: Reflect.ownKeys, aligned with deepClone/pick)', () => {
     const obj = { a: 1, b: 2, [sym]: 3 }
     const out = omit(obj, ['a']) as Record<string | symbol, unknown>
-    expect(out).toEqual({ b: 2 })
+    expect(out).toEqual({ b: 2, [sym]: 3 })
+    expect((out as Record<symbol, unknown>)[sym]).toBe(3)
+    expect(Object.getOwnPropertySymbols(out)).toEqual([sym])
+  })
+
+  it('omit can drop a symbol key when it is explicitly excluded', () => {
+    const obj = { a: 1, [sym]: 3 }
+    const out = omit(obj, [sym as unknown as 'a']) as Record<string | symbol, unknown>
     expect(Object.getOwnPropertySymbols(out)).toEqual([])
+    expect((out as Record<string, unknown>).a).toBe(1)
   })
 
   it('does not mutate the source object', () => {
