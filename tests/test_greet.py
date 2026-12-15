@@ -62,3 +62,59 @@ def test_greet_preserves_inner_content():
     """Names with inner spaces/unicode are preserved verbatim."""
     assert greet("Mary Jane") == "Hello, Mary Jane!"
     assert greet("世界") == "Hello, 世界!"
+
+
+# --- Endpoint tests (src.api.greet) -----------------------------------
+# Regression: non-dict JSON bodies used to crash with AttributeError
+# (500), and non-string ``name`` values were str()-coerced into
+# greetings like "Hello, ['A']!" instead of falling back.
+
+from src.api.greet import app as flask_app  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def client():
+    return flask_app.test_client()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        ["Alice"],
+        "Alice",
+        123,
+        True,
+    ],
+)
+def test_greet_endpoint_non_dict_body_does_not_500(client, body):
+    resp = client.get("/api/greet", json=body)
+    assert resp.status_code == 200
+    assert resp.get_json() == {"greeting": "Hello, World!"}
+
+
+@pytest.mark.parametrize("bad_name", [123, 0, 3.14, True, ["A"], {"name": "A"}])
+def test_greet_endpoint_non_string_name_falls_back(client, bad_name):
+    resp = client.get("/api/greet", json={"name": bad_name})
+    assert resp.status_code == 200
+    assert resp.get_json() == {"greeting": "Hello, World!"}
+
+
+def test_greet_endpoint_non_string_body_name_uses_query(client):
+    resp = client.get("/api/greet?name=Bob", json={"name": 123})
+    assert resp.status_code == 200
+    assert resp.get_json() == {"greeting": "Hello, Bob!"}
+
+
+def test_greet_endpoint_blank_body_name_uses_query(client):
+    resp = client.get("/api/greet?name=Bob", json={"name": "   "})
+    assert resp.status_code == 200
+    assert resp.get_json() == {"greeting": "Hello, Bob!"}
+
+
+def test_greet_endpoint_valid_body_and_query_still_work(client):
+    resp = client.get("/api/greet", json={"name": "Alice"})
+    assert resp.get_json() == {"greeting": "Hello, Alice!"}
+    resp = client.get("/api/greet?name=Carol")
+    assert resp.get_json() == {"greeting": "Hello, Carol!"}
+    resp = client.get("/api/greet")
+    assert resp.get_json() == {"greeting": "Hello, World!"}

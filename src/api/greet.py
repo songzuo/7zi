@@ -34,8 +34,16 @@ def greet_endpoint() -> tuple[Response, int]:
     (GET bodies are often dropped by clients/proxies). Defaults to
     ``"World"`` when omitted.
     """
-    data: dict = request.get_json(silent=True) or {}
-    name: str = str(data.get("name") or request.args.get("name") or "")
+    raw_data = request.get_json(silent=True)
+    data: dict = raw_data if isinstance(raw_data, dict) else {}
+    body_name = data.get("name")
+    # Only string names are valid; non-string body values (number/list/bool/…)
+    # fall through to the query parameter instead of being str()-coerced into
+    # greetings like "Hello, ['A']!". Blank strings likewise fall through.
+    candidates = [body_name, request.args.get("name")]
+    name: str = next(
+        (c for c in candidates if isinstance(c, str) and c.strip()), ""
+    )
     return jsonify(greeting=greet(name)), 200
 
 
