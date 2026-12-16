@@ -19,15 +19,40 @@ import { logger } from '../logger'
  * downloadFile('Hello, world!', 'hello.txt');
  */
 export function downloadFile(
-  content: string,
+  content: string | Blob,
   filename: string,
   mimeType: string = 'text/plain'
 ): void {
   // Create a blob with the content
-  const blob = new Blob([content], { type: mimeType })
+  // 传入 Blob 时直接复用（不二次包装），保证二进制内容不被转成字符串
+  if (isBlob(content)) {
+    downloadBlob(content, filename, mimeType)
+    return
+  }
+
+  downloadBlob(new Blob([content], { type: mimeType }), filename)
+}
+
+/** 运行时判断是否为 Blob（跨 realm 安全兜底） */
+function isBlob(value: unknown): value is Blob {
+  return typeof Blob !== 'undefined' && value instanceof Blob
+}
+
+/**
+ * Download a Blob directly as a file
+ * 直接以 Blob 自身创建 object URL 并在点击后 revoke，避免二次包装导致内容损坏
+ *
+ * @param blob - The blob to save
+ * @param filename - Name of the downloaded file
+ * @param mimeType - Optional MIME type; only applied when the blob has no type
+ * @example
+ * downloadBlob(new Blob([bytes]), 'data.bin', 'application/octet-stream');
+ */
+export function downloadBlob(blob: Blob, filename: string, mimeType?: string): void {
+  const finalBlob = withMimeType(blob, mimeType)
 
   // Create a temporary URL for the blob
-  const url = window.URL.createObjectURL(blob)
+  const url = window.URL.createObjectURL(finalBlob)
 
   // Create a temporary link element
   const link = document.createElement('a')
@@ -41,6 +66,17 @@ export function downloadFile(
   // Clean up
   document.body.removeChild(link)
   window.URL.revokeObjectURL(url)
+}
+
+/**
+ * Return a blob carrying the given MIME type.
+ * Blob 已有类型时保持原样（不覆盖），避免破坏调用方意图。
+ */
+function withMimeType(blob: Blob, mimeType?: string): Blob {
+  if (!mimeType) return blob
+  if (blob.type === mimeType) return blob
+  if (blob.type) return blob
+  return new Blob([blob], { type: mimeType })
 }
 
 /**
@@ -164,8 +200,10 @@ export async function downloadInChunks(
     }
 
     // Create blob and download
-    const blob = new Blob(chunks)
-    downloadFile(URL.createObjectURL(blob), filename, 'application/octet-stream')
+    // 注意：必须把 Blob 本身交给下载逻辑，不能传 object URL 字符串
+    // （否则最终文件内容会变成 "blob:..." 字符串，且 object URL 泄漏）
+    const blob = new Blob(chunks, { type: 'application/octet-stream' })
+    downloadBlob(blob, filename, 'application/octet-stream')
   } catch (error) {
     logger.error('Failed to download in chunks:', error)
     throw error

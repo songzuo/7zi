@@ -283,15 +283,26 @@ describe('env boundaries (lib/utils/env)', () => {
       expect(mm).toHaveBeenNthCalledWith(3, '(prefers-color-scheme: light)')
     })
 
-    it('matchMedia 抛错时不吞异常（现状锁定 — 疑似缺陷）', () => {
-      // checkMediaQuery 直接调用 window.matchMedia，未做 try/catch；
-      // 老旧浏览器 / 某些测试环境若缺少 matchMedia 会直接抛 ReferenceError。
+    it('matchMedia 缺失时返回 false 而非抛错（R281-A 修复）', () => {
+      // 原实现直接调用 window.matchMedia，老旧浏览器 / 某些测试环境缺少该 API 时会抛错。
+      // 现已加防御：typeof window.matchMedia !== 'function' 时返回 false。
       Object.defineProperty(window, 'matchMedia', {
         value: undefined,
         configurable: true,
       })
 
-      expect(() => prefersDarkMode()).toThrow()
+      expect(prefersDarkMode()).toBe(false)
+      expect(prefersReducedMotion()).toBe(false)
+      expect(prefersLightMode()).toBe(false)
+    })
+
+    it('matchMedia 不是函数（如为字符串）时同样返回 false（R281-A）', () => {
+      Object.defineProperty(window, 'matchMedia', {
+        value: 'not-a-function',
+        configurable: true,
+      })
+
+      expect(prefersDarkMode()).toBe(false)
     })
   })
 })

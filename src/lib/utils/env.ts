@@ -43,7 +43,8 @@ export function isNode(): boolean {
  * @private
  */
 function checkMediaQuery(query: string): boolean {
-  if (typeof window === 'undefined') return false
+  // 老旧浏览器 / 部分 SSR 与测试环境没有 matchMedia，需防御性返回 false
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return window.matchMedia(query).matches
 }
 

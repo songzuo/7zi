@@ -210,10 +210,24 @@ describe('browser boundaries (lib/utils/browser)', () => {
       expect(execCommand).toHaveBeenCalledWith('copy')
     })
 
-    it('execCommand 返回 false 时仍然返回 true（现状锁定 — 疑似缺陷）', async () => {
-      // 实现里 `document.execCommand('copy')` 的返回值被丢弃，try 块无条件 return true。
-      // 因此「复制实际失败」对调用方不可见 —— 见报告「疑似缺陷清单」第 2 条。
+    it('execCommand 返回 false 时返回 false（R281-A 修复：透传返回值）', async () => {
+      // 原实现丢弃 `document.execCommand('copy')` 的返回值、无条件 return true，
+      // 导致「复制实际失败」对调用方不可见。现已改为直接透传。
       const execCommand = vi.fn().mockReturnValue(false)
+      vi.stubGlobal('navigator', { clipboard: {} })
+      vi.stubGlobal('document', {
+        ...document,
+        execCommand,
+        createElement: document.createElement.bind(document),
+        body: document.body,
+      })
+
+      await expect(copyToClipboard('fallback')).resolves.toBe(false)
+      expect(execCommand).toHaveBeenCalledWith('copy')
+    })
+
+    it('execCommand 返回 true 时返回 true（R281-A 回归）', async () => {
+      const execCommand = vi.fn().mockReturnValue(true)
       vi.stubGlobal('navigator', { clipboard: {} })
       vi.stubGlobal('document', {
         ...document,

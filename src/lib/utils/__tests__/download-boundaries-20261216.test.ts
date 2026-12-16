@@ -9,11 +9,12 @@
  *   - L134 downloadInChunks: chunkSize <= 0 → 归一化为 1MB
  *   - L156 downloadInChunks: pending 恰好等于 chunkSize → 立即落盘并重置
  *
- * ⚠️ 已知疑似缺陷（详见 docs/reports/2026-12-16-R280-B-test-coverage.md）：
- *   downloadInChunks 末尾 `downloadFile(URL.createObjectURL(blob), filename, ...)`
+ * ✅ 已于 R281-A 修复（原 R280-B 记录的疑似缺陷）：
+ *   downloadInChunks 末尾原为 `downloadFile(URL.createObjectURL(blob), filename, ...)`，
  *   把「Blob 的 object URL 字符串」当作文件内容传给 downloadFile，导致最终下载到的
  *   文件内容是 URL 字符串本身，而不是原始字节；同时外层 object URL 从未 revoke。
- *   本文件按要求**锁定现状**（不改生产代码），相关断言显式标注 DEFECT。
+ *   现改为 `downloadBlob(blob, filename, 'application/octet-stream')`，并新增
+ *   `downloadBlob` 导出（Blob 直下 + 下载后 revoke object URL）。
  *
  * Run: npx vitest run src/lib/utils/__tests__/download-boundaries-20261216.test.ts
  */
@@ -25,6 +26,7 @@ import {
   createDownloadLink,
   downloadFromUrl,
   downloadInChunks,
+  downloadBlob,
 } from '../download'
 
 /** 捕获 <a> 元素的 click 行为与 download 属性，避免 jsdom 真实导航。 */
@@ -377,7 +379,7 @@ describe('download boundaries (lib/utils/download)', () => {
 
       // 分片 Blob 仅 1 个（大小 3），末尾没有多余的空分片
       expect(blobs[0].size).toBe(3)
-      expect(blobs).toHaveLength(2) // [分片 Blob, downloadFile 内部再创建的 Blob]
+      expect(blobs).toHaveLength(1) // 修复后不再二次包装 Blob
       expect(await blobs[0].text()).toBe('\u0009\u0009\u0009')
     })
 
@@ -470,8 +472,8 @@ describe('download boundaries (lib/utils/download)', () => {
     })
   })
 
-  describe('downloadInChunks — 疑似缺陷锁定（不改生产代码）', () => {
-    it('DEFECT: 最终下载到的文件内容是 object URL 字符串，而非原始字节', async () => {
+  describe('downloadInChunks — 已修复缺陷回归（R281-A）', () => {
+    it('FIXED: 最终下载到的文件内容是原始字节，而非 object URL 字符串', async () => {
       const blobs: Blob[] = []
       vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
         blobs.push(blob)
@@ -486,15 +488,15 @@ describe('download boundaries (lib/utils/download)', () => {
 
       await downloadInChunks('https://example.com/f.bin', 'f.bin', 1024)
 
-      // blobs[0]：真正的分片 Blob（内容正确，3 字节原始数据）
+      // 只应创建 1 个 object URL：分片 Blob 自身
+      expect(blobs).toHaveLength(1)
+      // 内容必须是原始字节，而不是 "blob:..." 字符串
       expect(await blobs[0].text()).toBe('\u0001\u0002\u0003')
-      // blobs[1]：downloadFile 内部创建的 Blob —— 内容被写成「分片 Blob 的 object URL 字符串」
-      expect(await blobs[1].text()).toBe('blob:generated-1')
-      // 最终 <a href> 指向的是「再包一层」后的 URL，而非分片 Blob 的 URL
-      expect(clicks[0].getAttribute('href')).toBe('blob:generated-2')
+      // 最终 <a href> 指向的就是分片 Blob 的 object URL
+      expect(clicks[0].getAttribute('href')).toBe('blob:generated-1')
     })
 
-    it('DEFECT: 外层分片 Blob 的 object URL 从未被 revoke（仅 revoke 了内层那个）', async () => {
+    it('FIXED: 分片 Blob 的 object URL 在下载后被 revoke（无泄漏）', async () => {
       const blobs: Blob[] = []
       vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
         blobs.push(blob)
@@ -510,8 +512,74 @@ describe('download boundaries (lib/utils/download)', () => {
       await downloadInChunks('https://example.com/f.bin', 'f.bin', 1024)
 
       expect(revoke).toHaveBeenCalledTimes(1)
-      expect(revoke).toHaveBeenCalledWith('blob:leak-2')
-      expect(revoke).not.toHaveBeenCalledWith('blob:leak-1')
+      expect(revoke).toHaveBeenCalledWith('blob:leak-1')
+    })
+
+    it('FIXED: 下载的 MIME 类型为 application/octet-stream', async () => {
+      const blobs: Blob[] = []
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
+        blobs.push(blob)
+        return `blob:mime-${blobs.length}`
+      }) as typeof URL.createObjectURL)
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+      trackLinks()
+
+      global.fetch = vi.fn().mockResolvedValue(
+        mockStreamResponse([new Uint8Array([1, 2, 3])]) as unknown as Response
+      )
+
+      await downloadInChunks('https://example.com/f.bin', 'f.bin', 1024)
+
+      expect(blobs[0].type).toBe('application/octet-stream')
+    })
+  })
+
+  describe('downloadBlob — 直接下载 Blob（R281-A 新增）', () => {
+    it('以 Blob 自身创建 object URL，内容不被字符串化', async () => {
+      const blobs: Blob[] = []
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:direct-1'
+      }) as typeof URL.createObjectURL)
+      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+      const clicks = trackLinks()
+
+      downloadBlob(new Blob([new Uint8Array([7, 8, 9])]), 'd.bin')
+
+      expect(blobs).toHaveLength(1)
+      expect(await blobs[0].text()).toBe('\u0007\u0008\u0009')
+      expect(clicks[0].getAttribute('href')).toBe('blob:direct-1')
+      expect(clicks[0].getAttribute('download')).toBe('d.bin')
+      expect(revoke).toHaveBeenCalledWith('blob:direct-1')
+    })
+
+    it('无类型的 Blob 会被赋予传入的 MIME 类型', () => {
+      const blobs: Blob[] = []
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:direct-2'
+      }) as typeof URL.createObjectURL)
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+      trackLinks()
+
+      downloadBlob(new Blob(['x']), 'x.txt', 'text/plain')
+
+      expect(blobs[0].type).toBe('text/plain')
+    })
+
+    it('downloadFile 传入 Blob 时同样不损坏二进制内容', async () => {
+      const blobs: Blob[] = []
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:direct-3'
+      }) as typeof URL.createObjectURL)
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+      trackLinks()
+
+      downloadFile(new Blob([new Uint8Array([1, 2])]), 'b.bin')
+
+      expect(blobs).toHaveLength(1)
+      expect(await blobs[0].text()).toBe('\u0001\u0002')
     })
   })
 })

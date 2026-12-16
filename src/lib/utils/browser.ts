@@ -77,8 +77,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textArea.select()
 
     try {
-      document.execCommand('copy')
-      return true
+      // 回退路径必须透传 execCommand 的返回值：复制失败对调用方不可见是缺陷
+      return document.execCommand('copy')
     } finally {
       document.body.removeChild(textArea)
     }
