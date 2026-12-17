@@ -69,7 +69,8 @@ class L1Cache implements ICache {
     
     // Check expiration
     if (Date.now() > entry.expiresAt) {
-      this.entries.delete(key)
+      // 走 delete() 以同步维护 entries / memoryUsage 统计（直接 delete 会造成内存占用泄漏）
+      await this.delete(key)
       this.stats.misses++
       this.stats.expired++
       return null
@@ -101,6 +102,12 @@ class L1Cache implements ICache {
       await this.evict(size)
     }
     
+    // 覆盖同键时先回收旧条目的内存占用，避免 memoryUsage 累加虚高
+    const previous = this.entries.get(key)
+    if (previous) {
+      this.stats.memoryUsage -= previous.size
+    }
+
     const entry: CacheEntry = {
       key,
       value,
@@ -149,11 +156,29 @@ class L1Cache implements ICache {
     this.entries.clear()
     this.stats.entries = 0
     this.stats.memoryUsage = 0
+    // 统计整体重置，避免 clear 后残留旧的命中率/耗时指标
+    this.stats.hits = 0
+    this.stats.misses = 0
+    this.stats.hitRate = 0
+    this.stats.avgAccessTime = 0
+    this.stats.lastReset = Date.now()
   }
   
   async getEntry<T>(key: string): Promise<CacheEntry<T> | null> {
     const entry = this.entries.get(key)
     if (!entry || Date.now() > entry.expiresAt) {
+      return null
+    }
+    return entry as CacheEntry<T>
+  }
+  
+  /**
+   * 只读窥视：返回条目原始信息（含已过期条目），不触碰 hits/misses/expired 等统计。
+   * 用于 invalidateByTag 这类需要读取「已过期条目元信息」的运维场景。
+   */
+  peekEntry<T>(key: string): CacheEntry<T> | null {
+    const entry = this.entries.get(key)
+    if (!entry) {
       return null
     }
     return entry as CacheEntry<T>
@@ -194,6 +219,11 @@ class L1Cache implements ICache {
   private updateAccessTime(startTime: number): void {
     const duration = Date.now() - startTime
     const total = this.stats.hits + this.stats.misses
+    if (total <= 0) {
+      // 无样本时避免除零产生 NaN
+      this.stats.avgAccessTime = 0
+      return
+    }
     this.stats.avgAccessTime = 
       (this.stats.avgAccessTime * (total - 1) + duration) / total
   }
@@ -366,7 +396,9 @@ export class MultiLevelCache implements ICache {
   async invalidateByTag(tag: string): Promise<void> {
     const keys = await this.l1.keys()
     for (const key of keys) {
-      const entry = await this.l1.getEntry(key)
+      // peekEntry 能取到已过期条目的原始 tags；
+      // getEntry 对过期条目返回 null，会导致带 tag 的过期 key 永远滞留内存
+      const entry = this.l1.peekEntry(key)
       if (entry?.tags?.includes(tag)) {
         await this.delete(key)
       }
@@ -419,25 +451,53 @@ export class MultiLevelCache implements ICache {
     
     logger.info(`[MultiLevelCache] Starting warmup for ${keys.length} keys`, { category: 'cache' })
     
-    const batches = this.chunk(keys, batchSize)
-    let loaded = 0
-    
-    for (const batch of batches) {
-      await Promise.all(
-        batch.slice(0, concurrency).map(async (key) => {
-          if (fetchFn) {
-            const value = await fetchFn(key)
-            if (value !== null && value !== undefined) {
-              await this.set(key, value)
-            }
-          }
-          loaded++
-          onProgress?.(loaded, keys.length)
-        })
-      )
+    if (keys.length === 0) {
+      logger.info('[MultiLevelCache] Warmup complete: 0/0', { category: 'cache' })
+      return
     }
     
-    logger.info(`[MultiLevelCache] Warmup complete: ${loaded}/${keys.length}`, { category: 'cache' })
+    const limit = Math.max(1, Math.floor(concurrency))
+    const batches = this.chunk(keys, Math.max(1, Math.floor(batchSize)))
+    let loaded = 0
+    let failed = 0
+    
+    for (const batch of batches) {
+      // worker pool：处理完分片内的「所有」key，同时在飞任务数 ≤ concurrency
+      // （旧实现用 batch.slice(0, concurrency) 截断，导致超出部分被静默丢弃）
+      let cursor = 0
+      const worker = async (): Promise<void> => {
+        while (true) {
+          const index = cursor++
+          if (index >= batch.length) {
+            return
+          }
+          const key = batch[index]
+          try {
+            if (fetchFn) {
+              const value = await fetchFn(key)
+              if (value !== null && value !== undefined) {
+                await this.set(key, value)
+              }
+            }
+          } catch (error) {
+            // 单 key 失败不中断整轮 warmup
+            failed++
+            logger.warn('[MultiLevelCache] Warmup key failed', {
+              category: 'cache',
+              data: { key, error: String(error) },
+            })
+          } finally {
+            loaded++
+            onProgress?.(loaded, keys.length)
+          }
+        }
+      }
+      
+      const workerCount = Math.min(limit, batch.length)
+      await Promise.all(Array.from({ length: workerCount }, () => worker()))
+    }
+    
+    logger.info(`[MultiLevelCache] Warmup complete: ${loaded}/${keys.length}${failed > 0 ? ` (${failed} failed)` : ''}`, { category: 'cache' })
   }
   
   subscribe(listener: CacheEventListener): () => void {
