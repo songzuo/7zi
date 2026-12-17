@@ -4,6 +4,9 @@
  */
 
 export { createBackup, listBackups, getBackup, deleteBackup, restoreBackup } from './backup-core'
+// R284-C：备份完整性校验
+export { verifyBackupIntegrity } from './backup-core'
+export type { BackupIntegrityResult } from './backup-core'
 export {
   scheduleBackup,
   getScheduledBackups,

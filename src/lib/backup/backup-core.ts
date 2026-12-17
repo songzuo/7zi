@@ -385,6 +385,187 @@ export async function getBackup(
 }
 
 /**
+ * 备份完整性校验结果
+ */
+export interface BackupIntegrityResult {
+  /** 备份本体是否与创建时记录的校验和一致 */
+  valid: boolean
+  /** 元数据中记录的期望校验和（sha256 hex） */
+  checksumExpected: string
+  /** 本次按 createBackup() 口径重算出来的校验和（sha256 hex） */
+  checksumActual: string
+  /** 备份文件在磁盘上的字节数 */
+  sizeInBytes: number
+  /** 校验失败原因（valid=true 时不存在） */
+  reason?: string
+}
+
+/**
+ * 校验备份完整性（重算 sha256 并与元数据比对）
+ *
+ * 校验和口径（**必须与 createBackup() 完全一致**，否则永远不匹配）：
+ *   createBackup() 在写盘之后才计算 `metadata.checksum`：
+ *     1. `content = JSON.stringify(backup, null, 2)`（此时 backup.metadata.checksum 仍是 ''）
+ *     2. 写文件 -> `metadata.sizeInBytes = stats.size` / `metadata.sizeInMB = stats.size / (1024*1024)`
+ *     3. `metadata.checksum = sha256(JSON.stringify(backup, null, 2))`
+ *   注意 backup 与 metadata 是**同一个对象引用**，所以第 3 步序列化出来的
+ *   `metadata.checksum === ''`，而 `sizeInBytes/sizeInMB` 已经是**写盘后的真实文件大小**。
+ *   而磁盘上备份体里保存的 `metadata.sizeInBytes` 仍然是 0（写盘那一刻的值）。
+ *
+ *   因此复算时必须：
+ *     - 读取文件 -> 解压 -> JSON.parse
+ *     - 把 metadata.checksum 置为 ''、metadata.sizeInBytes/sizeInMB 置为**当前文件实际大小**
+ *     - 再 `JSON.stringify(backup, null, 2)` 取 sha256
+ *
+ * 语义约定（不抛异常，全部转成结构化结果）：
+ *   - 备份不存在        -> valid=false, reason='备份不存在: <id>'
+ *   - 加密备份          -> valid=false, reason 说明需要密钥（没有密钥无法校验）
+ *   - 文件损坏/解析失败 -> valid=false, reason 明确说明
+ *   - 校验和不匹配      -> valid=false, reason 说明期望值与实际值
+ */
+export async function verifyBackupIntegrity(backupId: string): Promise<BackupIntegrityResult> {
+  const fail = (
+    reason: string,
+    checksumExpected = '',
+    sizeInBytes = 0,
+    checksumActual = ''
+  ): BackupIntegrityResult => ({
+    valid: false,
+    checksumExpected,
+    checksumActual,
+    sizeInBytes,
+    reason,
+  })
+
+  // 1) 定位备份（与 getBackup() 相同的路径解析逻辑：listBackups -> filename）
+  let metadata: BackupMetadata | undefined
+  try {
+    const backups = await listBackups()
+    metadata = backups.find(b => b.id === backupId)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error(`Failed to list backups for integrity check: ${backupId}`, error)
+    return fail(`读取备份列表失败: ${message}`)
+  }
+
+  if (!metadata) {
+    return fail(`备份不存在: ${backupId}`)
+  }
+
+  const filePath = path.join(getBackupDir(), metadata.filename)
+  const expected = metadata.checksum || ''
+
+  // 2) 取文件真实大小（校验和口径依赖它）
+  let sizeInBytes = metadata.sizeInBytes ?? 0
+  try {
+    const stats = await fs.stat(filePath)
+    sizeInBytes = stats.size
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error(`Failed to stat backup file for integrity check: ${backupId}`, error)
+    return fail(`备份文件不存在: ${metadata.filename} (${message})`, expected)
+  }
+
+  // 3) 加密备份：没有密钥就无法解密出备份体，无法校验 —— 明确说明，绝不假装通过
+  if (metadata.encryption && metadata.encryption !== EncryptionAlgorithm.NONE) {
+    return fail(
+      `加密备份需要密钥，无法校验 (加密算法: ${metadata.encryption})`,
+      expected,
+      sizeInBytes
+    )
+  }
+
+  // 4) 读取 + 解压
+  let content: string
+  try {
+    content = await fs.readFile(filePath, 'utf-8')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error(`Failed to read backup file for integrity check: ${backupId}`, error)
+    return fail(`备份文件读取失败: ${message}`, expected, sizeInBytes)
+  }
+
+  if (metadata.compression && metadata.compression !== CompressionAlgorithm.NONE) {
+    try {
+      content = await decompressBackup(content, metadata.compression)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      logger.error(`Failed to decompress backup file for integrity check: ${backupId}`, error)
+      return fail(`备份文件解压失败，文件可能已损坏: ${message}`, expected, sizeInBytes)
+    }
+  }
+
+  // 5) 解析 JSON
+  let parsed: {
+    metadata?: BackupMetadata
+    data?: Record<string, unknown[]>
+    _system?: Record<string, unknown>
+  }
+  try {
+    parsed = JSON.parse(content) as typeof parsed
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    logger.error(`Failed to parse backup JSON for integrity check: ${backupId}`, error)
+    return fail(`备份文件损坏，JSON 解析失败: ${message}`, expected, sizeInBytes)
+  }
+
+  if (!parsed || typeof parsed !== 'object' || !parsed.metadata) {
+    return fail('备份文件损坏，缺少 metadata 字段', expected, sizeInBytes)
+  }
+
+  // 6) 按 createBackup() 的口径重算校验和
+  const recomputedMetadata = {
+    ...parsed.metadata,
+    checksum: '',
+    sizeInBytes,
+    sizeInMB: sizeInBytes / (1024 * 1024),
+  }
+  const actual = createHash('sha256')
+    .update(JSON.stringify({ ...parsed, metadata: recomputedMetadata }, null, 2))
+    .digest('hex')
+
+  // 7) 比对
+  if (!expected) {
+    return {
+      valid: false,
+      checksumExpected: '',
+      checksumActual: actual,
+      sizeInBytes,
+      reason: '备份元数据缺少校验和，无法验证完整性',
+    }
+  }
+
+  // 备份体内的 checksum 字段正常情况下恒为 ''；非空说明有人改过备份体本身。
+  const embedded = parsed.metadata.checksum
+  if (typeof embedded === 'string' && embedded.length > 0 && embedded !== expected) {
+    return {
+      valid: false,
+      checksumExpected: expected,
+      checksumActual: actual,
+      sizeInBytes,
+      reason: `备份体内的校验和与元数据不一致: ${embedded} != ${expected}`,
+    }
+  }
+
+  if (actual !== expected) {
+    return {
+      valid: false,
+      checksumExpected: expected,
+      checksumActual: actual,
+      sizeInBytes,
+      reason: `校验和不匹配: 期望 ${expected}, 实际 ${actual}`,
+    }
+  }
+
+  return {
+    valid: true,
+    checksumExpected: expected,
+    checksumActual: actual,
+    sizeInBytes,
+  }
+}
+
+/**
  * Delete a backup
  */
 export async function deleteBackup(backupId: string, userId?: string): Promise<boolean> {
