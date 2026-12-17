@@ -13,6 +13,7 @@
  *            - @/lib/utils/array (batch, shuffle, randomItem, unique, groupBy, pick, omit)
  *            - @/lib/utils/math (clamp, mapRange, lerp)
  *            - @/lib/utils/string (escapeRegExp, truncate, slugify, capitalize)
+ *            - @/lib/utils/text (normalizeWhitespace, toTitleCase, stripHtml, truncateWords, highlight)
  */
 
 // Async utilities
@@ -41,6 +42,9 @@ export { clamp, mapRange, lerp } from './math'
 
 // String utilities
 export { escapeRegExp, truncate, slugify, capitalize } from './string'
+
+// Text utilities
+export { normalizeWhitespace, toTitleCase, stripHtml, truncateWords, highlight } from './text'
 
 // Validation utilities
 export { isEmpty, isValidEmail, isValidUrl } from './validation'

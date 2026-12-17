@@ -23,6 +23,7 @@ import * as dateMod from '../../date'
 import * as arrayMod from '../array'
 import * as mathMod from '../math'
 import * as stringMod from '../string'
+import * as textMod from '../text'
 import * as validationMod from '../validation'
 import * as envMod from '../env'
 import * as domMod from '../dom'
@@ -48,6 +49,8 @@ describe('utils barrel: all documented exports present', () => {
     'clamp', 'mapRange', 'lerp',
     // string
     'escapeRegExp', 'truncate', 'slugify', 'capitalize',
+    // text
+    'normalizeWhitespace', 'toTitleCase', 'stripHtml', 'truncateWords', 'highlight',
     // validation (subset re-exported by the barrel)
     'isEmpty', 'isValidEmail', 'isValidUrl',
     // env
@@ -145,7 +148,7 @@ describe('utils barrel: bindings identical to origin modules', () => {
 })
 
 // 完整绑定表：barrel 的每一个再导出 -> 源模块。
-// 上面的分组用例只逐条断言了其中一部分；本表覆盖 barrel 的**全部** 68 个
+// 上面的分组用例只逐条断言了其中一部分；本表覆盖 barrel 的**全部** 73 个
 // 导出，任何一个被改名/漏掉/错绑源模块都会立刻失败。
 const BINDINGS: Array<{ name: string; origin: Record<string, unknown> }> = [
   // async
@@ -188,6 +191,12 @@ const BINDINGS: Array<{ name: string; origin: Record<string, unknown> }> = [
   { name: 'truncate', origin: stringMod },
   { name: 'slugify', origin: stringMod },
   { name: 'capitalize', origin: stringMod },
+  // text
+  { name: 'normalizeWhitespace', origin: textMod },
+  { name: 'toTitleCase', origin: textMod },
+  { name: 'stripHtml', origin: textMod },
+  { name: 'truncateWords', origin: textMod },
+  { name: 'highlight', origin: textMod },
   // validation
   { name: 'isEmpty', origin: validationMod },
   { name: 'isValidEmail', origin: validationMod },

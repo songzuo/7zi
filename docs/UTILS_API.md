@@ -58,6 +58,7 @@ src/lib/utils/
 ├── clone.ts         (92 行) deepClone
 ├── object.ts        (42 行) deepMerge
 ├── string.ts        (R279-C) escapeRegExp / truncate / slugify / capitalize
+├── text.ts          (R282-C) normalizeWhitespace / toTitleCase / stripHtml / truncateWords / highlight
 ├── perf.ts          (57 行) 图片优化 / 资源预载
 ├── ui.ts            (41 行) cn
 ├── math.ts          (58 行) clamp / mapRange / lerp
@@ -474,6 +475,59 @@ capitalize('hello')          // 'Hello'  —— 仅首字母大写，其余字�
 
 ---
 
+## 十八、文本工具（`@/lib/utils/text`）
+
+新增于 R282-C。五个纯函数，均不修改入参、不依赖运行环境（无 DOM / Node API）。
+
+**导出清单**：`normalizeWhitespace`、`toTitleCase`、`stripHtml`、`truncateWords`、`highlight`
+
+**签名**：
+
+```typescript
+normalizeWhitespace(input: string): string
+toTitleCase(input: string): string
+stripHtml(input: string): string
+truncateWords(input: string, maxWords: number, ellipsis?: string): string   // ellipsis 默认 '…'
+highlight(input: string, keyword: string): string
+```
+
+**示例**：
+
+```typescript
+import { normalizeWhitespace, toTitleCase, stripHtml, truncateWords, highlight } from '@/lib/utils/text'
+
+normalizeWhitespace('  hello   world  ')  // 'hello world'
+toTitleCase('hello world')                // 'Hello World'
+toTitleCase("don't panic")                // "Don't Panic"
+stripHtml('<p>Hello <b>World</b></p>')    // 'Hello World'
+stripHtml('a &amp; b &lt;c&gt;')          // 'a & b <c>'
+truncateWords('the quick brown fox', 3)   // 'the quick brown…'
+highlight('Hello World', 'world')         // 'Hello <mark>World</mark>'
+highlight('<b>x</b>', 'x')                 // '&lt;b&gt;<mark>x</mark>&lt;/b&gt;'
+```
+
+**边界行为**：
+
+| 函数 | 边界情况 | 结果 |
+|---|---|---|
+| `normalizeWhitespace` | 空串 / 纯空白 | `''` |
+| `toTitleCase` | 空串 / 无字母 | `''` / 原样返回 |
+| `stripHtml` | 空串 / 无标签无实体 | `''` / 原样返回 |
+| `stripHtml` | `&amp;lt;` | `&lt;`（只解码一次，不二次解码） |
+| `truncateWords` | 空串 | `''` |
+| `truncateWords` | 词数 ≤ `maxWords` | 原样返回（不追加省略号） |
+| `truncateWords` | `maxWords` 为 0 / 负数 / `NaN` | `''` |
+| `truncateWords` | `maxWords` 为 `Infinity` | 原串 |
+| `highlight` | 空串 | `''` |
+| `highlight` | `keyword` 为空串 / 纯空白 | 返回**转义后**的原文（不加 `<mark>`） |
+| `highlight` | 无匹配 | 返回**转义后**的原文 |
+
+**安全说明**：`highlight` **先转义 HTML**（`&` `<` `>` `"` `'`），再包裹 `<mark>`，
+输出可安全用于 `dangerouslySetInnerHTML`；`<mark>` 是唯一被注入的标签。
+keyword 中的正则元字符按**字面量**匹配（不会构成正则注入）。
+
+---
+
 ## 完整导出总表（`@/lib/utils/index`）
 
 > 以下为 `src/lib/utils/index.ts` 的**实测**导出清单。
@@ -493,6 +547,7 @@ capitalize('hello')          // 'Hello'  —— 仅首字母大写，其余字�
 **UI**：`cn`
 **日期**：`formatTimeAgo`、`formatDate`、`formatDateTime`、`isToday`、`isYesterday`
 **字符串**：`escapeRegExp`、`truncate`、`slugify`、`capitalize`
+**文本**：`normalizeWhitespace`、`toTitleCase`、`stripHtml`、`truncateWords`、`highlight`
 
 ### ⚠️ 不存在于 `@/lib/utils/index` 的名称（旧文档曾错误列出）
 
