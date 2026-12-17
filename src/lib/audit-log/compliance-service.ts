@@ -14,8 +14,26 @@ import type {
   AuditAggregationResult,
   AuditTrendResult,
 } from './types.js';
+import path from 'path';
 import type { AuditLogStorage } from './types.js';
 import { AuditAnalyticsService } from './analytics-service.js';
+
+/**
+ * 合规报告导出选项（R283-C）
+ */
+export interface AuditComplianceExportOptions {
+  /** 导出格式 */
+  format: 'json' | 'csv';
+  /** 输出路径（可选）。不给则自动生成到导出基目录（默认 `process.cwd()/exports`） */
+  outputPath?: string;
+  /** 自动生成文件名时使用的基名（可选） */
+  fileName?: string;
+}
+
+/**
+ * CSV 单元格转义结果类型
+ */
+type CsvCell = string;
 
 /**
  * 审计日志合规服务
@@ -23,7 +41,17 @@ import { AuditAnalyticsService } from './analytics-service.js';
 export class AuditComplianceService {
   private analyticsService: AuditAnalyticsService;
 
-  constructor(private storage: AuditLogStorage) {
+  /**
+   * @param storage 审计日志存储
+   * @param exportBaseDir 导出基目录白名单（可选）。
+   *   - 设置后，所有显式 `outputPath` 必须落在该目录内；
+   *   - 未设置时仍会拒绝含 `..` 的路径穿越写法（并把默认生成路径收敛到
+   *     `process.cwd()/exports`）。
+   */
+  constructor(
+    private storage: AuditLogStorage,
+    private exportBaseDir?: string
+  ) {
     this.analyticsService = new AuditAnalyticsService(storage);
   }
 
@@ -285,43 +313,55 @@ export class AuditComplianceService {
 
   /**
    * 导出报告为 JSON
+   *
+   * R283-C：`outputPath` 现在经过路径收敛（拒绝 `..` 穿越 / NUL 字节，
+   * 构造时指定了 `exportBaseDir` 时必须落在该目录内），返回**真实落盘路径**。
    */
   public async exportAsJson(
     report: ComplianceReport,
     outputPath: string
   ): Promise<string> {
     const fs = await import('fs/promises');
-    const path = await import('path');
+
+    const resolvedPath = this.resolveExportPath(outputPath, 'json');
 
     // 确保目录存在
-    const dir = path.dirname(outputPath);
+    const dir = path.dirname(resolvedPath);
     await fs.mkdir(dir, { recursive: true });
 
-    // 如果不包含敏感数据，进行脱敏
+    // 如果不包含敏感数据，进行脱敏（返回新对象，不改写入参）
     const reportToExport = this.sanitizeReport(report);
 
-    await fs.writeFile(outputPath, JSON.stringify(reportToExport, null, 2), 'utf8');
-    return outputPath;
+    await fs.writeFile(resolvedPath, JSON.stringify(reportToExport, null, 2), 'utf8');
+    return resolvedPath;
   }
 
   /**
    * 导出报告为 CSV
+   *
+   * R283-C：
+   *  - 路径收敛（与 exportAsJson 一致）；
+   *  - **所有**单元格统一做 CSV 字段转义（不再只有 message 加引号）；
+   *  - 防 CSV 公式注入（OWASP CSV Injection）：以 `= + - @ \t \r` 开头的值
+   *    加 `'` 前缀，避免在 Excel / Numbers / LibreOffice 里被当公式执行；
+   *  - 值里的换行被转义成字面量 `\n`，不会破坏 CSV 行结构。
    */
   public async exportAsCsv(
     report: ComplianceReport,
     outputPath: string
   ): Promise<string> {
     const fs = await import('fs/promises');
-    const path = await import('path');
+
+    const resolvedPath = this.resolveExportPath(outputPath, 'csv');
 
     // 确保目录存在
-    const dir = path.dirname(outputPath);
+    const dir = path.dirname(resolvedPath);
     await fs.mkdir(dir, { recursive: true });
 
     // 只导出事件列表
     if (!report.events || report.events.length === 0) {
-      await fs.writeFile(outputPath, 'No events to export', 'utf8');
-      return outputPath;
+      await fs.writeFile(resolvedPath, 'No events to export', 'utf8');
+      return resolvedPath;
     }
 
     // 构建 CSV 内容
@@ -348,17 +388,165 @@ export class AuditComplianceService {
       event.action,
       event.status,
       event.severity,
-      `"${(event.message || '').replace(/"/g, '""')}"`,
+      event.message || '',
       event.user?.userId || '',
       event.user?.username || '',
       event.resource?.type || '',
       event.resource?.id || '',
     ]);
 
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    await fs.writeFile(outputPath, csv, 'utf8');
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => r.map((cell) => this.escapeCsvCell(cell)).join(',')),
+    ].join('\n');
+    await fs.writeFile(resolvedPath, csv, 'utf8');
 
-    return outputPath;
+    return resolvedPath;
+  }
+
+  /**
+   * 统一导出入口（R283-C 新增）
+   *
+   * 一个方法同时支持 JSON / CSV 两种格式，路径做收敛校验，目录自动创建，
+   * 返回**真实落盘路径**（不是调用方请求的路径）。
+   *
+   * @example
+   * ```ts
+   * const service = new AuditComplianceService(storage);
+   * const report = await service.generateReport(config);
+   * const filePath = await service.exportReport(report, {
+   *   format: 'csv',
+   *   outputPath: './exports/compliance-2026-12.csv',
+   * });
+   * ```
+   *
+   * @param report  待导出的合规报告
+   * @param options 导出选项（格式 / 输出路径 / 文件名）
+   * @returns 真实落盘路径（绝对路径）
+   * @throws 路径非法、格式不支持、目录创建失败或写盘失败时抛出，
+   *         错误信息里带具体原因。
+   */
+  public async exportReport(
+    report: ComplianceReport,
+    options: AuditComplianceExportOptions
+  ): Promise<string> {
+    if (!options || !options.format) {
+      throw new Error('Invalid export options: format is required (json | csv)');
+    }
+
+    if (options.format !== 'json' && options.format !== 'csv') {
+      throw new Error(
+        `Unsupported export format: ${String(options.format)} (expected json | csv)`
+      );
+    }
+
+    const resolvedPath = this.resolveExportPath(
+      options.outputPath,
+      options.format,
+      options.fileName
+    );
+
+    try {
+      if (options.format === 'json') {
+        return await this.exportAsJson(report, resolvedPath);
+      }
+      return await this.exportAsCsv(report, resolvedPath);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Failed to export compliance report as ${options.format} to ${resolvedPath}: ${reason}`
+      );
+    }
+  }
+
+  /**
+   * 收敛导出输出路径（防路径穿越）
+   *
+   * 之前 `outputPath` 被直接交给 `fs.mkdir` / `fs.writeFile`，
+   * 传入 `../../etc/x` 之类就能写到任意目录。现在做三层收敛：
+   *   1. 拒绝含 NUL 字节的路径；
+   *   2. 拒绝任何含 `..` 路径段的路径（穿越写法）；
+   *   3. 若构造时指定了 `exportBaseDir`，最终路径必须落在该目录内。
+   *
+   * 未指定 `outputPath` 时，自动生成到导出基目录
+   * （默认 `process.cwd()/exports`，可用 `exportBaseDir` 覆盖）。
+   */
+  private resolveExportPath(
+    outputPath?: string,
+    format: 'json' | 'csv' = 'json',
+    fileName?: string
+  ): string {
+    if (!outputPath) {
+      const base = this.exportBaseDir
+        ? path.resolve(this.exportBaseDir)
+        : path.resolve(process.cwd(), 'exports');
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const name =
+        fileName && fileName.trim().length > 0
+          ? this.sanitizeFileName(fileName.trim())
+          : `compliance-report-${timestamp}.${format}`;
+      return path.join(base, name);
+    }
+
+    const raw = outputPath;
+
+    if (raw.includes('\0')) {
+      throw new Error('Invalid outputPath: contains NUL byte');
+    }
+
+    const segments = raw.split(/[\\/]+/);
+    if (segments.includes('..')) {
+      throw new Error(`Invalid outputPath: path traversal is not allowed (${raw})`);
+    }
+
+    const resolved = path.resolve(raw);
+
+    if (this.exportBaseDir) {
+      const base = path.resolve(this.exportBaseDir);
+      const rel = path.relative(base, resolved);
+      if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+        throw new Error(`Invalid outputPath: must be inside ${base} (got ${raw})`);
+      }
+    }
+
+    return resolved;
+  }
+
+  /**
+   * 清洗自动生成的文件名（去掉路径分隔符与穿越片段）
+   */
+  private sanitizeFileName(fileName: string): string {
+    return fileName.replace(/[\\/]+/g, '_').replace(/\.\.+/g, '.');
+  }
+
+  /**
+   * CSV 单元格转义 + 公式注入防护
+   *
+   * 规则（OWASP CSV Injection 防护）：
+   *  1. 值以 `= + - @ \t \r` 开头时，前面加单引号 `'`，
+   *     让 Excel / Numbers / LibreOffice 把它当纯文本而不是公式；
+   *  2. 值里的 CR / LF 转义成字面量 `\r` / `\n`，避免破坏 CSV 行结构；
+   *  3. 需要时用双引号包裹字段，内部的 `"` 双写成 `""`。
+   */
+  private escapeCsvCell(value: unknown): CsvCell {
+    let text = value === null || value === undefined ? '' : String(value);
+
+    // 1) 公式注入防护
+    if (/^[=+\-@\t\r]/.test(text)) {
+      text = `'${text}`;
+    }
+
+    // 2) 换行转义（防止行结构错乱）
+    text = text.replace(/\r\n|\r|\n/g, (m) =>
+      m === '\r\n' ? '\\r\\n' : m === '\r' ? '\\r' : '\\n'
+    );
+
+    // 3) 字段包裹与引号双写
+    if (/[",]/.test(text)) {
+      return `"${text.replace(/"/g, '""')}"`;
+    }
+
+    return text;
   }
 
   /**
