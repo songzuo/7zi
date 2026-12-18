@@ -1,15 +1,3 @@
-/**
- * Combined Security Middleware
- *
- * Combines all security middleware into a single, easy-to-use wrapper:
- * - Rate limiting
- * - Input sanitization
- * - CORS
- * - Security headers (Helmet.js equivalent)
- * - Brute force protection (for auth endpoints)
- * - Request logging
- */
-
 import { NextRequest, NextResponse } from 'next/server'
 import { withRateLimit } from './rate-limit'
 import { withBruteForceProtection } from './brute-force-protection'
@@ -230,7 +218,6 @@ export function withSecurity(
   legacyOptions: { query?: SanitizationOptions; body?: SanitizationOptions } = {}
 ) {
   const shorthandQuery = overrides.query ?? legacyOptions.query
-  // 注：legacy shorthand body 已移除（derivedBodySchema 使用 config/overrides.bodySchema）；保留 overrides.body 类型面以兼容调用方。
   const derivedQuerySchema: Record<string, SanitizationOptions> | undefined =
     config.querySchema ??
     overrides.querySchema ??

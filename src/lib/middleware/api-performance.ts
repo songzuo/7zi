@@ -55,6 +55,23 @@ export interface RoutePerformanceStats {
   slowRequestRate: number
 }
 
+export interface ApiMetricsSummary {
+  total: number
+  successRate: number
+  averageDuration: number
+  /** Alias of averageDuration kept for existing dashboard consumers. */
+  avgDuration: number
+  maxDuration: number
+  minDuration: number
+  /** Slowest requests (descending), capped at MAX_SLOW_REQUESTS_RETURNED. */
+  slowRequests: ApiPerformanceData[]
+  /** Number of slow requests, for consumers that only need the count. */
+  slowRequestCount: number
+  successfulRequests: number
+  failedRequests: number
+  byPath: Record<string, RoutePerformanceStats>
+}
+
 // ============================================
 // 配置
 // ============================================
@@ -67,7 +84,7 @@ const MAX_TOTAL_METRICS = 1000
 // 性能指标存储（内存中）
 // ============================================
 
-export class ApiPerformanceCollector {
+class ApiPerformanceCollector {
   private summary: ApiPerformanceMetrics = {
     totalRequests: 0,
     successfulRequests: 0,
@@ -330,7 +347,7 @@ export class ApiPerformanceCollector {
 // 单例
 // ============================================
 
-export const apiPerformanceCollector = new ApiPerformanceCollector()
+const apiPerformanceCollector = new ApiPerformanceCollector()
 
 // ============================================
 // 请求包装器
@@ -410,125 +427,6 @@ export function getApiPerformanceReport() {
   return apiPerformanceCollector.getReportData()
 }
 
-export interface ApiMetricsSummary {
-  total: number
-  successRate: number
-  averageDuration: number
-  /** Alias of averageDuration kept for existing dashboard consumers. */
-  avgDuration: number
-  maxDuration: number
-  minDuration: number
-  /** Slowest requests (descending), capped at MAX_SLOW_REQUESTS_RETURNED. */
-  slowRequests: ApiPerformanceData[]
-  /** Number of slow requests, for consumers that only need the count. */
-  slowRequestCount: number
-  successfulRequests: number
-  failedRequests: number
-  byPath: Record<string, RoutePerformanceStats>
-}
-
-export function getApiMetricsSummary(): ApiMetricsSummary {
-  const report = apiPerformanceCollector.getReportData()
-  const summary = report.summary
-
-  return {
-    total: summary.totalRequests,
-    successRate:
-      summary.totalRequests > 0 ? (summary.successfulRequests / summary.totalRequests) * 100 : 0,
-    averageDuration: summary.averageDuration,
-    avgDuration: summary.averageDuration,
-    maxDuration: summary.maxDuration,
-    minDuration: summary.minDuration === Infinity ? 0 : summary.minDuration,
-    slowRequests: report.slowRequests,
-    slowRequestCount: summary.slowRequests,
-    successfulRequests: summary.successfulRequests,
-    failedRequests: summary.failedRequests,
-    byPath: Object.entries(report.routes).reduce(
-      (acc, [path, stats]) => {
-        acc[path] = stats
-        return acc
-      },
-      {} as Record<string, RoutePerformanceStats>
-    ),
-  }
-}
-
-export function getApiMetrics(): ApiPerformanceData[] {
-  const data: ApiPerformanceData[] = []
-  apiPerformanceCollector.metrics.forEach(metrics => {
-    data.push(...metrics)
-  })
-  return data
-}
-
-export function getRecentMetrics(minutes: number = 5): ApiPerformanceData[] {
-  const cutoff = Date.now() - minutes * 60 * 1000
-  const recentMetrics: ApiPerformanceData[] = []
-
-  apiPerformanceCollector.metrics.forEach(metrics => {
-    metrics.filter(m => m.timestamp >= cutoff).forEach(m => recentMetrics.push(m))
-  })
-
-  return recentMetrics
-}
-
-export function clearApiMetrics() {
-  apiPerformanceCollector.clear()
-}
-
-/**
- * 清除性能数据
- */
 export function clearApiPerformanceData() {
   apiPerformanceCollector.clear()
-}
-
-/**
- * Method decorator that times a call, records it under `label`, and
- * transparently returns/rejects with the original outcome.
- */
-export function trackApiCall(label?: string) {
-  return function (
-    _target: unknown,
-    propertyKey: string | symbol,
-    descriptor: PropertyDescriptor
-  ): PropertyDescriptor {
-    const original = descriptor.value as (
-      ...args: unknown[]
-    ) => Promise<unknown> | unknown
-    const metricLabel = label || String(propertyKey)
-
-    descriptor.value = async function (this: unknown, ...args: unknown[]) {
-      const startTime = Date.now()
-      const requestId = `decorator_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-      try {
-        const result = await original.apply(this, args)
-        apiPerformanceCollector.record({
-          requestId,
-          method: metricLabel,
-          path: metricLabel,
-          statusCode: 200,
-          duration: Date.now() - startTime,
-          timestamp: Date.now(),
-          success: true,
-        })
-        return result
-      } catch (error) {
-        apiPerformanceCollector.record({
-          requestId,
-          method: metricLabel,
-          path: metricLabel,
-          statusCode: 500,
-          duration: Date.now() - startTime,
-          timestamp: Date.now(),
-          success: false,
-          errorMessage: error instanceof Error ? error.message : 'Unknown error',
-          error: error instanceof Error ? error.message : 'Unknown error',
-        })
-        throw error
-      }
-    }
-
-    return descriptor
-  }
 }
