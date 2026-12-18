@@ -558,7 +558,14 @@ export class WebSocketConnectionManager extends EventEmitter {
    * Schedule reconnection with exponential backoff + jitter
    */
   private scheduleReconnection(initialDelay?: number): void {
-    // Clear existing timer
+    // Prevent duplicate reconnect timers during rapid retries:
+    // if a timer is already pending and this is not a forced call, skip.
+    if (this.reconnectionTimer && initialDelay === undefined) {
+      this.log('Reconnection already scheduled, skipping duplicate')
+      return
+    }
+    
+    // Cancel any existing timer (only reachable for forced calls)
     if (this.reconnectionTimer) {
       clearTimeout(this.reconnectionTimer)
       this.reconnectionTimer = null

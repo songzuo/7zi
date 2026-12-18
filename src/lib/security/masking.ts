@@ -34,34 +34,69 @@ export class DataMaskingService {
 
   /**
    * 手机号脱敏
+   * 纯数字且长度 >= 7 时：保留前 3 位 + 掩码 + 后 4 位，总长度与输入一致。
    * 示例: 13812345678 -> 138****5678
+   *       13812345678901 -> 138******5678901
+   * 长度 < 7 或含非数字字符时按兜底原样返回。
    */
   maskPhone(phone: string): string {
     if (!phone || phone.length < 7) return phone
-    return phone.replace(/(\d{3})\d{4}(\d{4})/, `$1${this.defaultMaskChar.repeat(4)}$2`)
+    if (!/^\d+$/.test(phone)) return phone
+
+    const visiblePrefix = 3
+    const visibleSuffix = 4
+    const maskedLength = phone.length - visiblePrefix - visibleSuffix
+
+    return (
+      phone.slice(0, visiblePrefix) +
+      this.defaultMaskChar.repeat(Math.max(maskedLength, 0)) +
+      phone.slice(-visibleSuffix)
+    )
   }
 
   /**
    * 邮箱脱敏
+   * 用户名至少掩码 1 位；域名不脱敏。
    * 示例: example@domain.com -> e***@domain.com
+   *       a@b.com -> *@b.com
    */
   maskEmail(email: string): string {
     if (!email || !email.includes('@')) return email
-    
-    const [username, domain] = email.split('@')
+
+    const atIndex = email.indexOf('@')
+    const username = email.slice(0, atIndex)
+    const domain = email.slice(atIndex + 1)
     if (!username) return email
-    
-    const maskedUsername = username[0] + this.defaultMaskChar.repeat(Math.min(username.length - 1, 3))
+
+    // 单字符用户名没有"保留首字符"可言 —— 整段掩码，保证至少有一个掩码字符
+    const maskedUsername =
+      username.length === 1
+        ? this.defaultMaskChar
+        : username[0] + this.defaultMaskChar.repeat(Math.min(username.length - 1, 3))
+
     return `${maskedUsername}@${domain}`
   }
 
   /**
    * 身份证脱敏
+   * 18 位: 前 3 + 11 个掩码 + 后 4（总长 18）
+   * 15 位: 前 3 + 8 个掩码 + 后 4（总长 15）
+   * 其他长度按兜底原样返回。
    * 示例: 110101199001011234 -> 110***********1234
    */
   maskIdCard(idCard: string): string {
     if (!idCard || idCard.length < 8) return idCard
-    return idCard.replace(/(\d{3})\d+?(\d{4})/, `$1${this.defaultMaskChar.repeat(idCard.length - 7)}$2`)
+    if (idCard.length !== 18 && idCard.length !== 15) return idCard
+
+    const visiblePrefix = 3
+    const visibleSuffix = 4
+    const maskedLength = idCard.length - visiblePrefix - visibleSuffix
+
+    return (
+      idCard.slice(0, visiblePrefix) +
+      this.defaultMaskChar.repeat(maskedLength) +
+      idCard.slice(-visibleSuffix)
+    )
   }
 
   /**
@@ -90,18 +125,30 @@ export class DataMaskingService {
 
   /**
    * 地址脱敏
+   * 按"省/市/区/县"行政级别逐级保留，最多保留 3 级（省+市+区），
+   * 其余部分整体掩码；无法识别行政级别时保留前 6 个字符。
    * 示例: 北京市朝阳区望京街道 -> 北京市朝阳区***
+   *       浙江省 -> 浙江省***
    */
   maskAddress(address: string): string {
-    if (!address || address.length < 6) return address
-    
-    // 保留省市区
-    const match = address.match(/^(.+?[市区县])/)
-    if (match) {
-      return match[1] + this.defaultMaskChar.repeat(3)
+    if (!address) return address
+
+    // 收集所有行政级别标记的位置（按出现顺序）
+    const markers = ['省', '市', '区', '县']
+    const positions = markers
+      .map(marker => address.indexOf(marker))
+      .filter(index => index >= 0)
+      .sort((a, b) => a - b)
+
+    if (positions.length > 0) {
+      // 最多保留 3 级；级别不足时按实际级数保留
+      const keepCount = Math.min(positions.length, 3)
+      const keepEnd = positions[keepCount - 1] + 1
+      return address.slice(0, keepEnd) + this.defaultMaskChar.repeat(3)
     }
-    
-    // 无法识别格式，保留前6个字符
+
+    // 无法识别格式，保留前6个字符（过短的地址保持原样）
+    if (address.length < 6) return address
     return address.substring(0, 6) + this.defaultMaskChar.repeat(3)
   }
 
@@ -287,15 +334,15 @@ export class DataMaskingService {
   getMaskingRules(): Record<MaskingType, { description: string; example: string }> {
     return {
       phone: {
-        description: '保留前3后4位',
+        description: '保留前3后4位（长度≥7的纯数字串；不足7位或含非数字字符则原样返回）',
         example: '138****5678',
       },
       email: {
-        description: '保留首字符和域名',
+        description: '保留首字符和域名（用户名至少掩码1位；域名不脱敏）',
         example: 'e***@domain.com',
       },
       idCard: {
-        description: '保留前3后4位',
+        description: '保留前3后4位（仅18位/15位生效，总长不变；其余长度原样返回）',
         example: '110***********1234',
       },
       bankCard: {
@@ -307,7 +354,7 @@ export class DataMaskingService {
         example: '张**',
       },
       address: {
-        description: '保留省市区',
+        description: '最多保留省/市/区三级行政前缀，其余掩码；无法识别时保留前6字符',
         example: '北京市朝阳区***',
       },
       password: {

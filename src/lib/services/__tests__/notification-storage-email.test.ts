@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T543 新增覆盖：NotificationStorage + EmailService（正常 / 边界 / 异常）
  *
@@ -249,13 +248,13 @@ describe('T543 EmailService 覆盖补齐', () => {
     service.initialize({ apiKey: 're_test', fromEmail: 'noreply@example.com' })
 
     await expect(
-      service.sendEmail({ to: [], subject: 'S', html: '<p>x</p>' } as any)
+      service.sendEmail({ to: [], subject: 'S', html: '<p>x</p>' })
     ).resolves.toMatchObject({ success: false, error: 'Recipient is required' })
     await expect(
       service.sendEmail({ to: { email: 'a@example.com' }, subject: '', html: '<p>x</p>' })
     ).resolves.toMatchObject({ success: false, error: 'Subject is required' })
     await expect(
-      service.sendEmail({ to: { email: 'a@example.com' }, subject: 'S', html: '' } as any)
+      service.sendEmail({ to: { email: 'a@example.com' }, subject: 'S', html: '' })
     ).resolves.toMatchObject({ success: false, error: 'HTML or text content is required' })
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -270,6 +269,7 @@ describe('T543 EmailService 覆盖补齐', () => {
     const result = await service.sendEmail({
       to: { email: 'a@example.com' },
       subject: 'Subject',
+      html: '',
       text: 'Hello',
     })
 
@@ -319,6 +319,7 @@ describe('T543 EmailService 覆盖补齐', () => {
     await service.sendEmail({
       to: { email: 'a@example.com' },
       subject: 'Text only',
+      html: '',
       text: 'hello',
     })
     let body = JSON.parse(fetchMock.mock.calls[0][1].body)

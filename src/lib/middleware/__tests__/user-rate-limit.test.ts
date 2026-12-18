@@ -62,7 +62,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { userId: 'user123', role: 'admin' }
 
-      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload })
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -73,7 +73,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { sub: 'user456' }
 
-      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload })
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -94,7 +94,7 @@ describe('User-Based Rate Limiting', () => {
       const mockToken = 'valid.jwt.token'
       const mockPayload = { some: 'data', without: 'userId' }
 
-      mockJwtVerify.mockResolvedValue({ payload: mockPayload } as any)
+      mockJwtVerify.mockResolvedValue({ payload: mockPayload })
 
       const result = await getUserIdFromToken(mockToken)
 
@@ -140,7 +140,7 @@ describe('User-Based Rate Limiting', () => {
 
       mockJwtVerify.mockResolvedValue({
         payload: { userId: 'user123', role: 'admin' },
-      } as any)
+      })
 
       const result = await getUserIdentifier(mockRequest)
 
@@ -477,7 +477,7 @@ describe('User-Based Rate Limiting', () => {
   // ====================================================================
   describe('T617 regression: identity extraction anti-bypass', () => {
     it('getUserIdFromToken: payload.id 兜底提取', async () => {
-      mockJwtVerify.mockResolvedValue({ payload: { id: 'user-id-777' } } as any)
+      mockJwtVerify.mockResolvedValue({ payload: { id: 'user-id-777' } })
       const result = await getUserIdFromToken('valid.jwt.token')
       expect(result).toEqual({ userId: 'user-id-777', role: undefined })
     })
@@ -485,7 +485,7 @@ describe('User-Based Rate Limiting', () => {
     it('getUserIdFromToken: nested user.role 提取', async () => {
       mockJwtVerify.mockResolvedValue({
         payload: { userId: 'u-nested', user: { role: 'moderator' } },
-      } as any)
+      })
       const result = await getUserIdFromToken('valid.jwt.token')
       expect(result).toEqual({ userId: 'u-nested', role: 'moderator' })
     })

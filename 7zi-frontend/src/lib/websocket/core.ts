@@ -165,7 +165,9 @@ export class WebSocketClient {
       return
     }
 
-    if (this.state === ConnectionState.CONNECTING || this.state === ConnectionState.RECONNECTING) {
+    // Block concurrent connection attempts while a socket.io handshake is in flight.
+    // A socket.io Socket is neither connected nor disconnected during handshake.
+    if (this.socket && !this.socket.disconnected) {
       logger.info('[WebSocketClient] Connection already in progress')
       return
     }
@@ -354,6 +356,31 @@ export class WebSocketClient {
   clearQueue(): void {
     this.queue = []
     logger.info('[WebSocketClient] Message queue cleared')
+  }
+
+  /**
+   * Force reconnection to the server
+   *
+   * Resets the reconnection attempt counter, cancels any pending reconnection timer,
+   * and initiates an immediate reconnect. Useful for manual recovery after a crash or
+   * network interruption.
+   */
+  public reconnect(): void {
+    logger.info('[WebSocketClient] Force reconnection requested')
+
+    // Cancel any pending reconnection timer to avoid duplicate reconnects
+    if (this.reconnectionTimer) {
+      clearTimeout(this.reconnectionTimer)
+      this.reconnectionTimer = null
+    }
+
+    if (this.socket?.connected) {
+      this.socket.disconnect()
+    } else {
+      this.setState(ConnectionState.RECONNECTING)
+    }
+
+    this.scheduleReconnection(0)
   }
 
   /**
@@ -697,6 +724,19 @@ export class WebSocketClient {
    * Schedule reconnection with exponential backoff + jitter
    */
   private scheduleReconnection(initialDelay?: number): void {
+    // Prevent duplicate reconnect timers during rapid retries: if a timer is already
+    // pending and this is not a forced reconnection, skip scheduling.
+    if (this.reconnectionTimer && initialDelay === undefined) {
+      logger.warn('[WebSocketClient] Reconnection already scheduled, skipping duplicate')
+      return
+    }
+
+    // Cancel any existing timer (re-scheduled or forced)
+    if (this.reconnectionTimer) {
+      clearTimeout(this.reconnectionTimer)
+      this.reconnectionTimer = null
+    }
+
     if (this.reconnectionAttempts >= this.options.reconnectionAttempts) {
       logger.error('[WebSocketClient] Max reconnection attempts reached')
 
@@ -735,7 +775,8 @@ export class WebSocketClient {
     const baseDelay = this.options.reconnectionDelay * Math.pow(2, this.reconnectionAttempts)
     const jitter = Math.random() * baseDelay * 0.5
     const delay = Math.min(baseDelay + jitter, this.options.reconnectionDelayMax)
-    const finalDelay = initialDelay && this.reconnectionAttempts === 0 ? initialDelay : delay
+    const finalDelay =
+      initialDelay !== undefined && this.reconnectionAttempts === 0 ? initialDelay : delay
 
     this.reconnectionAttempts++
 

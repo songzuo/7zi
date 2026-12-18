@@ -49,6 +49,9 @@ export function parseJSON<T>(text: string, fallback: T = null as T): T {
  * Format duration in human-readable format with appropriate units.
  * Handles microseconds, milliseconds, seconds, and minutes.
  *
+ * Uses the unified formatDuration from @/lib/utils/format for consistent behavior.
+ * See @/lib/utils/format for the complete implementation including options.
+ *
  * @param ms - Duration in milliseconds
  * @returns Formatted duration string
  *
@@ -58,27 +61,4 @@ export function parseJSON<T>(text: string, fallback: T = null as T): T {
  * formatDuration(90000)    // "1.5min"
  * formatDuration(3600000)  // "60.0min"
  */
-export function formatDuration(ms: number): string {
-  if (ms <= 0) return '0μs'
-
-  // Microseconds (less than 1ms)
-  if (ms < 1) {
-    const us = ms * MS_PER_SECOND
-    return us < 1 ? '0μs' : `${us.toFixed(0)}μs`
-  }
-
-  // Milliseconds (less than 1000ms)
-  if (ms < MS_PER_SECOND) {
-    return `${ms.toFixed(ms < 10 ? 2 : 1)}ms`
-  }
-
-  // Seconds (less than 60s)
-  if (ms < MS_PER_MINUTE) {
-    const secs = ms / MS_PER_SECOND
-    return `${secs.toFixed(secs < 10 ? 2 : 1)}s`
-  }
-
-  // Minutes
-  const mins = ms / MS_PER_MINUTE
-  return `${mins.toFixed(1)}min`
-}
+export { formatDuration } from '@/lib/utils/format'

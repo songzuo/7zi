@@ -35,10 +35,10 @@ describe('masking / DataMaskingService', () => {
     expect(masked.startsWith('110')).toBe(true)
     expect(masked.endsWith('1234')).toBe(true)
     expect(masked).toContain('*')
-    // KNOWN DEFECT (see report): the replacement length is computed from the
-    // whole id-card length while the regex only consumes part of it, so the
-    // masked output is longer than the input and still leaks the birth date.
-    expect(masked.length).toBeGreaterThan('110101199001011234'.length)
+    // R285-A 修复：替换长度与输入长度一致，且不再泄露出生日期 19900101
+    expect(masked).toBe('110***********1234')
+    expect(masked.length).toBe('110101199001011234'.length)
+    expect(masked).not.toContain('19900101')
   })
 
   it('masks bank cards keeping last 4 digits', () => {
@@ -56,8 +56,8 @@ describe('masking / DataMaskingService', () => {
 
   it('masks addresses keeping the province/city/district prefix', () => {
     const masked = svc.maskAddress('北京市朝阳区望京街道')
-    // KNOWN DEFECT (see report): the regex only matches the FIRST 市/区/县
-    // occurrence, so only "北京市" survives instead of "北京市朝阳区".
+    // R285-A 修复：保留到第 3 个行政级别标记（省+市+区）
+    expect(masked).toBe('北京市朝阳区***')
     expect(masked.startsWith('北京市')).toBe(true)
     expect(masked).toContain('*')
     expect(masked).not.toContain('望京')
@@ -114,10 +114,8 @@ describe('masking / DataMaskingService', () => {
       { phone: 'phone', email: 'email' }
     )
     expect(masked.phone).toBe('138****5678')
-    // KNOWN DEFECT (see report): maskEmail uses repeat(min(len-1, 3)) but the
-    // replacement drops the rest of the username, so a 1-char username
-    // collapses to "a@domain" (no mask char at all).
-    expect(masked.email).toBe('a@b.com')
+    // R285-A 修复：单字符用户名也必须产生掩码
+    expect(masked.email).toBe('*@b.com')
     expect(masked.other).toBe('keep')
   })
 
@@ -140,8 +138,8 @@ describe('masking / DataMaskingService', () => {
       { phone: 'phone', email: 'email' }
     ) as any
     expect(result.user.phone).toBe('138****5678')
-    // KNOWN DEFECT (see report): single-character usernames produce no mask.
-    expect(result.list[0].email).toBe('x@y.com')
+    // R285-A 修复：单字符用户名产生掩码
+    expect(result.list[0].email).toBe('*@y.com')
   })
 
   it('deep mask passes through primitives', () => {

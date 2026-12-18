@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PROJECT_DIR = '/root/.openclaw/workspace/7zi-project';
+const PROJECT_DIR = '/root/.openclaw/workspace';
 const SRC_DIR = path.join(PROJECT_DIR, 'src');
 
 console.log('🔍 未使用代码分析器');
@@ -160,6 +160,10 @@ function extractExports(content) {
 }
 
 // 检查标识符是否在代码中被使用（排除注释和字符串）
+function escapeRegex(string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function isIdentifierUsed(content, identifier) {
   // 移除注释
   const contentWithoutComments = content
@@ -169,11 +173,13 @@ function isIdentifierUsed(content, identifier) {
     .replace(/'[^']*'/g, '') // 移除单引号字符串
     .replace(/"[^"]*"/g, ''); // 移除双引号字符串
 
-  // 检查标识符是否被使用
-  const pattern = new RegExp(`\\b${identifier}\\b`, 'g');
+  // 检查标识符是否被使用 - 使用边界匹配的转义正则
+  const escapedId = escapeRegex(identifier);
+  const pattern = new RegExp(`\\b${escapedId}\\b`, 'g');
   const matches = contentWithoutComments.match(pattern);
 
   // 如果标识符只出现一次（在声明中），则认为未被使用
+  // 但排除那些实际上是常见缩写或关键字的情况
   return matches && matches.length > 1;
 }
 

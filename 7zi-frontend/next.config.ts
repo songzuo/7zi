@@ -94,18 +94,19 @@ const nextConfig: NextConfig = {
     formats: ['image/avif', 'image/webp'],
 
     // 图片尺寸配置（响应式）
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
 
     // 最小缓存时间（30天）
-    minimumCacheTTL: 60 * 60 * 24 * 30,
+    minimumCacheTTL: 31536000,
 
     // 远程图片域名白名单
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
+      { protocol: 'https', hostname: 'avatars.githubusercontent.com' },
+      { protocol: 'https', hostname: 'github.com' },
+      { protocol: 'https', hostname: 'cdn.jsdelivr.net' },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: 'api.dicebear.com' },
     ],
 
     // 安全配置

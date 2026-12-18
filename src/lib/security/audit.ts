@@ -5,6 +5,7 @@
 
 import { db } from '../db'
 import { logger } from '../logger'
+import { redactAuditValue } from './audit-redaction'
 
 /**
  * 审计日志
@@ -52,7 +53,49 @@ export interface AuditStats {
 /**
  * 审计服务类
  */
+export interface AuditRedactionOptions {
+  /**
+   * 是否开启审计敏感字段脱敏。
+   * 默认 `false` —— 不开启时 `log()` 的落库内容与接入前完全一致（零行为变更）。
+   */
+  enabled?: boolean
+  /**
+   * 递归深度上限，默认 6。超过该深度的值会被替换为 `'[TRUNCATED]'`。
+   */
+  maxDepth?: number
+  /**
+   * 掩码字符，默认 `'*'`。
+   */
+  maskChar?: string
+}
+
 export class AuditService {
+  /**
+   * @param redaction 审计脱敏配置；`enabled` 默认 false（不开启即零行为变更）
+   */
+  constructor(private readonly redaction: AuditRedactionOptions = {}) {}
+
+  /**
+   * 是否开启审计脱敏
+   */
+  private get redactionEnabled(): boolean {
+    return this.redaction?.enabled === true
+  }
+
+  /**
+   * 对单个待落库字段做脱敏（未开启时原样返回）
+   */
+  private redactField(value: unknown): { value: unknown; redacted: boolean } {
+    if (!this.redactionEnabled) {
+      return { value, redacted: false }
+    }
+    const result = redactAuditValue(value, {
+      maxDepth: this.redaction.maxDepth,
+      maskChar: this.redaction.maskChar,
+    })
+    return { value: result.value, redacted: result.redacted }
+  }
+
   /**
    * 记录审计日志
    */
@@ -69,7 +112,16 @@ export class AuditService {
     metadata?: Record<string, unknown>
   }): Promise<AuditLog> {
     const id = this.generateId('audit')
-    
+
+    // 审计敏感字段脱敏：默认关闭；关闭时下面三个值与接入前完全一致。
+    const oldValueOut = this.redactField(params.oldValue)
+    const newValueOut = this.redactField(params.newValue)
+    const metadataOut = this.redactField(params.metadata)
+    const metadataToStore =
+      this.redactionEnabled && params.metadata
+        ? { ...(metadataOut.value as Record<string, unknown>), __redacted: true }
+        : metadataOut.value
+
     await db.exec(`
       INSERT INTO audit_logs (
         id, tenant_id, user_id, action, resource_type, resource_id,
@@ -82,11 +134,11 @@ export class AuditService {
       params.action,
       params.resourceType,
       params.resourceId || null,
-      params.oldValue ? JSON.stringify(params.oldValue) : null,
-      params.newValue ? JSON.stringify(params.newValue) : null,
+      params.oldValue ? JSON.stringify(oldValueOut.value) : null,
+      params.newValue ? JSON.stringify(newValueOut.value) : null,
       params.ipAddress || null,
       params.userAgent || null,
-      params.metadata ? JSON.stringify(params.metadata) : null,
+      params.metadata ? JSON.stringify(metadataToStore) : null,
     ])
     
     logger.debug('Audit log recorded', {

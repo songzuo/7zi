@@ -112,11 +112,27 @@ pnpm run dev:webpack    # Webpack 兼容模式
 # http://localhost:3000
 ```
 
-**验证命令**（三条全绿说明本地环境就绪）：
+**验证命令**（三条全绿说明本地环境就绪；均在**仓库根目录**执行）：
 
 ```bash
 pnpm run type-check && pnpm run lint && pnpm run test:run
+# 等价的 npx 形式（同样须在仓库根目录执行；子项目须先 cd 进对应目录）：
+npx tsc --noEmit          # = pnpm run type-check
+npx eslint src            # = pnpm run lint（eslint.config.mjs Flat Config）
+npx vitest run            # = pnpm run test:run（单文件：npx vitest run <路径>）
 ```
+
+**Git 基本流（铁律：先建留档分支，再对齐上游）**：
+
+```bash
+git status                     # 查看在制品（未提交改动 = 其他 worker 的在制品，一律不丢）
+git diff HEAD > /tmp/backup.patch   # ① 先备份未提交改动；未跟踪文件逐个判断
+git checkout -b server-local-archive-YYYYMMDD   # ② 再建留档分支（如 netdisk-local-archive-YYYYMMDD）
+git add -A && git commit -m "保存 A/B 不回灌：本地独有改动留档"  # ③ 本地独有内容进留档分支（提交信息写清保存了什么、为何不回灌）
+git fetch && git merge --ff-only    # ④ 最后才对齐上游：同步只允许快进，冲突时以上游为准
+```
+
+> 详细铁律见 [`AGENTS.md`](./AGENTS.md) 与「🤝 贡献与铁律」章节；禁止 force push / 删分支 / 未备份的 `git reset --hard` / `git clean -fd`。
 
 #### 生产构建与子项目速启（可选）
 
@@ -1820,6 +1836,8 @@ node prisma/verify-t605.cjs
 | 后端测试（Jest）         | `cd 7zi-backend && pnpm test`                    |
 | T605 迁移端到端验证      | `node prisma/verify-t605.cjs`                    |
 | i18n 键位检查（CI 用）   | `node scripts/check-i18n-keys.mjs`                |
+| 枚举参数守卫原型（单测） | `node scripts/check-enum-param.prototype.test.mjs --self-test` |
+| 开发工具脚本（dev 目录） | `ls scripts/dev/` 目录含开发/调试/巡检辅助脚本（如 `analyze-coverage.sh`、`test-performance-benchmark.js` 等） |
 
 > 运行单个测试文件：`pnpm exec vitest run src/lib/<某模块>/__tests__/<某文件>.test.ts`
 
@@ -2005,7 +2023,7 @@ vercel --prod
 2. **同步只允许快进**：`git fetch && git merge --ff-only`；冲突时以上游为准，
    本地独有内容进留档分支（`server-local-archive-YYYYMMDD` / `netdisk-local-archive-YYYYMMDD`）。
 3. **未提交改动 = 其他 worker 的在制品，一律不丢**：先 `git diff HEAD > patch` 备份，
-   未跟踪文件逐个判断，再建留档分支，最后才对齐上游。
+   未跟踪文件逐个判断，**再建留档分支，最后才对齐上游**（当前铁律）。
 
 另：`.env.production` 不跟上游走：当前工作副本中该文件未被 git 追踪、仅靠 `.gitignore` 排除（无 skip-worktree 标记；若某副本已跟踪它，则须先 `git update-index --skip-worktree` 再同步）。改端口/密钥只改本地文件，不提交。
 

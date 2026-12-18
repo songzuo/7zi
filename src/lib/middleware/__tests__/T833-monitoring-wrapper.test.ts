@@ -47,7 +47,10 @@ import { captureError } from '@/lib/monitoring/errors'
 import { alerts } from '@/lib/monitoring/alerts'
 import { getApiPerformanceReport } from '@/lib/middleware/api-performance'
 
-const L = logger as any, CE = captureError as any, A = alerts as any, PERF = getApiPerformanceReport as any
+const L = vi.mocked(logger)
+const CE = vi.mocked(captureError)
+const A = vi.mocked(alerts)
+const PERF = vi.mocked(getApiPerformanceReport)
 
 function req(path = '/api/things', method = 'GET', headers: Record<string,string> = {}): NextRequest {
   return new NextRequest(`http://localhost:3000${path}`, { method, headers } as never)
@@ -271,7 +274,7 @@ describe('stats counters', () => {
   })
   it('getMonitoringStats returns copy: mutating top-level fields does not affect globals', async () => {
     setDurations(0,1); await expect(withMonitoring(async()=>{throw new Error('e')})(req())).rejects.toThrow('e')
-    const s1=getMonitoringStats(); (s1 as any).totalRequests=999; (s1 as any).totalErrors=999
+    const s1=getMonitoringStats(); s1.totalRequests=999; s1.totalErrors=999
     const s2=getMonitoringStats(); expect(s2.totalRequests).toBe(1); expect(s2.totalErrors).toBe(1)
     expect(s1).not.toBe(s2)
   })

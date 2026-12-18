@@ -1119,6 +1119,15 @@ docs/
 - **口径提醒** — 根层 `git ls-files` 统计必须加 `core.quotepath=false`，否则 CJK 文件名被八进制转义，根 `*.md` 跟踪数会被显著低估。
 - **未改动项** — 根 `README.md` 本轮**未改动**（版本口径无漂移、无需回写；R280 属未发布工作，不新增「版本历史」行，避免与其它 worker 在制品撞车）；`CHANGELOG.md` 新增 `[未发布] / 2026-12-16（R280-C…）` 段落。
 
+#### 2026-12-16 代码巡检/任务生成器
+
+> 本轮（R280-C）完成了**文档索引一致性核查、链接校验与版本口径核对**，确认：
+> - `node scripts/gen-docs-index.mjs --check` → exit 0（`docs/INDEX.md` 已是上一位 worker 刷新后的在制品，本轮在其基础上继续，未回退）；
+> - 新增报告：`reports/r-current-a-services-ts-nocheck.md`、`reports/r-current-b-middleware-tests.md`、`reports/r-current-c-docs-update.md`；
+> - 根 `package.json` `version` = **1.14.4**（唯一事实源），仍未 bump；
+> - 自动区块统计：总文件数 **1099 → 1100**，`docs/reports/` **473 → 474**；
+> - 本轮修复 README 本地相对链接失效 **0**（63 条）、本文件 248 条失效 0。
+
 ### v1.14.4 (2026-10-19) ✅ 已发布
 
 #### 🔒 安全修复与依赖更新

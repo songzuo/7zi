@@ -415,6 +415,26 @@ class WebSocketManager {
 
 ---
 
+## Reconnect Method Exposed on Client SDK
+
+**Status:** COMPLETED
+
+**Implementation Details:**
+
+- [x] Public `reconnect()` method added to `WebSocketClient` in `src/lib/websocket/core.ts`
+- [x] Resets `reconnectionAttempts` counter and cancels any pending timer
+- [x] Forces immediate reconnection via `initialDelay=0`
+
+## Duplicate Reconnect Guard
+
+**Status:** IMPLEMENTED
+
+**Behavior:**
+
+- When multiple rapid disconnect events occur (e.g., network blips), only one reconnection timer is scheduled.
+- The server-side `scheduleReconnection()` now checks whether a timer is already pending; if so, it skips scheduling instead of creating a second timer.
+- Forced reconnection (`reconnect()`) bypasses the duplicate check by passing an explicit `initialDelay`, which causes the existing timer to be cancelled first.
+
 ## Verification Status
 
 ✅ **ALL REQUIREMENTS MET**

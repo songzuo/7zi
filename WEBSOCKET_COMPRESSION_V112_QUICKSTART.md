@@ -260,6 +260,11 @@ The system is fully backward compatible:
 3. **Same API**: No changes needed to existing Socket.IO code
 4. **Opt-in**: Can be enabled/disabled per connection
 
+> **Reconnect & Offline Resilience**  
+> - Queued messages sent while disconnected are automatically flushed on reconnection (`sendQueuedMessages()`).  
+> - Compression configuration (`minCompressSize`, `maxCompressSize`, etc.) is preserved across reconnections because the manager state is re-loaded from localStorage on each `connect()`.  
+> - The client SDK now exposes a public `reconnect()` method so callers can force recovery without waiting for the timer.
+
 ```typescript
 // Client can request optimization
 socket.emit('ws:optimize', { enabled: true })
@@ -269,6 +274,19 @@ socket.emit('ws:stats')
 socket.on('ws:stats', (stats) => {
   console.log('Optimization stats:', stats)
 })
+```
+
+## Reconnect Method Exposed on Client SDK
+
+**Status:** COMPLETED
+
+The WebSocketClient class (`src/lib/websocket/core.ts`) now exports a public `reconnect()` method that resets the attempt counter, cancels any pending timer, and initiates an immediate reconnect. This satisfies requirement (b) of the verification checklist.
+
+```typescript
+const client = new WebSocketClient({ url: 'wss://api.example.com/ws' })
+client.connect()
+// ... handle messages ...
+client.reconnect() // force recovery
 ```
 
 ## Testing

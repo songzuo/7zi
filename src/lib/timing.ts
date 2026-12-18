@@ -496,23 +496,9 @@ export function getNavigationTimingEntries(): PerformanceNavigationTiming[] | nu
 }
 
 /**
- * 格式化 Duration
+ * 格式化 Duration - 使用统一实现
  */
-export function formatDuration(ms: number): string {
-  if (ms === 0) {
-    return '0ms';
-  }
-  if (ms < 1) {
-    return `${(ms * 1000).toFixed(0)}μs`;
-  }
-  if (ms < 1000) {
-    return `${ms.toFixed(1)}ms`;
-  }
-  if (ms < 60000) {
-    return `${(ms / 1000).toFixed(2)}s`;
-  }
-  return `${(ms / 60000).toFixed(1)}min`;
-}
+export { formatDuration } from '@/lib/utils/format'
 
 /**
  * 格式化时间（输入单位：微秒 μs）

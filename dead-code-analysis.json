@@ -1,0 +1,2541 @@
+{
+  "generatedAt": "2026-12-17T04:28:52.498Z",
+  "projectDir": "/root/.openclaw/workspace",
+  "srcDir": "/root/.openclaw/workspace/src",
+  "totalFilesAnalyzed": 2828,
+  "focusFiles": 118,
+  "services": [
+    {
+      "file": "src/lib/services/__tests__/email-service.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-enhanced.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-service-core.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-service.edge-cases.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-service.regression.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-service.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/__tests__/notification-storage-email.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/email.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/notification-enhanced.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "@/lib/services/notification",
+            "names": [
+              "notificationService"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "enhancedNotificationService"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/notification-storage.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/services/notification.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    }
+  ],
+  "middleware": [
+    {
+      "file": "src/lib/middleware/__tests__/T833-monitoring-wrapper.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/T834-api-error-logging.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "@/lib/api/api-error",
+            "names": [
+              "type ApiErrorResponse"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/T904-crawler-detection.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/api-performance.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/brute-force-protection.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/compression.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "vitest",
+            "names": [
+              "vi"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/cors.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/crawler-detection.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/csrf-prod-failclosed.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/csrf.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/db-performance.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/input-sanitization.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/performance.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "@/lib/middleware/api-performance",
+            "names": [
+              "withApiPerformanceTracking"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": [
+          {
+            "source": "@/lib/db",
+            "names": [
+              "DatabaseConnection"
+            ]
+          }
+        ]
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/rate-limit.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "interface"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/security-headers.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/security.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "vitest",
+            "names": [
+              "afterEach"
+            ]
+          },
+          {
+            "source": "@/lib/middleware/input-sanitization",
+            "names": [
+              "sanitizeValue"
+            ]
+          },
+          {
+            "source": "@/lib/middleware/cors",
+            "names": [
+              "withCORS"
+            ]
+          },
+          {
+            "source": "@/lib/middleware/security-headers",
+            "names": [
+              "withSecurityHeaders",
+              "createSecurityConfig"
+            ]
+          },
+          {
+            "source": "@/lib/middleware/brute-force-protection",
+            "names": [
+              "getBruteForceStats"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "createMockResponse"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/t553-cors-headers-compat.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "vitest",
+            "names": [
+              "afterEach"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/t617-rate-limit-auth-bypass.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/user-rate-limit.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "next/server",
+            "names": [
+              "NextResponse"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/__tests__/with-request-id.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/api-error-logging.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withErrorLogging",
+          "extractErrorInfo",
+          "isRetryableError",
+          "getRetryDelay"
+        ],
+        "constants": [
+          "GET"
+        ]
+      }
+    },
+    {
+      "file": "src/lib/middleware/api-performance.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "ApiPerformanceCollector",
+          "apiPerformanceCollector"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withApiPerformanceTracking",
+          "getApiPerformanceReport",
+          "getApiMetricsSummary",
+          "getApiMetrics",
+          "getRecentMetrics",
+          "clearApiMetrics",
+          "clearApiPerformanceData",
+          "trackApiCall"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/brute-force-protection.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withBruteForceProtection",
+          "to",
+          "getBruteForceStats"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/compression.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "CompressionConfigSchema",
+          "CompressionStatsCollector",
+          "statsCollector"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "decompressData",
+          "withCompression",
+          "getCompressionStats",
+          "resetCompressionStats",
+          "formatCompressionStats"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/cors.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withCORS",
+          "createCORSConfig",
+          "validateCORSConfig",
+          "getCORSConfig"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/crawler-detection.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withCrawlerDetection",
+          "stopCrawlerCleanup",
+          "getFrequencyStats",
+          "clearFrequencyData",
+          "getAllFrequencyStats",
+          "blacklistIP",
+          "whitelistIP",
+          "getCrawlerDetectionStats"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/csrf.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "createCsrfErrorResponse",
+          "validateRequestCsrf",
+          "generateCsrfToken",
+          "createCsrfMiddleware"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/db-performance.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "exportMetrics"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "getQueryMetrics",
+          "clearQueryMetrics",
+          "getRecentQueryMetrics",
+          "withPerformanceLogging",
+          "getQueryInsights",
+          "exportMetrics"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/examples/api-route-examples.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "GET_publicEndpoint",
+          "GET_protectedEndpoint",
+          "POST_adminEndpoint",
+          "GET_sensitiveData",
+          "POST_batchOperations",
+          "GET_rateLimitStatus",
+          "POST_overrideRateLimit"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "GET_publicEndpoint",
+          "GET_protectedEndpoint",
+          "POST_adminEndpoint",
+          "GET_sensitiveData",
+          "POST_batchOperations",
+          "GET_rateLimitStatus",
+          "POST_overrideRateLimit"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/index.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "type ApiPerformanceData",
+          "type ApiPerformanceMetrics",
+          "type MonitoringOptions",
+          "type MonitoringStats",
+          "stopPeriodicCleanup",
+          "type CsrfProtectionConfig",
+          "type CorsConfig",
+          "type QueryMetrics"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/input-sanitization.ts",
+      "unusedImports": {
+        "default": [
+          {
+            "varName": "DOMPurify",
+            "source": "isomorphic-dompurify"
+          }
+        ],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "sanitizeBoolean",
+          "that",
+          "sanitizeRequestBody",
+          "sanitizeQueryParams",
+          "sanitize",
+          "validateAndSanitize",
+          "securityCheck"
+        ],
+        "constants": [
+          "DEFAULT_ALLOWED_TAGS",
+          "_DEFAULT_ALLOWED_ATTRIBUTES",
+          "NOSQL_INJECTION_PATTERNS",
+          "PATH_TRAVERSAL_PATTERNS",
+          "COMMAND_INJECTION_PATTERNS"
+        ]
+      }
+    },
+    {
+      "file": "src/lib/middleware/internal-compat.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "getRequestHeader",
+          "safeSetHeader"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/monitoring-wrapper.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "getMonitoringStats",
+          "resetMonitoringStats",
+          "withGETMonitoring",
+          "withPOSTMonitoring",
+          "withPUTMonitoring",
+          "withDELETEMonitoring"
+        ],
+        "constants": [
+          "GET",
+          "POST"
+        ]
+      }
+    },
+    {
+      "file": "src/lib/middleware/rate-limit.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "performPeriodicCleanup",
+          "startPeriodicCleanup",
+          "stopPeriodicCleanup"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withRateLimit",
+          "withSmartRateLimit",
+          "getRateLimitStatus",
+          "clearRateLimit",
+          "clearAllRateLimits",
+          "stopPeriodicCleanup",
+          "getRateLimitStats"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/security-headers.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withSecurityHeaders",
+          "createSecurityConfig",
+          "getCSPNonce",
+          "validateCSPConfig",
+          "getAPIRouteCSP"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/security.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "@/lib/api/api-logger",
+            "names": [
+              "type RequestMetadata"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "withAdminSecurity",
+          "getSanitizedBody",
+          "getSanitizedQuery",
+          "getSecurityContext"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withPublicSecurity",
+          "withAuthSecurity",
+          "withProtectedSecurity",
+          "withAdminSecurity",
+          "getSanitizedBody",
+          "getSanitizedQuery",
+          "getSecurityContext"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/user-rate-limit.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [
+          "startUserRateLimitCleanup",
+          "stopUserRateLimitCleanup"
+        ],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "getUserIdentifier",
+          "checkUserRateLimit",
+          "getUserRateLimitStatus",
+          "clearUserRateLimit",
+          "clearAllUserRateLimits",
+          "getUserRateLimitStats",
+          "stopUserRateLimitCleanup"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/middleware/with-request-id.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [
+          {
+            "source": "@/lib/middleware/with-request-id",
+            "names": [
+              "withRequestId",
+              "withRequestId"
+            ]
+          }
+        ],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "withRequestId",
+          "createRequestLoggerForHandler",
+          "getRequestId"
+        ],
+        "constants": [
+          "GET",
+          "GET",
+          "GET"
+        ]
+      }
+    }
+  ],
+  "utils": [
+    {
+      "file": "src/lib/utils/__tests__/T1139-validation.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/T830-dom.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/T843-breakpoints.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/T889-async-retry-compat.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/T896-validation.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/T941-math-boundaries.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/array-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/array.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/async-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/async.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "results",
+          "arguments"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/barrel-index-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "export"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/browser-boundaries-20261216.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/browser.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/clone.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/download-boundaries-20261216.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/download.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/env-behavior.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/env-boundaries-20261216.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/env.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/format-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "replacer"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/format.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/id-fallbacks.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/id-secure.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/id.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/math.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/object-array-security-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/object-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/object-deepmerge-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/object.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/perf-boundaries-20261216.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/perf-optimize-image-url.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/r197b-boundaries.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/r198b-retry-branches.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/retry-max-retries.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/string-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/t555-coverage.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/text-20261216.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/ui-cn.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/validation-boundaries-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/validation-gaps-20261215.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/__tests__/validation.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/array.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "batch",
+          "shuffle",
+          "randomItem",
+          "unique",
+          "groupBy",
+          "uniqueBy",
+          "pick",
+          "omit"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/async.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "with",
+          "debounce",
+          "throttle",
+          "memoize",
+          "sleep"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/breakpoints.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "isBelowBreakpoint",
+          "isAtLeastBreakpoint",
+          "getCurrentBreakpoint"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/browser.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "getQueryParams",
+          "updateQueryParams",
+          "copyToClipboard",
+          "readFromClipboard",
+          "downloadFile"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/cache.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/clone.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/dom.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "isInViewport",
+          "scrollToElement",
+          "debounceDOM",
+          "throttleDOM",
+          "observeIntersection",
+          "observeResize",
+          "addClassWithDelay",
+          "toggleClass",
+          "hasAllClasses",
+          "hasAnyClass",
+          "getComputedStyleValue"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/download.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "downloadFromUrl",
+          "downloadJson",
+          "downloadCsv",
+          "createDownloadLink",
+          "downloadInChunks"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/env.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "isClient",
+          "isServer",
+          "isBrowser",
+          "isNode",
+          "prefersReducedMotion",
+          "prefersDarkMode",
+          "prefersLightMode",
+          "isTouchDevice",
+          "getDeviceType",
+          "getViewportSize"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/format.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "formatFileSize",
+          "formatNumber"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/formatting/__tests__/message-formatter.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/formatting/index.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/formatting/message-formatter.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/id.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "to",
+          "generateUUID",
+          "generateSecureId"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/index.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "for"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/math.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "clamp",
+          "mapRange",
+          "lerp"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/metrics/__tests__/T855-metrics-aggregator.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/metrics/__tests__/aggregator.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/metrics/aggregator.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/metrics/index.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/object.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/perf.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "optimizeImageUrl",
+          "preloadResources",
+          "lazyLoadComponent"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/pure-utils.test.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/retry.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "retryWithResult",
+          "retryFetch",
+          "createRetryCache"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/string.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "escapeRegExp",
+          "truncate",
+          "slugify",
+          "capitalize"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/text.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "escapeRegExpLiteral",
+          "normalizeWhitespace",
+          "toTitleCase",
+          "stripHtml",
+          "truncateWords",
+          "highlight"
+        ],
+        "constants": [
+          "REGEXP_SPECIAL_CHARS",
+          "WHITESPACE_RUN",
+          "HTML_TAG",
+          "HTML_SCRIPT_STYLE",
+          "HTML_ENTITY_PATTERN",
+          "WORD_PATTERN"
+        ]
+      }
+    },
+    {
+      "file": "src/lib/utils/ui.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "cn"
+        ],
+        "constants": []
+      }
+    },
+    {
+      "file": "src/lib/utils/validation.ts",
+      "unusedImports": {
+        "default": [],
+        "named": [],
+        "namespace": [],
+        "typeNamed": []
+      },
+      "unusedExports": {
+        "default": null,
+        "named": [],
+        "typeNamed": []
+      },
+      "dead": {
+        "functions": [
+          "isValidEmail",
+          "isValidUrl",
+          "validateEmail",
+          "validateUrl",
+          "validateString",
+          "validateNumber",
+          "validateChinaMobile",
+          "validateChinaIdCard",
+          "validateChinaPostalCode",
+          "validateChinaBankCard",
+          "validateChineseName",
+          "validateChinaSocialCreditCode",
+          "validateIPv4",
+          "validateIPv6",
+          "validateUsername",
+          "validatePassword",
+          "validateBatch",
+          "createValidationRule"
+        ],
+        "constants": [
+          "URL_STRICT_REGEX",
+          "CHINA_MOBILE_REGEX",
+          "CHINA_ID_CARD_REGEX",
+          "CHINA_POSTAL_CODE_REGEX",
+          "CHINA_BANK_CARD_REGEX",
+          "CHINESE_NAME_REGEX",
+          "CHINA_SOCIAL_CREDIT_CODE_REGEX",
+          "IPV4_REGEX",
+          "IPV6_REGEX",
+          "USERNAME_REGEX",
+          "PASSWORD_STRONG_REGEX"
+        ]
+      }
+    }
+  ]
+}
