@@ -141,7 +141,7 @@ const DEFAULT_CONFIG: SecurityHeadersConfig = {
 /**
  * Build Content-Security-Policy header value
  */
-function buildCSP(config: SecurityHeadersConfig['contentSecurityPolicy']): string {
+export function buildCSP(config: SecurityHeadersConfig['contentSecurityPolicy']): string {
   if (!config) {
     return ''
   }
