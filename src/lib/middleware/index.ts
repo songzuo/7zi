@@ -105,3 +105,8 @@ export {
 // Database Performance
 // ============================================
 export { getQueryMetrics, getQueryMetricsSummary, type QueryMetrics } from './db-performance'
+
+// ============================================
+// Idempotency Key
+// ============================================
+export { withIdempotencyKey, type IdempotencyKeyOptions } from './with-idempotency-key'
