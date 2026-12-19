@@ -143,8 +143,11 @@ export function sortResults<T>(
         const recencyA = calculateRecencyScore(a.item as UnifiedEntity, dateField)
         const recencyB = calculateRecencyScore(b.item as UnifiedEntity, dateField)
 
-        const relevanceA = a.score
-        const relevanceB = b.score
+        // score 在类型上是必填 number，但运行时数据来自 API/索引，可能缺失
+        // （undefined / NaN）。直接参与运算会得到 NaN，比较返回 NaN，
+        // 排序顺序未定义。此处统一兜底为 0，保证 combined 分恒为有限数。
+        const relevanceA = Number.isFinite(a.score) ? a.score : 0
+        const relevanceB = Number.isFinite(b.score) ? b.score : 0
 
         // Combined score: (1 - w) * relevance + w * recency
         const combinedA = (1 - hybridWeight) * relevanceA + hybridWeight * recencyA
@@ -166,6 +169,12 @@ function calculateRecencyScore(item: UnifiedEntity, dateField: string): number {
   if (!dateValue) return 0.5 // Default middle score
 
   const date = new Date(dateValue as string).getTime()
+
+  // 非法日期字符串（如 'not-a-date'）会得到 NaN：daysSince 为 NaN，
+  // 后续比较全部为 false，Math.exp(NaN/30) 也是 NaN，最终把 hybrid
+  // 排序整体拖成 NaN。此处返回中性分数 0.5，与「无日期」保持一致。
+  if (!Number.isFinite(date)) return 0.5
+
   const now = Date.now()
 
   // Days since date
@@ -282,14 +291,20 @@ function matchValue(value: unknown, filterValue: unknown): boolean {
   // Exact match
   if (value === filterValue) return true
 
-  // String case-insensitive match
   if (typeof value === 'string' && typeof filterValue === 'string') {
-    return value.toLowerCase() === filterValue.toLowerCase()
-  }
+    const v = value.toLowerCase()
+    const f = filterValue.toLowerCase()
 
-  // Partial string match
-  if (typeof value === 'string' && typeof filterValue === 'string') {
-    return value.toLowerCase().includes(filterValue.toLowerCase())
+    // String case-insensitive equality
+    if (v === f) return true
+
+    // Partial string match（大小写不敏感的子串包含）作为最终兜底。
+    // 旧实现把「大小写不敏感相等」写成 return v === f，导致后面的
+    // includes 分支在字符串场景下永远不可达：两个不等字符串会直接
+    // 返回 false，部分匹配形同虚设。现在合并为一个分支，等价判断
+    // 优先、子串包含兜底，两者都不成立再落到下面的类型分支。
+    // 空字符串过滤值不参与子串匹配（includes('') 恒为 true 会误命中所有项）。
+    if (f.length > 0 && v.includes(f)) return true
   }
 
   // Array containment
