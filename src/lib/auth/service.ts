@@ -141,12 +141,21 @@ export async function registerUser(request: RegisterRequest): Promise<RegisterRe
       role: request.role,
     })
 
+    // Generate JWT token for immediate auth after registration
+    const token = await generateJwtToken(user, 3600)
+
+    // Create database token record
+    const dbToken = await createUserToken(user.id, 1)
+
     // Remove password from response
     const { password: _password, ...userWithoutPassword } = user
 
     return {
       success: true,
       user: userWithoutPassword,
+      token,
+      refreshToken: dbToken.refreshToken,
+      expiresAt: dbToken.expiresAt?.getTime() ?? 0,
     }
   } catch (error) {
     logger.error('Registration failed', error, { category: 'auth' })
