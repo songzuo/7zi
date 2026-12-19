@@ -81,9 +81,9 @@ describe('T553 api/utils parsePaginationParams', () => {
   it('异常: page=0 被 clamp 到1', () => {
     expect(parsePaginationParams(new URL('http://x/?page=0')).page).toBe(1)
   })
-  it('异常: 非数字 per_page 走 parseInt=NaN 路径(记录真实行为)', () => {
-    // Math.min/max 对 NaN 返回 NaN —— 记录现状，不放宽
-    expect(Number.isNaN(parsePaginationParams(new URL('http://x/?per_page=abc')).per_page)).toBe(true)
+  it('异常: 非数字 per_page 回退默认值(R293-B：NaN 缺陷已修复，非法值回退默认值)', () => {
+    // R293-B：NaN 缺陷已修复，非法值回退默认值（统一语义基准 src/lib/api/pagination.ts）
+    expect(parsePaginationParams(new URL('http://x/?per_page=abc')).per_page).toBe(20)
   })
 })
 

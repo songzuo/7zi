@@ -310,6 +310,83 @@ export async function getNotification(id: string, userId: string): Promise<Notif
 }
 
 /**
+ * 单条通知的可更新字段（只有这些字段允许被 PATCH）。
+ */
+export interface UpdateNotificationInput {
+  title?: string
+  content?: string
+  status?: NotificationStatus | string
+  metadata?: Record<string, unknown> | null
+}
+
+/**
+ * 更新一条通知 —— **必须**同时匹配 user_id（防越权）。
+ *
+ * - 只更新传入的字段（未传入的字段保持原值）
+ * - `status` 改为 `read` 时自动写入 `read_at`
+ * - 始终刷新 `updated_at`
+ * - 记录不存在 / 不属于该用户 → 返回 null
+ */
+export async function updateNotification(
+  id: string,
+  userId: string,
+  updates: UpdateNotificationInput
+): Promise<Notification | null> {
+  if (!id || !userId) return null
+
+  const db = await getDatabaseAsync()
+  const now = new Date().toISOString()
+
+  const sets: string[] = []
+  const params: unknown[] = []
+
+  if (updates && typeof updates.title === 'string') {
+    sets.push('title = ?')
+    params.push(updates.title)
+  }
+
+  if (updates && typeof updates.content === 'string') {
+    sets.push('content = ?')
+    params.push(updates.content)
+  }
+
+  if (updates && isValidNotificationStatus(updates.status)) {
+    sets.push('status = ?')
+    params.push(updates.status)
+    if (updates.status === NotificationStatus.READ) {
+      sets.push('read_at = ?')
+      params.push(now)
+    }
+  }
+
+  if (updates && updates.metadata !== undefined) {
+    const metadata =
+      updates.metadata && typeof updates.metadata === 'object' && !Array.isArray(updates.metadata)
+        ? JSON.stringify(updates.metadata)
+        : null
+    sets.push('metadata = ?')
+    params.push(metadata)
+  }
+
+  if (sets.length === 0) {
+    // 没有可更新的字段 —— 什么都不改，直接回读
+    return getNotification(id, userId)
+  }
+
+  sets.push('updated_at = ?')
+  params.push(now)
+
+  const result = db.exec(
+    `UPDATE notifications SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`,
+    [...params, id, userId]
+  )
+
+  if ((result?.changes ?? 0) === 0) return null
+
+  return getNotification(id, userId)
+}
+
+/**
  * 标记为已读。返回 true 表示确实改动了这条通知（此前未读且属于该用户）。
  */
 export async function markNotificationRead(id: string, userId: string): Promise<boolean> {

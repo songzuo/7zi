@@ -199,6 +199,7 @@ describe('T659 performance & error-logger & middleware & utils',()=>{
     expect(validateEmail('a@b.co')).toBe(true); expect(validateEmail('nope')).toBe(false); expect(validateEmail('a@b')).toBe(false)
     expect(validatePasswordStrength('Abcdef1x')).toEqual({isValid:true,errors:[]})
     expect(validatePasswordStrength('abc').isValid).toBe(false); expect(validatePasswordStrength('abc').errors.length).toBe(3)
+    // R293-B：NaN 缺陷已修复，非法值回退默认值；以下合法/边界行为保持不变
     expect(parsePaginationParams(new URL('https://x/?page=2&per_page=999'))).toEqual({page:2,per_page:100})
     expect(parsePaginationParams(new URL('https://x/?page=0&per_page=0'))).toEqual({page:1,per_page:1})
     expect(parsePaginationParams(new URL('https://x/'))).toEqual({page:1,per_page:20})

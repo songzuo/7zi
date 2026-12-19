@@ -5,6 +5,8 @@
 
 import { NextResponse } from 'next/server'
 
+import { API_MAX_OFFSET, parseBoundedIntParam } from './pagination'
+
 /**
  * Email validation regex
  */
@@ -162,8 +164,23 @@ export function createPaginatedSuccessResponse<T>(
   )
 }
 
+/** 分页默认值（当 defaultPerPage 非法时回退）。 */
+const FALLBACK_DEFAULT_PER_PAGE = 20
+
+/** 分页上限默认值（当 maxPerPage 非法时回退）。 */
+const FALLBACK_MAX_PER_PAGE = 100
+
 /**
  * Parse pagination parameters from request URL
+ *
+ * 统一语义基准：src/lib/api/pagination.ts（parseBoundedIntParam）。
+ * - page：缺失 / 空串 / 纯空白 / 非数字 / 非有限值（NaN, ±Infinity）-> 1；
+ *   否则向零截断为整数并钳制到 [1, API_MAX_OFFSET]（100_000）。
+ * - per_page：缺失 / 非法 -> defaultPerPage；否则向零截断为整数并钳制到 [1, maxPerPage]。
+ * - 带尾随垃圾的数字串（如 "10abc"）按非法处理（Number() 全串语义，不再是 parseInt 的前缀语义）。
+ * - defaultPerPage / maxPerPage 本身非法（NaN / 非有限 / < 1）时防御性回退：
+ *   defaultPerPage -> 20，maxPerPage -> 100。
+ * - 返回值永远是有限数字，绝不为 NaN。
  *
  * @param url - The request URL
  * @param defaultPerPage - Default items per page (default: 20)
@@ -171,14 +188,29 @@ export function createPaginatedSuccessResponse<T>(
  */
 export function parsePaginationParams(
   url: URL,
-  defaultPerPage: number = 20,
-  maxPerPage: number = 100
+  defaultPerPage: number = FALLBACK_DEFAULT_PER_PAGE,
+  maxPerPage: number = FALLBACK_MAX_PER_PAGE
 ): { page: number; per_page: number } {
-  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10))
-  const per_page = Math.min(
-    maxPerPage,
-    Math.max(1, parseInt(url.searchParams.get('per_page') || defaultPerPage.toString(), 10))
-  )
+  const safeMaxPerPage =
+    Number.isFinite(maxPerPage) && maxPerPage >= 1
+      ? Math.trunc(maxPerPage)
+      : FALLBACK_MAX_PER_PAGE
+  const safeDefaultPerPage =
+    Number.isFinite(defaultPerPage) && defaultPerPage >= 1
+      ? Math.trunc(defaultPerPage)
+      : FALLBACK_DEFAULT_PER_PAGE
+
+  const page = parseBoundedIntParam(url.searchParams.get('page'), {
+    defaultValue: 1,
+    min: 1,
+    max: API_MAX_OFFSET,
+  })
+
+  const per_page = parseBoundedIntParam(url.searchParams.get('per_page'), {
+    defaultValue: Math.min(safeDefaultPerPage, safeMaxPerPage),
+    min: 1,
+    max: safeMaxPerPage,
+  })
 
   return { page, per_page }
 }

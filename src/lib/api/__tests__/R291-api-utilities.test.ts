@@ -407,10 +407,11 @@ describe('R291-B utils — parsePaginationParams', () => {
     })
   })
 
-  it('page 低于 1 钳到 1；非法 page 得到 NaN（现状行为）', () => {
+  it('page 低于 1 钳到 1；非法 page 回退 1（R293-B：NaN 缺陷已修复，非法值回退默认值）', () => {
     expect(parsePaginationParams(new URL('http://x/api?page=0')).page).toBe(1)
     expect(parsePaginationParams(new URL('http://x/api?page=-3')).page).toBe(1)
-    expect(parsePaginationParams(new URL('http://x/api?page=abc')).page).toBeNaN()
+    // R293-B：NaN 缺陷已修复，非法值回退默认值（统一语义基准 src/lib/api/pagination.ts）
+    expect(parsePaginationParams(new URL('http://x/api?page=abc')).page).toBe(1)
   })
 
   it('per_page 钳制到 [1, maxPerPage]', () => {

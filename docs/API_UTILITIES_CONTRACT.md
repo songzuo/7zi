@@ -1,11 +1,25 @@
 # API 工具层契约（`src/lib/api/`）
 
-> 归属：R291-B ｜ 最后更新：2026-12-19
-> 范围：`src/lib/api/pagination.ts`、`src/lib/api/utils.ts`、`src/lib/api/validation.ts`、`src/lib/api/timeout-wrapper.ts`
-> 直测：`src/lib/api/__tests__/R291-api-utilities.test.ts`（81 条用例，全绿）
+> 归属：R291-B / R293-C ｜ 最后更新：2026-12-20
+> 直测：
+> - `src/lib/api/__tests__/R291-api-utilities.test.ts`（81 条用例，全绿）
+> - `src/lib/api/__tests__/R293-user-messages-performance.test.ts`（204 条用例，全绿）
 
 本文档描述**现状行为**（读源码 + 探针实测得出），用于新增 API 端点时选型。
 若实现与本文冲突，以源码为准，并请同步修订本文。
+
+---
+
+## 0. 模块清单
+
+| # | 模块 | 主要导出 | 直测 |
+| --- | --- | --- | --- |
+| 1 | `src/lib/api/pagination.ts` | `parseBoundedIntParam` / `parseBoundedFloatParam` / `parseIntParamStrict` / `parseFloatParamStrict` + 上限常量 | `R291-api-utilities.test.ts` |
+| 2 | `src/lib/api/utils.ts` | `validateEmail` / `validatePasswordStrength` / Cookie 工具 / 响应构造 / `parsePaginationParams` | `R291-api-utilities.test.ts` |
+| 3 | `src/lib/api/validation.ts` | Zod schema 族 + `validateQuery` / `validateBody` / `withQueryValidation` | `R291-api-utilities.test.ts` |
+| 4 | `src/lib/api/timeout-wrapper.ts` | `withTimeout` / `withTimeoutApi` / `withMeasurement` / `TimeoutPresets` | `R291-api-utilities.test.ts` |
+| 5 | `src/lib/api/user-messages.ts` | `getUserFriendlyError` / `getUserFriendlyErrorSync` / `getLocaleFromRequest` / `getCustomErrorMessage` / `createUserErrorExtension` / `CUSTOM_ERROR_MESSAGES` | `R293-user-messages-performance.test.ts` |
+| 6 | `src/lib/api/api-performance-logger.ts` | `PERFORMANCE_THRESHOLDS` / `logApiPerformance` / `checkSlowQuery` / `withPerformanceTracking` / `getPerformanceSummary` | `R293-user-messages-performance.test.ts` |
 
 ---
 
@@ -152,3 +166,240 @@
 3. 需要 `400` 时，越界单独判定（strict 解析器不钳制），例如 `if (limit < 1 || limit > API_MAX_LIMIT)`。
 4. `utils.ts` 的 `parsePaginationParams` 是**旧路径**（`page=abc` 会得到 `NaN`），新端点不要复用它；统一走 `pagination.ts`。
 5. 需要 Zod 级别的校验（含多字段、类型转换、枚举）时，用 `validation.ts` 的 schema + `validateQuery` / `withQueryValidation`；只需要单个范围数值参数时，用 `pagination.ts`。
+
+---
+
+## 6. `src/lib/api/user-messages.ts` —— 用户友好错误文案（zh / en）
+
+### 6.1 导出清单
+
+| 导出 | 类型 | 说明 |
+| --- | --- | --- |
+| `UserError` | interface | `{ message: string; action: string; help?: string }` |
+| `SupportedLocale` | type | `'zh' \| 'en'` |
+| `getUserFriendlyError(errorType, locale='zh')` | `async` | 返回完整 `UserError`（含 `help`） |
+| `getUserFriendlyErrorSync(errorType, locale='zh')` | sync | 返回 `{ message, action }`（**无 `help`**） |
+| `getLocaleFromRequest(request)` | sync | 从 `Accept-Language` 头解析 locale |
+| `getCustomErrorMessage(errorCode, locale='zh')` | sync | 查自定义错误码，未注册返回 `null` |
+| `createUserErrorExtension(errorType, locale='zh')` | `async` | 返回 `{ userMessage, userAction?, userHelp? }` |
+| `CUSTOM_ERROR_MESSAGES` | const | 自定义错误码表：`Record<code, Record<'zh'\|'en', UserError>>` |
+
+### 6.2 错误码 → 文案映射规则
+
+映射表 `ERROR_MAPPINGS` 覆盖 `ErrorType` 枚举的 **全部 12 个成员**（枚举定义见 `src/lib/api/error-types.ts`）：
+
+| ErrorType | 枚举值 | zh message | en message |
+| --- | --- | --- | --- |
+| `VALIDATION` | `VALIDATION_ERROR` | 输入信息有误，请检查后重试 | Invalid input, please check and try again |
+| `NOT_FOUND` | `NOT_FOUND` | 请求的资源不存在 | The requested resource was not found |
+| `UNAUTHORIZED` | `UNAUTHORIZED` | 请先登录 | Please log in |
+| `FORBIDDEN` | `FORBIDDEN` | 您没有权限访问此资源 | You do not have permission to access this resource |
+| `RATE_LIMIT` | `RATE_LIMIT_EXCEEDED` | 请求过于频繁，请稍后再试 | Too many requests, please try again later |
+| `INTERNAL` | `INTERNAL_ERROR` | 服务器出错了，我们正在修复 | Something went wrong, we're fixing it |
+| `BAD_REQUEST` | `BAD_REQUEST` | 请求格式错误 | Invalid request format |
+| `SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` | 服务暂时不可用，请稍后重试 | Service temporarily unavailable, please try again later |
+| `REGISTRATION_FAILED` | `REGISTRATION_FAILED` | 注册失败，请重试 | Registration failed, please try again |
+| `WEAK_PASSWORD` | `WEAK_PASSWORD` | 密码强度不够，请使用更复杂的密码 | Password is too weak, please use a stronger one |
+| `MISSING_TOKEN` | `MISSING_TOKEN` | 认证令牌缺失，请重新登录 | Authentication token missing, please log in again |
+| `CONFLICT` | `CONFLICT` | 资源冲突 | Resource conflict |
+
+规则：
+
+- **未知错误码兜底**：不在表内的错误码（不论 sync / async）都返回兜底文案，且**不抛异常**。
+  - zh：`message = '发生未知错误'`、`action = '刷新页面'`（async 版额外给 help：`请稍后重试，如果问题持续请联系客服。`）
+  - en：`message = 'An unknown error occurred'`、`action = 'Refresh page'`（async 版额外给 help：`Please try again later, or contact support if the issue persists.`）
+- **sync 与 async 的 message / action 完全一致**（async 额外多一个 `help` 字段），可直接互相对照回归。
+- **两套实现存在「双写」**：`ERROR_MAPPINGS`（async 用）与 `getUserFriendlyErrorSync` 内部的 `messages` 字面量（sync 用）各存一份文案。
+  新增错误码时**必须同时改两处**，否则 sync / async 文案会漂移。
+
+### 6.3 zh / en 双语策略
+
+- 每个错误码的 `zh` 与 `en` 文案**必须不相同**（直测逐个断言，防止漏翻译导致两语言返回同一串）。
+- 默认 locale 是 **`zh`**（`DEFAULT_LOCALE`），调用方省略 `locale` 参数即走中文。
+- locale 参数只接受 `'zh' | 'en'`（TypeScript 层面约束）；运行期传其它值时，`getCustomErrorMessage` 会回退到 `zh` 分支。
+
+### 6.4 locale 解析规则（`getLocaleFromRequest`）
+
+| `Accept-Language` 输入 | 结果 | 说明 |
+| --- | --- | --- |
+| 缺省 / 空串 | `zh` | 默认兜底 |
+| `zh` / `zh-CN` / `ZH-CN` | `zh` | 默认分支 |
+| `en` / `en-US` / `EN-US` | `en` | 大小写不敏感 |
+| `fr-FR`、`!!!`、`*` 等其它值 | `zh` | 非法值 → 默认 locale |
+| `en-US,en;q=0.9,zh;q=0.8` | `en` | 首项即 en |
+| `zh;q=0.8,en;q=0.9` | `zh` | ⚠️ **疑似缺陷**：未按 q 值排序，见第 8 节 |
+
+> 实现只做「首项是否以 `en` 开头」判断，**不解析 q 权重**。要按 q 值取最高优先级需自行预处理 `Accept-Language`。
+
+### 6.5 自定义错误码注册方式
+
+`CUSTOM_ERROR_MESSAGES` 是模块内的**常量对象**（运行时只读，导出后不可从外部扩展）。注册新码的做法：
+
+```ts
+// src/lib/api/user-messages.ts
+export const CUSTOM_ERROR_MESSAGES: Record<string, Record<SupportedLocale, UserError>> = {
+  GITHUB_RATE_LIMIT: {
+    zh: { message: '…', action: '…', help: '…' },
+    en: { message: '…', action: '…', help: '…' },
+  },
+  MY_NEW_CODE: { /* zh + en 都要齐 */ },
+}
+```
+
+约定：
+
+- 每个 code **必须同时提供 `zh` 与 `en`**，且 `message` / `action` / `help` 均非空（直测逐个校验）。
+- 读取用 `getCustomErrorMessage(code, locale)`：**已注册** → 返回该 locale 的 `UserError`；**未注册** → 返回 `null`（不是 `undefined`），调用方需判空。
+- locale 缺失时回退 `customErrors.zh`。
+
+### 6.6 典型接入姿势
+
+```ts
+import { getUserFriendlyError, getLocaleFromRequest } from '@/lib/api/user-messages'
+
+export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request)
+  const userError = await getUserFriendlyError(ErrorType.RATE_LIMIT, locale)
+  return NextResponse.json(
+    { success: false, error: userError.message, action: userError.action, help: userError.help },
+    { status: 429 }
+  )
+}
+```
+
+需要挂到统一错误响应体时用扩展函数：
+
+```ts
+const ext = await createUserErrorExtension(ErrorType.UNAUTHORIZED, locale)
+// → { userMessage: '请先登录', userAction: '去登录', userHelp: '…' }（可直接 JSON.stringify）
+```
+
+---
+
+## 7. `src/lib/api/api-performance-logger.ts` —— API 性能采样与慢查询告警
+
+### 7.1 导出清单
+
+| 导出 | 类型 | 说明 |
+| --- | --- | --- |
+| `PERFORMANCE_THRESHOLDS` | const | `{ slow: 500, warning: 1000, critical: 2000 }`（毫秒） |
+| `PerformanceMetadata` | interface | `{ requestId, startTime, path, method, query }`；`startTime` 取自 `performance.now()` |
+| `PerformanceSummary` | interface | `{ duration, isSlow, isCritical, isWarning }` |
+| `logApiPerformance(metadata, statusCode, success)` | fn | 记录一次 API 请求耗时并分级打日志，返回 `PerformanceSummary` |
+| `checkSlowQuery(metadata, queryName, queryDuration)` | fn | 判定单条 DB 查询是否超慢阈值（无返回值） |
+| `withPerformanceTracking(fn, operationName, metadata)` | fn | 包装任意 async 函数，自动记录耗时指标 |
+| `getPerformanceSummary(duration)` | fn | 纯函数：把耗时映射成 `{ level, color, message }` |
+
+### 7.2 阈值常量含义
+
+| 常量 | 值 | 含义 | 触发后果 |
+| --- | --- | --- | --- |
+| `PERFORMANCE_THRESHOLDS.slow` | `500` ms | 慢请求阈值 | `isSlow = true`；`checkSlowQuery` 判定为慢查询 |
+| `PERFORMANCE_THRESHOLDS.warning` | `1000` ms | 警告阈值 | `isWarning = true` |
+| `PERFORMANCE_THRESHOLDS.critical` | `2000` ms | 严重阈值 | `isCritical = true`；改用 `logger.error` 记录 |
+
+所有比较均为**严格大于**（`duration > threshold`），正好等于阈值不升级。
+
+### 7.3 记录 API
+
+`logApiPerformance(metadata, statusCode, success)`：
+
+1. `duration = performance.now() - metadata.startTime`。
+2. 计算 `isSlow` / `isWarning` / `isCritical` 三个布尔标记。
+3. **无论快慢**都会记录一条自定义指标：`recordCustomMetric('api.' + metadata.path, duration, 'api', { method, statusCode, success, requestId })`。
+4. 日志分级（**互斥**）：
+   - `isCritical` → `logger.error('[API Performance] Critical performance issue detected', …)`
+   - 否则 `isSlow` → `logger.warn('[API Performance] Slow request detected', …)`
+   - 否则不打日志（快请求不产生噪声）。
+5. 返回 `{ duration, isSlow, isCritical, isWarning }`。
+
+`checkSlowQuery(metadata, queryName, queryDuration)`：
+
+- 仅当 `queryDuration > PERFORMANCE_THRESHOLDS.slow` 时动作：
+  - `logger.warn('[API Performance] Slow database query detected', { requestId, path, method, queryName, duration: 'xx.xxms', threshold: '500ms' })`
+  - `recordCustomMetric('db.query.' + queryName, queryDuration, 'api', { requestId, path })`
+- 未超阈值：**完全静默**（无日志、无指标）。
+
+`withPerformanceTracking(fn, operationName, metadata)`：
+
+- 成功 → 记录 `recordCustomMetric('operation.' + operationName, duration, 'api', { requestId, path, success: true })`，透传返回值与全部参数。
+- 失败 → 记录同名指标但 `success: false`，并额外带上 `error` 字段（`Error` 取 `.message`，非 `Error` 抛出物用 `String(err)`），**原样重抛**（不吞异常）。
+
+### 7.4 慢查询 / 耗时分级判定规则
+
+`getPerformanceSummary(duration)` 返回 `{ level, color, message }`，判定按**从高到低**短路：
+
+| 条件 | level | color | message 模板 |
+| --- | --- | --- | --- |
+| `duration > critical (2000)` | `critical` | 🔴 | `Critical performance issue: {n}ms` |
+| `duration > warning (1000)` | `slow` | 🟠 | `Slow response: {n}ms` |
+| `duration > slow (500)` | `moderate` | 🟡 | `Moderate performance: {n}ms` |
+| 其余 | `fast` | 🟢 | `Fast response: {n}ms` |
+
+`{n}` 固定两位小数（`toFixed(2)`）。
+
+### 7.5 summary 字段含义
+
+`PerformanceSummary`（`logApiPerformance` 返回）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `duration` | 本次请求耗时（毫秒，浮点） |
+| `isSlow` | `duration > 500` |
+| `isWarning` | `duration > 1000` |
+| `isCritical` | `duration > 2000` |
+
+`getPerformanceSummary(duration)` 返回：`level`（四档）、`color`（emoji）、`message`（含耗时的可读描述）。
+
+> ⚠️ 注意命名冲突：`@/lib/monitoring` 里**另有一个**同名 `getPerformanceSummary()`（无参、返回监控聚合摘要）。本模块的这个是**纯函数、必须传 duration**，两者不要混用。
+
+### 7.6 典型接入姿势
+
+```ts
+import { performance } from 'perf_hooks'
+import { logApiPerformance } from '@/lib/api/api-performance-logger'
+
+export async function GET(request: Request) {
+  const startTime = performance.now()
+  const metadata = {
+    requestId: crypto.randomUUID(),
+    startTime,
+    path: '/api/example',
+    method: 'GET',
+    query: {},
+  }
+  try {
+    const data = await doWork()
+    logApiPerformance(metadata, 200, true)
+    return NextResponse.json({ success: true, data })
+  } catch (e) {
+    logApiPerformance(metadata, 500, false)
+    throw e
+  }
+}
+```
+
+DB 慢查询单独判定：
+
+```ts
+const t0 = performance.now()
+const rows = await db.query(sql)
+checkSlowQuery(metadata, 'selectOrders', performance.now() - t0)
+```
+
+包装任意异步操作：
+
+```ts
+const wrapped = withPerformanceTracking(loadDashboard, 'loadDashboard', metadata)
+```
+
+---
+
+## 8. 疑似产品缺陷（R293-C 实测发现，未修改生产代码）
+
+| # | 位置 | 现象 | 影响 | 建议 |
+| --- | --- | --- | --- | --- |
+| 1 | `user-messages.ts` → `getLocaleFromRequest` | 只判断 `Accept-Language` 首项是否以 `en` 开头，**不解析 q 权重**。`zh;q=0.8,en;q=0.9` 会返回 `zh` 而不是权重更高的 `en` | 客户端显式声明偏好英文时可能拿到中文文案 | 解析 q 值并按权重排序取最高 |
+| 2 | `user-messages.ts` → `getUserFriendlyErrorSync` | 文案在 `ERROR_MAPPINGS` 与函数内 `messages` 字面量中**双写**，两份各 12 条 | 新增错误码时容易只改一处 → sync / async 文案漂移 | 抽出单一数据源，sync/async 共用 |
+| 3 | `api-performance-logger.ts` → `logApiPerformance` | 指标名为 `api.${metadata.path}`，path 形如 `/api/users` → 实际指标名 `api./api/users`（多一层斜杠） | 指标命名不一致，按路径聚合时需要特判 | 去掉重复斜杠或改用 `api.users` 形式 |
+| 4 | `api-performance-logger.ts` → 导出名 | `getPerformanceSummary(duration)` 与 `@/lib/monitoring` 的 `getPerformanceSummary()` 同名不同签名 | 同文件内同时 import 两处会命名冲突 / 误用 | 重命名为 `getPerformanceLevel` 之类 |
