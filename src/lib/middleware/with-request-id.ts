@@ -25,7 +25,7 @@ import { setRequestIdContext, createRequestLogger } from '@/lib/api/api-logger'
 /**
  * Request metadata tracking
  */
-interface RequestContext {
+export interface RequestContext {
   requestId: string
   startTime: number
   method: string
