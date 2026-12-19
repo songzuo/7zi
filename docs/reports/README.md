@@ -61,3 +61,16 @@ node scripts/gen-docs-index.mjs --check
 # 刷新 INDEX 自动区块
 node scripts/gen-docs-index.mjs --write
 ```
+
+## 5. 轮次报告索引
+
+本区块按轮次列出各派单（cron/主管）的报告占位，以便主管收尾时统一核对。
+
+### R288（2026-12-19，cron `de175e7e-7729-45c0-a48f-252540f24741` 08:13 触发）
+
+| 报告文件 | 主题 | 负责路 | 状态 | 关联任务书 |
+|---|---|---|---|---|
+| `docs/reports/2026-12-19-R288-A-auth-service-fix.md` | auth/service.ts expiresAt 类型修复 | A 路 Bug 修复 | 占位 | `DEV_TASKS_20261219_0813_R288.md` |
+| `docs/reports/2026-12-19-R288-B-idempotency-middleware-tests.md` | with-idempotency-key 中间件测试 | B 路 测试编写 | 占位 | `DEV_TASKS_20261219_0813_R288.md` |
+| `docs/reports/2026-12-19-R288-C-docs-update.md` | 文档更新（本任务书 + 报告索引） | C 路 文档更新 | 占位 | `DEV_TASKS_20261219_0813_R288.md` |
+
