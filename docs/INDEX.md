@@ -329,6 +329,12 @@
 > **根目录文档治理方案（R200 / T991，2026-12-13）**：[根目录文档治理方案 root-docs-governance-plan](./reports/root-docs-governance-plan.md) —— 根目录 504 个 `*.md` 的分类统计、逐条建议目标路径与「可安全移动 / 需人工确认」标注、分批执行步骤与回滚方式；**本次仅出方案，未移动任何文件**。
 >
 > **R186–R191 系列（`docs/reports/`）**：[R186-A 性能门禁修复验收](./reports/R186-A-performance-gate-fix.md)、[R186-A 图片/bundle 修复](./reports/R186-A-image-bundle-fix.md)、[R186-B bundle 门禁黑盒直测](./reports/R186-B-bundle-checker-test.md)、[R186-B standalone env 修复](./reports/R186-B-standalone-env-fix.md)、[R186-C 依赖卫生](./reports/R186-C-dependency-hygiene.md)、[R186-C gitignore/README 修复](./reports/R186-C-gitignore-readme-fixes.md)、[R186-D 仓库治理](./reports/R186-D-repo-governance.md)、[R187-B sleep 统一](./reports/R187-B-sleep-unification.md)、[R187-C 分支治理提案](./reports/R187-C-branch-governance.md)（[附录](./reports/R187-C-branch-governance-appendix.md)）、[R187-D 报告归档迁移](./reports/R187-D-reports-archive-migration.md)、[R191-A 前端性能/CLS](./reports/R191-A-frontend-perf.md)、[R191-B API 鉴权](./reports/R191-B-api-auth.md)、[R191-C 文档与配置一致性](./reports/R191-C-docs-config.md)、[R191-D 错误处理与测试健康](./reports/R191-D-error-test-health.md)、[R196-D CHANGELOG 补记同步](./reports/R196-D-changelog-sync.md)、[R197-C 监控计时器生命周期修复](./reports/R197-C-timer-lifecycle.md)、[R197-D/E 接通验证（R198-A）](./reports/R198-A-verify-R197-D-E.md)、[R197–R198 文档集中登记](./reports/R197-R198-docs-consolidation-20261213.md)
+>
+> **R288–R289 系列（`docs/reports/`）**：[R288-A 认证服务修复](./reports/2026-12-19-R288-A-auth-service-fix.md)、[R288-B 幂等中间件测试](./reports/2026-12-19-R288-B-idempotency-middleware-tests.md)、[R288-C 文档更新](./reports/2026-12-19-R288-C-docs-update.md)、[R289-A 请求超时中间件 `withTimeout`](./reports/2026-12-19-R289-A-with-timeout.md)、[R289-B 请求体大小限制绕过修复](./reports/2026-12-19-R289-B-request-size-limit-fix.md)、[R289-C 中间件域文档更新与索引刷新](./reports/2026-12-19-R289-C-docs-update.md)
+>
+> **R290–R291 系列（`docs/reports/`）**：[R290-A 中间件 barrel exports](./reports/2026-12-19-R290-A-barrel-exports.md)、[R290-B `withCSP` 中间件](./reports/2026-12-19-R290-B-with-csp.md)、[R291-A search 排序缺陷修复](./reports/2026-12-19-R291-A-search-sort-fix.md)、[R291-B API 工具层直测](./reports/2026-12-19-R291-B-api-utilities-tests.md)、[R291-C 通知 API 端到端](./reports/2026-12-19-R291-C-notifications-api.md)
+>
+> **R291 新增文档**：[API 工具层契约 `src/lib/api/`](../docs/API_UTILITIES_CONTRACT.md)、[通知 API 契约](../docs/NOTIFICATIONS_API.md)
 
 ---
 
@@ -482,8 +488,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1100** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-16
+> 统计：**1128** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-19
 
 #### 根目录文档（docs/*.md）
 
@@ -508,8 +514,11 @@ docs/
 - `ARCHITECTURE.md`
 - `ARCHITECTURE_DIAGRAMS.md`
 - `ARCHITECTURE_SUMMARY.md`
+- `AUDIT_LOG_EXPORT.md`
+- `AUDIT_REDACTION.md`
 - `BACKEND_TESTING_GUIDE.md`
 - `BACKUP-POLICY.md`
+- `BACKUP_INTEGRITY.md`
 - `BUILD_FIX_PLAN.md`
 - `CACHE_CONFIG.md`
 - `CHANGELOG.md`
@@ -571,6 +580,7 @@ docs/
 - `HOOKS.md`
 - `I18N.md`
 - `I18N_ARCHITECTURE.md`
+- `IDEMPOTENCY_KEY.md`
 - `INDEX.md`
 - `LOADING-SYSTEM.md`
 - `MIGRATION_v190_NEW_TABLES.md`
@@ -620,6 +630,7 @@ docs/
 - `REDIS_CLIENT.md`
 - `RELEASE_NOTES_v1.0.9.md`
 - `RELEASE_NOTES_v1.1.0.md`
+- `REQUEST_SIZE_LIMIT.md`
 - `RESPONSIVE_IMPLEMENTATION_GUIDE.md`
 - `RESPONSIVE_OPTIMIZATION_REPORT.md`
 - `RESPONSIVE_OPTIMIZATION_REPORT_DRAFT.md`
@@ -892,8 +903,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 474 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 474 个文件）
+- **`reports/`** — 审查/审计报告归档 — 497 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 497 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
