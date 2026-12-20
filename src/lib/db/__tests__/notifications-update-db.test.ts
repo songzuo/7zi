@@ -75,6 +75,32 @@ describe('updateNotification', () => {
     expect(updated!.read_at).toBeUndefined()
   })
 
+  it('status 改为 unread / archived 时清空既有 read_at（R300-A A-2）', async () => {
+    // 与批量层 bulkMarkNotifications 语义对齐：unread / archived 一律 read_at = NULL。
+    const created = await seed(USER_A)
+    const read = await updateNotification(created.id, USER_A, {
+      status: NotificationStatus.READ,
+    })
+    expect(read!.read_at).toBeTruthy()
+
+    const unread = await updateNotification(created.id, USER_A, {
+      status: NotificationStatus.UNREAD,
+    })
+    expect(unread!.status).toBe(NotificationStatus.UNREAD)
+    expect(unread!.read_at).toBeUndefined()
+
+    const readAgain = await updateNotification(created.id, USER_A, {
+      status: NotificationStatus.READ,
+    })
+    expect(readAgain!.read_at).toBeTruthy()
+
+    const archived = await updateNotification(created.id, USER_A, {
+      status: NotificationStatus.ARCHIVED,
+    })
+    expect(archived!.status).toBe(NotificationStatus.ARCHIVED)
+    expect(archived!.read_at).toBeUndefined()
+  })
+
   it('updated_at 被刷新', async () => {
     const created = await seed(USER_A)
     await new Promise((r) => setTimeout(r, 5))

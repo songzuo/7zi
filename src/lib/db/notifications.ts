@@ -89,6 +89,16 @@ export function isValidNotificationPriority(value: unknown): value is Notificati
   return typeof value === 'string' && VALID_PRIORITIES.has(value)
 }
 
+/**
+ * 转义 LIKE 模式中的通配符，使其按字面量匹配。
+ *
+ * % -> \%, _ -> \_, \ -> \\ （必须先转义反斜杠本身）。
+ * 配合 SQL 里的 ESCAPE '\' 使用。
+ */
+function escapeLikePattern(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+}
+
 export function isValidNotificationStatus(value: unknown): value is NotificationStatus {
   return typeof value === 'string' && VALID_STATUSES.has(value)
 }
@@ -271,8 +281,9 @@ export async function listNotifications(
     params.push(opts.priority)
   }
   if (opts?.search && typeof opts.search === 'string' && opts.search.trim() !== '') {
-    where.push('(title LIKE ? OR content LIKE ?)')
-    const pattern = `%${opts.search.trim()}%`
+    // 转义 LIKE 通配符：% / _ / \ 必须按字面量匹配（配合 ESCAPE '\'）
+    where.push("(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')")
+    const pattern = `%${escapeLikePattern(opts.search.trim())}%`
     params.push(pattern, pattern)
   }
 
@@ -324,6 +335,7 @@ export interface UpdateNotificationInput {
  *
  * - 只更新传入的字段（未传入的字段保持原值）
  * - `status` 改为 `read` 时自动写入 `read_at`
+ * - `status` 改为 `unread` / `archived` 时清空 `read_at`（与批量层语义一致）
  * - 始终刷新 `updated_at`
  * - 记录不存在 / 不属于该用户 → 返回 null
  */
@@ -356,6 +368,10 @@ export async function updateNotification(
     if (updates.status === NotificationStatus.READ) {
       sets.push('read_at = ?')
       params.push(now)
+    } else {
+      // 与批量层 bulkMarkNotifications 语义对齐：
+      // unread / archived 一律清空 read_at（不再是已读态）
+      sets.push('read_at = NULL')
     }
   }
 

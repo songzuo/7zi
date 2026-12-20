@@ -23,3 +23,21 @@ export type {
 export { NotificationType, NotificationPriority } from '@/types/notifications'
 
 export { NOTIFICATION_TEMPLATES } from '@/types/notifications'
+
+// API Client (R300-C)
+export {
+  fetchNotifications,
+  createNotification,
+  updateNotification,
+  deleteNotification,
+  bulkNotificationAction,
+  NotificationApiError,
+} from './api-client'
+export type {
+  FetchNotificationsParams,
+  CreateNotificationPayload,
+  UpdateNotificationPayload,
+  BulkNotificationActionType,
+  BulkNotificationActionResponse,
+  DeleteNotificationResponse,
+} from './api-client'

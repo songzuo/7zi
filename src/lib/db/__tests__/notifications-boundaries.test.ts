@@ -32,6 +32,7 @@ import {
   markNotificationRead,
   deleteNotification,
   getNotificationStats,
+  bulkMarkNotifications,
 } from '../notifications'
 import { NotificationPriority, NotificationStatus, NotificationType } from '@/types/notifications'
 
@@ -273,26 +274,66 @@ describe('listNotifications search 过滤', () => {
     expect(res.notifications[0].type).toBe(NotificationType.REPORT_READY)
   })
 
-  it('search 含 LIKE 通配符 % 时会匹配全部（真实行为，见报告《缺陷》第 3 条）', async () => {
-    // 生产代码把用户输入直接拼进 LIKE 模式：`pattern = '%' + search.trim() + '%'`，
-    // 没有转义 % 与 _。于是 search='%' 等价于「不过滤」，search='a_c' 里的 _
-    // 变成单字符通配。
+  it('search 含 LIKE 通配符 % 时按字面量匹配（不匹配全部）', async () => {
+    // R300-A 修复：search 必须按**字面量**匹配 —— '%' 是普通字符，
+    // 不能被当成「匹配任意字符」的通配符。
     const user = isolated('search-wild')
     await seed(user, { title: 'abc', content: 'c' })
     await seed(user, { title: 'xyz', content: 'c' })
 
     const res = await listNotifications(user, { limit: 50, offset: 0, search: '%' })
-    expect(res.total).toBe(2)
+    expect(res.total).toBe(0)
   })
 
-  it('search 含 LIKE 通配符 _ 时按单字符通配匹配（真实行为，见报告《缺陷》第 3 条）', async () => {
+  it('search 含 LIKE 通配符 % 时能命中真正含该字符的记录', async () => {
+    const user = isolated('search-wild-pct-hit')
+    await seed(user, { title: '折扣 100%', content: 'x' })
+    await seed(user, { title: '折扣 50%', content: 'y' })
+    await seed(user, { title: '无折扣', content: 'z' })
+
+    const res = await listNotifications(user, { limit: 50, offset: 0, search: '100%' })
+    expect(res.total).toBe(1)
+    expect(res.notifications[0].title).toBe('折扣 100%')
+  })
+
+  it('search 含 LIKE 通配符 _ 时按字面量匹配（_ 不是单字符通配）', async () => {
     const user = isolated('search-wild2')
     await seed(user, { title: 'abc', content: 'c' })
-    await seed(user, { title: 'xyz', content: 'c' })
+    await seed(user, { title: 'a_c', content: 'c' })
 
     const res = await listNotifications(user, { limit: 50, offset: 0, search: 'a_c' })
     expect(res.total).toBe(1)
-    expect(res.notifications[0].title).toBe('abc')
+    expect(res.notifications[0].title).toBe('a_c')
+  })
+
+  it('search 含反斜杠 \\ 时按字面量匹配', async () => {
+    const user = isolated('search-wild3')
+    await seed(user, { title: 'C:\\Users\\7zi', content: 'x' })
+    await seed(user, { title: 'CUUsers7zi', content: 'y' })
+
+    const res = await listNotifications(user, { limit: 50, offset: 0, search: '\\Users\\' })
+    expect(res.total).toBe(1)
+    expect(res.notifications[0].title).toBe('C:\\Users\\7zi')
+  })
+
+  it('search 中的 % / _ / \\ 混合时仍按字面量匹配', async () => {
+    const user = isolated('search-wild4')
+    await seed(user, { title: '50%_off\\now', content: 'x' })
+    await seed(user, { title: '500 off now', content: 'y' })
+
+    const res = await listNotifications(user, { limit: 50, offset: 0, search: '50%_off\\now' })
+    expect(res.total).toBe(1)
+    expect(res.notifications[0].title).toBe('50%_off\\now')
+  })
+
+  it('search 转义后仍是子串匹配（前后有别的字符也能命中）', async () => {
+    const user = isolated('search-wild5')
+    await seed(user, { title: '前缀-50%-后缀', content: 'x' })
+    await seed(user, { title: '无关', content: 'y' })
+
+    const res = await listNotifications(user, { limit: 50, offset: 0, search: '50%' })
+    expect(res.total).toBe(1)
+    expect(res.notifications[0].title).toBe('前缀-50%-后缀')
   })
 
   it('非法枚举过滤值（status/type/priority）在 DB 层被忽略 —— 不报错、不透传', async () => {
@@ -451,11 +492,9 @@ describe('updateNotification 边界', () => {
     expect(updated!.read_at).toBeUndefined()
   })
 
-  it('status=unread 作用于「已读」记录时：status 变回 unread，但 read_at 仍保留旧值', async () => {
-    // 记录**当前真实生产行为**：DB 层只在 status==='read' 时写 read_at，
-    // 从未在 status==='unread' 时清空 read_at —— 于是「已读 → 未读」后
-    // read_at 变成陈旧值，与 status 语义不一致。
-    // 见报告《发现的真实缺陷》第 1 条。
+  it('status=unread 作用于「已读」记录时：status 变回 unread 且 read_at 被清空', async () => {
+    // R300-A 修复：单条 update 必须与批量层 bulkMarkNotifications 语义对齐 ——
+    // unread / archived 一律 read_at = NULL（不再是已读态，不留陈旧值）。
     const user = isolated('upd-unread-stale')
     const created = await seed(user, { title: '来回切换' })
 
@@ -464,8 +503,43 @@ describe('updateNotification 边界', () => {
 
     const back = await updateNotification(created.id, user, { status: NotificationStatus.UNREAD })
     expect(back!.status).toBe(NotificationStatus.UNREAD)
-    // 真实行为：read_at 未被清空（陈旧值残留）
-    expect(back!.read_at).toBe(read!.read_at)
+    expect(back!.read_at).toBeUndefined()
+  })
+
+  it('status=archived 作用于「已读」记录时：read_at 被清空', async () => {
+    const user = isolated('upd-archived-stale')
+    const created = await seed(user, { title: '读过再归档' })
+
+    const read = await updateNotification(created.id, user, { status: NotificationStatus.READ })
+    expect(read!.read_at).toBeTruthy()
+
+    const archived = await updateNotification(created.id, user, {
+      status: NotificationStatus.ARCHIVED,
+    })
+    expect(archived!.status).toBe(NotificationStatus.ARCHIVED)
+    expect(archived!.read_at).toBeUndefined()
+  })
+
+  it('单条 update 与批量 update 的 read_at 语义一致（unread/archived 均清空）', async () => {
+    // 同一份语义，两条路径必须给出相同结果 —— 层间一致性回归钉子。
+    const user = isolated('upd-vs-bulk')
+    const single = await seed(user, { title: '单条' })
+    const bulk = await seed(user, { title: '批量' })
+
+    await updateNotification(single.id, user, { status: NotificationStatus.READ })
+    await bulkMarkNotifications([bulk.id], user, NotificationStatus.READ)
+
+    const singleAfter = await updateNotification(single.id, user, {
+      status: NotificationStatus.UNREAD,
+    })
+    const bulkAfter = await bulkMarkNotifications([bulk.id], user, NotificationStatus.UNREAD)
+    expect(bulkAfter).toBe(1)
+
+    expect(singleAfter!.status).toBe(NotificationStatus.UNREAD)
+    expect(singleAfter!.read_at).toBeUndefined()
+
+    const bulkLoaded = await getNotification(bulk.id, user)
+    expect(bulkLoaded!.read_at).toBeUndefined()
   })
 
   it('metadata 显式置 null → 落库为 null，读出为 {}', async () => {
@@ -567,8 +641,12 @@ describe('markNotificationRead 边界', () => {
     expect(afterSecond!.read_at).toBe(afterFirst!.read_at)
   })
 
-  it('对已 archived 的记录调用 → 返回 true 并被改写成 read（真实行为，见报告《缺陷》第 2 条）', async () => {
-    // SQL 条件是 `status != 'read'`，archived 行会被改写成 read —— 见报告《缺陷》第 2 条。
+  it('对已 archived 的记录调用 → 返回 true 并被改写成 read（显式钉死的语义，见 R300-A 报告 A-3 论证）', async () => {
+    // R300-A 结论：**不改生产代码**。理由（详见报告 §A-3）：
+    // `status` 是单列互斥状态（unread / read / archived），archived 不是锁而是过滤类别。
+    // 用户显式执行「标记已读」时，唯一能表达「已读」的状态就是 read；
+    // 且批量层 bulkMarkNotifications(ids, user, READ) 同样会把 archived 行改成 read，
+    // 单条路径若排除 archived 反而会造成层间语义漂移。
     const user = isolated('read-archived')
     const created = await seed(user, { title: '已归档' })
     await updateNotification(created.id, user, { status: NotificationStatus.ARCHIVED })
@@ -578,6 +656,28 @@ describe('markNotificationRead 边界', () => {
 
     expect(result).toBe(true)
     expect(after!.status).toBe(NotificationStatus.READ)
+    expect(after!.read_at).toBeTruthy()
+  })
+
+  it('archived → read 的语义与批量层 bulkMarkNotifications(READ) 一致', async () => {
+    // 层间一致性钉子：单条与批量对 archived 行的处理必须一致。
+    const user = isolated('read-archived-bulk')
+    const single = await seed(user, { title: '单条归档' })
+    const bulk = await seed(user, { title: '批量归档' })
+
+    await updateNotification(single.id, user, { status: NotificationStatus.ARCHIVED })
+    await updateNotification(bulk.id, user, { status: NotificationStatus.ARCHIVED })
+
+    expect(await markNotificationRead(single.id, user)).toBe(true)
+    expect(await bulkMarkNotifications([bulk.id], user, NotificationStatus.READ)).toBe(1)
+
+    const singleAfter = await getNotification(single.id, user)
+    const bulkAfter = await getNotification(bulk.id, user)
+
+    expect(singleAfter!.status).toBe(NotificationStatus.READ)
+    expect(bulkAfter!.status).toBe(NotificationStatus.READ)
+    expect(singleAfter!.read_at).toBeTruthy()
+    expect(bulkAfter!.read_at).toBeTruthy()
   })
 
   it('标记别人的通知 → 返回 false 且状态不变（防越权）', async () => {

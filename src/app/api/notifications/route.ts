@@ -17,7 +17,7 @@ import {
   isValidNotificationPriority,
   isValidNotificationStatus,
 } from '@/lib/db/notifications'
-import { verify } from '@/lib/auth/jwt'
+import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
 import { logger } from '@/lib/logger'
 import {
   API_MAX_LIMIT,
@@ -53,48 +53,13 @@ async function ensureDatabaseInitialized() {
 // Auth
 // ============================================================================
 
-/**
- * 解析当前登录用户 ID。
- *
- * 令牌来源（优先级从高到低）：
- *   1. `Authorization: Bearer <token>` —— API 客户端 / 脚本
- *   2. `auth_token` cookie —— 浏览器端登录态
- *
- * - 无令牌 → 401
- * - 令牌无效 → 401
- * - agent 令牌（payload.type === 'agent'，无 sub）→ 403
- */
-async function resolveAuthenticatedUserId(request: NextRequest): Promise<
-  | { ok: true; userId: string }
-  | { ok: false; status: number; error: string }
-> {
-  const authHeader = request.headers.get('authorization')
-  let token: string | null = null
-
-  if (authHeader?.startsWith('Bearer ')) {
-    token = authHeader.substring(7)
-  } else {
-    token = request.cookies.get('auth_token')?.value ?? null
-  }
-
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authorization required' }
-  }
-
-  const result = await verify(token)
-
-  if (!result.valid || !result.payload) {
-    return { ok: false, status: 401, error: 'Invalid token' }
-  }
-
-  const payload = result.payload
-  const userId = payload.type === 'agent' ? undefined : payload.sub
-  if (!userId) {
-    return { ok: false, status: 403, error: 'Token is not associated with a user' }
-  }
-
-  return { ok: true, userId }
-}
+//
+// 鉴权统一走共享实现 `src/lib/auth/resolve-authenticated-user.ts`
+// （与 /api/user/settings、/api/user/avatar、以及 notifications 其余路由共用同一份口径）：
+//   1. `Authorization: Bearer <token>` —— API 客户端 / 脚本
+//   2. `auth_token` cookie —— 浏览器端登录态
+//   - 无令牌 → 401 / 令牌无效 → 401 / agent 令牌 → 403
+// 本文件不再持有本地副本，改动鉴权口径请改共享模块。
 
 // ============================================================================
 // GET /api/notifications

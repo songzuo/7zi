@@ -7,7 +7,8 @@
  *   - token 必须是已验证的 user token（agent token 不视为用户）
  *
  * 请求体/查询串里的 user_id 若存在，必须与 token 主体一致，否则 403（IDOR 防护）。
- * 该 helper 被 /api/user/settings 与 /api/user/avatar 共用，避免两套鉴权逻辑漂移。
+ * 该 helper 被 /api/user/settings、/api/user/avatar 与 /api/notifications{,/[id],/bulk}
+ * 共用，避免多套鉴权逻辑漂移。
  */
 import type { NextRequest } from 'next/server'
 import { verify } from '@/lib/auth/jwt'
