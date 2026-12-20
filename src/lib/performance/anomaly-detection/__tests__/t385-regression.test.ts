@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T385 边界回归测试 —— 异常检测域
  *
@@ -109,8 +108,8 @@ describe('T385 自适应阈值边界', () => {
     beforeEach(() => {
       detector = new OptimizedAnomalyDetector({
         minSamples: 5,
+        // 滑动窗口容量即为历史保留上限（DetectorConfig 没有独立的 maxHistorySize）
         windowSize: 50,
-        maxHistorySize: 100,
       })
     })
 

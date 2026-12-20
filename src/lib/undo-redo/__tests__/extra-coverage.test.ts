@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * T698 supplementary coverage for undo-redo (manager + middleware + index helpers)
  * Real production implementations only; no mocking of code under test.
@@ -14,8 +13,13 @@ import {
 import { undoRedo } from '../middleware'
 
 const st = () => useUndoRedoManager.getState()
-const entry = (type = 'update', desc = 'op', undo?, redo?, data?) =>
-  createHistoryEntry(type, desc, undo, redo, data)
+const entry = (
+  type = 'update',
+  desc = 'op',
+  undo?: () => void,
+  redo?: () => void,
+  data?: unknown
+) => createHistoryEntry(type, desc, undo, redo, data)
 
 beforeEach(() => {
   st().clear()

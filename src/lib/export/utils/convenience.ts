@@ -18,7 +18,7 @@ import { getTemplate } from './template-registry'
 // ============================================================================
 
 /** 多工作表导出配置 */
-export interface MultiSheetDefinition<T = Record<string, unknown>> {
+export interface MultiSheetDefinition<T extends object = Record<string, unknown>> {
   /** 工作表名 */
   name: string
   /** 数据 */
@@ -28,7 +28,7 @@ export interface MultiSheetDefinition<T = Record<string, unknown>> {
 }
 
 /** 多工作表导出请求 */
-export interface MultiSheetExportConfig<T = Record<string, unknown>> {
+export interface MultiSheetExportConfig<T extends object = Record<string, unknown>> {
   /** 文件名（不含扩展名） */
   filename: string
   /** 工作表列表 */
@@ -45,7 +45,7 @@ export interface MultiSheetExportConfig<T = Record<string, unknown>> {
  * @example
  * await exportData(rows, { filename: 'users', format: 'csv', fields })
  */
-export async function exportData<T extends Record<string, unknown>>(
+export async function exportData<T extends object>(
   data: T[],
   config: Partial<ExportConfig<T>> & { format?: ExportFormat }
 ): Promise<ExportResult> {
@@ -61,7 +61,7 @@ export async function exportData<T extends Record<string, unknown>>(
  * 使用已注册的模板导出数据
  * 模板不存在时返回失败结果（error 包含 '不存在'）。
  */
-export async function exportWithTemplate<T extends Record<string, unknown>>(
+export async function exportWithTemplate<T extends object>(
   data: T[],
   templateId: string,
   overrides: Partial<ExportConfig<T>> = {}
@@ -98,7 +98,7 @@ export async function exportWithTemplate<T extends Record<string, unknown>>(
 /**
  * 导出包含多个工作表的 Excel 文件
  */
-export async function exportMultiSheet<T extends Record<string, unknown>>(
+export async function exportMultiSheet<T extends object>(
   config: MultiSheetExportConfig<T>
 ): Promise<ExportResult> {
   try {

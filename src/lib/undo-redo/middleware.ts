@@ -13,6 +13,22 @@ import type { UndoRedoMiddlewareConfig, HistoryState } from './types'
 type Write<T, U> = Omit<T, keyof U> & U
 type Cast<T, U> = T extends U ? T : U
 
+/**
+ * 从 StoreApi 里取出 state 类型，并叠加 undo-redo 的动作与派生字段。
+ *
+ * middleware 在运行时会把 `undo` / `redo` / `canUndo` 等写进 state 本身
+ * （见 `enhancedStore`），因此类型层面必须让 `getState()` 返回叠加后的类型，
+ * 否则调用方拿到的 state 上没有 undo/redo，只能靠 `as` 强转掩盖
+ * （原测试里的 `as UndoRedoState` 强转在嵌套 state 场景下会直接报
+ * TS2352 "neither type sufficiently overlaps"）。
+ *
+ * 用 `[S] extends [{ getState: () => infer T }]` 而不是 `S extends ...`：
+ * 后者是分配式条件类型，遇到 `never` 会整个塌成 `never`。
+ */
+type UndoRedoStateOf<S> = [S] extends [{ getState: () => infer T }]
+  ? T & UndoRedoStoreActions
+  : never
+
 type UndoRedoImpl = <
   T,
   Mps extends [StoreMutatorIdentifier, unknown][] = [],
@@ -28,7 +44,23 @@ declare module 'zustand/vanilla' {
     // `A` is intentionally referenced only to keep the type parameter "used":
     // interface merging requires the type parameter list to be *identical* to
     // zustand's base declaration, so it cannot be renamed or dropped.
-    'zustand/undo-redo': Write<Cast<S, object>, UndoRedoStoreActions> & (A extends unknown ? unknown : unknown)
+    //
+    // 关键 1：这里必须用**非分配式**的条件类型 `[A] extends [never] ? ... : ...`。
+    // 原来的写法 `A extends unknown ? unknown : unknown` 是分配式条件类型 ——
+    // 当 mutator 的第二个类型参数 A = never 时，`never` 分配的结果是 `never`，
+    // 于是整个 StoreMutator 类型退化成 never，链式调用 `create()(undoRedo(...))`
+    // 的返回类型变成 never，导致「This expression is not callable /
+    // Property 'getState' does not exist on type 'never'」这一整片错误
+    // （R295-A 摘 @ts-nocheck 后暴露 103 处）。
+    // `[A] extends [never]` 用元组包一层即可关闭分配语义。
+    //
+    // 关键 2：必须**覆写 getState**。middleware 运行时会把自己的动作写进
+    // state（`enhancedStore`），若类型层不覆写 getState，`useStore.getState()`
+    // 的返回类型就缺少 undo/redo/canUndo，调用方只能靠 `as` 强转掩盖。
+    'zustand/undo-redo': Write<
+      S,
+      { getState: () => UndoRedoStateOf<S> }
+    > & ([A] extends [never] ? unknown : unknown)
   }
 }
 

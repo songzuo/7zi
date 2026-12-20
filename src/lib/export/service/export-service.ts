@@ -68,7 +68,7 @@ export interface ExportJobResponse {
 /**
  * 导出任务查询结果
  */
-export interface ExportJobQueryResult<T = Record<string, unknown>> {
+export interface ExportJobQueryResult<T extends object = Record<string, unknown>> {
   jobs: ExportJob<T>[]
   total: number
   page: number

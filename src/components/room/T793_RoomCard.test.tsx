@@ -1,21 +1,35 @@
-// @ts-nocheck
 // T793 新增：补 RoomCard 未覆盖分支（时间/成员派生、徽章、头像裁剪、菜单、列表/紧凑布局回调）
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import RoomCard from './RoomCard'
+import type { Mock } from 'vitest'
+import type { Room, RoomParticipant, RoomType, RoomVisibility } from '@/lib/websocket/rooms'
 
-const participant = (id, name, color = '#111') => ({ id, name, avatar: '', color, role: 'member', joinedAt: new Date(), isTyping: false, lastActivity: new Date(), isOnline: true })
-const room = (over = {}) => ({
+const participant = (id: string, name: string, color = '#111'): RoomParticipant => ({
+  id, name, avatar: '', color, role: 'member', joinedAt: new Date(),
+  isTyping: false, lastActivity: new Date(), isOnline: true,
+})
+const room = (over: Partial<Room> = {}): Room => ({
   id: 'r1', name: '目标房间', type: 'chat', visibility: 'public', ownerId: 'owner1',
+  documentId: 'doc-r1',
   participants: new Map([['owner1', participant('owner1', 'alice', '#f00')], ['u2', participant('u2', 'bob', '#0f0')]]),
+  data: { content: '', revision: 0 },
   config: { maxParticipants: 100, messageHistoryEnabled: true, persistenceEnabled: true, autoCleanupMinutes: 30, allowGuests: false, enforcePermissions: true },
   createdAt: new Date(), updatedAt: new Date(), lastActivity: new Date(), invites: new Set(), ...over,
 })
-const minsAgo = n => new Date(Date.now() - n * 60000)
-const daysAgo = n => new Date(Date.now() - n * 86400000)
+const minsAgo = (n: number) => new Date(Date.now() - n * 60000)
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000)
 
-let onClick, onJoin, onLeave, onDelete
-beforeEach(() => { onClick = vi.fn(); onJoin = vi.fn(); onLeave = vi.fn(); onDelete = vi.fn() })
+let onClick: Mock<() => void>
+let onJoin: Mock<(roomId: string) => void>
+let onLeave: Mock<(roomId: string) => void>
+let onDelete: Mock<(roomId: string) => void>
+beforeEach(() => {
+  onClick = vi.fn<() => void>()
+  onJoin = vi.fn<(roomId: string) => void>()
+  onLeave = vi.fn<(roomId: string) => void>()
+  onDelete = vi.fn<(roomId: string) => void>()
+})
 
 describe('T793 RoomCard derived values', () => {
   it('1 participant => "1 人在线"', () => {
@@ -58,14 +72,16 @@ describe('T793 RoomCard derived values', () => {
     expect(screen.queryByTitle('dave')).toBeNull()
   })
   it('type labels/icons specific: task/document/voice/video', () => {
-    const cases = [['task','📋','任务'],['document','📄','文档'],['voice','🎤','语音'],['video','📹','视频']]
+    const cases: Array<[RoomType, string, string]> = [
+      ['task','📋','任务'],['document','📄','文档'],['voice','🎤','语音'],['video','📹','视频'],
+    ]
     for (const [type, icon, label] of cases) {
       const { unmount } = render(<RoomCard room={room({ type })} currentUserId="x" />)
       expect(screen.getByText(icon)).toBeTruthy(); expect(screen.getByText(label)).toBeTruthy(); unmount()
     }
   })
   it('visibility invite-only/public icon+title specific', () => {
-    const { unmount } = render(<RoomCard room={room({ visibility: 'invite-only' })} currentUserId="x" />)
+    const { unmount } = render(<RoomCard room={room({ visibility: 'invite-only' as RoomVisibility })} currentUserId="x" />)
     const el = screen.getByText('✉️'); expect(el.getAttribute('title')).toBe('仅邀请'); unmount()
     render(<RoomCard room={room({ visibility: 'public' })} currentUserId="x" />)
     expect(screen.getByText('🌐').getAttribute('title')).toBe('公开')
@@ -99,6 +115,7 @@ describe('T793 RoomCard menu / callbacks', () => {
     // workspace 树卡片底部另有同名离开按钮(aria-label 离开房间)，菜单项以 orange 类区分，两树通用
     const menuLeave = screen.getAllByRole('button', { name: '离开房间' }).find(b => b.className.includes('text-orange-600'))
     expect(menuLeave).toBeTruthy()
+    if (!menuLeave) throw new Error('未找到菜单中的「离开房间」按钮')
     fireEvent.click(menuLeave)
     expect(onLeave).toHaveBeenCalledWith('r1'); expect(onClick).not.toHaveBeenCalled()
   })

@@ -37,26 +37,62 @@ export interface ExcelOptions {
 }
 
 /**
- * 字段配置
+ * 字段配置的公共部分（与具体键无关）
  */
-export interface ExportField<T = Record<string, unknown>> {
-  key: keyof T
+export interface ExportFieldBase {
   label: string
-  formatter?: (value: T[keyof T], row: T) => string | number | boolean | null
   defaultSelected?: boolean
   description?: string
   group?: string
   order?: number
   required?: boolean
-  validator?: (value: T[keyof T]) => boolean | string
   width?: number
   numFmt?: string
 }
 
 /**
+ * 单个键对应的字段配置
+ *
+ * `T[K]` 为该字段值的精确类型，因此 `formatter` / `validator` 的入参
+ * 无需在调用处再做断言或 `as any`。
+ */
+export interface ExportFieldOf<T extends object, K extends keyof T> extends ExportFieldBase {
+  key: K
+  formatter?: (value: T[K], row: T) => string | number | boolean | null
+  validator?: (value: T[K]) => boolean | string
+}
+
+/**
+ * 字段配置
+ *
+ * 按 `keyof T` 展开成可判别联合：数组字面量中的每个字段都会依据自身的
+ * `key` 收窄到唯一成员，从而让 `formatter` / `validator` 拿到精确的值类型。
+ */
+export type ExportField<T extends object = Record<string, unknown>> = {
+  [K in keyof T]-?: ExportFieldOf<T, K>
+}[keyof T]
+
+/**
+ * 内部使用的字段视图
+ *
+ * 运行时无法保留 `key` 与值类型之间的关联（联合类型在遍历时会退化），
+ * 因此内部统一按 `unknown` 接收值，再由调用点负责收窄。
+ */
+interface ExportFieldRuntime<T> extends ExportFieldBase {
+  key: keyof T
+  formatter?: (value: unknown, row: T) => string | number | boolean | null
+  validator?: (value: unknown) => boolean | string
+}
+
+/** 将可判别联合字段收敛为内部视图 */
+function toRuntimeField<T extends object>(field: ExportField<T>): ExportFieldRuntime<T> {
+  return field as unknown as ExportFieldRuntime<T>
+}
+
+/**
  * 导出配置
  */
-export interface ExportConfig<T = Record<string, unknown>> {
+export interface ExportConfig<T extends object = Record<string, unknown>> {
   filename: string
   format: ExportFormat
   fields: ExportField<T>[]
@@ -97,7 +133,7 @@ export interface ExportResult {
  * 1. 构造时传入配置：`new DataExporter(cfg).export(data)`
  * 2. 导出时传入配置：`new DataExporter().export(data, cfg)`
  */
-export class DataExporter<T extends Record<string, unknown> = Record<string, unknown>> {
+export class DataExporter<T extends object = Record<string, unknown>> {
   private readonly baseConfig?: Partial<ExportConfig<T>>
 
   constructor(config?: Partial<ExportConfig<T>>) {
@@ -317,8 +353,8 @@ export class DataExporter<T extends Record<string, unknown> = Record<string, unk
    * - 指定 selectedFields 时按其过滤
    * - 否则排除 defaultSelected === false 的字段
    */
-  private getSelectedFields(config: ExportConfig<T>): ExportField<T>[] {
-    const all = [...(config.fields ?? [])]
+  private getSelectedFields(config: ExportConfig<T>): ExportFieldRuntime<T>[] {
+    const all = (config.fields ?? []).map(toRuntimeField)
     const filtered =
       config.selectedFields && config.selectedFields.length > 0
         ? all.filter(f => config.selectedFields!.includes(f.key))
@@ -329,7 +365,7 @@ export class DataExporter<T extends Record<string, unknown> = Record<string, unk
   /**
    * 处理数据
    */
-  private processData(data: T[], fields: ExportField<T>[], config: ExportConfig<T>): T[] {
+  private processData(data: T[], fields: ExportFieldRuntime<T>[], config: ExportConfig<T>): T[] {
     let processed = [...(data ?? [])]
 
     // 数据转换
@@ -350,7 +386,7 @@ export class DataExporter<T extends Record<string, unknown> = Record<string, unk
    */
   private validateRows(
     rows: T[],
-    fields: ExportField<T>[],
+    fields: ExportFieldRuntime<T>[],
     config: ExportConfig<T>
   ): Array<{ row: number; field: string; message: string }> {
     const errors: Array<{ row: number; field: string; message: string }> = []
@@ -403,10 +439,10 @@ export class DataExporter<T extends Record<string, unknown> = Record<string, unk
    * - 有 formatter 时完全交给 formatter 处理（formatter 可接收 null）
    * - 无 formatter 时 null / undefined 保留为 null
    */
-  private formatValue(value: unknown, field: ExportField<T>, row: T): string | number | boolean | null {
+  private formatValue(value: unknown, field: ExportFieldRuntime<T>, row: T): string | number | boolean | null {
     // 使用自定义格式化器
     if (field.formatter) {
-      const result = field.formatter(value as T[keyof T], row)
+      const result = field.formatter(value, row)
       return result === undefined ? null : result
     }
 

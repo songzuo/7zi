@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview analytics 集成测试
  * @description 测试完整的分析仪表盘功能，包括实时更新、数据筛选、导出等
@@ -16,20 +15,28 @@ import { type AnalyticsMetrics, type TimeSeriesDataPoint } from '@/lib/types/ana
 
 const mockFetch = vi.fn()
 
+/**
+ * ResponseInit 在 lib.dom 里**没有** `ok` 字段（ok 由 status 派生），
+ * 但 fetch 桩里经常要显式指定，这里扩展一个本地 init 类型。
+ */
+interface MockResponseInit extends ResponseInit {
+  ok?: boolean
+}
+
 // Create a proper mock Response object
 class MockResponse implements Response {
   ok: boolean
   status: number
   statusText: string
   headers: Headers
-  body: ReadableStream | null = null
+  body: Response['body'] = null
   bodyUsed = false
   redirected = false
   type: ResponseType = 'basic'
   url = ''
-  private data: any
+  private data: unknown
 
-  constructor(data: any, init?: ResponseInit) {
+  constructor(data: unknown, init?: MockResponseInit) {
     this.data = data
     this.ok = init?.ok ?? (init?.status ?? 200) < 400
     this.status = init?.status ?? 200
@@ -37,7 +44,7 @@ class MockResponse implements Response {
     this.headers = init?.headers ? new Headers(init.headers) : new Headers()
   }
 
-  async json() {
+  async json(): Promise<any> {
     if (this.data instanceof Blob) {
       const text = await this.text()
       try {
@@ -50,24 +57,28 @@ class MockResponse implements Response {
     return this.data
   }
 
-  async text() {
+  async text(): Promise<string> {
     if (this.data instanceof Blob) {
       return this.data.text()
     }
     return typeof this.data === 'string' ? this.data : JSON.stringify(this.data)
   }
 
-  async blob() {
+  async blob(): Promise<Blob> {
     if (this.data instanceof Blob) return this.data
     return new Blob([JSON.stringify(this.data)], { type: 'application/json' })
   }
 
-  async arrayBuffer() {
+  async arrayBuffer(): Promise<ArrayBuffer> {
     const text = await this.text()
     return new TextEncoder().encode(text).buffer
   }
 
-  async formData() {
+  async bytes(): Promise<Uint8Array<ArrayBuffer>> {
+    return new TextEncoder().encode(await this.text())
+  }
+
+  async formData(): Promise<FormData> {
     throw new Error('Not implemented')
   }
 
@@ -511,7 +522,9 @@ describe('AnalyticsDashboard - Export', () => {
     const appendSpy = vi.spyOn(document.body, 'appendChild').mockImplementation(() => {
       return document.createElement('div')
     })
-    const removeSpy = vi.spyOn(document.body, 'removeChild').mockImplementation(() => {})
+    const removeSpy = vi
+      .spyOn(document.body, 'removeChild')
+      .mockImplementation((node) => node)
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     render(<AnalyticsDashboard locale="en" />)

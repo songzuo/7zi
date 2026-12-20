@@ -245,8 +245,8 @@ export function percentFormatter(decimals: number = 2): FieldFormatter<unknown> 
  */
 export function enumFormatter<T = string>(
   mapping: Record<string, string>
-): FieldFormatter<T> {
-  return (value: T): string => {
+): FieldFormatter<T | null | undefined> {
+  return (value: T | null | undefined): string => {
     if (isBlank(value)) return ''
     const key = String(value)
     if (Object.prototype.hasOwnProperty.call(mapping, key)) {

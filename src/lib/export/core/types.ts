@@ -16,7 +16,7 @@ import type { FilterCondition, PaginationOptions } from '../utils/filter-parser'
 /**
  * 导出请求
  */
-export interface ExportRequest<T = Record<string, unknown>> {
+export interface ExportRequest<T extends object = Record<string, unknown>> {
   /** 唯一请求ID */
   requestId: string
   /** 导出格式 */
@@ -42,7 +42,7 @@ export interface ExportRequest<T = Record<string, unknown>> {
 /**
  * 数据源配置
  */
-export interface DataSourceConfig<T = Record<string, unknown>> {
+export interface DataSourceConfig<T extends object = Record<string, unknown>> {
   /** 数据源类型 */
   type: 'table' | 'query' | 'custom'
   /** 表名或查询名称 */
@@ -65,7 +65,7 @@ export interface DataSourceConfig<T = Record<string, unknown>> {
 /**
  * 导出服务导出配置（扩展版）
  */
-export interface ExportServiceExportConfig<T = Record<string, unknown>> {
+export interface ExportServiceExportConfig<T extends object = Record<string, unknown>> {
   /** 文件名 */
   filename: string
   /** 字段配置 */

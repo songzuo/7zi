@@ -45,7 +45,7 @@ function isExportJobProgress(value: unknown): value is ExportJobProgress {
 /**
  * 导出任务
  */
-export interface ExportJob<T = Record<string, unknown>> {
+export interface ExportJob<T extends object = Record<string, unknown>> {
   id: string
   requestId: string
   status: ExportJobStatus
@@ -107,7 +107,7 @@ const DEFAULT_CONFIG: Required<ExportQueueConfig> = {
  * 导出任务队列
  * 使用 Bull 队列管理后台导出任务
  */
-export class ExportQueue<T = Record<string, unknown>> {
+export class ExportQueue<T extends object = Record<string, unknown>> {
   private queue: Queue
   private config: Required<ExportQueueConfig>
   private jobStore: Map<string, ExportJob<T>> = new Map()

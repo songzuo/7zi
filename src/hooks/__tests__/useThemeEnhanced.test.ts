@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * Tests for useThemeEnhanced hook
  * Enhanced theme management hook with system preference detection
@@ -21,6 +20,32 @@ const mockSettings = {
   theme: 'system' as Theme,
   language: 'en',
   notifications: true,
+}
+
+/**
+ * 构造一个完整的 MediaQueryList 桩。
+ *
+ * 之前各用例里手搓的 `{ matches, addEventListener, removeEventListener }`
+ * 并不满足 MediaQueryList（缺 media / onchange / addListener / removeListener /
+ * dispatchEvent），所以 `window.matchMedia = mockMatchMedia` 只能靠 @ts-nocheck
+ * 才塞得进去。这里统一走工厂函数，产出真正可赋值给 matchMedia 的对象。
+ */
+function createMockMediaQueryList(
+  matches: boolean,
+  onChange?: (listener: (event: MediaQueryListEvent) => void) => void
+): MediaQueryList {
+  return {
+    matches,
+    media: '(prefers-color-scheme: dark)',
+    onchange: null,
+    addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (type === 'change') onChange?.(listener)
+    }) as MediaQueryList['addEventListener'],
+    removeEventListener: vi.fn() as MediaQueryList['removeEventListener'],
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(() => true),
+  }
 }
 
 vi.mock('@/stores/preferencesStore', () => ({
@@ -65,11 +90,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should detect system preference for dark mode', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(true))
       window.matchMedia = mockMatchMedia
 
       const { result } = renderHook(() => useThemeEnhanced())
@@ -79,11 +100,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should detect system preference for light mode', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(false))
       window.matchMedia = mockMatchMedia
 
       const { result } = renderHook(() => useThemeEnhanced())
@@ -167,11 +184,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should toggle from system to dark', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(false))
       window.matchMedia = mockMatchMedia
 
       const { result } = renderHook(() => useThemeEnhanced())
@@ -184,11 +197,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should toggle from system to light', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(true))
       window.matchMedia = mockMatchMedia
 
       const { result } = renderHook(() => useThemeEnhanced())
@@ -295,13 +304,11 @@ describe('useThemeEnhanced', () => {
   describe('System Preference Changes', () => {
     it('should update system preference on media query change', () => {
       const mockListener = vi.fn()
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn((event, listener) => {
+      const mockMatchMedia = vi.fn(() =>
+        createMockMediaQueryList(false, (listener) => {
           mockListener.mockImplementation(listener)
-        }),
-        removeEventListener: vi.fn(),
-      }))
+        })
+      )
       window.matchMedia = mockMatchMedia
 
       const { result } = renderHook(() => useThemeEnhanced())
@@ -318,13 +325,11 @@ describe('useThemeEnhanced', () => {
 
     it('should update isDark when system theme changes', () => {
       const mockListener = vi.fn()
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn((event, listener) => {
+      const mockMatchMedia = vi.fn(() =>
+        createMockMediaQueryList(false, (listener) => {
           mockListener.mockImplementation(listener)
-        }),
-        removeEventListener: vi.fn(),
-      }))
+        })
+      )
       window.matchMedia = mockMatchMedia
 
       mockSettings.theme = 'system'
@@ -342,13 +347,11 @@ describe('useThemeEnhanced', () => {
 
     it('should not affect isDark when theme is explicitly set', () => {
       const mockListener = vi.fn()
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn((event, listener) => {
+      const mockMatchMedia = vi.fn(() =>
+        createMockMediaQueryList(false, (listener) => {
           mockListener.mockImplementation(listener)
-        }),
-        removeEventListener: vi.fn(),
-      }))
+        })
+      )
       window.matchMedia = mockMatchMedia
 
       mockSettings.theme = 'dark'
@@ -372,10 +375,10 @@ describe('useThemeEnhanced', () => {
       const removeEventListener = vi.fn()
       const addEventListener = vi.fn()
       const mediaQueryList = {
-        matches: false,
+        ...createMockMediaQueryList(false),
         addEventListener,
         removeEventListener,
-      }
+      } as MediaQueryList
       const mockMatchMedia = vi.fn(() => mediaQueryList)
       window.matchMedia = mockMatchMedia
 
@@ -407,11 +410,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should return isDark correctly for system theme (dark)', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(true))
       window.matchMedia = mockMatchMedia
 
       mockSettings.theme = 'system'
@@ -422,11 +421,7 @@ describe('useThemeEnhanced', () => {
     })
 
     it('should return isDark correctly for system theme (light)', () => {
-      const mockMatchMedia = vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }))
+      const mockMatchMedia = vi.fn(() => createMockMediaQueryList(false))
       window.matchMedia = mockMatchMedia
 
       mockSettings.theme = 'system'
@@ -480,9 +475,12 @@ describe('useThemeEnhanced', () => {
       expect(result.current.isDark).toBeDefined()
       expect(result.current.setTheme).toBeDefined()
       expect(result.current.toggleTheme).toBeDefined()
-      expect(result.current.cycleTheme).toBeUndefined()
-      expect(result.current.resetTheme).toBeUndefined()
-      expect(result.current.systemPrefersDark).toBeUndefined()
+      // useThemeSimple 只返回子集，多出来的字段一律不存在。
+      // 直接访问 result.current.cycleTheme 会被 TS 拦下（不在返回类型里），
+      // 所以用 in 断言「不存在」。
+      expect('cycleTheme' in result.current).toBe(false)
+      expect('resetTheme' in result.current).toBe(false)
+      expect('systemPrefersDark' in result.current).toBe(false)
     })
 
     it('should set theme correctly', () => {

@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * useWebRTCMeeting Hook Tests
  *
@@ -120,7 +119,10 @@ describe('useWebRTCMeeting', () => {
       close: vi.fn(),
       iceGatheringState: 'complete',
       iceConnectionState: 'connected',
-    }))
+      // lib.dom 的 RTCPeerConnection 构造器带静态 generateCertificate，
+      // 补上以满足完整类型（测试里不会被调用）。
+      generateCertificate: vi.fn().mockResolvedValue(new Uint8Array()),
+    })) as unknown as typeof RTCPeerConnection
   })
 
   afterEach(() => {
@@ -554,9 +556,12 @@ describe('useWebRTCMeeting', () => {
 
       expect(audioElement).not.toBeNull()
       expect(audioElement).toBeInstanceOf(HTMLAudioElement)
-      expect(audioElement.autoplay).toBe(true)
-      expect(audioElement.style.display).toBe('none')
-      expect(document.body.contains(audioElement)).toBe(true)
+      // getAudioElement 的返回类型是 HTMLAudioElement | null，
+      // 断言 not.toBeNull 后 TS 不会自动收窄，所以显式收窄一次。
+      const audio = audioElement as HTMLAudioElement
+      expect(audio.autoplay).toBe(true)
+      expect(audio.style.display).toBe('none')
+      expect(document.body.contains(audio)).toBe(true)
 
       // 再次调用应返回同一个元素（而不是新建）
       const again = result.current.getAudioElement('non-existent-peer')

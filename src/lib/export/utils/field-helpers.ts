@@ -23,7 +23,7 @@ export interface FieldSpec<T = Record<string, unknown>> {
 }
 
 /** 字段分组结果 */
-export type FieldGroups<T = Record<string, unknown>> = Record<
+export type FieldGroups<T extends object = Record<string, unknown>> = Record<
   string,
   ExportField<T>[]
 >

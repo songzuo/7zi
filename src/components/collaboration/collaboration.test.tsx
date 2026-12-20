@@ -1,15 +1,25 @@
-// @ts-nocheck
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
+import type { ConnectionState, CollaborationRoomUser } from '@/lib/websocket'
+import type { CollaborationActions, CollaborationState } from '@/lib/websocket/useCollaboration'
+
 // ---- Mock collaboration boundary (WebSocket hook) only ----
+type DocumentUpdateCallback = (document: { content: string; revision: number }) => void
+
 const collab = vi.hoisted(() => ({
-  state: null as any,
+  state: null as (CollaborationState & CollaborationActions) | null,
   joinRoom: vi.fn(), leaveRoom: vi.fn(), sendOperation: vi.fn(), moveCursor: vi.fn(),
   setTyping: vi.fn(), reconnect: vi.fn(), connect: vi.fn(), disconnect: vi.fn(),
-  docCb: null as any,
 }))
+
+/**
+ * onDocumentUpdate 注册的回调。
+ * 放在模块作用域（而非 vi.hoisted 内）是因为 vi.mock 工厂在导入时就会执行，
+ * 那时模块级的 let 还未初始化，存在 TDZ 风险。
+ */
+let docCb: DocumentUpdateCallback | null = null
 vi.mock('@/lib/websocket', () => ({
   useCollaboration: () => collab.state,
 }))
@@ -18,25 +28,64 @@ import { RemoteSelectionHighlight, SelectionHighlighter, CursorWithSelection, Ty
 import { TaskEditor } from './TaskEditor'
 import { TaskEditorCollaboration, CollaborationToggle, CollaborationStatus } from './TaskEditorCollaboration'
 
-function baseCollab(over = {}) {
+function baseCollab(over: Partial<CollaborationState & CollaborationActions> = {}) {
   collab.state = {
-    connectionState: 'connected', isConnected: true, isInRoom: true, users: [], cursors: new Map(),
+    connectionState: 'connected', reconnectionState: 'idle', error: null,
+    isConnected: true, isInRoom: true, users: [], cursors: new Map(),
     document: { revision: 3, content: 'hello' }, typingUsers: [],
+    reconnectAttempts: 0,
+    connectionQuality: {
+      reconnectAttempts: 0, avgReconnectDelay: 0, successfulConnections: 1,
+      failedConnections: 0, totalDowntime: 0, isPageVisible: true,
+    },
     connect: collab.connect, disconnect: collab.disconnect, reconnect: collab.reconnect,
     joinRoom: collab.joinRoom, leaveRoom: collab.leaveRoom, sendOperation: collab.sendOperation,
     moveCursor: collab.moveCursor, setTyping: collab.setTyping,
-    onDocumentUpdate: (cb) => { collab.docCb = cb; return () => {} },
+    openDocument: vi.fn(), syncDocument: vi.fn(),
+    onDocumentUpdate: (cb) => { docCb = cb; return () => {} },
+    onUserJoined: () => () => {}, onUserLeft: () => () => {},
+    onCursorUpdate: () => () => {}, onTypingUpdate: () => () => {},
+    onError: () => () => {}, onReconnection: () => () => {},
     ...over,
   }
   return collab.state
 }
-const recentUser = (over = {}) => ({ id: 'u2', name: 'alice', color: '#f00', lastActivity: Date.now(), ...over })
+/**
+ * 用例里用 `Date.now() - N` 表示时间戳，而 RoomUser.lastActivity 是 Date。
+ * 这里统一接受 number | Date 并归一化成 Date。
+ */
+type RecentUserOverrides = Partial<Omit<CollaborationRoomUser, 'lastActivity'>> & {
+  lastActivity?: number | Date
+}
+const recentUser = (over: RecentUserOverrides = {}): CollaborationRoomUser => {
+  const { lastActivity, ...rest } = over
+  return {
+    id: 'u2', name: 'alice', color: '#f00', joinedAt: new Date(),
+    isTyping: false,
+    ...rest,
+    lastActivity:
+      lastActivity === undefined
+        ? new Date()
+        : lastActivity instanceof Date
+          ? lastActivity
+          : new Date(lastActivity),
+  }
+}
 
-beforeEach(() => { vi.clearAllMocks(); baseCollab() })
+/**
+ * 触发远端文档更新。onDocumentUpdate 未注册时直接抛错，
+ * 避免 null 断言把「没注册」这个真实失败悄悄吞掉。
+ */
+function emitDocUpdate(doc: { content: string; revision: number }): void {
+  if (!docCb) throw new Error('onDocumentUpdate was not registered')
+  docCb(doc)
+}
+
+beforeEach(() => { vi.clearAllMocks(); docCb = null; baseCollab() })
 afterEach(() => { vi.restoreAllMocks(); baseCollab() })
 
 describe('ConnectionStatus', () => {
-  it.each([
+  it.each<[ConnectionState, string, string]>([
     ['connected', 'Connected', 'bg-green-500'], ['connecting', 'Connecting...', 'bg-yellow-500'],
     ['reconnecting', 'Reconnecting...', 'bg-yellow-500'], ['disconnected', 'Disconnected', 'bg-zinc-400'],
     ['error', 'Connection Error', 'bg-red-500'],
@@ -46,7 +95,7 @@ describe('ConnectionStatus', () => {
     expect(container.innerHTML).toContain(cls)
   })
   it('unknown state text', () => {
-    render(<ConnectionStatus connectionState={'weird' as any} />)
+    render(<ConnectionStatus connectionState={'weird' as unknown as ConnectionState} />)
     expect(screen.getByText('Unknown')).toBeTruthy()
   })
   it('room user count only when in room, singular/plural', () => {
@@ -149,9 +198,9 @@ describe('TaskEditor (collaboration degradation locked)', () => {
   it('remote doc update with higher revision replaces content, stale ignored', () => {
     render(<TaskEditor {...props} />)
     const ta = screen.getByPlaceholderText(/Start typing/)
-    act(() => collab.docCb({ revision: 2, content: 'stale' }))
+    act(() => emitDocUpdate({ revision: 2, content: 'stale' }))
     expect((ta as HTMLTextAreaElement).value).toBe('hello')
-    act(() => collab.docCb({ revision: 9, content: 'remote text' }))
+    act(() => emitDocUpdate({ revision: 9, content: 'remote text' }))
     expect((ta as HTMLTextAreaElement).value).toBe('remote text')
   })
   it('joins room when connected', () => {
@@ -171,7 +220,7 @@ describe('TaskEditorCollaboration + toggle/status', () => {
   } as const
   it('showCollaboration=false: editable offline, header hidden, onTaskUpdate called', () => {
     const onTaskUpdate = vi.fn()
-    render(<TaskEditorCollaboration task={task as any} showCollaboration={false} onTaskUpdate={onTaskUpdate} />)
+    render(<TaskEditorCollaboration task={task} showCollaboration={false} onTaskUpdate={onTaskUpdate} />)
     expect(screen.queryByText('#9')).toBeNull()
     const ta = screen.getByPlaceholderText('Add task description...')
     expect(ta).not.toBeDisabled()
@@ -180,7 +229,7 @@ describe('TaskEditorCollaboration + toggle/status', () => {
     expect(collab.sendOperation).not.toHaveBeenCalled()
   })
   it('connected collaboration: header, typing sends op, cursor move calls moveCursor', () => {
-    render(<TaskEditorCollaboration task={task as any} userId="me" />)
+    render(<TaskEditorCollaboration task={task} userId="me" />)
     expect(screen.getByText('Collab Task')).toBeTruthy(); expect(screen.getByText('#9')).toBeTruthy()
     const ta = screen.getByPlaceholderText('Add task description...')
     fireEvent.change(ta, { target: { value: 'body text!' } })
@@ -192,8 +241,8 @@ describe('TaskEditorCollaboration + toggle/status', () => {
   })
   it('remote update notifies parent via onTaskUpdate', () => {
     const onTaskUpdate = vi.fn()
-    render(<TaskEditorCollaboration task={task as any} userId="me" onTaskUpdate={onTaskUpdate} />)
-    act(() => collab.docCb({ revision: 8, content: 'from peer' }))
+    render(<TaskEditorCollaboration task={task} userId="me" onTaskUpdate={onTaskUpdate} />)
+    act(() => emitDocUpdate({ revision: 8, content: 'from peer' }))
     expect(onTaskUpdate).toHaveBeenCalledWith('t9', { body: 'from peer' })
   })
   it('CollaborationToggle states and click', () => {

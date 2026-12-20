@@ -11,7 +11,7 @@ import type { ExportField, ExportConfig, ExportFormat } from '../core/exporter'
 // ============================================================================
 
 /** 导出模板 */
-export interface ExportTemplate<T = Record<string, unknown>> {
+export interface ExportTemplate<T extends object = Record<string, unknown>> {
   /** 模板 ID */
   id: string
   /** 模板名称（同时作为默认导出文件名） */
@@ -43,7 +43,7 @@ const templateStore = new Map<string, ExportTemplate<never>>()
  * 注册（或覆盖）一个导出模板
  * 同 ID 重复注册会覆盖旧模板。
  */
-export function registerTemplate<T = Record<string, unknown>>(
+export function registerTemplate<T extends object = Record<string, unknown>>(
   template: ExportTemplate<T>
 ): ExportTemplate<T> {
   if (!template || !template.id) {
@@ -63,7 +63,7 @@ export function registerTemplate<T = Record<string, unknown>>(
 /**
  * 获取模板，不存在时返回 undefined
  */
-export function getTemplate<T = Record<string, unknown>>(
+export function getTemplate<T extends object = Record<string, unknown>>(
   id: string
 ): ExportTemplate<T> | undefined {
   if (!id) return undefined
@@ -73,7 +73,7 @@ export function getTemplate<T = Record<string, unknown>>(
 /**
  * 获取所有已注册模板
  */
-export function getAllTemplates<T = Record<string, unknown>>(): ExportTemplate<T>[] {
+export function getAllTemplates<T extends object = Record<string, unknown>>(): ExportTemplate<T>[] {
   return Array.from(templateStore.values()) as unknown as ExportTemplate<T>[]
 }
 

@@ -1,4 +1,3 @@
-// @ts-nocheck - 边界测试，包含故意的类型混用
 /**
  * @fileoverview 导出域边界用例
  * @description 覆盖 null/undefined、空数组、格式化器契约、模板注册删除、数值边界
@@ -33,7 +32,22 @@ import {
   clearTemplates,
 } from '../index'
 
-const row = { id: 1, name: 'A', active: true, amount: 10, tags: ['x'] }
+/**
+ * 测试用行数据
+ *
+ * 只声明测试实际用到的字段；导出器泛型约束已放宽为 `object`，
+ * 因此不再需要 `& Record<string, unknown>` 索引签名，
+ * `formatter` / `validator` 也能拿到精确值类型。
+ */
+type Row = {
+  id: number
+  name: string
+  active: boolean
+  amount: number
+  tags: string[]
+}
+
+const row: Row = { id: 1, name: 'A', active: true, amount: 10, tags: ['x'] }
 
 // ============================================================================
 // 格式化器边界
@@ -328,7 +342,7 @@ describe('模板边界', () => {
 
 describe('导出边界', () => {
   it('exportData 应该支持空数组', async () => {
-    const result = await exportData([], {
+    const result = await exportData<Row>([], {
       filename: 'empty',
       format: 'csv',
       fields: [{ key: 'id', label: 'ID' }],
@@ -455,9 +469,9 @@ describe('校验边界', () => {
   })
 
   it('字段 validator 返回字符串时应该作为错误信息', async () => {
-    const exporter = new DataExporter()
+    const exporter = new DataExporter<Row>()
     const result = await exporter.export(
-      [{ id: -1, name: 'A' }],
+      [{ id: -1, name: 'A', active: true, amount: 0, tags: [] }],
       {
         filename: 'val',
         format: 'csv',

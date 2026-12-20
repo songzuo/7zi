@@ -1,4 +1,3 @@
-// @ts-nocheck - Test file with complex type issues
 /**
  * @fileoverview Undo-Redo Manager Tests
  * @description Tests for the undo-redo manager store
@@ -6,6 +5,26 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useUndoRedoManager, createHistoryEntry, pushOperation } from '../manager'
+import type { HistoryEntry } from '../types'
+
+/**
+ * 分组条目（`type: 'group'`）的 `data` 形状是 `{ entries: HistoryEntry[] }`。
+ *
+ * `HistoryEntry['data']` 的默认类型是 `unknown`，所以需要一个类型守卫来收窄，
+ * 而不是用 `as` 强转把类型问题藏起来。
+ */
+interface GroupEntryData {
+  entries: HistoryEntry[]
+}
+
+function isGroupData(data: unknown): data is GroupEntryData {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'entries' in data &&
+    Array.isArray((data as GroupEntryData).entries)
+  )
+}
 
 // Reset the manager before each test
 beforeEach(() => {
@@ -137,7 +156,15 @@ describe('Undo-Redo Manager', () => {
       const state = useUndoRedoManager.getState()
       expect(state.history).toHaveLength(1)
       expect(state.history[0].type).toBe('group')
-      expect(state.history[0].data?.entries).toHaveLength(3)
+      // `HistoryEntry` 的 `data` 默认是 `unknown`，分组条目的 data 是
+      // `{ entries: HistoryEntry[] }` —— 这里做一次显式收窄而不是强转，
+      // 免得把类型错误藏进 `as`。
+      const groupData = state.history[0].data
+      expect(groupData).toBeDefined()
+      expect(isGroupData(groupData)).toBe(true)
+      if (isGroupData(groupData)) {
+        expect(groupData.entries).toHaveLength(3)
+      }
     })
 
     it('should handle empty group', () => {
