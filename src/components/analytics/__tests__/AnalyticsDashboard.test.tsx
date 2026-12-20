@@ -173,8 +173,11 @@ describe('interactions', () => {
   it('settings button toggles FilterPanel; applying filter refetches with new metrics', async () => {
     render(<AnalyticsDashboard locale="en" refreshInterval={999999} />)
     await screen.findByText('42')
-    // settings & export share title in source; find by DOM order of title buttons
-    const titled = screen.getAllByTitle('Export'); fireEvent.click(titled[0])
+    // 筛选开关与导出按钮曾共用 title="Export"，只能靠索引区分（脆弱）。
+    // 现在筛选开关有独立的可访问名 "Filters"（aria-label + title），按语义定位。
+    const filtersToggle = screen.getByRole('button', { name: 'Filters' })
+    expect(filtersToggle).toHaveAttribute('title', 'Filters')
+    fireEvent.click(filtersToggle)
     expect(screen.getByText(/filterPanel:week/)).toBeInTheDocument()
     fireEvent.click(screen.getByText('apply-filter'))
     await waitFor(() => { const last = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]; if (fetchMock.mock.calls.length > 1) expect(JSON.parse(last[1].body).metrics).toEqual(['revenue']) })
@@ -207,7 +210,13 @@ describe('interactions', () => {
     ;(window.URL as any).createObjectURL = create; (window.URL as any).revokeObjectURL = revoke
     render(<AnalyticsDashboard locale="en" refreshInterval={999999} />)
     await screen.findByText('42'); const before = fetchMock.mock.calls.length
-    fireEvent.click(screen.getAllByTitle('Export')[1])
+    // 按语义定位导出按钮（可访问名 "Export"），不再用 getAllByTitle('Export')[1] 猜索引
+    const exportButton = screen.getByRole('button', { name: 'Export' })
+    expect(exportButton).toHaveAttribute('title', 'Export')
+    // 筛选开关不再被读成 "Export"：可访问名为 "Export" 的按钮必须唯一
+    expect(screen.getAllByRole('button', { name: 'Export' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+    fireEvent.click(exportButton)
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before))
     const expCall = fetchMock.mock.calls.find((c: any) => String(c[0]).includes('/export'))
     expect(expCall).toBeTruthy(); expect(JSON.parse(expCall[1].body).format).toBe('csv')

@@ -105,7 +105,8 @@ export function formatDuration(ms: number, options: FormatDurationOptions = {}):
   const { style = 'compact', inputUnit = 'ms', outputUnit = 'ms', precision } = options
 
   // Convert to ms if input is in seconds (audio-utils compatibility)
-  let durationMs = inputUnit === 's' ? ms * 1000 : ms
+  // 从此往后 durationMs 只被读取，不再重新赋值 —— 用 const 表达这个事实。
+  const durationMs = inputUnit === 's' ? ms * 1000 : ms
 
   if (durationMs <= 0) {
     if (style === 'hms') return '0:00'

@@ -97,14 +97,14 @@ global.fetch = mockFetch
 /**
  * 定位真正的「导出」按钮（表头那个，不是图表内部的小导出按钮）。
  *
- * 生产代码里，筛选面板开关（Settings 图标）和导出按钮（Download 图标）
- * **共用同一个 title={t.export}**（都是 "Export"），所以
- * `screen.getAllByTitle(/Export/i)[0]` 命中的是筛选开关而不是导出按钮 ——
- * 这一点让原来的导出用例实际上什么都没验证。
+ * 修复前：筛选面板开关（Settings 图标）和导出按钮（Download 图标）
+ * **共用同一个 title={t.export}**（都是 "Export"），只能靠索引/图标区分。
+ * 修复后：筛选开关有独立的可访问名 "Filters"，导出按钮是 "Export"，
+ * 因此这里可以直接按语义（可访问名 + Download 图标）定位，
+ * 不再依赖 DOM 顺序。
  *
- * 这里按「title 含 Export 且内含 Download 图标」定位：
- * tests/setup.ts 把 lucide-react 桩成了 `<span data-lucide="Download" />`，
- * 图表内部的小导出按钮只有 aria-label、没有 title，所以不会误命中。
+ * 注意：图表内部的小导出按钮 aria-label 是 "导出数据 / Export data"，
+ * 可访问名与 "Export" 不完全相等，所以不会误命中。
  */
 function getExportButton(): HTMLElement {
   const candidates = Array.from(
@@ -113,6 +113,18 @@ function getExportButton(): HTMLElement {
   const button = candidates.find(el => el.querySelector('[data-lucide="Download"]'))
   if (!button) {
     throw new Error('Export button (title="Export" + Download icon) not found')
+  }
+  return button
+}
+
+/** 筛选面板开关：可访问名 "Filters"，内含 Settings 图标。 */
+function getFiltersToggle(): HTMLElement {
+  const candidates = Array.from(
+    document.querySelectorAll<HTMLElement>('button[title="Filters"]')
+  )
+  const button = candidates.find(el => el.querySelector('[data-lucide="Settings"]'))
+  if (!button) {
+    throw new Error('Filters toggle (title="Filters" + Settings icon) not found')
   }
   return button
 }
@@ -356,10 +368,12 @@ describe('AnalyticsDashboard - Integration', () => {
     render(<AnalyticsDashboard locale="en" />)
 
     await waitFor(() => {
-      // Use getAllByTitle to avoid multiple element error
-      const settingsButtons = screen.getAllByTitle(/Export/i)
-      expect(settingsButtons.length).toBeGreaterThan(0)
-      fireEvent.click(settingsButtons[0])
+      // 筛选开关现在有独立的可访问名 "Filters"（不再复用 "Export"），
+      // 按语义定位，不用 getAllByTitle 猜索引。
+      const settingsButton = getFiltersToggle()
+      expect(settingsButton).toBeInTheDocument()
+      expect(settingsButton).toHaveAttribute('aria-label', 'Filters')
+      fireEvent.click(settingsButton)
     })
 
     // FilterPanel should be shown (with Filters header)

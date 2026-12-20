@@ -333,6 +333,7 @@ const AnalyticsDashboardComponent: React.FC<AnalyticsDashboardProps> = ({
     title: locale === 'zh' ? '数据分析' : 'Analytics Dashboard',
     refresh: locale === 'zh' ? '刷新' : 'Refresh',
     export: locale === 'zh' ? '导出' : 'Export',
+    filters: locale === 'zh' ? '筛选' : 'Filters',
     autoRefresh: locale === 'zh' ? '自动刷新' : 'Auto Refresh',
     lastUpdated: locale === 'zh' ? '最后更新' : 'Last Updated',
     loading: locale === 'zh' ? '加载中...' : 'Loading...',
@@ -371,7 +372,8 @@ const AnalyticsDashboardComponent: React.FC<AnalyticsDashboardProps> = ({
           <button
             onClick={() => setShowFilters(!showFilters)}
             className="rounded-lg border border-zinc-200 bg-white p-2 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
-            title={t.export}
+            title={t.filters}
+            aria-label={t.filters}
           >
             <Settings className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
           </button>
@@ -393,6 +395,7 @@ const AnalyticsDashboardComponent: React.FC<AnalyticsDashboardProps> = ({
             onClick={() => handleExport('csv')}
             className="rounded-lg border border-zinc-200 bg-white p-2 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
             title={t.export}
+            aria-label={t.export}
           >
             <Download className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
           </button>
