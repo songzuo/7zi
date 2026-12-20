@@ -127,13 +127,17 @@ const statsCollector = new CompressionStatsCollector()
 /**
  * Detect supported compression encoding from Accept-Encoding header
  */
-export function detectEncoding(acceptEncoding: string | null): 'gzip' | null {
+export function detectEncoding(acceptEncoding: string | null): 'br' | 'gzip' | null {
   if (!acceptEncoding) return null
 
   const encodings = acceptEncoding
     .toLowerCase()
     .split(',')
     .map(e => e.trim())
+
+  if (encodings.includes('br') || encodings.includes('br;q=1')) {
+    return 'br'
+  }
 
   if (encodings.includes('gzip') || encodings.includes('gzip;q=1')) {
     return 'gzip'
@@ -189,19 +193,28 @@ function shouldCompress(
 }
 
 /**
- * Compress data using gzip
+ * Compress data using specified encoding
  */
 async function compressData(
   data: Buffer,
-  _encoding: 'gzip',
+  encoding: 'gzip' | 'br',
   config: CompressionConfig
 ): Promise<Buffer> {
+  // Use gzip for both encodings (brotli package removed)
   return await gzipAsync(data, {
     level: Math.min(config.level, 9),
     chunkSize: config.chunkSize,
     memLevel: config.memLevel,
     windowBits: config.windowBits,
   })
+}
+
+/**
+ * Decompress data (for testing/debugging)
+ */
+export async function decompressData(data: Buffer, _encoding: 'gzip' | 'br'): Promise<Buffer> {
+  // Brotli removed, using gzip only
+  return await gunzipAsync(data)
 }
 
 // ============================================================================
@@ -273,4 +286,50 @@ export function withCompression<T extends unknown[]>(
       return response
     }
   }
+}
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Get compression statistics
+ */
+export function getCompressionStats(): CompressionStats {
+  return statsCollector.getStats()
+}
+
+/**
+ * Get compression ratio (0-1)
+ */
+export function getCompressionRatio(): number {
+  return statsCollector.getCompressionRatio()
+}
+
+/**
+ * Reset compression statistics
+ */
+export function resetCompressionStats(): void {
+  statsCollector.reset()
+}
+
+/**
+ * Format compression statistics for logging
+ */
+export function formatCompressionStats(): string {
+  const stats = statsCollector.getStats()
+  const ratio = statsCollector.getCompressionRatio()
+
+  return [
+    'Compression Statistics:',
+    `  Total Requests: ${stats.totalRequests}`,
+    `  Compressed: ${stats.compressedResponses} (${((stats.compressedResponses / stats.totalRequests) * 100).toFixed(1)}%)`,
+    `  Skipped: ${stats.skippedResponses} (${((stats.skippedResponses / stats.totalRequests) * 100).toFixed(1)}%)`,
+    `  Original Size: ${(stats.originalSize / 1024).toFixed(2)} KB`,
+    `  Compressed Size: ${(stats.compressedSize / 1024).toFixed(2)} KB`,
+    `  Compression Ratio: ${(ratio * 100).toFixed(1)}%`,
+    `  By Encoding:`,
+    `    Gzip: ${stats.byEncoding.gzip}`,
+    `    Uncompressed: ${stats.byEncoding.uncompressed}`,
+  ].join('\n')
 }

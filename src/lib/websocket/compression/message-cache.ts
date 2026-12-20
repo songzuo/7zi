@@ -186,8 +186,8 @@ export class MessageCache<T = unknown> {
         timestamp: Date.now(),
         lastAccess: Date.now()
       }
-      // 之前这三行挂着 @ts-expect-error（TS2578：指令未被使用），
-      // 属于 file 级 @ts-nocheck 迁移时留下的历史残留：
+      // 这三行曾经挂着 @ts-expect-error（TS2578：指令未被使用），是文件级
+      // 类型抑制迁移到行级指令时留下的历史残留，现已全部移除：
       // ensureCapacity(size: number) / cache.set(key, CacheEntry<T>) /
       // updateAccessOrder(key) 的签名本来就匹配，不需要任何类型逃逸。
       this.ensureCapacity(entry.size)

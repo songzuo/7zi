@@ -496,9 +496,35 @@ export function getNavigationTimingEntries(): PerformanceNavigationTiming[] | nu
 }
 
 /**
- * 格式化 Duration - 使用统一实现
+ * 格式化 Duration
+ *
+ * R287-A 修复说明：
+ * - 原先这里是 `export { formatDuration } from '@/lib/utils/format'`（纯再导出）。
+ *   该写法**不在本文件作用域内建立绑定**，导致下方 `timing` 默认导出对象里的
+ *   `formatDuration` shorthand 触发 TS18004（No value exists in scope for the
+ *   shorthand property 'formatDuration'）。
+ * - 恢复 `145530b862^` 的本地实现：既消除 TS18004（shorthash 有了真实绑定），
+ *   又保持 `@/lib/timing` 的既有对外行为契约不变
+ *   （0ms / <1ms→μs / <1s→ms 固定 1 位 / <60s→s 固定 2 位 / 其余→min 固定 1 位），
+ *   `src/lib/timing.test.ts` 与 `src/lib/__tests__/timing.test.ts` 锁定的正是这套输出。
+ * - 注：`@/lib/utils/format` 的 compact 风格在 ms<10 用 2 位小数、s≥10 用 1 位小数，
+ *   与本模块**不等价**；T894 报告提出的「收敛为单一实现」仍属待办（需先统一锁定测试）。
  */
-export { formatDuration } from '@/lib/utils/format'
+export function formatDuration(ms: number): string {
+  if (ms === 0) {
+    return '0ms';
+  }
+  if (ms < 1) {
+    return `${(ms * 1000).toFixed(0)}μs`;
+  }
+  if (ms < 1000) {
+    return `${ms.toFixed(1)}ms`;
+  }
+  if (ms < 60000) {
+    return `${(ms / 1000).toFixed(2)}s`;
+  }
+  return `${(ms / 60000).toFixed(1)}min`;
+}
 
 /**
  * 格式化时间（输入单位：微秒 μs）

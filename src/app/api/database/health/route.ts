@@ -8,7 +8,8 @@ import { createErrorResponse } from '@/lib/api/error-handler'
 import { getLocaleFromRequest } from '@/lib/api/user-messages'
 import { createApiContext, logApiError } from '@/lib/api/error-logger'
 import { withRateLimit } from '@/lib/middleware/rate-limit'
-import { withCors } from '@/middleware/cors'
+import { withCors, getEnvironmentOrigins } from '@/middleware/cors'
+import { logger } from '@/lib/logger'
 
 /**
  * Cache stats from getCacheStats()
@@ -130,9 +131,126 @@ async function GETHandler(request: Request) {
   }
 }
 
-export const GET = withCors(
-  withRateLimit((request: Request) => GETHandler(request), { windowMs: 60000, maxRequests: 50 })
-)
+/**
+ * 健康检查的限流包装
+ */
+const healthHandler = withRateLimit((request: Request) => GETHandler(request), {
+  windowMs: 60000,
+  maxRequests: 50,
+})
+
+/**
+ * 健康检查需要暴露限流响应头（探针/看板要读 X-RateLimit-*）
+ */
+const HEALTH_EXPOSED_HEADERS = [
+  'X-RateLimit-Limit',
+  'X-RateLimit-Remaining',
+  'X-RateLimit-Reset',
+  'Retry-After',
+]
+
+/**
+ * 按当前环境解析允许的跨域来源
+ *
+ * - 生产：读 CORS_ALLOWED_ORIGINS（显式白名单），未配置 → fail-closed
+ * - 开发/测试：读 CORS_DEV_ORIGINS，未配置则使用 localhost 列表
+ *
+ * 与 corsPolicies.strict(getEnvironmentOrigins()) 等价（同样的 origin + credentials
+ * 策略），区别在于本路由需要把 CORS 套在真实 handler 外面，而不是用 NextResponse.next()。
+ */
+function resolveAllowedOrigins(): string[] {
+  const origins = getEnvironmentOrigins()
+  if (process.env.NODE_ENV === 'production' && origins.length === 0) {
+    logger.error(
+      'CORS: 生产环境未配置 CORS_ALLOWED_ORIGINS，/api/database/health 将拒绝所有跨域请求（fail-closed）'
+    )
+  }
+  return origins
+}
+
+/**
+ * 生产环境跨域门禁：白名单外的来源直接 403，并返回可诊断信息。
+ *
+ * 与 withCors 内置的 onError 区别：这里会明确告知「配置缺失」还是「来源不在白名单」，
+ * 避免运维看到裸的 CORS_ERROR 无从下手。
+ */
+function productionCorsGuard(request: Request, allowedOrigins: string[]): NextResponse | null {
+  if (process.env.NODE_ENV !== 'production') return null
+
+  const requestOrigin = request.headers?.get('origin') ?? null
+
+  // 无 Origin 头（同源、curl、服务端探针）不视为跨域，放行
+  if (!requestOrigin) return null
+
+  if (allowedOrigins.includes(requestOrigin)) return null
+
+  const reason = allowedOrigins.length === 0 ? 'CORS_ALLOWED_ORIGINS_NOT_CONFIGURED' : 'ORIGIN_NOT_ALLOWED'
+
+  logger.warn('CORS: /api/database/health 跨域请求被拒绝', {
+    origin: requestOrigin,
+    reason,
+    allowedOrigins,
+  })
+
+  return NextResponse.json(
+    {
+      success: false,
+      error: {
+        type: 'CORS_ERROR',
+        message:
+          allowedOrigins.length === 0
+            ? 'CORS policy violation: CORS_ALLOWED_ORIGINS is not configured for production.'
+            : 'CORS policy violation: origin is not in the allowed list.',
+        reason,
+        allowedOrigins,
+        timestamp: new Date().toISOString(),
+      },
+    },
+    {
+      status: 403,
+      headers: {
+        Vary: 'Origin',
+      },
+    }
+  )
+}
+
+/**
+ * GET /api/database/health
+ *
+ * CORS 策略：corsPolicies.strict(getEnvironmentOrigins()) 等价配置
+ * （origin = 环境白名单，credentials = true），生产环境未配置白名单时 fail-closed。
+ */
+export const GET = async (request: Request): Promise<NextResponse> => {
+  const allowedOrigins = resolveAllowedOrigins()
+
+  const blocked = productionCorsGuard(request, allowedOrigins)
+  if (blocked) return blocked
+
+  return withCors(healthHandler, {
+    origin: allowedOrigins,
+    credentials: true,
+    exposedHeaders: HEALTH_EXPOSED_HEADERS,
+  })(request as never)
+}
+
+/**
+ * OPTIONS /api/database/health —— 预检请求
+ *
+ * withCors 内置处理 OPTIONS，返回 204 + CORS 头。
+ */
+export const OPTIONS = async (request: Request): Promise<NextResponse> => {
+  const allowedOrigins = resolveAllowedOrigins()
+
+  const blocked = productionCorsGuard(request, allowedOrigins)
+  if (blocked) return blocked
+
+  return withCors(async () => new NextResponse(null, { status: 204 }), {
+    origin: allowedOrigins,
+    credentials: true,
+    exposedHeaders: HEALTH_EXPOSED_HEADERS,
+  })(request as never)
+}
 
 /**
  * 计算健康分数 (0-100)

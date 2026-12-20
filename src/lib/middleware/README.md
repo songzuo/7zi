@@ -29,6 +29,32 @@ Comprehensive API protection system for the 7zi-project, featuring rate limiting
 - **Known bot patterns** (Googlebot, Bingbot, etc.)
 - **Suspicious bot patterns** (Scrapy, curl, wget, etc.)
 
+### 4. Idempotency Keys (`withIdempotencyKey`)
+
+- **Replays the first response** for a repeated `Idempotency-Key` instead of re-running the handler
+- **Key scope = HTTP method + path + key** (same key on another route is a different entry)
+- **TTL expiration** (default 24 h) and **LRU eviction** (default 1000 entries)
+- **Replay marker header** `Idempotent-Replay: true`
+- **Pluggable key extraction** (`keyGenerator`), **error hook** (`onError`), **external cache** (`cache`)
+
+### 5. Request Body Size Limit (`withRequestSizeLimit`)
+
+- **Default limit 2 MiB** (2 × 1024 × 1024 bytes), configurable via `maxBytes`
+- **HTTP 413 (Payload Too Large)** when the limit is exceeded
+- **Measures the real body** when `content-length` is missing or zero (chunked uploads can no longer bypass the limit)
+- **`onExceed` hook** for logging / metrics
+- **Body is restored** for the downstream handler after it has been measured
+
+### 6. Request Timeout (`withTimeout`)
+
+- **Hard timeout** for Node-side route handlers (default **30 s**)
+- **HTTP 504 (Gateway Timeout)** with body `{ error: 'Request Timeout' }` when the handler does not settle in time
+- **Timeout marker header** `X-Request-Timeout: true`
+- **Successful responses pass through unchanged** (same instance, no extra headers)
+- **Handler errors are never swallowed** — they keep bubbling up to the caller
+- **Timer is always cleared** in a `finally` branch, so the process can exit and tests never hang
+- Optional **`onTimeout(req)`** hook for logging / metrics
+
 ## Installation
 
 The middleware is already integrated into the project. Import from:
@@ -39,8 +65,16 @@ import {
   withCrawlerDetection,
   getUserIdentifier,
   checkUserRateLimit,
+  withIdempotencyKey,
+  withTimeout,
 } from '@/lib/middleware'
 ```
+
+> `withRequestSizeLimit` is **not** re-exported by the `@/lib/middleware` barrel — import it from its own module:
+>
+> ```typescript
+> import { withRequestSizeLimit } from '@/lib/middleware/with-request-size-limit'
+> ```
 
 ## Quick Start
 
@@ -120,6 +154,39 @@ export async function GET(request: NextRequest) {
 }
 ```
 
+### Idempotency Key
+
+```typescript
+import { withIdempotencyKey } from '@/lib/middleware'
+
+export const POST = withIdempotencyKey()(async request => {
+  const body = await request.json()
+  return NextResponse.json({ created: true, body }, { status: 201 })
+})
+```
+
+### Request Body Size Limit
+
+```typescript
+import { withRequestSizeLimit } from '@/lib/middleware/with-request-size-limit'
+
+export const POST = withRequestSizeLimit(async request => {
+  const body = await request.json()
+  return NextResponse.json({ received: true, body })
+})
+```
+
+### Request Timeout
+
+```typescript
+import { withTimeout } from '@/lib/middleware'
+
+export const POST = withTimeout(async request => {
+  const data = await slowWork()
+  return NextResponse.json({ data })
+})
+```
+
 ## Configuration
 
 ### Rate Limit Config
@@ -167,6 +234,245 @@ interface CrawlerDetectionConfig {
   // Action mode
   mode: 'block' | 'monitor' | 'passive'
 }
+```
+
+## Request Middleware
+
+### Idempotency Key (`withIdempotencyKey`)
+
+#### Purpose
+
+Guards non-idempotent endpoints (payments, order creation, webhook consumers) against duplicate
+submissions caused by client retries, network hiccups or double-clicks. The **first** request with a
+given `Idempotency-Key` executes the handler and its response is cached; every later request with the
+**same key + same HTTP method + same path** replays that cached response instead of executing the
+handler again.
+
+#### Import
+
+```typescript
+import { withIdempotencyKey, type IdempotencyKeyOptions } from '@/lib/middleware'
+```
+
+The factory is also exported as a default export from its own module:
+
+```typescript
+import withIdempotencyKey from '@/lib/middleware/with-idempotency-key'
+```
+
+#### Minimal runnable example
+
+```typescript
+import { NextResponse } from 'next/server'
+import { withIdempotencyKey } from '@/lib/middleware'
+
+export const POST = withIdempotencyKey()(async request => {
+  const body = await request.json()
+  return NextResponse.json({ created: true, body }, { status: 201 })
+})
+```
+
+Client side — send the same key on every retry:
+
+```bash
+curl -X POST https://example.com/api/orders \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: order-2026-12-19-0001' \
+  -d '{"itemId":"sku-1","qty":2}'
+```
+
+The second call with the same key returns the **first** response verbatim, plus the
+`Idempotent-Replay: true` header.
+
+#### Key parameters
+
+`withIdempotencyKey(options?: IdempotencyKeyOptions)` returns
+`withIdempotencyKeyHandler<T>(handler)` which returns
+`(req: NextRequest) => Promise<NextResponse<T>>`.
+
+| Option        | Type                                                   | Default           | Description                                                                                       |
+| ------------- | ------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------- |
+| `ttlMs`       | `number`                                               | `86400000` (24 h) | Lifetime of a cache entry in milliseconds.                                                         |
+| `maxEntries`  | `number`                                               | `1000`            | Maximum number of cached entries; the least recently used one is evicted when the limit is hit.    |
+| `headerName`  | `string`                                               | `'Idempotency-Key'` | Request header the key is read from (read case-insensitively).                                    |
+| `keyGenerator`| `(req: NextRequest) => string \| null`                 | read from header  | Custom key extraction. Returning `null` / `undefined`, or a string that is empty after trimming, means "this request does not take part in idempotency" and is passed straight through. |
+| `onError`     | `(err: unknown, req: NextRequest) => void`             | —                 | Hook invoked when the handler throws. The error is **not** cached and still propagates to the caller. |
+| `cache`       | `Map<string, IdempotencyKeyEntry>`                    | module-level shared map | Injectable cache, mostly used to isolate tests.                                                |
+
+Exported types: `IdempotencyKeyOptions` (re-exported by the `@/lib/middleware` barrel) and
+`IdempotencyKeyEntry` (exported by `with-idempotency-key.ts` only — **not** re-exported by the
+barrel; fields: `key`, `method`, `path`, `status`, `body`, `headers`, `createdAt`, `expiresAt`).
+
+#### Status codes and error semantics
+
+| Situation                                                    | Result                                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| No `Idempotency-Key` header (or `keyGenerator` returns `null`) | The request is passed through untouched — the handler always runs, nothing is cached.          |
+| First request with a key                                       | The handler runs; the response (status `< 500`) is cached and returned as-is (no replay header). |
+| Repeat request with the same key + method + path               | The cached response is replayed with the **original status code and body**, plus `Idempotent-Replay: true`. The handler is **not** executed again. |
+| Same key but a different method or path                        | Treated as a different entry — the handler runs again.                                         |
+| Cached entry past `ttlMs`                                      | Treated as a miss; the stale entry is dropped and the handler runs again.                      |
+| Cache full (`maxEntries` reached)                              | The least recently used entry is evicted (LRU).                                                |
+| Handler throws                                                 | **Nothing is cached**, `onError(err, req)` is called, and the error propagates unchanged.       |
+| Handler returns a `5xx`                                         | **Not cached** (only `status < 500` is cached), so a retry re-executes the handler.            |
+| Replayed response headers                                      | `content-encoding`, `content-length`, `transfer-encoding`, `connection` are **not** copied to the replayed response. |
+
+> Key scope is `METHOD + path + key` — the same key used on two different routes never collides.
+
+### Request Body Size Limit (`withRequestSizeLimit`)
+
+#### Purpose
+
+Rejects oversized request bodies **before** they are parsed by the route handler, so a malicious or
+accidental multi-hundred-megabyte upload cannot exhaust memory or CPU. The limit is enforced on the
+declared `content-length` **and**, when that header is missing or zero, on the **actually measured**
+body size (R289-B fix — chunked transfers previously bypassed the limit entirely).
+
+#### Import
+
+```typescript
+import { withRequestSizeLimit, type RequestSizeLimitOptions } from '@/lib/middleware/with-request-size-limit'
+```
+
+> Not re-exported by the `@/lib/middleware` barrel — import from the module path above.
+
+#### Minimal runnable example
+
+```typescript
+import { NextResponse } from 'next/server'
+import { withRequestSizeLimit } from '@/lib/middleware/with-request-size-limit'
+
+export const POST = withRequestSizeLimit(async request => {
+  const body = await request.json()
+  return NextResponse.json({ received: true, body })
+})
+```
+
+Custom limit plus an `onExceed` hook:
+
+```typescript
+export const POST = withRequestSizeLimit(
+  async request => NextResponse.json({ ok: true }),
+  {
+    maxBytes: 512 * 1024, // 512 KiB
+    errorMessage: '上传文件过大（上限 512 KiB）',
+    onExceed: (req, res) => {
+      console.warn('[size-limit] rejected', req.method, req.url, res.status)
+    },
+  }
+)
+```
+
+#### Key parameters
+
+`withRequestSizeLimit(handler, options?)` returns `(req: NextRequest) => Promise<NextResponse>`.
+
+| Option         | Type                                              | Default                        | Description                                                        |
+| -------------- | ------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------ |
+| `maxBytes`     | `number`                                          | `2 * 1024 * 1024` (**2 MiB**)  | Maximum allowed body size in bytes.                               |
+| `errorMessage` | `string`                                          | `'Request Entity Too Large'`   | Message returned in the JSON body of the 413 response.            |
+| `onExceed`     | `(req: NextRequest, res: NextResponse) => void`   | —                              | Hook called with the request and the 413 response when the limit is exceeded. |
+
+Exported type: `RequestSizeLimitOptions`.
+
+#### Status codes and error semantics
+
+| Situation                                            | Result                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `content-length` present and `> maxBytes`             | **413 Payload Too Large** — the body is never read.                                                           |
+| `content-length` present and `0 < len <= maxBytes`     | The handler runs with the **original request object** (no buffering).                                         |
+| `content-length` missing or `0`                       | The body is measured with `req.arrayBuffer()`; if the real size `> maxBytes` → **413**; otherwise the handler receives a **rebuilt `NextRequest`** carrying the original bytes, method, headers and signal. |
+| Reading the body fails                                | The error is logged as a warning and the request is **passed through** (fail-open, so a read error cannot break the endpoint). |
+| `GET` / `HEAD` requests                               | The measured body is **not** attached to the rebuilt request (`GET`/`HEAD` never carry a body); the size check itself still applies. |
+
+The 413 response body is:
+
+```json
+{ "error": "Request Entity Too Large" }
+```
+
+(`error` carries `errorMessage` when a custom message is configured.)
+
+### Request Timeout (`withTimeout`)
+
+#### Purpose
+
+Puts a hard wall-clock limit on a Node-side route handler. When the handler does not settle in time
+the middleware answers the client with **504 Gateway Timeout** instead of leaving the request hanging
+until the platform kills it. The underlying handler is **not** cancelled — it may still finish later —
+so this protects the *client* and the *connection*, not the handler's own side effects.
+
+#### Import
+
+```typescript
+import {
+  withTimeout,
+  resolveTimeoutMs,
+  RequestTimeoutError,
+  DEFAULT_TIMEOUT_MS,
+  TIMEOUT_HEADER,
+  type TimeoutOptions,
+} from '@/lib/middleware'
+```
+
+The same file also exports a default export:
+
+```typescript
+import withTimeout from '@/lib/middleware/with-timeout'
+```
+
+#### Minimal runnable example
+
+```typescript
+import { NextResponse } from 'next/server'
+import { withTimeout } from '@/lib/middleware'
+
+export const POST = withTimeout(
+  async request => {
+    const data = await slowWork()
+    return NextResponse.json({ data })
+  },
+  {
+    timeoutMs: 5000,
+    onTimeout: req => console.warn('[timeout] slow request', req.url),
+  }
+)
+```
+
+#### Key parameters
+
+`withTimeout(handler, options?)` returns `(req: NextRequest) => Promise<NextResponse>`.
+
+| Option      | Type                            | Default   | Description                                                                                                          |
+| ----------- | ------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `timeoutMs` | `number`                        | `30000` (30 s) | Timeout in milliseconds. Non-positive or non-finite values (`0`, negative, `NaN`, `Infinity`) are treated as "not configured" and fall back to the default. |
+| `onTimeout` | `(req: NextRequest) => void`    | —         | Hook invoked when the request times out. Errors thrown by the hook are swallowed so the 504 response is always produced. |
+
+Additional exported symbols:
+
+| Symbol                | Kind              | Value / meaning                                                                                 |
+| --------------------- | ----------------- | ----------------------------------------------------------------------------------------------- |
+| `DEFAULT_TIMEOUT_MS`  | `const`           | `30_000` — the default timeout in milliseconds.                                                  |
+| `TIMEOUT_HEADER`      | `const`           | `'X-Request-Timeout'` — the header name added to timeout responses.                             |
+| `resolveTimeoutMs`   | `function`        | `(timeoutMs?: number) => number` — normalizes a configured value; invalid input → `DEFAULT_TIMEOUT_MS`. |
+| `RequestTimeoutError` | `class`           | Internal sentinel error (`name = 'RequestTimeoutError'`, field `timeoutMs`). It **never escapes** the middleware — it is translated into the 504 response. |
+| `TimeoutOptions`      | `interface`       | `{ timeoutMs?: number; onTimeout?: (req: NextRequest) => void }`.                                |
+
+#### Status codes and error semantics
+
+| Situation                                        | Result                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Handler resolves before the timeout              | The response is returned **unchanged** — same instance, **no** `X-Request-Timeout` header is added.         |
+| Handler does not settle in time                 | **504 Gateway Timeout** with body `{ "error": "Request Timeout" }` and header `X-Request-Timeout: true`.  |
+| `onTimeout` hook                                 | Called with the original request **before** the 504 is produced. Errors thrown inside the hook are swallowed. |
+| Handler throws (before or after the timeout)    | The error **propagates unchanged** to the caller — the middleware never converts it into a 504.           |
+| Handler throws *after* the timeout already fired | The late rejection is ignored on purpose (no unhandled promise rejection).                                |
+| `timeoutMs` invalid (`0`, `< 0`, `NaN`, `Infinity`) | Treated as "not configured" → the default `30000` ms applies.                                           |
+
+The 504 response body is:
+
+```json
+{ "error": "Request Timeout" }
 ```
 
 ## Role-Based Limits
@@ -399,6 +705,14 @@ When crawler is detected (monitor/block mode):
 - `X-Crawler-Type`: `known` | `suspicious` | `unknown`
 - `X-Crawler-Reason`: Reason for detection
 
+### Idempotency Key Headers
+
+- `Idempotent-Replay`: `true` — set only on a **replayed** (cached) response; absent on the first response
+
+### Request Timeout Headers
+
+- `X-Request-Timeout`: `true` — set only on the **504** timeout response; absent on normal responses
+
 ## Error Responses
 
 ### Rate Limit Exceeded (429)
@@ -432,6 +746,28 @@ When crawler is detected (monitor/block mode):
   }
 }
 ```
+
+### Payload Too Large (413)
+
+```json
+{
+  "error": "Request Entity Too Large"
+}
+```
+
+Produced by `withRequestSizeLimit` when the body exceeds `maxBytes` (default 2 MiB).
+The message is `errorMessage` when configured.
+
+### Request Timeout (504)
+
+```json
+{
+  "error": "Request Timeout"
+}
+```
+
+Produced by `withTimeout` when the handler does not settle within `timeoutMs` (default 30 s).
+The response additionally carries `X-Request-Timeout: true`.
 
 ## Performance Considerations
 

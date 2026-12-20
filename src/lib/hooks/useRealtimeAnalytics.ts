@@ -75,12 +75,8 @@ export function useRealtimeAnalytics(config?: Partial<RealtimeWebSocketConfig>) 
       return
     }
 
-    setConnection(prev => ({
-      ...prev,
-      status: 'connecting',
-      reconnectAttempts: prev.reconnectAttempts + 1,
-    }))
-
+    // Only increment reconnectAttempts on actual reconnection (in onclose),
+    // not on every connect attempt.
     try {
       const ws = new WebSocket(finalConfig.url)
 

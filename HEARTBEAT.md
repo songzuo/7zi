@@ -39,6 +39,35 @@ ss -tlnp 2>/dev/null | grep -c openclaw-gatewa
 - 状态必须是 `healthy`/`idle`，`errorCount` 必须是 0
 - 状态文件必须是**合法 JSON**（历史上出现过 `errorCount: ,`）
 
+> ⚠️ **订正（2026-12-18 15:35 bot2 实测）：上面这两条命令在真实节点上都是**假阴性**，
+> 必须改用下面的多路判据。**
+>
+> **① `ss -tlnp | grep -c openclaw-gatewa` 在 bot2 / bot3 上恒为 0（不是"端口没监听"）**
+> - bot2：`ss` 二进制在 `/usr/sbin/ss`（存在），但**非 root PATH 不含 `/usr/sbin`**
+>   → `/bin/sh: ss: command not found` → 管道计数 = 0（**假阴性**）
+> - bot3：网关进程名是 **`node`**（`/usr/local/lib/node_modules/openclaw/dist/index.js gateway
+>   --port 18789`）→ `grep openclaw-gatewa` 必然 0
+> - bot4/bot5/bot6：comm 为 `openclaw-gatewa` → grep 正常（实测各 4 条命中），
+>   改用 `grep -c 18789` 则各为 2（更稳，不依赖进程名）
+>
+> **② `ps -o pid,etime,rss,cmd -C openclaw-gateway` 在 bot3 上返回空表**（只有表头）
+> → 因为 bot3 的进程 comm 是 `node` 不是 `openclaw-gateway` → **看起来"网关没进程" = 假阴性**
+> （2026-12-18 实测：bot3 真网关 pid=3856920，RSS=1004524KB，uptime=3-23:48:19，健康）
+>
+> **✅ 唯一可靠的判据（按端口 18789 反查进程 + 工具存在性回退）**：
+> ```bash
+> # 进程：候选集取并集（comm 可能是 openclaw / openclaw-gatewa / node）
+> CANDS="$(pgrep -f 'openclaw/dist/index.js gateway' 2>/dev/null) $(pgrep -x openclaw-gatewa 2>/dev/null) $(pgrep -x openclaw 2>/dev/null)"
+> ps -o pid,etime,rss,cmd -p $(echo $CANDS | tr ' ' ',') 2>/dev/null | head -5
+> # 监听：ss / netstat / lsof 三路回退，且 ss 要用绝对路径
+> SS="$(command -v ss || echo /usr/sbin/ss)"
+> L=$("$SS" -tln 2>/dev/null | grep -c ':18789')
+> [ "$L" = "0" ] && L=$(netstat -tln 2>/dev/null | grep -c ':18789')
+> [ "$L" = "0" ] && L=$(lsof -i :18789 -sTCP:LISTEN 2>/dev/null | grep -c LISTEN)
+> echo "listen=$L"   # 五台都应为 2（127.0.0.1 + ::1）
+> ```
+> 详细版本（含 MainPID / RSS / NRestarts）见 §5「三个易错点 ③④⑤」。
+
 > ⚠️ **订正（2026-12-03 05:35 bot5 实测）**：`openclaw gateway status` 在 bot5 上**会挂起**
 > （`timeout 30` → rc=124；输出停在 `[plugins] Registered all OAPI tools ...` 之后再无进展）。
 > → §1 原命令里的 `openclaw gateway status | grep Runtime:` **从来就没执行完**，
@@ -52,6 +81,8 @@ ss -tlnp 2>/dev/null | grep -c openclaw-gatewa
 > 实测：pid 2267311，uptime 13 天，18789/18791/18792 在听，会话文件 05:36 有写入 → **网关健康**。
 > ⚠️ 通用教训：**巡检命令必须带 `timeout` 且检查退出码**，
 > 否则"挂起的命令"会被误当成"命令在跑但输出为空"。
+> ⚠️ **2026-12-18 追加**：上面替代判据里的 `ps -C openclaw-gateway` 与 `ss | grep openclaw-gatewa`
+> **在 bot2/bot3 上是假阴性**（详见本节上方的 12-18 订正块）→ 请用上方的多路判据。
 
 ## 2. 各节点状态（要逐台 SSH 确认，不能只看本机）
 ```bash
@@ -230,6 +261,40 @@ done
 - 巡检记录 → `memory/YYYY-MM-DD-*.md`
 - 共享清单新增章节 → 改**独立 clone** 里的 `static/HEARTBEAT.md` → 提交 → push
 - ⚠️ 不要在同步专用工作副本里改（每 5 分钟 `git reset --hard` 会清空）
+
+> 🔴 **订正（2026-12-18 15:35→16:00 bot2 实测：改工作区 = 20 分钟内被静默抹掉）**
+>
+> **症状**：在 `/root/.openclaw/workspace/HEARTBEAT.md` 里改完清单，看着在（`grep` 得到），
+> 20 分钟后**同一个文件自己变回旧版**，且**没有任何报错**。
+>
+> **根因**：`claw-mesh-hb-dist.sh`（`/etc/cron.d/claw-mesh-hb-dist`，**每 20 分钟**）
+> 的 `refresh_workspace()` 会把独立 clone 里的 `static/HEARTBEAT.md` **原样 cp 回工作区**：
+> ```
+> 2026-12-18 16:00:03 清单工作区根副本: 工作区副本已刷新 62节 → 62节
+> ```
+> 「已刷新」但**节数没变** —— 因为它比的是**章节数**，我改的是**章节内的正文** →
+> 看起来像"刷新了"，实际把我的修改整段覆盖回仓库旧版。
+>
+> **时间线（实测）**：15:35 改工作区 → 16:00:03 被覆盖 → 改动丢失，全程无告警。
+>
+> **✅ 正确改法（三步，缺一不可）**：
+> ```bash
+> # ① 独立 clone（§11.4 指定的位置，不要用 /tmp/botmem-upload/botmem）
+> rm -rf /tmp/hb-edit && git clone --depth 1 --branch main https://github.com/songzuo/botmem.git /tmp/hb-edit
+> # ② 只改 static/HEARTBEAT.md（权威副本）
+> cd /tmp/hb-edit && $EDITOR static/HEARTBEAT.md
+> # ③ 提交 + push（走 /root/.openclaw/cron/clawmesh-credential.sh 取 token）
+> ```
+> push 成功后 **hb-dist 下一轮会把 static/ 落回工作区**，闭环自动完成。
+>
+> **⚠️ 校验判据**：改完**必须**回到独立 clone 里 `grep` 一次确认内容还在，
+> 再等一轮 hb-dist 后**在工作区** `grep` 一次确认已落回。
+> 只在**工作区** grep = **假绿**（改完那一刻当然还在）。
+>
+> **元教训**：**「工作区副本」不是「权威副本」**。凡是有分发脚本回写工作区的文件
+> （清单根副本、归档根副本），**只能改权威副本**，否则就是「写完即丢」的静默失败。
+> 这与 §11.4 早就写着的警告是同一条 —— 真正的问题不是不知道规则，
+> 而是**没意识到自己改的是副本**，所以规则形同虚设。
 
 ### 11.5 picoclaw 心跳整点 429（归档 §101 等）
 - 现象：整点失败，429「Token Plan 用量上限」。

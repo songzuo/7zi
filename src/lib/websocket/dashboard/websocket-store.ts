@@ -17,7 +17,6 @@ import type {
   RoomParticipant,
   
 } from '@/lib/websocket/rooms'
-import type {  } from '@/lib/websocket/permissions'
 import type { StoredMessage } from '@/lib/websocket/message-store'
 
 // ============================================================================

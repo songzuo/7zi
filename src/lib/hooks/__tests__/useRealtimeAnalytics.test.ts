@@ -16,7 +16,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import { useRealtimeAnalytics } from '../useRealtimeAnalytics'
 
 // ============================================================================
@@ -382,8 +382,11 @@ describe('useRealtimeAnalytics', () => {
 
     expect(MockWebSocket.instances).toHaveLength(1)
 
+    const ws = lastInstance()
+    // Simulate real socket closure: set readyState to CLOSED then fire onclose
     act(() => {
-      lastInstance().onclose?.(new CloseEvent('close'))
+      ws.readyState = MockWebSocket.CLOSED
+      ws.onclose?.(new CloseEvent('close'))
     })
 
     expect(MockWebSocket.instances).toHaveLength(1)
@@ -400,8 +403,9 @@ describe('useRealtimeAnalytics', () => {
     MockWebSocket.throwOnConstruction = true
 
     const { result, snapshots } = renderAnalytics({ url: 'ws://analytics.test:3001' })
+    act(() => {})
 
-    // 构造失败发生在 effect 内 → 渲染快照里应出现过 error
+    // The error should be captured synchronously in the effect
     expect(snapshots.some(s => s.status === 'error')).toBe(true)
     expect(consoleErrorSpy).toHaveBeenCalled()
     expect(String(consoleErrorSpy.mock.calls[0][0])).toContain('Failed to create WebSocket connection')

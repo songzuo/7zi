@@ -296,3 +296,56 @@ If logs aren't appearing:
 - API logger: `src/lib/api/api-logger.ts`
 - Error logger: `src/lib/middleware/api-error-logging.ts`
 - Main logger: `src/lib/logger/index.ts`
+
+---
+
+## 补充：使用边界与错误语义（R292-C 更新，2026-12-19）
+
+> 上文是迁移指南。本节补齐 `withRequestId` 的**使用边界**与**错误语义**，
+> 以及与其它路由级包装器的组合位置。
+
+### 一句话定位
+
+为每个请求生成唯一 `requestId`，注入请求头（`x-request-id`）与日志上下文，
+并把 handler 抛出的异常统一转成 **500** JSON 响应。
+
+### 适用场景
+
+- 需要在日志、错误响应、客户端报错信息里串联同一次请求（线上排查的标准做法）。
+- 希望对外返回 `x-request-id` 响应头，方便用户反馈时定位。
+
+### 不适用场景
+
+- 需要**保留客户端自带的** `x-request-id` —— 本中间件总会生成新 ID 并**覆盖**该请求头。
+- Edge 运行时 / 纯静态资源路由（依赖 Node 侧的 `@/lib/logger` 与 `@/lib/api/api-logger`）。
+- 希望异常原样冒泡给统一错误处理器的场景 —— **本中间件会吞掉异常**并返回 500。
+
+### 参数表
+
+`withRequestId<T = unknown>(handler, options?)` → `(request: NextRequest) => Promise<NextResponse<T>>`
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `handler` | `(request: NextRequest, context: RequestContext) => Promise<NextResponse<T>>` | — | 被包装的路由 handler；比其它包装器多一个 `context` 参数 |
+| `options.skipLogging` | `boolean` | `false` | `true` 时不打请求开始/结束日志 |
+| `options.logLevel` | `'debug' \| 'info' \| 'warn' \| 'error'` | `'info'` | 自定义日志级别（**当前实现未使用该值**，级别仍由状态码自动判定） |
+
+`RequestContext` 字段：`requestId`、`startTime`、`method`、`path`、`userAgent?`、`ip?`。
+其它导出符号：`generateRequestId()`、`getRequestId(request)`、`createRequestLoggerForHandler(context)`。
+
+### 错误语义
+
+| 情形 | 结果 |
+| --- | --- |
+| handler 正常返回 | 响应头追加 `x-request-id: <id>` |
+| handler 抛错 | **异常被吞掉**，返回 **500**，body `{ code: 'INTERNAL_SERVER_ERROR', message, requestId, timestamp }`，响应头同样带 `x-request-id` |
+| 慢请求 | 耗时 > 500 ms 打 warn，> 2000 ms 打 error（`skipLogging: true` 可关闭） |
+| 客户端 IP 提取 | 依次读 `x-forwarded-for`（取第一个）、`x-real-ip`、`cf-connecting-ip` |
+
+### 组合位置建议
+
+- 放在**外层**（例如在 `withTimeout` 之外），这样内层的 504 / 500 响应也能带上 `x-request-id`
+  并被记入访问日志。
+- 但注意：如果希望 413（大小限制）也带 requestId，就得把 `withRequestId` 放到
+  `withRequestSizeLimit` 外面。
+- 完整顺序建议见 [`docs/MIDDLEWARE_WRAPPERS.md`](./MIDDLEWARE_WRAPPERS.md)。

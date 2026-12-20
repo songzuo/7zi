@@ -99,9 +99,7 @@ export const useAuthStore = create<AuthState>()(
           const response = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            // 服务端 loginSchema 要求 username 字段（兼容用户名/邮箱），
-            // 此处登录页输入的 email 即为 username 提交
-            body: JSON.stringify({ username: email, password }),
+            body: JSON.stringify({ email, password }),
           })
 
           if (!response.ok) {

@@ -185,9 +185,31 @@ export default function RegisterPage() {
     setIsLoading(true)
 
     try {
-      // TODO: Integrate with backend API
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      // Call backend API
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          name: username, // map username to name field
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        const errorMessage = data.error?.message || data.error || 'Registration failed'
+        // Set appropriate error on the form
+        if (errorMessage.includes('email') || errorMessage.includes('Email')) {
+          setErrors(prev => ({ ...prev, email: errorMessage }))
+        } else if (errorMessage.includes('password') || errorMessage.includes('Password')) {
+          setErrors(prev => ({ ...prev, password: errorMessage }))
+        } else {
+          console.error('Registration error:', errorMessage)
+        }
+        return
+      }
 
       // Track sign_up event
       trackSignUp('email')

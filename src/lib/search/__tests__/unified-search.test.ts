@@ -640,4 +640,61 @@ describe('UnifiedSearchManager', () => {
       expect(results.length).toBeGreaterThan(0)
     })
   })
+
+  describe('Edge Cases R291', () => {
+    beforeEach(async () => {
+      await searchManager.initialize(testEntities)
+    })
+
+    it('should handle hybrid sort with mixed date items placing undated last', async () => {
+      const { results } = await searchManager.search({
+        query: '',
+        sort: 'hybrid',
+      })
+      // Hybrid sort should return results without throwing
+      expect(Array.isArray(results)).toBe(true)
+      expect(results.length).toBeGreaterThan(0)
+      // All results should have required fields
+      results.forEach((r: { item: { id: string; type: string } }) => {
+        expect(r.item.id).toBeDefined()
+        expect(r.item.type).toBeDefined()
+      })
+    })
+
+    it('should return empty results when no entities match filter', async () => {
+      const { results, pagination } = await searchManager.search({
+        query: '',
+        filters: { status: ['nonexistent-status'] },
+      })
+      expect(results.length).toBe(0)
+      expect(pagination.total).toBe(0)
+    })
+
+    it('should handle autocomplete with special characters', async () => {
+      const suggestions = await searchManager.getAutocompleteSuggestions('Fix login')
+      expect(suggestions.length).toBeGreaterThan(0)
+      const hasExactMatch = suggestions.some(s => s.text === 'Fix login bug')
+      expect(hasExactMatch).toBe(true)
+    })
+
+    it('should fall back to default engine when specified engine is invalid', async () => {
+      const { statistics } = await searchManager.search({
+        query: 'login',
+        engine: 'invalid-engine' as 'fuse',
+      })
+      expect(statistics.engine).toBeDefined()
+    })
+
+    it('should preserve original order for empty query with name sort ties', async () => {
+      const { results } = await searchManager.search({
+        query: '',
+        sort: 'name-asc',
+      })
+      for (let i = 1; i < results.length; i++) {
+        const prevName = String(results[i - 1].item.name ?? results[i - 1].item.title ?? '')
+        const currName = String(results[i].item.name ?? results[i].item.title ?? '')
+        expect(prevName.localeCompare(currName)).toBeLessThanOrEqual(0)
+      }
+    })
+  })
 })

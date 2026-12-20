@@ -84,7 +84,7 @@ const MAX_TOTAL_METRICS = 1000
 // 性能指标存储（内存中）
 // ============================================
 
-class ApiPerformanceCollector {
+export class ApiPerformanceCollector {
   private summary: ApiPerformanceMetrics = {
     totalRequests: 0,
     successfulRequests: 0,
@@ -347,7 +347,7 @@ class ApiPerformanceCollector {
 // 单例
 // ============================================
 
-const apiPerformanceCollector = new ApiPerformanceCollector()
+export const apiPerformanceCollector = new ApiPerformanceCollector()
 
 // ============================================
 // 请求包装器
@@ -429,4 +429,115 @@ export function getApiPerformanceReport() {
 
 export function clearApiPerformanceData() {
   apiPerformanceCollector.clear()
+}
+
+/**
+ * 获取 API 指标汇总（面向仪表盘消费方）
+ */
+export function getApiMetricsSummary(): ApiMetricsSummary {
+  const report = apiPerformanceCollector.getReportData()
+  const summary = report.summary
+
+  return {
+    total: summary.totalRequests,
+    successRate:
+      summary.totalRequests > 0 ? (summary.successfulRequests / summary.totalRequests) * 100 : 0,
+    averageDuration: summary.averageDuration,
+    avgDuration: summary.averageDuration,
+    maxDuration: summary.maxDuration,
+    minDuration: summary.minDuration === Infinity ? 0 : summary.minDuration,
+    slowRequests: report.slowRequests,
+    slowRequestCount: summary.slowRequests,
+    successfulRequests: summary.successfulRequests,
+    failedRequests: summary.failedRequests,
+    byPath: Object.entries(report.routes).reduce(
+      (acc, [path, stats]) => {
+        acc[path] = stats
+        return acc
+      },
+      {} as Record<string, RoutePerformanceStats>
+    ),
+  }
+}
+
+/**
+ * 获取全部 API 性能指标记录
+ */
+export function getApiMetrics(): ApiPerformanceData[] {
+  const data: ApiPerformanceData[] = []
+  apiPerformanceCollector.metrics.forEach(metrics => {
+    data.push(...metrics)
+  })
+  return data
+}
+
+/**
+ * 获取最近 N 分钟内的 API 性能指标记录
+ */
+export function getRecentMetrics(minutes: number = 5): ApiPerformanceData[] {
+  const cutoff = Date.now() - minutes * 60 * 1000
+  const recentMetrics: ApiPerformanceData[] = []
+
+  apiPerformanceCollector.metrics.forEach(metrics => {
+    metrics.filter(m => m.timestamp >= cutoff).forEach(m => recentMetrics.push(m))
+  })
+
+  return recentMetrics
+}
+
+/**
+ * 清除性能数据
+ */
+export function clearApiMetrics() {
+  apiPerformanceCollector.clear()
+}
+
+/**
+ * Method decorator that times a call, records it under `label`, and
+ * transparently returns/rejects with the original outcome.
+ */
+export function trackApiCall(label?: string) {
+  return function (
+    _target: unknown,
+    propertyKey: string | symbol,
+    descriptor: PropertyDescriptor
+  ): PropertyDescriptor {
+    const original = descriptor.value as (
+      ...args: unknown[]
+    ) => Promise<unknown> | unknown
+    const metricLabel = label || String(propertyKey)
+
+    descriptor.value = async function (this: unknown, ...args: unknown[]) {
+      const startTime = Date.now()
+      const requestId = `decorator_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      try {
+        const result = await original.apply(this, args)
+        apiPerformanceCollector.record({
+          requestId,
+          method: metricLabel,
+          path: metricLabel,
+          statusCode: 200,
+          duration: Date.now() - startTime,
+          timestamp: Date.now(),
+          success: true,
+        })
+        return result
+      } catch (error) {
+        apiPerformanceCollector.record({
+          requestId,
+          method: metricLabel,
+          path: metricLabel,
+          statusCode: 500,
+          duration: Date.now() - startTime,
+          timestamp: Date.now(),
+          success: false,
+          errorMessage: error instanceof Error ? error.message : 'Unknown error',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        })
+        throw error
+      }
+    }
+
+    return descriptor
+  }
 }
