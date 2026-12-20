@@ -7,8 +7,18 @@ import {
 import type { HealthStatus } from '@/lib/monitoring/health'
 
 /**
+ * 详细健康检查输入参数
+ *
+ * 支持可选的 userId，以便在健康检查中记录用户上下文。
+ */
+export interface DetailedHealthInput {
+  /** 可选的用户 ID，记录在健康检查结果中 */
+  userId?: string
+}
+
+/**
  * 数据库健康检查 - 专注于数据库连接和可用性
- * 
+ *
  * 返回值结构与 monitoring/health.ts 中的 detailedHealthCheck() 保持一致：
  * {
  *   status: 'ok' | 'degraded' | 'error',
@@ -19,15 +29,15 @@ import type { HealthStatus } from '@/lib/monitoring/health'
  *   checks?: Record<string, unknown>,
  *   dependencies?: DependencyReport
  * }
- * 
+ *
  * 此函数主要用于数据库层面的健康检查，与 external service checks (GitHub, Resend) 分离。
- * 
+ *
  * 依赖检测规则：
  * - 有 down → error
  * - 无 down，但有 not_configured → degraded
  * - 全部 up → ok
  */
-export async function getDetailedHealth(): Promise<HealthStatus> {
+export async function getDetailedHealth(input?: DetailedHealthInput): Promise<HealthStatus> {
   const healthStatus: HealthStatus = {
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -37,6 +47,9 @@ export async function getDetailedHealth(): Promise<HealthStatus> {
     checks: {},
     dependencies: undefined,
   }
+
+  // 将 userId 包含在健康状态检查日志中（如有提供）
+  const userContext = input?.userId ? `userId=${input.userId} ` : ''
 
   try {
     // 使用 dependency-health 模块进行数据库和 Redis 探测

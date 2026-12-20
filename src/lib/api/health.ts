@@ -6,20 +6,47 @@
  * 所有函数设计为可测试，支持 zh/EN 双语测试用例。
  */
 
-import { HEALTH_STATUS_CODES } from './health-constants'
+import { NextResponse } from 'next/server'
 
-// 使用现有的错误类型定义，避免循环依赖
-import { ErrorType } from './error-types'
+// ============================================
+// 常量定义
+// ============================================
 
 /**
- * 健康检查状态码映射
- * 
- * @description 
- * 将健康检查的逻辑状态映射到 HTTP 状态码，确保响应与健康检查逻辑一致。
- * 
- * @see HEALTH_STATUS_CODES
+ * 健康状态码映射表
+ * @description 将健康状态映射到对应的 HTTP 状态码。
+ * - ok: 200 - 正常
+ * - degraded: 503 - 部分受限
+ * - error: 500 - error
+ */
+export const HEALTH_STATUS_CODES: Record<HealthStatus, number> = {
+  ok: 200,
+  degraded: 503,
+  error: 500,
+}
+
+// ============================================
+// 类型定义
+// ============================================
+
+/**
+ * 健康检查状态类型
  */
 export type HealthStatus = 'ok' | 'degraded' | 'error'
+
+/**
+ * 性能响应结果
+ */
+export interface PerformanceResult {
+  duration: number
+  isSlow: boolean
+  isWarning: boolean
+  level: 'fast' | 'moderate' | 'slow' | 'critical'
+}
+
+// ============================================
+// 正常响应
+// ============================================
 
 /**
  * 正常响应 - 服务正常运行
@@ -45,9 +72,13 @@ export function getErrorHealthStatus(): HealthStatus {
   return 'error'
 }
 
+// ============================================
+// 性能阈值警告
+// ============================================
+
 /**
  * 检查性能阈值 - 根据响应时间判断是否需要警告
- * 
+ *
  * @param durationMs - 响应时间（毫秒）
  * @param thresholdMs - 阈值（毫秒）
  * @returns {boolean} 是否超过阈值
@@ -58,7 +89,7 @@ export function isPerformanceWarningThresholdExceeded(durationMs: number, thresh
 
 /**
  * 检查性能阈值 - 根据响应时间判断是否需要严重警告
- * 
+ *
  * @param durationMs - 响应时间（毫秒）
  * @param thresholdMs - 阈值（毫秒）
  * @returns {boolean} 是否超过阈值
@@ -68,8 +99,54 @@ export function isPerformanceCriticalThresholdExceeded(durationMs: number, thres
 }
 
 /**
+ * 获取性能分级结果
+ *
+ * @param durationMs - 响应时间（毫秒）
+ * @returns {PerformanceResult} 性能分级结果
+ */
+export function getPerformanceResult(durationMs: number): PerformanceResult {
+  const slowThreshold = 500
+  const warningThreshold = 1000
+  const criticalThreshold = 2000
+
+  if (durationMs > criticalThreshold) {
+    return {
+      duration: durationMs,
+      isSlow: true,
+      isWarning: true,
+      level: 'critical',
+    }
+  } else if (durationMs > warningThreshold) {
+    return {
+      duration: durationMs,
+      isSlow: true,
+      isWarning: true,
+      level: 'slow',
+    }
+  } else if (durationMs > slowThreshold) {
+    return {
+      duration: durationMs,
+      isSlow: true,
+      isWarning: false,
+      level: 'moderate',
+    }
+  } else {
+    return {
+      duration: durationMs,
+      isSlow: false,
+      isWarning: false,
+      level: 'fast',
+    }
+  }
+}
+
+// ============================================
+// 错误状态码
+// ============================================
+
+/**
  * 根据健康状态生成 HTTP 状态码
- * 
+ *
  * @param status - 健康检查状态 (ok | degraded | error)
  * @returns {number} HTTP 状态码
  */
@@ -79,27 +156,30 @@ export function getHealthStatusCode(status: HealthStatus): number {
 
 /**
  * 根据健康状态和错误类型生成错误响应
- * 
+ *
  * @param status - 健康检查状态 (ok | degraded | error)
- * @param errorType - 错误类型 (ErrorType)
+ * @param errorType - 错误类型字符串
  * @returns {NextResponse} 错误响应
  */
-export function createHealthErrorResponse(status: HealthStatus, errorType: ErrorType): NextResponse {
+export function createHealthErrorResponse(status: HealthStatus, errorType: string): NextResponse {
   const statusCode = getHealthStatusCode(status)
-  const errorMessage = {
-    [ErrorType.VALIDATION]: 'Validation failed',
-    [ErrorType.NOT_FOUND]: 'Resource not found',
-    [ErrorType.UNAUTHORIZED]: 'Unauthorized access',
-    [ErrorType.FORBIDDEN]: 'Forbidden',
-    [ErrorType.RATE_LIMIT]: 'Rate limit exceeded',
-    [ErrorType.INTERNAL]: 'Internal server error',
-    [ErrorType.BAD_REQUEST]: 'Bad request',
-    [ErrorType.SERVICE_UNAVAILABLE]: 'Service temporarily unavailable',
-    [ErrorType.REGISTRATION_FAILED]: 'Registration failed',
-    [ErrorType.WEAK_PASSWORD]: 'Password is too weak',
-    [ErrorType.MISSING_TOKEN]: 'Missing authentication token',
-    [ErrorType.CONFLICT]: 'Conflict',
-  }[errorType] || 'Unknown error'
+
+  const errorMessages: Record<string, string> = {
+    VALIDATION: 'Validation failed',
+    NOT_FOUND: 'Resource not found',
+    UNAUTHORIZED: 'Unauthorized access',
+    FORBIDDEN: 'Forbidden',
+    RATE_LIMIT: 'Rate limit exceeded',
+    INTERNAL: 'Internal server error',
+    BAD_REQUEST: 'Bad request',
+    SERVICE_UNAVAILABLE: 'Service temporarily unavailable',
+    REGISTRATION_FAILED: 'Registration failed',
+    WEAK_PASSWORD: 'Password is too weak',
+    MISSING_TOKEN: 'Missing authentication token',
+    CONFLICT: 'Conflict',
+  }
+
+  const errorMessage = errorMessages[errorType] || 'Unknown error'
 
   return NextResponse.json(
     {
@@ -114,9 +194,13 @@ export function createHealthErrorResponse(status: HealthStatus, errorType: Error
   )
 }
 
+// ============================================
+// 未授权访问
+// ============================================
+
 /**
  * 检查用户是否有权限访问资源
- * 
+ *
  * @param user - 用户对象（包含角色/权限信息）
  * @returns {boolean} 是否有权限
  */
@@ -124,63 +208,33 @@ export function isAuthorized(user: any): boolean {
   if (!user || !user.user || !user.permissions) {
     return false
   }
-  
-  // 根据业务逻辑检查权限
-  // 示例：需要 'admin' 权限才能访问健康检查
-  return user.permissions.includes('admin')
+
+  // 需要 'admin' 权限才能访问健康检查
+  return Array.isArray(user.permissions) && user.permissions.includes('admin')
 }
 
 /**
- * 处理空数据集 - 确保空数组/对象不会导致崩溃
- * 
- * @param data - 可能为空的数据集
- * @returns {boolean} 是否有数据
+ * 创建授权错误响应 - 当未授权访问时使用
+ *
+ * @returns {NextResponse} 未授权错误响应
  */
-export function hasData(data: any): boolean {
-  if (data === null || data === undefined) {
-    return false
-  }
-  
-  if (Array.isArray(data)) {
-    return data.length > 0
-  }
-  
-  if (typeof data === 'object') {
-    return Object.keys(data).length > 0
-  }
-  
-  return false
+export function createUnauthorizedErrorResponse(): NextResponse {
+  return createHealthErrorResponse('error', 'UNAUTHORIZED')
 }
 
-/**
- * 处理空数据集的安全包装 - 确保空数据集不会导致崩溃
- * 
- * @param operation - 处理数据集的函数
- * @returns 处理后的结果
- */
-export function safeDataProcessing<T>(data: any, operation: (data: any) => T): T | null {
-  if (!hasData(data)) {
-    return null
-  }
-  
-  try {
-    return operation(data)
-  } catch (error) {
-    // 记录错误但不崩溃
-    console.warn('Data processing error:', error)
-    return null
-  }
-}
+// ============================================
+// 健康检查响应
+// ============================================
 
 /**
  * 生成健康检查响应
- * 
+ *
  * @param status - 健康状态 (ok | degraded | error)
  * @returns {NextResponse} 健康检查响应
  */
 export function healthResponse(status: HealthStatus): NextResponse {
   const statusCode = getHealthStatusCode(status)
-  
+
   return NextResponse.json(
     {
       status: status,
@@ -193,7 +247,7 @@ export function healthResponse(status: HealthStatus): NextResponse {
 
 /**
  * 创建性能警告响应 - 当响应时间超过阈值时使用
- * 
+ *
  * @param durationMs - 响应时间（毫秒）
  * @param thresholdMs - 阈值（毫秒）
  * @returns {NextResponse} 性能警告响应
@@ -203,25 +257,62 @@ export function createPerformanceWarningResponse(
   thresholdMs: number,
   path: string = '/api/health'
 ): NextResponse {
-  const status = isPerformanceWarningThresholdExceeded(durationMs, thresholdMs) 
-    ? 'degraded' 
+  const status = isPerformanceWarningThresholdExceeded(durationMs, thresholdMs)
+    ? 'degraded'
     : 'ok'
-    
+
   return healthResponse(status)
 }
 
+// ============================================
+// 空数据集不崩溃
+// ============================================
+
 /**
- * 创建授权错误响应 - 当未授权访问时使用
- * 
- * @returns {NextResponse} 未授权错误响应
+ * 检查数据集是否有数据
+ *
+ * @param data - 可能为空的数据集
+ * @returns {boolean} 是否有数据
  */
-export function createUnauthorizedErrorResponse(): NextResponse {
-  return createHealthErrorResponse('error', ErrorType.UNAUTHORIZED)
+export function hasData(data: any): boolean {
+  if (data === null || data === undefined) {
+    return false
+  }
+
+  if (Array.isArray(data)) {
+    return data.length > 0
+  }
+
+  if (typeof data === 'object') {
+    return Object.keys(data).length > 0
+  }
+
+  return false
+}
+
+/**
+ * 处理空数据集的安全包装 - 确保空数据集不会导致崩溃
+ *
+ * @param data - 可能为空的数据集
+ * @param operation - 处理数据集的函数
+ * @returns {T | null} 处理后的结果，空数据时返回 null
+ */
+export function safeDataProcessing<T>(data: any, operation: (data: any) => T): T | null {
+  if (!hasData(data)) {
+    return null
+  }
+
+  try {
+    return operation(data)
+  } catch (error) {
+    // 记录错误但不崩溃
+    return null
+  }
 }
 
 /**
  * 创建空数据集响应 - 当数据集为空时使用
- * 
+ *
  * @param message - 空数据集提示信息
  * @returns {NextResponse} 空数据集响应
  */
@@ -230,7 +321,7 @@ export function createEmptyDatasetResponse(message: string): NextResponse {
     {
       status: 'error',
       error: {
-        type: ErrorType.NOT_FOUND,
+        type: 'NOT_FOUND',
         message: message,
       },
       timestamp: new Date().toISOString(),
