@@ -94,6 +94,29 @@ class MockResponse implements Response {
 
 global.fetch = mockFetch
 
+/**
+ * 定位真正的「导出」按钮（表头那个，不是图表内部的小导出按钮）。
+ *
+ * 生产代码里，筛选面板开关（Settings 图标）和导出按钮（Download 图标）
+ * **共用同一个 title={t.export}**（都是 "Export"），所以
+ * `screen.getAllByTitle(/Export/i)[0]` 命中的是筛选开关而不是导出按钮 ——
+ * 这一点让原来的导出用例实际上什么都没验证。
+ *
+ * 这里按「title 含 Export 且内含 Download 图标」定位：
+ * tests/setup.ts 把 lucide-react 桩成了 `<span data-lucide="Download" />`，
+ * 图表内部的小导出按钮只有 aria-label、没有 title，所以不会误命中。
+ */
+function getExportButton(): HTMLElement {
+  const candidates = Array.from(
+    document.querySelectorAll<HTMLElement>('button[title="Export"]')
+  )
+  const button = candidates.find(el => el.querySelector('[data-lucide="Download"]'))
+  if (!button) {
+    throw new Error('Export button (title="Export" + Download icon) not found')
+  }
+  return button
+}
+
 beforeEach(() => {
   mockFetch.mockClear()
   // Mock localStorage
@@ -114,6 +137,12 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  // 兜底：任何用例如果在断言失败/抛错时提前退出，可能来不及调用
+  // vi.useRealTimers()，把 fake timers 泄漏给后面的用例。
+  // 泄漏的后果不是"慢"，而是**后面所有用例全部 timeout**：
+  // RTL 的 waitFor 在检测到 fake timers 后会走 setInterval + MutationObserver 路径，
+  // 而这两者都被 fake 掉了 → waitFor 的 60s 兜底定时器也永远不会触发 → 死等。
+  vi.useRealTimers()
 })
 
 // ============================================================================
@@ -372,57 +401,62 @@ describe('AnalyticsDashboard - Integration', () => {
   it('should auto-refresh at configured interval', async () => {
     vi.useFakeTimers()
 
-    render(<AnalyticsDashboard locale="en" refreshInterval={5000} />)
+    try {
+      render(<AnalyticsDashboard locale="en" refreshInterval={5000} />)
 
-    // Wait for component to mount
-    await new Promise(resolve => setTimeout(resolve, 100))
+      // 首屏请求由 queueMicrotask 触发（queueMicrotask 不在 vitest 默认
+      // toFake 列表里 —— 它是真实微任务），所以这里只需要把微任务队列
+      // 排空，不需要（也不能）用真实 setTimeout 去等。
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
 
-    expect(mockFetch).toHaveBeenCalled()
+      const callsAfterMount = mockFetch.mock.calls.length
+      expect(callsAfterMount).toBeGreaterThan(0)
 
-    // Advance timer - this should trigger auto-refresh
-    act(() => {
-      vi.advanceTimersByTime(5000)
-    })
+      // 推进到自动刷新间隔 —— interval 回调应当再打一次 /api/analytics/metrics
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000)
+      })
 
-    // Give React time to process state updates
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    // Check if fetch was called again (may or may not have happened depending on implementation)
-    // For now, just verify no error was thrown
-    expect(true).toBe(true)
-
-    vi.useRealTimers()
-  }, 30000)
+      expect(mockFetch.mock.calls.length).toBeGreaterThan(callsAfterMount)
+      const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1]
+      expect(lastCall?.[0]).toBe('/api/analytics/metrics')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('should stop auto-refresh when toggled off', async () => {
     vi.useFakeTimers()
 
-    render(<AnalyticsDashboard locale="en" refreshInterval={5000} />)
+    try {
+      render(<AnalyticsDashboard locale="en" refreshInterval={5000} />)
 
-    // Wait for component to mount
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    // Find and toggle the checkbox
-    const checkboxes = screen.getAllByRole('checkbox')
-    if (checkboxes.length > 0) {
-      act(() => {
-        fireEvent.click(checkboxes[0])
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
       })
+
+      const callsAfterMount = mockFetch.mock.calls.length
+      expect(callsAfterMount).toBeGreaterThan(0)
+
+      // 关闭自动刷新 —— effect cleanup 会 clearInterval
+      const autoRefreshToggle = screen.getByRole('checkbox')
+      await act(async () => {
+        fireEvent.click(autoRefreshToggle)
+      })
+      expect(autoRefreshToggle).not.toBeChecked()
+
+      // 再推进一个完整间隔，不应产生新的请求
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000)
+      })
+
+      expect(mockFetch.mock.calls.length).toBe(callsAfterMount)
+    } finally {
+      vi.useRealTimers()
     }
-
-    // Advance timer - should NOT trigger refresh since toggled off
-    act(() => {
-      vi.advanceTimersByTime(5000)
-    })
-
-    // Give React time to process
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    // Just verify no error was thrown
-    expect(true).toBe(true)
-
-    vi.useRealTimers()
-  }, 30000)
+  })
 })
 
 // ============================================================================
@@ -452,16 +486,30 @@ describe('AnalyticsDashboard - Real-time Updates', () => {
       expect(mockFetch).toHaveBeenCalled()
     })
 
-    // Click the date range button to open the picker
-    const dateRangeButton = screen.getByText(/Last 7 Days/i)
-    fireEvent.click(dateRangeButton)
+    const callsBeforeChange = mockFetch.mock.calls.length
 
-    await waitFor(
-      () => {
-        expect(screen.getByText(/Last 30 Days/i)).toBeInTheDocument()
-      },
-      { timeout: 5000 }
-    )
+    // 打开日期范围下拉（触发按钮上显示的是当前选中项 "Last 7 Days"）
+    fireEvent.click(screen.getAllByText(/Last 7 Days/i)[0])
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Last 30 Days/i).length).toBeGreaterThan(0)
+    })
+
+    // 选中 "Last 30 Days" —— 这一步才会真正改 filters 并触发重新请求
+    fireEvent.click(screen.getAllByText(/Last 30 Days/i)[0])
+
+    // 断言确实重新发起了请求，且请求体里的 timeRange 变成了 month
+    await waitFor(() => {
+      expect(mockFetch.mock.calls.length).toBeGreaterThan(callsBeforeChange)
+    })
+
+    const lastCall = mockFetch.mock.calls[mockFetch.mock.calls.length - 1]
+    expect(lastCall?.[0]).toBe('/api/analytics/metrics')
+    const body = JSON.parse(String(lastCall?.[1]?.body)) as { timeRange?: string }
+    expect(body.timeRange).toBe('month')
+
+    // 触发按钮上的文案也随之更新
+    expect(screen.getAllByText(/Last 30 Days/i).length).toBeGreaterThan(0)
   })
 })
 
@@ -490,15 +538,15 @@ describe('AnalyticsDashboard - Export', () => {
     render(<AnalyticsDashboard locale="en" />)
 
     await waitFor(() => {
-      // Use getAllByTitle to avoid multiple element error
-      const exportButtons = screen.getAllByTitle(/Export/i)
-      expect(exportButtons.length).toBeGreaterThan(0)
+      // 面板里的「筛选」开关按钮也用了 title="Export"（生产代码里两个按钮
+      // 共用同一个 title），所以必须按 Download 图标定位真正的导出按钮。
+      expect(getExportButton()).toBeInTheDocument()
     })
   })
 
   it('should trigger export on button click', async () => {
-    // Mock URL.createObjectURL and download
-    const mockCreateObjectURL = vi.fn(() => 'blob:mock-url')
+    // Mock URL.createObjectURL / revokeObjectURL（jsdom 不实现这两个 API）
+    const mockCreateObjectURL = vi.fn((_obj: Blob | MediaSource): string => 'blob:mock-url')
     const originalCreateObjectURL = global.URL.createObjectURL
     global.URL.createObjectURL = mockCreateObjectURL as any
 
@@ -506,7 +554,7 @@ describe('AnalyticsDashboard - Export', () => {
     const originalRevokeObjectURL = global.URL.revokeObjectURL
     global.URL.revokeObjectURL = mockRevokeObjectURL as any
 
-    // Mock the export API call with a Blob
+    // 导出接口返回 CSV Blob
     const csvData = 'export data'
     const blob = new Blob([csvData], { type: 'text/csv' })
     const mockBlobResponse = new MockResponse(blob, {
@@ -517,46 +565,62 @@ describe('AnalyticsDashboard - Export', () => {
       }),
     })
 
-    mockFetch.mockImplementationOnce(() => Promise.resolve(mockBlobResponse))
-
-    const appendSpy = vi.spyOn(document.body, 'appendChild').mockImplementation(() => {
-      return document.createElement('div')
+    // 按 URL 分流：指标接口走 JSON，导出接口走 Blob。
+    // 原实现用 mockImplementationOnce，被**首屏指标请求**先消费掉了，
+    // 于是导出请求拿到的是指标 JSON，断言永远不成立。
+    mockFetch.mockImplementation((input: RequestInfo | URL) => {
+      if (String(input) === '/api/analytics/export') {
+        return Promise.resolve(mockBlobResponse)
+      }
+      return Promise.resolve(
+        new MockResponse({
+          success: true,
+          data: { metrics: mockMetrics, timeSeries: mockTimeSeries },
+          timestamp: new Date().toISOString(),
+          filters: { timeRange: 'week' },
+        })
+      )
     })
-    const removeSpy = vi
-      .spyOn(document.body, 'removeChild')
-      .mockImplementation((node) => node)
+
+    // jsdom 里 <a download>.click() 会触发 "Not implemented: navigation" 噪音，
+    // 所以桩掉 anchor.click —— 但**不能**桩 document.body.appendChild：
+    // RTL 的 render() 自己要靠它把容器挂到 document.body 上，桩掉之后
+    // screen.* 永远查不到任何节点（body 是空的）。
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-    render(<AnalyticsDashboard locale="en" />)
-
-    await waitFor(
-      () => {
-        // Use getAllByTitle and get the first one
-        const exportButtons = screen.getAllByTitle(/Export/i)
-        expect(exportButtons.length).toBeGreaterThan(0)
-      },
-      { timeout: 10000 }
-    )
-
-    // Try to click export button
     try {
-      const exportButtons = screen.getAllByTitle(/Export/i)
-      if (exportButtons[0]) {
-        fireEvent.click(exportButtons[0])
-      }
-    } catch (e) {
-      // If we can't find or click the button, that's ok - just verify component renders
+      render(<AnalyticsDashboard locale="en" />)
+
+      await waitFor(() => {
+        expect(getExportButton()).toBeInTheDocument()
+      })
+
+      fireEvent.click(getExportButton())
+
+      // 导出请求已发出
+      await waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledWith(
+          '/api/analytics/export',
+          expect.objectContaining({ method: 'POST' })
+        )
+      })
+
+      // Blob 被转成 object URL，且触发了下载点击
+      await waitFor(() => {
+        expect(mockCreateObjectURL).toHaveBeenCalledTimes(1)
+        expect(clickSpy).toHaveBeenCalledTimes(1)
+      })
+      const createdBlob = mockCreateObjectURL.mock.calls[0][0]
+      expect(createdBlob).toBeInstanceOf(Blob)
+      await expect((createdBlob as Blob).text()).resolves.toBe(csvData)
+
+      // object URL 用完即回收
+      expect(mockRevokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+    } finally {
+      global.URL.createObjectURL = originalCreateObjectURL
+      global.URL.revokeObjectURL = originalRevokeObjectURL
+      clickSpy.mockRestore()
     }
-
-    // Wait a bit for any async operations
-    await new Promise(resolve => setTimeout(resolve, 100))
-
-    // Restore original functions
-    global.URL.createObjectURL = originalCreateObjectURL
-    global.URL.revokeObjectURL = originalRevokeObjectURL
-    appendSpy.mockRestore()
-    removeSpy.mockRestore()
-    clickSpy.mockRestore()
   })
 })
 
@@ -603,8 +667,9 @@ describe('AnalyticsDashboard - Responsive Design', () => {
     const { asFragment } = render(<AnalyticsDashboard locale="en" />)
     const fragment = asFragment()
 
-    // Just verify component renders without crashing
-    expect(fragment).toBeTruthy()
+    // 断言真实内容，而不是 expect(fragment).toBeTruthy() 这种恒真断言
+    expect(fragment.textContent).toContain('Analytics Dashboard')
+    expect(getExportButton()).toBeInTheDocument()
   })
 
   it('should handle tablet viewport', () => {
@@ -622,7 +687,8 @@ describe('AnalyticsDashboard - Responsive Design', () => {
     const { asFragment } = render(<AnalyticsDashboard locale="en" />)
     const fragment = asFragment()
 
-    expect(fragment).toBeTruthy()
+    expect(fragment.textContent).toContain('Analytics Dashboard')
+    expect(getExportButton()).toBeInTheDocument()
   })
 
   it('should handle desktop viewport', () => {
@@ -640,6 +706,7 @@ describe('AnalyticsDashboard - Responsive Design', () => {
     const { asFragment } = render(<AnalyticsDashboard locale="en" />)
     const fragment = asFragment()
 
-    expect(fragment).toBeTruthy()
+    expect(fragment.textContent).toContain('Analytics Dashboard')
+    expect(getExportButton()).toBeInTheDocument()
   })
 })
