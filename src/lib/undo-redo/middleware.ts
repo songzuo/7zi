@@ -11,7 +11,6 @@ import type { UndoRedoMiddlewareConfig, HistoryState } from './types'
 // ============================================================================
 
 type Write<T, U> = Omit<T, keyof U> & U
-type Cast<T, U> = T extends U ? T : U
 
 /**
  * 从 StoreApi 里取出 state 类型，并叠加 undo-redo 的动作与派生字段。

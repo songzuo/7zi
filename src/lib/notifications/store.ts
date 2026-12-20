@@ -39,6 +39,15 @@ export interface NotificationState {
   markAllAsRead: () => void
   clearAll: () => void
 
+  // Bulk actions (R299-B)
+  /**
+   * 批量改状态 —— `ids` 命中不了的原样保留，unreadCount 自动重算。
+   * READ 写入 read_at；UNREAD / ARCHIVED 清空 read_at。
+   */
+  bulkUpdateStatus: (ids: string[], status: NotificationStatus) => void
+  /** 批量删除 —— `ids` 命中不了的原样保留，unreadCount 自动重算。 */
+  bulkRemove: (ids: string[]) => void
+
   // Preferences actions
   updatePreferences: (preferences: Partial<NotificationPreferences>) => void
   resetPreferences: () => void
@@ -149,6 +158,50 @@ export const useNotificationStore = create<NotificationState>()(
         // Clear all notifications
         clearAll: () => {
           set({ notifications: [], unreadCount: 0 })
+        },
+
+        // Bulk update status (R299-B)
+        //
+        // 语义与 DB 层 `bulkMarkNotifications` 保持一致：
+        // - READ → 写入 read_at（已读过的保留原时间戳）
+        // - UNREAD / ARCHIVED → 清空 read_at
+        // - 不在 ids 里的通知原样保留；unreadCount 始终与列表重新对齐
+        bulkUpdateStatus: (ids, status) => {
+          const target = new Set(ids)
+          if (target.size === 0) return
+
+          const now = new Date().toISOString()
+          const notifications = get().notifications.map(n => {
+            if (!target.has(n.id)) return n
+
+            if (status === NotificationStatus.READ) {
+              return { ...n, status, read_at: n.read_at ?? now }
+            }
+
+            // 未读 / 已归档 —— 不再是已读态，清掉 read_at
+            const next = { ...n, status }
+            delete next.read_at
+            return next
+          })
+
+          const unreadCount = notifications.filter(
+            n => n.status === NotificationStatus.UNREAD
+          ).length
+
+          set({ notifications, unreadCount })
+        },
+
+        // Bulk remove (R299-B)
+        bulkRemove: ids => {
+          const target = new Set(ids)
+          if (target.size === 0) return
+
+          const notifications = get().notifications.filter(n => !target.has(n.id))
+          const unreadCount = notifications.filter(
+            n => n.status === NotificationStatus.UNREAD
+          ).length
+
+          set({ notifications, unreadCount })
         },
 
         // Update preferences

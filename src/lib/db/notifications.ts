@@ -413,6 +413,106 @@ export async function deleteNotification(id: string, userId: string): Promise<bo
   return (result?.changes ?? 0) > 0
 }
 
+// ============================================================================
+// Bulk operations (R299-B)
+// ============================================================================
+
+/** 批量操作的最大 id 数量（防呆上限，避免一次请求拉平整表）。 */
+export const BULK_NOTIFICATION_LIMIT = 100
+
+/**
+ * 把 id 数组转成 `?,?,?` 形式的占位符（供 IN 子句使用）。
+ */
+function toPlaceholders(count: number): string {
+  return new Array(count).fill('?').join(',')
+}
+
+/**
+ * 查询一批 id 中**确实属于该用户**的 id（防越权的第一道闸）。
+ *
+ * 批量接口需要「逐条报告命中与否」，所以先取出归属集合，
+ * 再据此计算 affected / 每条 ok —— 而不是只看 UPDATE 的总行数。
+ */
+export async function findOwnedNotificationIds(
+  ids: string[],
+  userId: string
+): Promise<string[]> {
+  if (!Array.isArray(ids) || ids.length === 0 || !userId) return []
+
+  const unique = Array.from(new Set(ids.filter(id => typeof id === 'string' && id !== '')))
+  if (unique.length === 0) return []
+
+  const db = await getDatabaseAsync()
+  const rows = db.queryRows<{ id: string }>(
+    `SELECT id FROM notifications WHERE user_id = ? AND id IN (${toPlaceholders(unique.length)})`,
+    [userId, ...unique]
+  )
+
+  return (rows ?? []).map(row => row.id)
+}
+
+/**
+ * 批量更新通知状态 —— **必须**同时匹配 user_id（防越权）。
+ *
+ * - `status` 为 `read` → 写入 `read_at`（已读过的保留原时间）
+ * - `status` 为 `unread` / `archived` → `read_at` 置 NULL（不再是已读态）
+ * - 始终刷新 `updated_at`
+ * - 返回**实际更新到的行数**（只统计属于该用户的行）
+ */
+export async function bulkMarkNotifications(
+  ids: string[],
+  userId: string,
+  status: NotificationStatus | string
+): Promise<number> {
+  if (!Array.isArray(ids) || ids.length === 0 || !userId) return 0
+  if (!isValidNotificationStatus(status)) return 0
+
+  const unique = Array.from(new Set(ids.filter(id => typeof id === 'string' && id !== '')))
+  if (unique.length === 0) return 0
+
+  const db = await getDatabaseAsync()
+  const now = new Date().toISOString()
+
+  let sql: string
+  let params: unknown[]
+
+  if (status === NotificationStatus.READ) {
+    // COALESCE：已经读过的通知保留最初的 read_at，不要被批量操作改写
+    sql =
+      `UPDATE notifications SET status = ?, read_at = COALESCE(read_at, ?), updated_at = ? ` +
+      `WHERE user_id = ? AND id IN (${toPlaceholders(unique.length)})`
+    params = [status, now, now, userId, ...unique]
+  } else {
+    // unread / archived —— 清空 read_at
+    sql =
+      `UPDATE notifications SET status = ?, read_at = NULL, updated_at = ? ` +
+      `WHERE user_id = ? AND id IN (${toPlaceholders(unique.length)})`
+    params = [status, now, userId, ...unique]
+  }
+
+  const result = db.exec(sql, params)
+  return result?.changes ?? 0
+}
+
+/**
+ * 批量删除通知 —— **必须**同时匹配 user_id（防越权）。
+ *
+ * 返回实际删除的行数（只统计属于该用户的行）。
+ */
+export async function bulkDeleteNotifications(ids: string[], userId: string): Promise<number> {
+  if (!Array.isArray(ids) || ids.length === 0 || !userId) return 0
+
+  const unique = Array.from(new Set(ids.filter(id => typeof id === 'string' && id !== '')))
+  if (unique.length === 0) return 0
+
+  const db = await getDatabaseAsync()
+  const result = db.exec(
+    `DELETE FROM notifications WHERE user_id = ? AND id IN (${toPlaceholders(unique.length)})`,
+    [userId, ...unique]
+  )
+  return result?.changes ?? 0
+}
+
 /**
  * 统计某用户的通知数量（按状态 / 类型 / 优先级分组）。
  */

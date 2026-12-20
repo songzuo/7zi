@@ -19,7 +19,6 @@
  * const oldItems = items.filter(item => item.timestamp < threshold)
  */
 const MS_PER_MINUTE = 60_000
-const MS_PER_SECOND = 1_000
 
 export function getTimeThreshold(minutes: number): number {
   return Date.now() - minutes * MS_PER_MINUTE

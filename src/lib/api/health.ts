@@ -199,18 +199,35 @@ export function createHealthErrorResponse(status: HealthStatus, errorType: strin
 // ============================================
 
 /**
+ * 授权用户形状（最小结构）。
+ *
+ * 之前这里是 `user: any` —— 任意输入都能编译通过，调用方传错结构
+ * （比如 permissions 传成字符串）也只有运行时才发现。
+ * 这里用结构化类型描述真正用到的字段，未知字段一律不接受。
+ */
+export interface AuthorizedUserLike {
+  /** 主体信息：非空即视为「已登录」 */
+  user?: unknown
+  /** 权限列表：需要包含 'admin' */
+  permissions?: unknown
+}
+
+/**
  * 检查用户是否有权限访问资源
  *
  * @param user - 用户对象（包含角色/权限信息）
  * @returns {boolean} 是否有权限
  */
-export function isAuthorized(user: any): boolean {
+export function isAuthorized(user: AuthorizedUserLike | null | undefined): boolean {
   if (!user || !user.user || !user.permissions) {
     return false
   }
 
   // 需要 'admin' 权限才能访问健康检查
-  return Array.isArray(user.permissions) && user.permissions.includes('admin')
+  return (
+    Array.isArray(user.permissions) &&
+    (user.permissions as unknown[]).includes('admin')
+  )
 }
 
 /**
@@ -255,7 +272,7 @@ export function healthResponse(status: HealthStatus): NextResponse {
 export function createPerformanceWarningResponse(
   durationMs: number,
   thresholdMs: number,
-  path: string = '/api/health'
+  _path: string = '/api/health'
 ): NextResponse {
   const status = isPerformanceWarningThresholdExceeded(durationMs, thresholdMs)
     ? 'degraded'
@@ -274,7 +291,7 @@ export function createPerformanceWarningResponse(
  * @param data - 可能为空的数据集
  * @returns {boolean} 是否有数据
  */
-export function hasData(data: any): boolean {
+export function hasData(data: unknown): boolean {
   if (data === null || data === undefined) {
     return false
   }
@@ -297,14 +314,17 @@ export function hasData(data: any): boolean {
  * @param operation - 处理数据集的函数
  * @returns {T | null} 处理后的结果，空数据时返回 null
  */
-export function safeDataProcessing<T>(data: any, operation: (data: any) => T): T | null {
+export function safeDataProcessing<T, D = unknown>(
+  data: D,
+  operation: (data: D) => T
+): T | null {
   if (!hasData(data)) {
     return null
   }
 
   try {
     return operation(data)
-  } catch (error) {
+  } catch {
     // 记录错误但不崩溃
     return null
   }

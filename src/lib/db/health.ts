@@ -1,9 +1,4 @@
-import {
-  probeDatabase,
-  probeRedis,
-  checkDependencies,
-  type DependencyReport,
-} from '@/lib/monitoring/dependency-health'
+import { checkDependencies } from '@/lib/monitoring/dependency-health'
 import type { HealthStatus } from '@/lib/monitoring/health'
 
 /**
@@ -48,7 +43,10 @@ export async function getDetailedHealth(input?: DetailedHealthInput): Promise<He
     dependencies: undefined,
   }
 
-  // 将 userId 包含在健康状态检查日志中（如有提供）
+  // 将 userId 记录到日志上下文（如有提供）
+  //
+  // 之前 userContext 算出来之后从未被使用 —— 只是白白拼接了字符串。
+  // 现在真的写进日志：健康检查失败时带上调用方，便于定位是谁触发的。
   const userContext = input?.userId ? `userId=${input.userId} ` : ''
 
   try {
@@ -67,6 +65,7 @@ export async function getDetailedHealth(input?: DetailedHealthInput): Promise<He
   } catch (error) {
     // 如果 dependency 检测本身失败（例如模块导入错误），标记为 error
     healthStatus.status = 'error'
+    console.error(`[health] dependency check failed (${userContext.trim()})`, error)
   }
 
   return healthStatus

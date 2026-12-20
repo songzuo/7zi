@@ -233,6 +233,22 @@ export function withCompression<T extends unknown[]>(
     ...config,
   }
 
+  // 用 zod schema 在运行时校验配置：非法配置（越界的 level / threshold 等）
+  // 直接抛错，而不是带着坏参数去调 zlib 之后才炸出一句看不懂的错。
+  //
+  // CompressionConfigSchema 之前只被用作类型来源（`z.infer`），从没在运行时
+  // 跑过 —— 于是它对 eslint 而言是「只用作类型」的未使用变量，
+  // 对运行时而言则是一张摆设。现在它真正被消费了。
+  const validated = CompressionConfigSchema.safeParse(fullConfig)
+  if (!validated.success) {
+    throw new Error(
+      `[compression] invalid config: ${validated.error.issues
+        .map((issue) => `${issue.path.join('.') || '(root)'} ${issue.message}`)
+        .join('; ')}`
+    )
+  }
+  const finalConfig = validated.data
+
   return async (...args: T): Promise<NextResponse> => {
     const response = await handler(...args)
 
@@ -249,7 +265,7 @@ export function withCompression<T extends unknown[]>(
     const encoding = detectEncoding(response.headers.get('Accept-Encoding'))
 
     // Skip if client doesn't support compression or content shouldn't be compressed
-    if (!encoding || !shouldCompress(contentType, contentLength, fullConfig)) {
+    if (!encoding || !shouldCompress(contentType, contentLength, finalConfig)) {
       statsCollector.record(contentLength, null, 'uncompressed')
       return response
     }
@@ -260,7 +276,7 @@ export function withCompression<T extends unknown[]>(
       const buffer = Buffer.from(body)
 
       // Compress the body
-      const compressed = await compressData(buffer, encoding, fullConfig)
+      const compressed = await compressData(buffer, encoding, finalConfig)
 
       // Record statistics
       statsCollector.record(buffer.length, compressed.length, encoding)
