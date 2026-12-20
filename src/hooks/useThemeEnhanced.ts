@@ -34,9 +34,34 @@ export interface UseThemeEnhancedReturn {
   resetTheme: () => void
 }
 
+/**
+ * 读取当前系统的暗色偏好。
+ *
+ * SSR / 非浏览器环境（以及 matchMedia 不可用时）一律返回 false。
+ */
+function readSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined') return false
+  if (typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  } catch {
+    return false
+  }
+}
+
 export function useThemeEnhanced(): UseThemeEnhancedReturn {
   const { theme, setTheme: setStoreTheme, toggleTheme } = useThemeFromStore()
-  const [systemPrefersDark, setSystemPrefersDark] = useState(false)
+
+  // 初始值必须**同步**来自 matchMedia，不能等微任务。
+  //
+  // 之前用 `useState(false)` + `queueMicrotask(() => setSystemPrefersDark(matches))`：
+  // 首个渲染（以及紧随其后的同步断言）拿到的永远是 false，
+  // 于是 theme='system' 且系统偏好为暗色时，isDark 会**先错后对** ——
+  // 短暂渲染成亮色，属于真实的生产缺陷（主题闪烁 / 首屏 class 错误），
+  // 不只是测试写法问题。
+  //
+  // 用惰性初始化（lazy initializer）一次性拿到真值：首次渲染即正确。
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(readSystemPrefersDark)
 
   // Track system preference changes
   // Note: The store also listens for system theme changes when theme is 'system'
@@ -45,9 +70,10 @@ export function useThemeEnhanced(): UseThemeEnhancedReturn {
     if (typeof window === 'undefined') return
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    queueMicrotask(() => {
-      setSystemPrefersDark(mediaQuery.matches)
-    })
+
+    // 同步对齐一次（SSR 落地 / matchMedia 结果变化时的兜底）。
+    // 值相同时 React 会自行 bail out，不会产生多余渲染。
+    setSystemPrefersDark(mediaQuery.matches)
 
     const handler = (e: MediaQueryListEvent) => {
       setSystemPrefersDark(e.matches)

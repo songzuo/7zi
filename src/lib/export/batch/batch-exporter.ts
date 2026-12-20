@@ -167,6 +167,11 @@ export class BatchExporter {
     }
 
     try {
+      // 上报准备阶段（当前 stage 仍为 'preparing'）
+      // 若省略此调用，订阅者永远观察不到 'preparing' 阶段，
+      // 只能看到 'processing'，无法区分「请求校验/准备中」与「已在导出数据」。
+      this.updateProgress(progress)
+
       // 验证请求
       this.validateRequest(request)
 

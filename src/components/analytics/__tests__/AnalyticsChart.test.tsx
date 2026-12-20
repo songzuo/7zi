@@ -112,9 +112,15 @@ describe('AnalyticsChart Component', () => {
   })
 
   it('should render bar component', () => {
-    render(<AnalyticsChart config={createMockConfig({ type: 'bar' })} />)
+    const config = createMockConfig({ type: 'bar' })
 
-    expect(screen.getByTestId('bar')).toBeInTheDocument()
+    render(<AnalyticsChart config={config} />)
+
+    // 柱状图为多系列图表：每个 metric 渲染一个 <Bar />，
+    // 因此这里必须用 getAllByTestId（单数查询在多匹配时会抛错）。
+    const bars = screen.getAllByTestId('bar')
+    expect(bars.length).toBe(config.metrics.length)
+    bars.forEach(bar => expect(bar).toBeInTheDocument())
   })
 
   it('should handle single data point', () => {
