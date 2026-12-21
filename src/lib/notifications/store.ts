@@ -63,6 +63,24 @@ export interface NotificationState {
 }
 
 // ============================================================================
+// Helpers
+// ============================================================================
+
+const isUnread = (n: Notification): boolean => n.status === NotificationStatus.UNREAD
+
+/**
+ * Count unread notifications in a list (single pass).
+ * Only used when the whole list is replaced (setNotifications / initial load).
+ */
+const countUnread = (list: Notification[]): number => {
+  let count = 0
+  for (const n of list) {
+    if (isUnread(n)) count++
+  }
+  return count
+}
+
+// ============================================================================
 // Default Preferences
 // ============================================================================
 
@@ -94,65 +112,87 @@ export const useNotificationStore = create<NotificationState>()(
         isLoading: false,
         error: null,
 
-        // Set notifications
+        // Set notifications (initial load)
         setNotifications: notifications => {
-          const unreadCount = notifications.filter(
-            n => n.status === NotificationStatus.UNREAD
-          ).length
-
-          set({ notifications, unreadCount })
+          // Full replacement: recompute count once from the new list (single pass)
+          set({ notifications, unreadCount: countUnread(notifications) })
         },
 
         // Add notification
         addNotification: notification => {
-          const notifications = [notification, ...get().notifications]
-          // Limit total notifications to 100
-          const limited = notifications.slice(0, 100)
-          const unreadCount = limited.filter(n => n.status === NotificationStatus.UNREAD).length
-
-          set({ notifications: limited, unreadCount })
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          // Prepend, then enforce the 100 limit (keep newest)
+          const list = [notification, ...current]
+          const limited = list.length > 100 ? list.slice(0, 100) : list
+          // Incremental delta:
+          // - new notification added: +1 if unread
+          // - if truncation dropped the oldest element: -1 if it was unread
+          const delta = isUnread(notification) ? 1 : 0
+          if (limited.length < list.length) {
+            // something was dropped: the last element of `current` (oldest)
+            const dropped = current[current.length - 1]
+            if (dropped && isUnread(dropped)) delta -= 1
+          }
+          set({ notifications: limited, unreadCount: oldCount + delta })
         },
 
         // Update notification
         updateNotification: (id, updates) => {
-          const notifications = get().notifications.map(n =>
-            n.id === id ? { ...n, ...updates } : n
-          )
-
-          const unreadCount = notifications.filter(
-            n => n.status === NotificationStatus.UNREAD
-          ).length
-
-          set({ notifications, unreadCount })
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          const oldNotification = current.find(n => n.id === id)
+          if (!oldNotification) {
+            // id not found: array unchanged, count unchanged
+            set({ notifications: current })
+            return
+          }
+          const newNotification = { ...oldNotification, ...updates }
+          // Only the matched notification can change unread status → delta from it
+          let delta = 0
+          const oldUnread = isUnread(oldNotification)
+          const newUnread = isUnread(newNotification)
+          if (oldUnread && !newUnread) delta = -1
+          else if (!oldUnread && newUnread) delta = 1
+          const newList = current.map(n => (n.id === id ? newNotification : n))
+          set({ notifications: newList, unreadCount: oldCount + delta })
         },
 
         // Remove notification
         removeNotification: id => {
-          const notifications = get().notifications.filter(n => n.id !== id)
-          const unreadCount = notifications.filter(
-            n => n.status === NotificationStatus.UNREAD
-          ).length
-
-          set({ notifications, unreadCount })
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          const removed = current.find(n => n.id === id)
+          let delta = 0
+          if (removed && isUnread(removed)) delta = -1
+          const newList = current.filter(n => n.id !== id)
+          set({ notifications: newList, unreadCount: oldCount + delta })
         },
 
         // Mark as read
         markAsRead: id => {
-          get().updateNotification(id, {
-            status: NotificationStatus.READ,
-            read_at: new Date().toISOString(),
-          })
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          const target = current.find(n => n.id === id)
+          if (!target) return
+          const delta = isUnread(target) ? -1 : 0
+          const now = new Date().toISOString()
+          const newList = current.map(n =>
+            n.id === id ? { ...n, status: NotificationStatus.READ, read_at: now } : n
+          )
+          set({ notifications: newList, unreadCount: oldCount + delta })
         },
 
         // Mark all as read
         markAllAsRead: () => {
-          const notifications = get().notifications.map(n => ({
+          const current = get().notifications
+          const now = new Date().toISOString()
+          const newList = current.map(n => ({
             ...n,
-            status: NotificationStatus.READ as NotificationStatus,
-            read_at: new Date().toISOString(),
+            status: NotificationStatus.READ,
+            read_at: now,
           }))
-
-          set({ notifications, unreadCount: 0 })
+          set({ notifications: newList, unreadCount: 0 })
         },
 
         // Clear all notifications
@@ -161,47 +201,43 @@ export const useNotificationStore = create<NotificationState>()(
         },
 
         // Bulk update status (R299-B)
-        //
-        // 语义与 DB 层 `bulkMarkNotifications` 保持一致：
-        // - READ → 写入 read_at（已读过的保留原时间戳）
-        // - UNREAD / ARCHIVED → 清空 read_at
-        // - 不在 ids 里的通知原样保留；unreadCount 始终与列表重新对齐
         bulkUpdateStatus: (ids, status) => {
           const target = new Set(ids)
           if (target.size === 0) return
-
-          const now = new Date().toISOString()
-          const notifications = get().notifications.map(n => {
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          let delta = 0
+          const newList = current.map(n => {
             if (!target.has(n.id)) return n
-
+            const oldUnread = isUnread(n)
+            let next: Notification
             if (status === NotificationStatus.READ) {
-              return { ...n, status, read_at: n.read_at ?? now }
+              next = { ...n, status, read_at: n.read_at ?? new Date().toISOString() }
+            } else {
+              next = { ...n, status }
+              delete next.read_at
             }
-
-            // 未读 / 已归档 —— 不再是已读态，清掉 read_at
-            const next = { ...n, status }
-            delete next.read_at
+            const newUnread = isUnread(next)
+            if (oldUnread && !newUnread) delta -= 1
+            else if (!oldUnread && newUnread) delta += 1
             return next
           })
-
-          const unreadCount = notifications.filter(
-            n => n.status === NotificationStatus.UNREAD
-          ).length
-
-          set({ notifications, unreadCount })
+          set({ notifications: newList, unreadCount: oldCount + delta })
         },
 
         // Bulk remove (R299-B)
         bulkRemove: ids => {
           const target = new Set(ids)
           if (target.size === 0) return
-
-          const notifications = get().notifications.filter(n => !target.has(n.id))
-          const unreadCount = notifications.filter(
-            n => n.status === NotificationStatus.UNREAD
-          ).length
-
-          set({ notifications, unreadCount })
+          const current = get().notifications
+          const oldCount = get().unreadCount
+          let delta = 0
+          for (const id of target) {
+            const removed = current.find(n => n.id === id)
+            if (removed && isUnread(removed)) delta -= 1
+          }
+          const newList = current.filter(n => !target.has(n.id))
+          set({ notifications: newList, unreadCount: oldCount + delta })
         },
 
         // Update preferences
@@ -226,17 +262,15 @@ export const useNotificationStore = create<NotificationState>()(
           set({ error })
         },
 
-        // Filter by type
+        // Utility actions
         filterByType: type => {
           return get().notifications.filter(n => n.type === type)
         },
 
-        // Filter by priority
         filterByPriority: priority => {
           return get().notifications.filter(n => n.priority === priority)
         },
 
-        // Get unread notifications
         getUnreadNotifications: () => {
           return get().notifications.filter(n => n.status === NotificationStatus.UNREAD)
         },
@@ -270,9 +304,9 @@ export const selectIsLoading = (state: NotificationState) => state.isLoading
  * Hook to fetch notifications from API
  */
 export const useFetchNotifications = () => {
-  const setNotifications = useNotificationStore(state => state.setNotifications)
-  const setLoading = useNotificationStore(state => state.setLoading)
-  const setError = useNotificationStore(state => state.setError)
+  const setNotifications = useNotificationStore.getState().setNotifications
+  const setLoading = useNotificationStore.getState().setLoading
+  const setError = useNotificationStore.getState().setError
 
   const fetchNotifications = async () => {
     try {
@@ -301,9 +335,9 @@ export const useFetchNotifications = () => {
  * Hook to create a notification via API
  */
 export const useCreateNotification = () => {
-  const addNotification = useNotificationStore(state => state.addNotification)
-  const setLoading = useNotificationStore(state => state.setLoading)
-  const setError = useNotificationStore(state => state.setError)
+  const addNotification = useNotificationStore.getState().addNotification
+  const setLoading = useNotificationStore.getState().setLoading
+  const setError = useNotificationStore.getState().setError
 
   const create = async (data: {
     type: NotificationType

@@ -54,6 +54,7 @@ export const NotificationItem: FC<NotificationItemProps> = ({
   notification,
   onMarkAsRead,
   onDelete,
+  leading,
 }) => {
   const colors = typeColors[notification.type]
   const formattedTime = formatRelativeTime(notification.createdAt)
@@ -92,6 +93,9 @@ export const NotificationItem: FC<NotificationItemProps> = ({
       }}
     >
       <div className="flex gap-3">
+        {/* 前置节点（R301-A：批量选择框） */}
+        {leading}
+
         {/* 类型图标 */}
         <div
           className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-sm ${colors.bg} ${colors.text}`}

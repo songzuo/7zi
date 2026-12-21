@@ -1,14 +1,46 @@
 /**
  * @fileoverview 通知中心组件
- * @description 展示通知列表，支持标记已读和清空功能
+ * @description 展示通知列表，支持标记已读和清空功能。
+ *
+ * R301-A：接入 R300-C 的类型安全 API 客户端（`src/lib/notifications/api-client.ts`）。
+ *
+ * 两种模式：
+ *
+ * 1. **受控模式**（默认，props 传入 `notifications`）—— 纯展示组件，
+ *    行为与 R300 之前完全一致（老测试全部保持绿）。
+ * 2. **服务端模式**（不传 `notifications`）—— 组件自己从服务端拉取：
+ *    - 首屏通过 `useNotificationsApi` 拉取列表；
+ *    - 筛选（status / type / priority）与分页全部**走服务端参数**；
+ *    - 标记已读 / 删除 / 批量操作都打到服务端，成功后回写列表。
+ *
+ * 约束：
+ * - **组件层绝不传 `user_id`** —— 身份只走 cookie（api-client `credentials: 'include'`）。
+ * - zustand store（`@/lib/notifications/store`）保留下来，用作**纯 UI 状态**
+ *   （镜像列表 + 未读数），不删、不改其语义。
  */
 
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useCallback, useEffect } from 'react'
 import { NotificationItem } from './NotificationItem'
 import { NotificationBadge } from './NotificationBadge'
+import { NotificationFilter } from './NotificationFilter'
+import { useNotificationsApi } from './useNotificationsApi'
+import { toUiNotifications } from './mapping'
+import { useNotificationStore } from '@/lib/notifications/store'
+import { NotificationStatus } from '@/types/notifications'
+import type { NotificationPriority, NotificationType } from '@/types/notifications'
 import type { NotificationCenterProps } from './types'
+
+/** 服务端模式下的每页条数。 */
+const DEFAULT_PAGE_SIZE = 20
+
+/** 状态筛选的可选项（与 `NotificationStatus` 对齐）。 */
+const STATUS_OPTIONS: Array<{ value: NotificationStatus; label: string }> = [
+  { value: NotificationStatus.UNREAD, label: '未读' },
+  { value: NotificationStatus.READ, label: '已读' },
+  { value: NotificationStatus.ARCHIVED, label: '已归档' },
+]
 
 /** 通知中心组件 */
 export const NotificationCenter: React.FC<NotificationCenterProps> = ({
@@ -20,16 +52,89 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   showUnreadBadge = true,
   maxVisible = 10,
   className = '',
+  pageSize = DEFAULT_PAGE_SIZE,
 }) => {
   const [isOpen, setIsOpen] = useState(false)
 
+  // --------------------------------------------------------------------------
+  // 模式判定：不传 notifications → 服务端模式
+  // --------------------------------------------------------------------------
+  const live = notifications === undefined
+
+  // --------------------------------------------------------------------------
+  // 服务端模式的数据层
+  // --------------------------------------------------------------------------
+  const [page, setPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState<NotificationStatus | undefined>(undefined)
+  const [typeFilter, setTypeFilter] = useState<NotificationType | undefined>(undefined)
+  const [priorityFilter, setPriorityFilter] = useState<NotificationPriority | undefined>(undefined)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+  const {
+    notifications: serverNotifications,
+    meta,
+    loading,
+    error,
+    load,
+    markAsRead,
+    remove,
+    bulkAction,
+  } = useNotificationsApi({
+    autoLoad: live,
+    params: { page: 1, per_page: pageSize },
+  })
+
+  // zustand store —— 纯 UI 状态：镜像列表与未读数（不改 store 语义）
+  const storeNotifications = useNotificationStore(state => state.notifications)
+  const storeUnreadCount = useNotificationStore(state => state.unreadCount)
+  const setStoreNotifications = useNotificationStore(state => state.setNotifications)
+  const setStoreLoading = useNotificationStore(state => state.setLoading)
+  const setStoreError = useNotificationStore(state => state.setError)
+
+  useEffect(() => {
+    if (!live) return
+    setStoreNotifications(serverNotifications)
+  }, [live, serverNotifications, setStoreNotifications])
+
+  useEffect(() => {
+    if (!live) return
+    setStoreLoading(loading)
+  }, [live, loading, setStoreLoading])
+
+  useEffect(() => {
+    if (!live) return
+    setStoreError(error)
+  }, [live, error, setStoreError])
+
+  // 服务端模式下用于渲染的 UI 形状列表
+  const liveUiNotifications = useMemo(
+    () => toUiNotifications(serverNotifications),
+    [serverNotifications]
+  )
+
+  /** 最终用于渲染的通知列表。 */
+  const displayNotifications = useMemo(
+    () => (live ? liveUiNotifications : (notifications ?? [])),
+    [live, liveUiNotifications, notifications]
+  )
+
   // 计算未读数量
-  const unreadCount = useMemo(() => notifications.filter(n => !n.read).length, [notifications])
+  // - 服务端模式：优先用服务端 meta.unread_count（不受当前筛选影响），
+  //   缺失时回退到本地统计；store 里的未读计数作为兜底。
+  // - 受控模式：本地统计（保持 R300 之前的行为不变）
+  const unreadCount = useMemo(() => {
+    if (live) {
+      if (typeof meta?.unread_count === 'number') return meta.unread_count
+      if (storeNotifications.length > 0) return storeUnreadCount
+      return displayNotifications.filter(n => !n.read).length
+    }
+    return displayNotifications.filter(n => !n.read).length
+  }, [live, meta, storeNotifications.length, storeUnreadCount, displayNotifications])
 
   // 显示的通知列表（限制数量）
   const visibleNotifications = useMemo(
-    () => notifications.slice(0, maxVisible),
-    [notifications, maxVisible]
+    () => displayNotifications.slice(0, maxVisible),
+    [displayNotifications, maxVisible]
   )
 
   // 按优先级和时间排序
@@ -43,26 +148,136 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     })
   }, [visibleNotifications])
 
+  // --------------------------------------------------------------------------
+  // 服务端模式：筛选 / 分页
+  // --------------------------------------------------------------------------
+
+  /** 重新拉取（筛选或分页变更后调用）—— 参数全部走服务端。 */
+  const refetch = useCallback(
+    (nextPage: number, overrides?: Partial<{
+      status: NotificationStatus | undefined
+      type: NotificationType | undefined
+      priority: NotificationPriority | undefined
+    }>) => {
+      void load({
+        page: nextPage,
+        per_page: pageSize,
+        status: overrides && 'status' in overrides ? overrides.status : statusFilter,
+        type: overrides && 'type' in overrides ? overrides.type : typeFilter,
+        priority:
+          overrides && 'priority' in overrides ? overrides.priority : priorityFilter,
+      })
+    },
+    [load, pageSize, statusFilter, typeFilter, priorityFilter]
+  )
+
+  const handleStatusChange = (value: string) => {
+    const next = value === 'all' ? undefined : (value as NotificationStatus)
+    setStatusFilter(next)
+    setPage(1)
+    void load({
+      page: 1,
+      per_page: pageSize,
+      status: next,
+      type: typeFilter,
+      priority: priorityFilter,
+    })
+  }
+
+  const handleFilterChange = (filter: {
+    type?: NotificationType
+    priority?: NotificationPriority
+  }) => {
+    const nextType = filter.type
+    const nextPriority = filter.priority
+    setTypeFilter(nextType)
+    setPriorityFilter(nextPriority)
+    setPage(1)
+    void load({
+      page: 1,
+      per_page: pageSize,
+      status: statusFilter,
+      type: nextType,
+      priority: nextPriority,
+    })
+  }
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage)
+    refetch(nextPage)
+  }
+
+  // --------------------------------------------------------------------------
+  // 操作
+  // --------------------------------------------------------------------------
+
   // 处理标记全部已读
   const handleMarkAllAsRead = () => {
+    if (live) {
+      const ids = displayNotifications.map(n => n.id)
+      if (ids.length > 0) {
+        void bulkAction(ids, 'mark_read').then(() => {
+          refetch(page)
+        })
+      }
+      onMarkAllAsRead?.()
+      return
+    }
     onMarkAllAsRead?.()
   }
 
   // 处理清空所有
   const handleClearAll = () => {
+    if (live) {
+      const ids = displayNotifications.map(n => n.id)
+      if (ids.length > 0) {
+        void bulkAction(ids, 'delete').then(() => {
+          refetch(page)
+        })
+      }
+    }
     onClearAll?.()
     setIsOpen(false)
   }
 
   // 处理单个通知标记已读
   const handleMarkAsRead = (id: string) => {
+    if (live) {
+      void markAsRead(id).then(() => {
+        refetch(page)
+      })
+    }
     onMarkAsRead?.(id)
   }
 
   // 处理删除单个通知
   const handleDelete = (id: string) => {
+    if (live) {
+      void remove(id).then(() => {
+        refetch(page)
+      })
+    }
     onDelete?.(id)
   }
+
+  // 批量操作（服务端模式）
+  const handleBulkAction = (action: 'mark_read' | 'delete') => {
+    if (!live || selectedIds.length === 0) return
+    void bulkAction(selectedIds, action).then(() => {
+      setSelectedIds([])
+      refetch(page)
+    })
+  }
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds(current =>
+      current.includes(id) ? current.filter(item => item !== id) : [...current, id]
+    )
+  }
+
+  // --------------------------------------------------------------------------
+  // 渲染
+  // --------------------------------------------------------------------------
 
   return (
     <div className={`relative ${className}`}>
@@ -113,7 +328,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                     全部已读
                   </button>
                 )}
-                {notifications.length > 0 && (
+                {displayNotifications.length > 0 && (
                   <button
                     onClick={handleClearAll}
                     className="text-sm text-red-600 transition-colors hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
@@ -123,6 +338,71 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                 )}
               </div>
             </div>
+
+            {/* 错误提示 */}
+            {live && error && (
+              <div
+                role="alert"
+                className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {error}
+              </div>
+            )}
+
+            {/* 加载提示 */}
+            {live && loading && (
+              <div
+                role="status"
+                aria-label="通知加载中"
+                className="border-b border-zinc-200 px-4 py-2 text-sm text-zinc-500 dark:border-zinc-700 dark:text-zinc-400"
+              >
+                加载中…
+              </div>
+            )}
+
+            {/* 服务端模式的筛选栏 */}
+            {live && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-700">
+                <select
+                  value={statusFilter ?? 'all'}
+                  onChange={e => handleStatusChange(e.target.value)}
+                  aria-label="按状态筛选"
+                  className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-zinc-600 dark:bg-zinc-700"
+                >
+                  <option value="all">所有状态</option>
+                  {STATUS_OPTIONS.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+
+                <NotificationFilter
+                  filter={{
+                    type: typeFilter,
+                    priority: priorityFilter,
+                  }}
+                  onChange={handleFilterChange}
+                />
+
+                {selectedIds.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBulkAction('mark_read')}
+                      className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400"
+                    >
+                      批量已读
+                    </button>
+                    <button
+                      onClick={() => handleBulkAction('delete')}
+                      className="text-xs text-red-600 hover:text-red-800 dark:text-red-400"
+                    >
+                      批量删除
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 通知列表 */}
             <div className="max-h-96 overflow-y-auto">
@@ -138,7 +418,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
-                      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+                      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A2 2 0 006.586 13H4"
                     />
                   </svg>
                   <p className="text-sm">暂无通知</p>
@@ -151,6 +431,17 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                       notification={notification}
                       onMarkAsRead={handleMarkAsRead}
                       onDelete={handleDelete}
+                      leading={
+                        live ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`选择通知 ${notification.title}`}
+                            checked={selectedIds.includes(notification.id)}
+                            onChange={() => toggleSelected(notification.id)}
+                            className="mt-1.5"
+                          />
+                        ) : undefined
+                      }
                     />
                   ))}
                 </ul>
@@ -158,9 +449,32 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
             </div>
 
             {/* 底部 */}
-            {notifications.length > maxVisible && (
+            {!live && displayNotifications.length > maxVisible && (
               <div className="border-t border-zinc-200 bg-zinc-50 px-4 py-2 text-center text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
-                还有 {notifications.length - maxVisible} 条通知
+                还有 {displayNotifications.length - maxVisible} 条通知
+              </div>
+            )}
+
+            {/* 服务端模式的分页 */}
+            {live && meta && meta.total_pages > 1 && (
+              <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50 px-4 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                <button
+                  onClick={() => handlePageChange(Math.max(1, page - 1))}
+                  disabled={page <= 1}
+                  className="text-zinc-600 disabled:opacity-40 dark:text-zinc-400"
+                >
+                  上一页
+                </button>
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  第 {meta.page} / {meta.total_pages} 页
+                </span>
+                <button
+                  onClick={() => handlePageChange(Math.min(meta.total_pages, page + 1))}
+                  disabled={page >= meta.total_pages}
+                  className="text-zinc-600 disabled:opacity-40 dark:text-zinc-400"
+                >
+                  下一页
+                </button>
               </div>
             )}
           </div>

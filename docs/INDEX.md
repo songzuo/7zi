@@ -488,8 +488,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1133** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-20
+> 统计：**1155** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-21
 
 #### 根目录文档（docs/*.md）
 
@@ -584,6 +584,7 @@ docs/
 - `IDEMPOTENCY_KEY.md`
 - `INDEX.md`
 - `LOADING-SYSTEM.md`
+- `MIDDLEWARE_WRAPPERS.md`
 - `MIGRATION_v190_NEW_TABLES.md`
 - `MIGRATION_v190_QUICKREF.md`
 - `MOBILE-RESPONSIVE-AUDIT.md`
@@ -905,8 +906,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 500 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 500 个文件）
+- **`reports/`** — 审查/审计报告归档 — 521 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 521 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇

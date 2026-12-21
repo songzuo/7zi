@@ -3,6 +3,8 @@
  * @description 定义通知相关的类型和接口
  */
 
+import type { ReactNode } from 'react'
+
 /** 通知类型 */
 export type NotificationType = 'info' | 'success' | 'warning' | 'error'
 
@@ -33,8 +35,13 @@ export interface Notification {
 
 /** 通知中心组件 Props */
 export interface NotificationCenterProps {
-  /** 通知列表 */
-  notifications: Notification[]
+  /**
+   * 通知列表（受控模式）。
+   *
+   * **不传** → 进入「服务端模式」：组件自己从 `/api/notifications` 拉取，
+   * 筛选与分页全部走服务端参数（R301-A）。
+   */
+  notifications?: Notification[]
   /** 标记已读回调 */
   onMarkAsRead?: (id: string) => void
   /** 标记全部已读回调 */
@@ -49,6 +56,11 @@ export interface NotificationCenterProps {
   maxVisible?: number
   /** 自定义类名 */
   className?: string
+  /**
+   * 服务端模式的每页条数（R301-A）。
+   * 仅在不传 `notifications`（服务端模式）时生效。
+   */
+  pageSize?: number
 }
 
 /** 通知项组件 Props */
@@ -59,6 +71,11 @@ export interface NotificationItemProps {
   onMarkAsRead?: (id: string) => void
   /** 删除回调 */
   onDelete?: (id: string) => void
+  /**
+   * 渲染在图标左侧的前置节点（R301-A：批量选择勾选框）。
+   * 不传时行为与之前完全一致。
+   */
+  leading?: ReactNode
 }
 
 /** 通知徽章组件 Props */
