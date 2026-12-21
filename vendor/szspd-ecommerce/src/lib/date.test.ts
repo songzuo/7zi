@@ -147,6 +147,90 @@ describe('date.ts', () => {
       expect(typeof result).toBe('string')
       expect(result.length).toBeGreaterThan(0)
     })
+
+    it('should handle normal Date object input', () => {
+      const date = new Date('2024-06-15T10:30:00.000Z')
+      const result = formatDate(date)
+      expect(typeof result).toBe('string')
+      expect(result).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/)
+    })
+
+    it('should handle valid date string input', () => {
+      const result = formatDate('2024-06-15')
+      expect(typeof result).toBe('string')
+      expect(result).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/)
+    })
+
+    it('should handle empty string input gracefully', () => {
+      const result = formatDate('')
+      expect(typeof result).toBe('string')
+    })
+
+    it('should handle null input gracefully', () => {
+      const result = formatDate(null as unknown as Date | string)
+      expect(typeof result).toBe('string')
+    })
+
+    it('should handle undefined input gracefully', () => {
+      const result = formatDate(undefined as unknown as Date | string)
+      expect(typeof result).toBe('string')
+    })
+
+    it('should handle invalid date string input', () => {
+      const result = formatDate('not-a-date')
+      expect(typeof result).toBe('string')
+    })
+
+    it('should handle NaN date input', () => {
+      const result = formatDate(new Date(NaN))
+      expect(typeof result).toBe('string')
+    })
+
+    it('should return formatted date with year-month-day format when using default locale options', () => {
+      const date = new Date('2024-03-22T12:00:00.000Z')
+      const result = formatDate(date)
+      // Default zh-CN locale returns format like "2024/3/22"
+      expect(result).toMatch(/^\d{4}\/\d{1,2}\/\d{1,2}$/)
+    })
+
+    it('should return formatted date with custom options preserving numeric values', () => {
+      const date = new Date('2024-03-22T12:00:00.000Z')
+      const options: Intl.DateTimeFormatOptions = {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }
+      const result = formatDate(date, options)
+      expect(result).toMatch(/^\d{4}\/\d{2}\/\d{2}$/)
+    })
+
+    it('should return formatted date with long month name options', () => {
+      const date = new Date('2024-03-22T12:00:00.000Z')
+      const options: Intl.DateTimeFormatOptions = {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }
+      const result = formatDate(date, options)
+      expect(typeof result).toBe('string')
+      expect(result.length).toBeGreaterThan(0)
+    })
+
+    it('should format date with only year option', () => {
+      const date = new Date('2024-03-22T12:00:00.000Z')
+      const options: Intl.DateTimeFormatOptions = { year: 'numeric' }
+      const result = formatDate(date, options)
+      // With Chinese locale, year: 'numeric' still includes the year marker
+      expect(result).toBe('2024年')
+    })
+
+    it('should format date with year and month options', () => {
+      const date = new Date('2024-03-22T12:00:00.000Z')
+      const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long' }
+      const result = formatDate(date, options)
+      expect(result).toContain('2024')
+      expect(result).toContain('3')
+    })
   })
 
   describe('formatDateTime', () => {

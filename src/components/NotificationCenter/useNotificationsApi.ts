@@ -32,6 +32,8 @@ import type {
 import { NotificationStatus } from '@/types/notifications'
 import type { Notification, NotificationListResponse } from '@/types/notifications'
 
+import { BULK_BATCH_SIZE, MARK_ALL_MAX_IDS, chunkIds } from './markAll'
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -87,6 +89,8 @@ export interface UseNotificationsApiResult {
     ids: string[],
     action: BulkNotificationActionType
   ) => Promise<BulkNotificationActionResponse | null>
+  /** 「全部已读」：跨页收集未读 id 后分批标记。 */
+  markAllAsRead: (options?: MarkAllAsReadOptions) => Promise<MarkAllAsReadResult>
   /** 加载统计快照。成功返回统计对象。 */
   loadStats: () => Promise<NotificationApiStats | null>
   /** 清除错误文案。 */
@@ -102,6 +106,55 @@ const UNKNOWN_ERROR_MESSAGE = '通知服务暂时不可用，请稍后重试'
 
 /** 统计用的最小拉取条数（统计只取 meta，不需要正文）。 */
 const STATS_PAGE_SIZE = 1
+
+/**
+ * 「全部已读」收集未读 id 时使用的每页条数。
+ *
+ * 服务端 bulk 端点单批上限是 100（BULK_NOTIFICATION_LIMIT），
+ * 这里用 100/批，即「一页一批」，避免额外的分页往返。
+ */
+const MARK_ALL_FETCH_PAGE_SIZE = BULK_BATCH_SIZE
+
+/** 「全部已读」的最大翻页数（防御服务端返回异常元信息时的死循环）。 */
+const MARK_ALL_MAX_PAGES = 50
+
+// ============================================================================
+// Mark-all-as-read types
+// ============================================================================
+
+/** 「全部已读」的行为选项。 */
+export interface MarkAllAsReadOptions {
+  /**
+   * 服务端是否支持「按状态批量标记」（例如 `POST /api/notifications/bulk` 带
+   * `status=unread` 而非 id 列表）。
+   *
+   * **当前后端不支持** —— bulk 端点只接受 `notification_ids`。
+   * 保留这个开关是为了将来后端支持时无需改动组件层。
+   */
+  supportsStatusBulk?: boolean
+  /** 每页拉取条数（默认 100 —— 与 bulk 单批上限一致）。 */
+  perPage?: number
+  /** 最多提交多少个 id（默认 1000）。超出部分会被截断并在 `remaining` 里报出。 */
+  maxIds?: number
+}
+
+/** 「全部已读」的执行结果。 */
+export interface MarkAllAsReadResult {
+  /** 成功被标记为已读的条数。 */
+  affected: number
+  /** 提交的批次数。 */
+  batches: number
+  /** 实际提交的 id 数量。 */
+  submitted: number
+  /** 是否因 `maxIds` 上限被截断。 */
+  truncated: boolean
+  /** 截断后仍未被标记的未读条数（>0 表示还有未读）。 */
+  remaining: number
+  /** 服务端不支持按状态批量 —— 已降级为「按 id 逐批标记」。 */
+  degraded: boolean
+  /** 失败时的错误文案（成功时为 null）。 */
+  error: string | null
+}
 
 // ============================================================================
 // Internals
@@ -355,6 +408,181 @@ export function useNotificationsApi(
     setError(null)
   }, [])
 
+  // --------------------------------------------------------------------------
+  // 「全部已读」（R303-B）
+  // --------------------------------------------------------------------------
+
+  /**
+   * 「全部已读」—— **跨页**收集所有未读 id，再分批提交 `mark_read`。
+   *
+   * 背景（R303-B 修的真实 bug）：旧实现只用 `displayNotifications.map(n => n.id)`，
+   * 而那是**当前页**（服务端分页，最多 `per_page` 条）——
+   * 用户点「全部已读」只标记了第一页，翻到第 2 页仍然是未读。
+   *
+   * 现在的流程：
+   * 1. 用 `status=unread` 反复拉取列表，直到把未读 id 收集齐
+   *    （受 `maxIds` 与最大翻页数限制）；
+   * 2. 按 `BULK_BATCH_SIZE(100)` 切片，**分批**调用 bulk 端点
+   *    （服务端对单批 id 数有硬上限，超了会 400）；
+   * 3. 汇总成功条数；任一批失败即中止并回传错误文案。
+   *
+   * 降级路径：当前后端**不支持**「按 status 批量标记」
+   * （bulk 端点只接受 `notification_ids`），因此
+   * `supportsStatusBulk` 默认 false —— 语义降级为
+   * 「把能收集到的全部未读 id 逐批标记」，`degraded` 字段标记这一点。
+   */
+  const markAllAsRead = useCallback(
+    async (options: MarkAllAsReadOptions = {}): Promise<MarkAllAsReadResult> => {
+      const {
+        supportsStatusBulk = false,
+        perPage = MARK_ALL_FETCH_PAGE_SIZE,
+        maxIds = MARK_ALL_MAX_IDS,
+      } = options
+
+      const emptyResult: MarkAllAsReadResult = {
+        affected: 0,
+        batches: 0,
+        submitted: 0,
+        truncated: false,
+        remaining: 0,
+        degraded: !supportsStatusBulk,
+        error: null,
+      }
+
+      setLoading(true)
+      setError(null)
+
+      try {
+        // --- 1. 跨页收集未读 id --------------------------------------------
+        const unreadIds: string[] = []
+        const seen = new Set<string>()
+        let page = 1
+        let totalUnread = 0
+        // 是否因为撞到 `maxIds` 上限而提前停止收集
+        let hitLimit = false
+
+        while (page <= MARK_ALL_MAX_PAGES) {
+          const response = await fetchNotifications({
+            page,
+            per_page: perPage,
+            status: NotificationStatus.UNREAD,
+          })
+          if (!mountedRef.current) return emptyResult
+
+          const items = response?.notifications ?? []
+          totalUnread = response?.meta?.unread_count ?? totalUnread
+
+          for (const item of items) {
+            if (!item?.id) continue
+            if (seen.has(item.id)) continue
+            seen.add(item.id)
+            unreadIds.push(item.id)
+          }
+
+          // 已经收满 —— 不再翻页
+          if (unreadIds.length >= maxIds) {
+            hitLimit = true
+            break
+          }
+          // 本页为空 —— 收齐了
+          if (items.length === 0) break
+          // 服务端没有给出分页信息 —— 视为只有一页（不再盲翻）
+          const totalPages = response?.meta?.total_pages ?? 0
+          if (totalPages <= 0) break
+          if (page >= totalPages) break
+          page += 1
+        }
+
+        // 截断判定：优先看服务端给出的未读总数，其次看实际收集到的条数
+        const truncated =
+          hitLimit ||
+          (totalUnread > 0 && totalUnread > maxIds) ||
+          unreadIds.length > maxIds
+        const submitIds = truncated ? unreadIds.slice(0, maxIds) : unreadIds
+        // 未读总数未知（meta 缺失）时，无法断言「还剩多少」
+        const remaining =
+          totalUnread > 0 ? Math.max(0, totalUnread - submitIds.length) : 0
+
+        if (submitIds.length === 0) {
+          return { ...emptyResult, remaining, truncated }
+        }
+
+        // --- 2. 分批提交 ---------------------------------------------------
+        const batches = chunkIds(submitIds, BULK_BATCH_SIZE)
+        let affected = 0
+
+        for (const batch of batches) {
+          let response: Awaited<ReturnType<typeof bulkNotificationAction>>
+          try {
+            response = await bulkNotificationAction(batch, 'mark_read')
+          } catch (err) {
+            const message = toErrorMessage(err)
+            if (mountedRef.current) setError(message)
+            return {
+              ...emptyResult,
+              affected,
+              batches: batches.length,
+              submitted: submitIds.length,
+              truncated,
+              remaining,
+              degraded: !supportsStatusBulk,
+              error: message,
+            }
+          }
+          if (!mountedRef.current) return emptyResult
+          if (!response) {
+            // bulk 端点返回空体 —— 视为失败
+            const message = '通知服务暂时不可用，请稍后重试'
+            if (mountedRef.current) setError(message)
+            return {
+              ...emptyResult,
+              affected,
+              batches: batches.length,
+              submitted: submitIds.length,
+              truncated,
+              remaining,
+              degraded: !supportsStatusBulk,
+              error: message,
+            }
+          }
+          affected += response.affected ?? (response.results ?? []).filter(r => r.ok).length
+        }
+
+        // --- 3. 本地列表同步为「已读」 --------------------------------------
+        if (mountedRef.current) {
+          const okIds = new Set(submitIds)
+          setNotifications(current =>
+            current.map(item =>
+              okIds.has(item.id)
+                ? {
+                    ...item,
+                    status: NotificationStatus.READ,
+                    read_at: item.read_at ?? new Date().toISOString(),
+                  }
+                : item
+            )
+          )
+        }
+
+        return {
+          affected,
+          batches: batches.length,
+          submitted: submitIds.length,
+          truncated,
+          remaining,
+          degraded: !supportsStatusBulk,
+          error: null,
+        }
+      } catch (err) {
+        if (mountedRef.current) setError(toErrorMessage(err))
+        return { ...emptyResult, degraded: !supportsStatusBulk, error: toErrorMessage(err) }
+      } finally {
+        if (mountedRef.current) setLoading(false)
+      }
+    },
+    []
+  )
+
   return {
     notifications,
     meta,
@@ -365,6 +593,7 @@ export function useNotificationsApi(
     markAsRead,
     remove,
     bulkAction,
+    markAllAsRead,
     loadStats,
     clearError,
   }

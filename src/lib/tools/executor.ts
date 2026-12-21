@@ -8,6 +8,7 @@
 import { exec as execCallback } from 'child_process'
 import { promisify } from 'util'
 import fs from 'fs/promises'
+import os from 'os'
 import path from 'path'
 
 const exec = promisify(execCallback)
@@ -38,13 +39,38 @@ export class PathSecurity {
     /\.aws\//i,
   ]
 
-  private static readonly ALLOWED_BASE_DIRS = [process.cwd(), '/tmp']
+  /**
+   * 允许访问的根目录。
+   * - `process.cwd()`：项目工作目录
+   * - `os.tmpdir()`：真实临时目录（CI 里未必是 `/tmp`，因此不能硬编码）
+   * - `'/tmp'`：兼容历史行为（既有测试直接使用 `/tmp/...`）
+   */
+  private static readonly ALLOWED_BASE_DIRS = [process.cwd(), os.tmpdir(), '/tmp']
 
   /**
    * Validate a file path is safe
+   *
+   * 运行时必须能承受任意入参类型：调用方（MCP 工具协议）可能传入
+   * `undefined` / `number` / `null` 等，`path.normalize()` 对这些会直接抛
+   * TypeError，因此这里先做类型检查，再做模式与目录范围检查。
    */
-  static validatePath(filePath: string): { valid: boolean; error?: string } {
-    const normalized = path.normalize(filePath)
+  static validatePath(filePath: unknown): { valid: boolean; error?: string } {
+    if (typeof filePath !== 'string') {
+      return {
+        valid: false,
+        error: `Path must be a string, received ${filePath === null ? 'null' : typeof filePath}`,
+      }
+    }
+
+    let normalized: string
+    try {
+      normalized = path.normalize(filePath)
+    } catch {
+      return {
+        valid: false,
+        error: 'Path could not be normalized',
+      }
+    }
 
     // Check for blocked patterns
     for (const pattern of this.BLOCKED_PATTERNS) {
@@ -56,10 +82,14 @@ export class PathSecurity {
       }
     }
 
-    // Ensure path is within allowed directories
+    // Ensure path is within allowed directories.
+    // 必须判定「在 baseDir **之内**」而不是「字符串前缀相同」，
+    // 否则 `/tmp` 会放行 `/tmpfoo/x.txt`（前缀相同但不在其内）。
     const isAllowed = this.ALLOWED_BASE_DIRS.some(baseDir => {
-      const resolved = path.resolve(baseDir, normalized)
-      return resolved.startsWith(baseDir)
+      const base = path.resolve(baseDir)
+      const resolved = path.resolve(base, normalized)
+      const baseWithSep = base.endsWith(path.sep) ? base : base + path.sep
+      return resolved === base || resolved.startsWith(baseWithSep)
     })
 
     if (!isAllowed) {
@@ -81,11 +111,11 @@ export class FileTools {
    * Read file contents with optional offset and limit
    */
   static async readFile(
-    filePath: string,
+    filePath: unknown,
     options?: { offset?: number; limit?: number }
   ): Promise<ToolExecutionResult> {
     try {
-      // Security check
+      // Security check (also rejects non-string paths without throwing)
       const validation = PathSecurity.validatePath(filePath)
       if (!validation.valid) {
         return {
@@ -94,18 +124,20 @@ export class FileTools {
         }
       }
 
+      const safePath = filePath as string
+
       // Check if file exists
       try {
-        await fs.access(filePath)
+        await fs.access(safePath)
       } catch (_error) {
         return {
-          content: [{ type: 'text', text: `File not found: ${filePath}` }],
+          content: [{ type: 'text', text: `File not found: ${safePath}` }],
           isError: true,
         }
       }
 
       // Read file
-      const content = await fs.readFile(filePath, 'utf-8')
+      const content = await fs.readFile(safePath, 'utf-8')
       const lines = content.split('\n')
 
       // Apply offset and limit
@@ -139,9 +171,9 @@ export class FileTools {
   /**
    * Write content to a file
    */
-  static async writeFile(filePath: string, content: string): Promise<ToolExecutionResult> {
+  static async writeFile(filePath: unknown, content: unknown): Promise<ToolExecutionResult> {
     try {
-      // Security check
+      // Security check (also rejects non-string paths without throwing)
       const validation = PathSecurity.validatePath(filePath)
       if (!validation.valid) {
         return {
@@ -150,18 +182,33 @@ export class FileTools {
         }
       }
 
+      if (typeof content !== 'string') {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Security error: Content must be a string, received ${content === null ? 'null' : typeof content}`,
+            },
+          ],
+          isError: true,
+        }
+      }
+
+      const safePath = filePath as string
+      const safeContent = content as string
+
       // Create parent directories if they don't exist
-      const dir = path.dirname(filePath)
+      const dir = path.dirname(safePath)
       await fs.mkdir(dir, { recursive: true })
 
       // Write file
-      await fs.writeFile(filePath, content, 'utf-8')
+      await fs.writeFile(safePath, safeContent, 'utf-8')
 
       return {
         content: [
           {
             type: 'text',
-            text: `Successfully wrote ${content.length} bytes to ${filePath}`,
+            text: `Successfully wrote ${safeContent.length} bytes to ${safePath}`,
           },
         ],
       }
@@ -181,9 +228,9 @@ export class FileTools {
   /**
    * List files in a directory
    */
-  static async listFiles(dirPath: string): Promise<ToolExecutionResult> {
+  static async listFiles(dirPath: unknown): Promise<ToolExecutionResult> {
     try {
-      // Security check
+      // Security check (also rejects non-string paths without throwing)
       const validation = PathSecurity.validatePath(dirPath)
       if (!validation.valid) {
         return {
@@ -192,7 +239,9 @@ export class FileTools {
         }
       }
 
-      const entries = await fs.readdir(dirPath, { withFileTypes: true })
+      const safeDir = dirPath as string
+
+      const entries = await fs.readdir(safeDir, { withFileTypes: true })
       const fileList = entries.map(entry => ({
         name: entry.name,
         type: entry.isDirectory() ? 'directory' : 'file',
@@ -258,7 +307,14 @@ export class CommandTools {
   /**
    * Validate command is safe to execute
    */
-  static validateCommand(command: string): { valid: boolean; error?: string } {
+  static validateCommand(command: unknown): { valid: boolean; error?: string } {
+    if (typeof command !== 'string') {
+      return {
+        valid: false,
+        error: `Command must be a string, received ${command === null ? 'null' : typeof command}`,
+      }
+    }
+
     const trimmed = command.trim()
 
     // Check for blocked commands
@@ -280,10 +336,21 @@ export class CommandTools {
    * Execute a shell command
    */
   static async executeCommand(
-    command: string,
+    command: unknown,
     options?: { workdir?: string; timeout?: number }
   ): Promise<ToolExecutionResult> {
     try {
+      if (typeof command !== 'string') {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Security error: Command must be a string, received ${command === null ? 'null' : typeof command}`,
+            },
+          ],
+          isError: true,
+        }
+      }
       // Security check
       const validation = this.validateCommand(command)
       if (!validation.valid) {
@@ -382,38 +449,159 @@ export class WebTools {
  */
 export class ToolExecutor {
   /**
+   * 构造一个结构化的参数校验错误结果。
+   * MCP 工具协议要求：非法参数必须返回 `{ isError: true }` 的结构化结果，
+   * 而不是一个抛出的异常（抛异常会让整个工具调用崩溃）。
+   */
+  private static invalidArgs(message: string): ToolExecutionResult {
+    return {
+      content: [{ type: 'text', text: `Invalid arguments: ${message}` }],
+      isError: true,
+    }
+  }
+
+  /**
+   * 读取字符串类型参数，缺失或类型错误时返回错误描述
+   */
+  private static requireString(
+    args: Record<string, unknown>,
+    key: string
+  ): { ok: true; value: string } | { ok: false; message: string } {
+    const value = args[key]
+    if (typeof value !== 'string') {
+      return {
+        ok: false,
+        message: `\`${key}\` must be a string, received ${value === undefined ? 'undefined' : value === null ? 'null' : typeof value}`,
+      }
+    }
+    return { ok: true, value }
+  }
+
+  /**
+   * 读取可选数字类型参数
+   */
+  private static optionalNumber(
+    args: Record<string, unknown>,
+    key: string
+  ): { ok: true; value: number | undefined } | { ok: false; message: string } {
+    const value = args[key]
+    if (value === undefined || value === null) {
+      return { ok: true, value: undefined }
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return {
+        ok: false,
+        message: `\`${key}\` must be a number, received ${typeof value}`,
+      }
+    }
+    return { ok: true, value }
+  }
+
+  /**
    * Execute a tool by name with arguments
    */
-  static async execute(name: string, args: Record<string, unknown>): Promise<ToolExecutionResult> {
+  static async execute(
+    name: string,
+    args: Record<string, unknown> | undefined | null
+  ): Promise<ToolExecutionResult> {
+    const safeArgs: Record<string, unknown> = args ?? {}
+
     switch (name) {
       // File tools
-      case 'read_file':
+      case 'read_file': {
+        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
+        if (!pathArg.ok) {
+          return ToolExecutor.invalidArgs(pathArg.message)
+        }
+        const offset = ToolExecutor.optionalNumber(safeArgs, 'offset')
+        if (!offset.ok) {
+          return ToolExecutor.invalidArgs(offset.message)
+        }
+        const limit = ToolExecutor.optionalNumber(safeArgs, 'limit')
+        if (!limit.ok) {
+          return ToolExecutor.invalidArgs(limit.message)
+        }
         return FileTools.readFile(
-          args.path as string,
-          args.offset ? { offset: args.offset as number, limit: args.limit as number } : undefined
+          pathArg.value,
+          offset.value !== undefined || limit.value !== undefined
+            ? { offset: offset.value, limit: limit.value }
+            : undefined
         )
+      }
 
-      case 'write_file':
-        return FileTools.writeFile(args.path as string, args.content as string)
+      case 'write_file': {
+        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
+        if (!pathArg.ok) {
+          return ToolExecutor.invalidArgs(pathArg.message)
+        }
+        const contentArg = ToolExecutor.requireString(safeArgs, 'content')
+        if (!contentArg.ok) {
+          return ToolExecutor.invalidArgs(contentArg.message)
+        }
+        return FileTools.writeFile(pathArg.value, contentArg.value)
+      }
 
-      case 'list_files':
-        return FileTools.listFiles(args.path as string)
+      case 'list_files': {
+        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
+        if (!pathArg.ok) {
+          return ToolExecutor.invalidArgs(pathArg.message)
+        }
+        return FileTools.listFiles(pathArg.value)
+      }
 
       // Command tools
-      case 'exec_command':
-        return CommandTools.executeCommand(args.command as string, {
-          workdir: args.workdir as string | undefined,
-          timeout: args.timeout as number | undefined,
+      case 'exec_command': {
+        const commandArg = ToolExecutor.requireString(safeArgs, 'command')
+        if (!commandArg.ok) {
+          return ToolExecutor.invalidArgs(commandArg.message)
+        }
+        const workdir = safeArgs.workdir
+        if (workdir !== undefined && workdir !== null && typeof workdir !== 'string') {
+          return ToolExecutor.invalidArgs(`\`workdir\` must be a string, received ${typeof workdir}`)
+        }
+        const timeout = ToolExecutor.optionalNumber(safeArgs, 'timeout')
+        if (!timeout.ok) {
+          return ToolExecutor.invalidArgs(timeout.message)
+        }
+        return CommandTools.executeCommand(commandArg.value, {
+          workdir: typeof workdir === 'string' ? workdir : undefined,
+          timeout: timeout.value,
         })
+      }
 
       // Web tools
-      case 'web_search':
-        return WebTools.webSearch(args.query as string, { count: args.count as number | undefined })
+      case 'web_search': {
+        const queryArg = ToolExecutor.requireString(safeArgs, 'query')
+        if (!queryArg.ok) {
+          return ToolExecutor.invalidArgs(queryArg.message)
+        }
+        const count = ToolExecutor.optionalNumber(safeArgs, 'count')
+        if (!count.ok) {
+          return ToolExecutor.invalidArgs(count.message)
+        }
+        return WebTools.webSearch(queryArg.value, { count: count.value })
+      }
 
-      case 'web_fetch':
-        return WebTools.webFetch(args.url as string, {
-          extractMode: args.extractMode as 'markdown' | 'text' | undefined,
+      case 'web_fetch': {
+        const urlArg = ToolExecutor.requireString(safeArgs, 'url')
+        if (!urlArg.ok) {
+          return ToolExecutor.invalidArgs(urlArg.message)
+        }
+        const extractMode = safeArgs.extractMode
+        if (
+          extractMode !== undefined &&
+          extractMode !== null &&
+          extractMode !== 'markdown' &&
+          extractMode !== 'text'
+        ) {
+          return ToolExecutor.invalidArgs(
+            `\`extractMode\` must be 'markdown' or 'text', received ${typeof extractMode}`
+          )
+        }
+        return WebTools.webFetch(urlArg.value, {
+          extractMode: extractMode === 'markdown' || extractMode === 'text' ? extractMode : undefined,
         })
+      }
 
       // Browser control (placeholder)
       case 'browser_control':
@@ -422,7 +610,7 @@ export class ToolExecutor {
             {
               type: 'text',
               text:
-                `[Integration Required] Browser action: ${args.action}\n\n` +
+                `[Integration Required] Browser action: ${safeArgs.action}\n\n` +
                 `This tool requires integration with OpenClaw's browser control capability.`,
             },
           ],

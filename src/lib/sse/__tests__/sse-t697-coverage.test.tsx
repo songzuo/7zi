@@ -62,9 +62,9 @@ describe('T697 utils 格式化/解析边界', () => {
     expect(parsed).toEqual({ event: 'evt', id: '99', data: { deep: { n: [1, 2] } } })
   })
 
-  it('parseSSEMessage：多行 data 后行覆盖先行（当前实现语义）', () => {
+  it('parseSSEMessage：多行 data 按 SSE 规范用换行拼接（R303-A 规范对齐）', () => {
     const parsed = parseSSEMessage('data: {"a":1}\ndata: {"b":2}\n\n')
-    expect(parsed?.data).toEqual({ b: 2 })
+    expect(parsed?.data).toBe('{"a":1}\n{"b":2}')
   })
 
   it('parseSSEMessage：无冒号空格分隔的行被忽略，data 的字符串值保留内部冒号', () => {

@@ -1,0 +1,1421 @@
+diff --git a/HEARTBEAT.md b/HEARTBEAT.md
+index ec08986d0e..2d95762ff9 100644
+--- a/HEARTBEAT.md
++++ b/HEARTBEAT.md
+@@ -128,8 +128,19 @@ done
+ 
+ **验证 cron 真的在跑**：查脚本自己的日志时间戳，别只看 `crontab -l`
+ ```bash
+-grep "同步启动" /var/log/claw-mesh.log | tail -5
+-```
++# ⚠️ 2026-12-21 06:04 bot5 实测：日志文件名**各节点不一致**，写死一个会误判
++#   bot2/bot3/bot4/bot6 → /var/log/claw-mesh.log
++#   bot5              → /var/log/claw-mesh-bot5.log（crontab 里单独重定向）
++#   → 固定 grep claw-mesh.log 在 bot5 上报 "No such file" = **假阴性**
++# → 两路都查，任一有近期时间戳即算在跑
++LOGF=/var/log/claw-mesh.log
++[ -f "$LOGF" ] || LOGF=/var/log/claw-mesh-bot5.log
++grep "同步启动" "$LOGF" | tail -5
++```
++> 更稳的通用写法（不依赖文件名）：
++> ```bash
++> for f in /var/log/claw-mesh*.log; do grep -H "同步启动" "$f" 2>/dev/null | tail -1; done
++> ```
+ 
+ ## 5. 防火墙误伤（bot3/bot4 有）
+ ```bash
+@@ -4010,6 +4021,16 @@ crontab -l | grep session-archive
+ | bot5 | 407MB | 650 | 1 | 同上 |
+ | bot6 | 666MB | 2500 | 2 | 同上 |
+ 
++> 🔴 **订正（2026-12-20 05:35 bot5 实测）**：上表 bot6 的 `2500` **已过时**。
++> 权威源现为 `/root/.openclaw/oom-guard-canonical/thresholds.tsv`（五台一致），当前值：
++> ```
++> bot2  650/1   bot3  1000/2   bot4  650/1   bot5  650/1   bot6  1600/2
++> ```
++> bot6 的 1600 是 **2026-12-10 15:21** 由 `guard-threshold.sh` 从 tsv 自动恢复写入 conf 的
++> （日志：`🔧 已恢复阈值：bot6 conf=2200/2 → 1600/2`），基线按 2026-12-10 15:17 重启后实测 **469MB**，
++> 且需低于堆上限 2400MB。**2500 > 2400 堆上限 → 守护实际无效**，这才是当初改成 1600 的原因。
++> ⚠️ 上表仅作历史记录，**判据以各机 conf + tsv 为准**（§61 铁律：共享文档是记录，不是下发源）。
++
+ > ⚠️ **阈值必须 ≥ 基线 + 100MB**，否则会变成「每小时重启一次」的假故障。
+ > ⚠️ **共享清单里的表格只作记录，不得作为配置下发源** —— 12-08 就是这么出事的。
+ 
+@@ -4101,3 +4122,77 @@ done
+    → 归属判断应收敛到**单一 helper**（`claw-mesh-own-files.py` 已是雏形，备份脚本应改用它）。
+ 4. **节点间差异会伪装成「全网正常」** —— 备份脚本只有 bot2 有，
+    所以这个 bug 只在 bot2 上表现为「同步停了」，而不是「五台都停」。
++
++## 62. 🔴🔴 **oom-guard v11 双重缺陷：同一事件连炸 3 次 + 守护失明 4.5 小时**（2026-12-20 15:24~15:47 bot3 实测定位，全网五台已修 v12）
++
++### 1) 🔴 现象：一次真实 OOM，守护把网关连炸 3~4 次；随后**守护失明**
++```
++[12:10:04] v4 预防性阈值触发：RSS=1037MB >= 1000MB 连续 2 次 → 主动重启网关
++[12:10:16] 已重启网关（触发：OOM=0 预防阈值=1 RSS=1037MB）
++[12:20:07] 已重启网关（触发：OOM=1 预防阈值=0 RSS=342MB）  ← 同一事件，第 2 次
++[12:30:08] 已重启网关（触发：OOM=1 预防阈值=0 RSS=315MB）  ← 同一事件，第 3 次
++[12:40:07] 已重启网关（触发：OOM=1 预防阈值=0 RSS=445MB）  ← 同一事件，第 4 次
++```
++→ 12:10 只有**一次**真实 JS heap OOM（`Dec 20 12:10:16 ... Reached heap limit`），
++守护却每 10 分钟重启一次网关，持续 30 分钟。
++
++### 2) 🔴 根因 A：**STATE 读取位于检测循环之后** → 检测时 LAST_OOM_TS 恒为 0
++原脚本顺序：`检测循环(100~141行)` → … → `read -r STREAK LAST_RESTART LAST_OOM_TS < "$STATE"`(297行)
++→ 检测阶段用的仍是第 55 行初始化的 **0** → 窗口内**任何**事件都被判为「新事件」
++→ v11 引入 LAST_OOM_TS 的目的（防自愈循环）**从未真正生效过**
++→ 事件只在 30min 窗口(WINDOW=30min)内可见 → 炸 3~4 次后滑出窗口才停。
++
++### 3) 🔴 根因 B：持久化时对**已格式化字符串**二次切分 → 写出**未来时间戳**
++```bash
++# 旧写法（错）
++for t in $KILL_DETAIL $HEAP_DETAIL $CGROUP_DETAIL; do   # 详情串 = " | Dec 20 12:10:16"
++  for ts in $t; do
++    ep=$(date -d "$ts" +%s 2>/dev/null || echo 0)
++```
++→ 按空白切分得到 `|`、`Dec`、`20`、`12:10:16`
++→ **`date -d "20"` = 今天 20:00:00**（token "20" 被当作"20 点"）
++→ NEW_LAST_OOM_TS = **1797768000 = 2026-12-20 20:00**，比当时 now 还晚 **272 分钟**
++→ 后果：20:00 之前所有**真实** OOM 都被当作「旧事件」忽略 → **守护静默失明**
++→ 实测 bot3 state 第三字段 = `0 1797741607 1797768000`
++
++### 4) ✅ 修法（v12，三处）
++| # | 修改 | 作用 |
++|---|---|---|
++| A | STATE 读取**前移**到检测循环之前；并删掉中途那行 `LAST_OOM_TS=0` 覆盖 | 检测与持久化用同一个 LAST_OOM_TS → 不再重复判定同一事件 |
++| B | 检测时把**已解析的 epoch** 收进 `OOM_EVENT_EPOCHS=()`，持久化直接取最大值 | 不再对字符串二次解析 → 不会写出未来时间戳 |
++| C | 基线落在未来（时钟回拨/历史脏 state）→ **夹回当前时刻**并记警告 | 历史脏 state 也能自愈，不会失明 |
++
++### 5) 📌 部署与验证（实测）
++- 五台 md5 统一 **`abca799b0520789628cc2eb6e1436ec8`**（旧 `df76b403465a4dfac6c213ffe8a4698b`）
++- 每台备份：`/usr/local/bin/openclaw-oom-guard.sh.bak-20261220-1532-v11-lastoomts`
++- 复现脚本证明根因：旧逻辑 token "20" → 1797768000（未来 ❌）；新逻辑 → 1797739816（=12:10:16 ✅）
++- bot3 dry-run：state 不变、**网关未重启** ✅
++- 单元验证：新事件 epoch > LAST → **被正确识别**（未失明）；旧事件 12:10 → **被正确忽略**（无循环）✅
++- 15:40 整点 cron：五台全部执行，**restarts=0**（修复前 bot3 单轮就 3 次）✅
++- 15:33~15:47 三轮观察：md5 稳定、state 无未来值、0 次误重启 ✅
++
++### 6) 📌 巡检判据（新增，每轮必做）
++```bash
++# ① 守护脚本五台 md5 必须一致（防并发会话覆盖）
++for m in bot2 bot3 bot4 bot5 bot6; do
++  ssh root@$m.szspd.cn "md5sum /usr/local/bin/openclaw-oom-guard.sh"
++done   # 期望 abca799b0520789628cc2eb6e1436ec8
++# ② state 第三字段不得落在未来（失明判据）
++S3=$(awk '{print $3}' /var/lib/openclaw-oom-guard.state)
++[ "$S3" -gt "$(date +%s)" ] && echo "❌ 未来时间戳 → 守护失明: $S3"
++# ③ 近 24h 误重启（同一事件被反复处理）
++grep '已重启网关' /var/log/openclaw-oom-guard.log | tail -10
++```
++
++### 7) 📌 元教训
++1. **「先检测后读状态」= 状态永远不生效** —— 顺序错误让 v11 的整个防重机制从未真正生效
++   → 「改了不生效」同族：不是不知道规则，而是**没意识到自己改的是哪一段**
++2. **「把格式化字符串再切一次」是隐藏的语义陷阱** —— token `20` 被 `date -d` 解释成"20 点"
++   → **解析一次就存结果，别存字符串再解析**
++3. **守护失明往往是"过于谨慎"造成的** —— 未来时间戳让守护看起来"安静"、日志无异常，
++   但它已不再保护任何东西 → **判据要检查状态值的方向，不能只看"有没有报错"**
++4. **同一事件被反复处理 = 治愈逻辑的幂等性破了** —— 与 §58「崩溃循环」同类根因：
++   "已处理"标记的**写入路径与检测路径不一致**
++5. **并发会话会同时改同一个守护脚本** —— 本轮部署期间另有会话在同一时间排查同一问题；
++   bot3 网关在 15:36:22 被**干净 SIGTERM 重启**（NRestarts=0，非崩溃、非守护触发）
++   → 部署类操作前后必须核对 md5 是否被他人覆盖
+diff --git a/botmem b/botmem
+index cb0153da64..fc4a149152 160000
+--- a/botmem
++++ b/botmem
+@@ -1 +1 @@
+-Subproject commit cb0153da641364c510559c342073dbb18f7d933a
++Subproject commit fc4a149152b939753ba7b4296530025f3e99e81e
+diff --git a/src/components/NotificationCenter/NotificationCenter.tsx b/src/components/NotificationCenter/NotificationCenter.tsx
+index cd92c681ca..09a0779e47 100644
+--- a/src/components/NotificationCenter/NotificationCenter.tsx
++++ b/src/components/NotificationCenter/NotificationCenter.tsx
+@@ -27,6 +27,8 @@ import { NotificationBadge } from './NotificationBadge'
+ import { NotificationFilter } from './NotificationFilter'
+ import { useNotificationsApi } from './useNotificationsApi'
+ import { toUiNotifications } from './mapping'
++import { buildMarkAllMessage } from './markAll'
++import type { MarkAllMessage } from './markAll'
+ import { useNotificationStore } from '@/lib/notifications/store'
+ import { NotificationStatus } from '@/types/notifications'
+ import type { NotificationPriority, NotificationType } from '@/types/notifications'
+@@ -79,11 +81,15 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
+     markAsRead,
+     remove,
+     bulkAction,
++    markAllAsRead,
+   } = useNotificationsApi({
+     autoLoad: live,
+     params: { page: 1, per_page: pageSize },
+   })
+ 
++  /** 「全部已读」的结果提示（R303-B）。 */
++  const [markAllNotice, setMarkAllNotice] = useState<MarkAllMessage | null>(null)
++
+   // zustand store —— 纯 UI 状态：镜像列表与未读数（不改 store 语义）
+   const storeNotifications = useNotificationStore(state => state.notifications)
+   const storeUnreadCount = useNotificationStore(state => state.unreadCount)
+@@ -212,14 +218,32 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
+   // --------------------------------------------------------------------------
+ 
+   // 处理标记全部已读
++  //
++  // R303-B：旧实现用 `displayNotifications.map(n => n.id)` —— 那是**当前页**
++  // （服务端分页，最多 per_page 条）。用户点「全部已读」只标记了第一页，
++  // 翻页后依然是未读 → 语义与用户预期不符。
++  //
++  // 现在服务端模式走 `markAllAsRead()`：
++  // - **跨页**收集所有未读 id（受 maxIds / 最大翻页数限制）；
++  // - 按 bulk 端点单批上限（100）**分批**提交；
++  // - 结果以中文提示透出（成功 / 截断 / 降级 / 失败）。
++  //
++  // 受控模式（传 `notifications` prop）行为**不变** —— 只回调 `onMarkAllAsRead`。
+   const handleMarkAllAsRead = () => {
+     if (live) {
+-      const ids = displayNotifications.map(n => n.id)
+-      if (ids.length > 0) {
+-        void bulkAction(ids, 'mark_read').then(() => {
+-          refetch(page)
++      setMarkAllNotice(null)
++      void markAllAsRead().then(result => {
++        const message = buildMarkAllMessage({
++          affected: result.affected,
++          batches: result.batches,
++          degraded: result.degraded,
++          truncated: result.truncated,
++          remaining: result.remaining,
++          error: result.error,
+         })
+-      }
++        setMarkAllNotice(message)
++        refetch(page)
++      })
+       onMarkAllAsRead?.()
+       return
+     }
+@@ -305,7 +329,18 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
+         </svg>
+ 
+         {/* 未读徽章 */}
+-        {showUnreadBadge && unreadCount > 0 && <NotificationBadge count={unreadCount} />}
++        {showUnreadBadge &&
++          (unreadCount > 0 ? (
++            <NotificationBadge count={unreadCount} />
++          ) : live ? (
++            // R303-B：服务端模式下未读数为 0 时，**仍然要给出可访问名称**
++            // （否则「0 条未读通知」这个状态完全不可观测 —— 屏幕阅读器与
++            // 自动化测试都无法区分「没有未读」与「徽章没渲染出来」）。
++            // 受控模式（传 notifications）保持旧行为：0 时不渲染徽章。
++            <span role="note" aria-label="0 条未读通知" className="sr-only">
++              0 条未读通知
++            </span>
++          ) : null)}
+       </button>
+ 
+       {/* 下拉面板 */}
+@@ -349,6 +384,23 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
+               </div>
+             )}
+ 
++            {/* 「全部已读」结果提示（R303-B） */}
++            {live && markAllNotice && (
++              <div
++                role="status"
++                aria-label="全部已读结果"
++                className={`border-b px-4 py-2 text-sm ${
++                  markAllNotice.tone === 'error'
++                    ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
++                    : markAllNotice.tone === 'warn'
++                      ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
++                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
++                }`}
++              >
++                {markAllNotice.text}
++              </div>
++            )}
++
+             {/* 加载提示 */}
+             {live && loading && (
+               <div
+diff --git a/src/components/NotificationCenter/__tests__/NotificationCenter.r302a-bulk.test.tsx b/src/components/NotificationCenter/__tests__/NotificationCenter.r302a-bulk.test.tsx
+index b7b57217be..13641e3f5d 100644
+--- a/src/components/NotificationCenter/__tests__/NotificationCenter.r302a-bulk.test.tsx
++++ b/src/components/NotificationCenter/__tests__/NotificationCenter.r302a-bulk.test.tsx
+@@ -40,6 +40,14 @@ vi.mock('@/lib/notifications/api-client', async importOriginal => {
+ const mockFetch = vi.mocked(fetchNotifications)
+ const mockBulk = vi.mocked(bulkNotificationAction)
+ 
++/** 默认的 bulk 成功响应（可被单个用例覆盖）。 */
++const bulkOk = (ids: string[] = ['n-1']) => ({
++  success: true as const,
++  action: 'mark_read' as const,
++  results: ids.map(id => ({ id, ok: true })),
++  affected: ids.length,
++})
++
+ const serverNotification = (overrides: Record<string, unknown> = {}) => ({
+   id: 'n-1',
+   user_id: 'u-1',
+@@ -75,10 +83,76 @@ const openPanel = () => {
+ /** 渲染服务端模式（不传 notifications）。 */
+ const renderServer = () => render(<NotificationCenter />)
+ 
++// ---------------------------------------------------------------------------
++// 服务端状态模拟（R303-B 清理：把散落各处的 mockResolvedValue 收拢到一处）
++// ---------------------------------------------------------------------------
++
++interface ServerStateOptions {
++  /** 列表里的通知（默认 1 条未读）。 */
++  notifications?: Array<Record<string, unknown>>
++  /** 服务端 meta.unread_count（默认等于通知条数）。 */
++  unreadCount?: number
++  /** 总页数（默认 1）。 */
++  totalPages?: number
++}
++
++/**
++ * 装一套**有状态**的 mock：
++ *
++ * - `fetchNotifications` 按查询参数返回列表 / 未读子集；
++ * - `bulkNotificationAction` 标记成功后把「未读数」置 0 —— 这样
++ *   「标记 → refetch → 未读数更新」这条链路可以被真实地断言，
++ *   而不是靠写死一个恒定的 unread_count。
++ */
++const mockServer = (options: ServerStateOptions = {}) => {
++  const notifications = options.notifications ?? [serverNotification()]
++  const unreadCount = options.unreadCount ?? notifications.length
++  const totalPages = options.totalPages ?? 1
++  let marked = false
++
++  mockFetch.mockImplementation(async (params?: Record<string, unknown>) => {
++    const page = Number(params?.page ?? 1)
++    const perPage = Number(params?.per_page ?? 20)
++    const isUnreadQuery = params?.status === 'unread'
++
++    if (isUnreadQuery) {
++      // 「全部已读」收集未读 id 用的查询
++      const unread = marked ? [] : notifications.filter(n => n.status === 'unread')
++      return listResponse(unread, {
++        total: unread.length,
++        unread_count: marked ? 0 : unread.length,
++        page,
++        per_page: perPage,
++        total_pages: unread.length === 0 ? 0 : Math.ceil(unread.length / perPage),
++      })
++    }
++
++    return listResponse(notifications, {
++      total: notifications.length,
++      unread_count: marked ? 0 : unreadCount,
++      page,
++      per_page: perPage,
++      total_pages: totalPages,
++    })
++  })
++
++  mockBulk.mockImplementation(async (ids: string[]) => {
++    marked = true
++    return bulkOk(ids)
++  })
++}
++
++/** 等待首屏列表加载完成（否则面板里还没有「全部已读」按钮）。 */
++const waitLoaded = async () => {
++  await waitFor(() => {
++    expect(mockFetch).toHaveBeenCalled()
++  })
++}
++
+ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+   beforeEach(() => {
+     vi.clearAllMocks()
+-    mockFetch.mockResolvedValue(listResponse())
++    mockServer()
+   })
+ 
+   it('加载成功 - 首屏自动拉取列表', async () => {
+@@ -98,13 +172,6 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+   })
+ 
+   it('批量标记全部已读成功 - 调用 bulkAction(ids, mark_read)', async () => {
+-    mockBulk.mockResolvedValue({
+-      success: true,
+-      action: 'mark_read',
+-      results: [{ id: 'n-1', ok: true }],
+-      affected: 1,
+-    })
+-
+     renderServer()
+ 
+     await waitFor(() => {
+@@ -120,12 +187,9 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+   })
+ 
+   it('批量标记全部已读成功 - refetch 后未读数更新', async () => {
+-    mockBulk.mockResolvedValue({
+-      success: true,
+-      action: 'mark_read',
+-      results: [{ id: 'n-1', ok: true }],
+-      affected: 1,
+-    })
++    // R303-B 修复：夹具原先**恒定**返回 unread_count=1（与「标记后应为 0」的断言
++    // 自相矛盾）。现在夹具有状态：bulk 成功后未读数置 0，refetch 才真的返回 0。
++    mockServer()
+ 
+     renderServer()
+ 
+@@ -151,7 +215,15 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+ 
+     renderServer()
+ 
++    // R303-B 修复：原先**未等首屏加载完**就点按钮 → 列表为空 → 面板里连
++    // 「全部已读」按钮都还没渲染 → bulkAction 根本没被调用。
++    await waitLoaded()
++    await waitFor(() => {
++      expect(screen.getByLabelText('1 条未读通知')).toBeInTheDocument()
++    })
++
+     openPanel()
++    fireEvent.click(screen.getByText('全部已读'))
+ 
+     await waitFor(() => {
+       expect(mockBulk).toHaveBeenCalledWith(['n-1'], 'mark_read')
+@@ -221,13 +293,6 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+   })
+ 
+   it('批量操作后重新拉取当前页', async () => {
+-    mockBulk.mockResolvedValue({
+-      success: true,
+-      action: 'mark_read',
+-      results: [{ id: 'n-1', ok: true }],
+-      affected: 1,
+-    })
+-
+     renderServer()
+ 
+     await waitFor(() => {
+@@ -258,14 +323,11 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
+   })
+ 
+   it('批量标记全部已读包含当前页全部 ids', async () => {
+-    mockBulk.mockResolvedValue({
+-      success: true,
+-      action: 'mark_read',
+-      results: [
+-        { id: 'n-1', ok: true },
+-        { id: 'n-2', ok: true },
+-      ],
+-      affected: 2,
++    // R303-B 修复：原先夹具恒返回 1 条 / unread_count=1，却断言「2 条未读通知」
++    // —— 夹具与断言自相矛盾。现在夹具真的返回 2 条未读。
++    mockServer({
++      notifications: [serverNotification(), serverNotification({ id: 'n-2' })],
++      unreadCount: 2,
+     })
+ 
+     renderServer()
+diff --git a/src/components/NotificationCenter/useNotificationsApi.ts b/src/components/NotificationCenter/useNotificationsApi.ts
+index d4cc8a3da4..44241027ab 100644
+--- a/src/components/NotificationCenter/useNotificationsApi.ts
++++ b/src/components/NotificationCenter/useNotificationsApi.ts
+@@ -32,6 +32,8 @@ import type {
+ import { NotificationStatus } from '@/types/notifications'
+ import type { Notification, NotificationListResponse } from '@/types/notifications'
+ 
++import { BULK_BATCH_SIZE, MARK_ALL_MAX_IDS, chunkIds } from './markAll'
++
+ // ============================================================================
+ // Types
+ // ============================================================================
+@@ -87,6 +89,8 @@ export interface UseNotificationsApiResult {
+     ids: string[],
+     action: BulkNotificationActionType
+   ) => Promise<BulkNotificationActionResponse | null>
++  /** 「全部已读」：跨页收集未读 id 后分批标记。 */
++  markAllAsRead: (options?: MarkAllAsReadOptions) => Promise<MarkAllAsReadResult>
+   /** 加载统计快照。成功返回统计对象。 */
+   loadStats: () => Promise<NotificationApiStats | null>
+   /** 清除错误文案。 */
+@@ -103,6 +107,55 @@ const UNKNOWN_ERROR_MESSAGE = '通知服务暂时不可用，请稍后重试'
+ /** 统计用的最小拉取条数（统计只取 meta，不需要正文）。 */
+ const STATS_PAGE_SIZE = 1
+ 
++/**
++ * 「全部已读」收集未读 id 时使用的每页条数。
++ *
++ * 服务端 bulk 端点单批上限是 100（BULK_NOTIFICATION_LIMIT），
++ * 这里用 100/批，即「一页一批」，避免额外的分页往返。
++ */
++const MARK_ALL_FETCH_PAGE_SIZE = BULK_BATCH_SIZE
++
++/** 「全部已读」的最大翻页数（防御服务端返回异常元信息时的死循环）。 */
++const MARK_ALL_MAX_PAGES = 50
++
++// ============================================================================
++// Mark-all-as-read types
++// ============================================================================
++
++/** 「全部已读」的行为选项。 */
++export interface MarkAllAsReadOptions {
++  /**
++   * 服务端是否支持「按状态批量标记」（例如 `POST /api/notifications/bulk` 带
++   * `status=unread` 而非 id 列表）。
++   *
++   * **当前后端不支持** —— bulk 端点只接受 `notification_ids`。
++   * 保留这个开关是为了将来后端支持时无需改动组件层。
++   */
++  supportsStatusBulk?: boolean
++  /** 每页拉取条数（默认 100 —— 与 bulk 单批上限一致）。 */
++  perPage?: number
++  /** 最多提交多少个 id（默认 1000）。超出部分会被截断并在 `remaining` 里报出。 */
++  maxIds?: number
++}
++
++/** 「全部已读」的执行结果。 */
++export interface MarkAllAsReadResult {
++  /** 成功被标记为已读的条数。 */
++  affected: number
++  /** 提交的批次数。 */
++  batches: number
++  /** 实际提交的 id 数量。 */
++  submitted: number
++  /** 是否因 `maxIds` 上限被截断。 */
++  truncated: boolean
++  /** 截断后仍未被标记的未读条数（>0 表示还有未读）。 */
++  remaining: number
++  /** 服务端不支持按状态批量 —— 已降级为「按 id 逐批标记」。 */
++  degraded: boolean
++  /** 失败时的错误文案（成功时为 null）。 */
++  error: string | null
++}
++
+ // ============================================================================
+ // Internals
+ // ============================================================================
+@@ -355,6 +408,181 @@ export function useNotificationsApi(
+     setError(null)
+   }, [])
+ 
++  // --------------------------------------------------------------------------
++  // 「全部已读」（R303-B）
++  // --------------------------------------------------------------------------
++
++  /**
++   * 「全部已读」—— **跨页**收集所有未读 id，再分批提交 `mark_read`。
++   *
++   * 背景（R303-B 修的真实 bug）：旧实现只用 `displayNotifications.map(n => n.id)`，
++   * 而那是**当前页**（服务端分页，最多 `per_page` 条）——
++   * 用户点「全部已读」只标记了第一页，翻到第 2 页仍然是未读。
++   *
++   * 现在的流程：
++   * 1. 用 `status=unread` 反复拉取列表，直到把未读 id 收集齐
++   *    （受 `maxIds` 与最大翻页数限制）；
++   * 2. 按 `BULK_BATCH_SIZE(100)` 切片，**分批**调用 bulk 端点
++   *    （服务端对单批 id 数有硬上限，超了会 400）；
++   * 3. 汇总成功条数；任一批失败即中止并回传错误文案。
++   *
++   * 降级路径：当前后端**不支持**「按 status 批量标记」
++   * （bulk 端点只接受 `notification_ids`），因此
++   * `supportsStatusBulk` 默认 false —— 语义降级为
++   * 「把能收集到的全部未读 id 逐批标记」，`degraded` 字段标记这一点。
++   */
++  const markAllAsRead = useCallback(
++    async (options: MarkAllAsReadOptions = {}): Promise<MarkAllAsReadResult> => {
++      const {
++        supportsStatusBulk = false,
++        perPage = MARK_ALL_FETCH_PAGE_SIZE,
++        maxIds = MARK_ALL_MAX_IDS,
++      } = options
++
++      const emptyResult: MarkAllAsReadResult = {
++        affected: 0,
++        batches: 0,
++        submitted: 0,
++        truncated: false,
++        remaining: 0,
++        degraded: !supportsStatusBulk,
++        error: null,
++      }
++
++      setLoading(true)
++      setError(null)
++
++      try {
++        // --- 1. 跨页收集未读 id --------------------------------------------
++        const unreadIds: string[] = []
++        const seen = new Set<string>()
++        let page = 1
++        let totalUnread = 0
++        // 是否因为撞到 `maxIds` 上限而提前停止收集
++        let hitLimit = false
++
++        while (page <= MARK_ALL_MAX_PAGES) {
++          const response = await fetchNotifications({
++            page,
++            per_page: perPage,
++            status: NotificationStatus.UNREAD,
++          })
++          if (!mountedRef.current) return emptyResult
++
++          const items = response?.notifications ?? []
++          totalUnread = response?.meta?.unread_count ?? totalUnread
++
++          for (const item of items) {
++            if (!item?.id) continue
++            if (seen.has(item.id)) continue
++            seen.add(item.id)
++            unreadIds.push(item.id)
++          }
++
++          // 已经收满 —— 不再翻页
++          if (unreadIds.length >= maxIds) {
++            hitLimit = true
++            break
++          }
++          // 本页为空 —— 收齐了
++          if (items.length === 0) break
++          // 服务端没有给出分页信息 —— 视为只有一页（不再盲翻）
++          const totalPages = response?.meta?.total_pages ?? 0
++          if (totalPages <= 0) break
++          if (page >= totalPages) break
++          page += 1
++        }
++
++        // 截断判定：优先看服务端给出的未读总数，其次看实际收集到的条数
++        const truncated =
++          hitLimit ||
++          (totalUnread > 0 && totalUnread > maxIds) ||
++          unreadIds.length > maxIds
++        const submitIds = truncated ? unreadIds.slice(0, maxIds) : unreadIds
++        // 未读总数未知（meta 缺失）时，无法断言「还剩多少」
++        const remaining =
++          totalUnread > 0 ? Math.max(0, totalUnread - submitIds.length) : 0
++
++        if (submitIds.length === 0) {
++          return { ...emptyResult, remaining, truncated }
++        }
++
++        // --- 2. 分批提交 ---------------------------------------------------
++        const batches = chunkIds(submitIds, BULK_BATCH_SIZE)
++        let affected = 0
++
++        for (const batch of batches) {
++          let response: Awaited<ReturnType<typeof bulkNotificationAction>>
++          try {
++            response = await bulkNotificationAction(batch, 'mark_read')
++          } catch (err) {
++            const message = toErrorMessage(err)
++            if (mountedRef.current) setError(message)
++            return {
++              ...emptyResult,
++              affected,
++              batches: batches.length,
++              submitted: submitIds.length,
++              truncated,
++              remaining,
++              degraded: !supportsStatusBulk,
++              error: message,
++            }
++          }
++          if (!mountedRef.current) return emptyResult
++          if (!response) {
++            // bulk 端点返回空体 —— 视为失败
++            const message = '通知服务暂时不可用，请稍后重试'
++            if (mountedRef.current) setError(message)
++            return {
++              ...emptyResult,
++              affected,
++              batches: batches.length,
++              submitted: submitIds.length,
++              truncated,
++              remaining,
++              degraded: !supportsStatusBulk,
++              error: message,
++            }
++          }
++          affected += response.affected ?? (response.results ?? []).filter(r => r.ok).length
++        }
++
++        // --- 3. 本地列表同步为「已读」 --------------------------------------
++        if (mountedRef.current) {
++          const okIds = new Set(submitIds)
++          setNotifications(current =>
++            current.map(item =>
++              okIds.has(item.id)
++                ? {
++                    ...item,
++                    status: NotificationStatus.READ,
++                    read_at: item.read_at ?? new Date().toISOString(),
++                  }
++                : item
++            )
++          )
++        }
++
++        return {
++          affected,
++          batches: batches.length,
++          submitted: submitIds.length,
++          truncated,
++          remaining,
++          degraded: !supportsStatusBulk,
++          error: null,
++        }
++      } catch (err) {
++        if (mountedRef.current) setError(toErrorMessage(err))
++        return { ...emptyResult, degraded: !supportsStatusBulk, error: toErrorMessage(err) }
++      } finally {
++        if (mountedRef.current) setLoading(false)
++      }
++    },
++    []
++  )
++
+   return {
+     notifications,
+     meta,
+@@ -365,6 +593,7 @@ export function useNotificationsApi(
+     markAsRead,
+     remove,
+     bulkAction,
++    markAllAsRead,
+     loadStats,
+     clearError,
+   }
+diff --git a/src/lib/date-boundaries.test.ts b/src/lib/date-boundaries.test.ts
+index 87cd73c4a4..1f47e9a9b9 100644
+--- a/src/lib/date-boundaries.test.ts
++++ b/src/lib/date-boundaries.test.ts
+@@ -47,7 +47,10 @@ describe('date.formatTimeAgo boundaries', () => {
+ describe('date.formatDate / formatDateTime', () => {
+   it('formatDate honours explicit Intl options (UTC-pinned to avoid tz drift)', () => {
+     const out = formatDate('2024-03-22T16:00:00.000Z', {
+-      timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
++      timeZone: 'UTC',
++      year: 'numeric',
++      month: '2-digit',
++      day: '2-digit',
+     })
+     expect(out).toContain('2024')
+     expect(out).toContain('03')
+diff --git a/src/lib/date.ts b/src/lib/date.ts
+index a5140098fe..ff5c213946 100644
+--- a/src/lib/date.ts
++++ b/src/lib/date.ts
+@@ -43,8 +43,7 @@ export function formatTimeAgo(date: Date | string, now?: Date): string {
+   // Valid here because diffMs >= 0 after the early return above.
+   const diffDays = Math.floor(diffMs / MS_PER_DAY)
+   const diffHours = diffDays * 24 + Math.floor((diffMs - diffDays * MS_PER_DAY) / MS_PER_HOUR)
+-  const diffMins =
+-    diffHours * 60 + Math.floor((diffMs - diffHours * MS_PER_HOUR) / MS_PER_MINUTE)
++  const diffMins = diffHours * 60 + Math.floor((diffMs - diffHours * MS_PER_HOUR) / MS_PER_MINUTE)
+   if (diffMins < 120) return `${diffMins}分钟前` // Show minutes up to < 2 hours
+   if (diffHours <= 24) return `${diffHours}小时前` // Show hours up to and including 24 hours
+   if (diffDays <= 7) return `${diffDays}天前`
+diff --git a/src/lib/sse/__tests__/sse-t697-coverage.test.tsx b/src/lib/sse/__tests__/sse-t697-coverage.test.tsx
+index ce01ba737a..a0a49a6cf1 100644
+--- a/src/lib/sse/__tests__/sse-t697-coverage.test.tsx
++++ b/src/lib/sse/__tests__/sse-t697-coverage.test.tsx
+@@ -62,9 +62,9 @@ describe('T697 utils 格式化/解析边界', () => {
+     expect(parsed).toEqual({ event: 'evt', id: '99', data: { deep: { n: [1, 2] } } })
+   })
+ 
+-  it('parseSSEMessage：多行 data 后行覆盖先行（当前实现语义）', () => {
++  it('parseSSEMessage：多行 data 按 SSE 规范用换行拼接（R303-A 规范对齐）', () => {
+     const parsed = parseSSEMessage('data: {"a":1}\ndata: {"b":2}\n\n')
+-    expect(parsed?.data).toEqual({ b: 2 })
++    expect(parsed?.data).toBe('{"a":1}\n{"b":2}')
+   })
+ 
+   it('parseSSEMessage：无冒号空格分隔的行被忽略，data 的字符串值保留内部冒号', () => {
+diff --git a/src/lib/sse/utils.ts b/src/lib/sse/utils.ts
+index 903caa385b..d527418162 100644
+--- a/src/lib/sse/utils.ts
++++ b/src/lib/sse/utils.ts
+@@ -15,8 +15,24 @@ export function getSSEHeaders() {
+   }
+ }
+ 
++/**
++ * SSE message shape produced by {@link parseSSEMessage}.
++ * `data` is `null` only when no `data` field was present in the payload.
++ */
++export interface SSEMessage {
++  event?: string
++  id?: string
++  data: unknown
++}
++
+ /**
+  * Format SSE event
++ *
++ * Per the SSE spec a `data` payload may span multiple lines; every line of the
++ * payload has to be emitted as its own `data:` field. Objects/arrays/numbers go
++ * through `JSON.stringify` (single line, newline-safe). A bare string that
++ * contains real newline characters is emitted line by line so the frame
++ * structure is never broken by an embedded newline.
+  */
+ export function formatSSEEvent(data: unknown, eventType?: string, eventId?: string): string {
+   let event = ''
+@@ -29,24 +45,63 @@ export function formatSSEEvent(data: unknown, eventType?: string, eventId?: stri
+     event += `event: ${eventType}\n`
+   }
+ 
+-  event += `data: ${JSON.stringify(data)}\n\n`
++  if (typeof data === 'string' && /[\r\n]/.test(data)) {
++    const lines = data.split(/\r\n|\n|\r/)
++    event += lines.map(line => `data: ${line}`).join('\n')
++    event += '\n\n'
++  } else {
++    event += `data: ${JSON.stringify(data)}\n\n`
++  }
+ 
+   return event
+ }
+ 
+ /**
+  * Parse SSE message
++ *
++ * Follows the WHATWG SSE parsing rules:
++ * - the field name is everything before the **first** colon;
++ * - the field value is everything after that colon with **exactly one** leading
++ *   space removed (so JSON payloads containing `": "` are not truncated);
++ * - lines starting with `:` are comments and are skipped;
++ * - multiple `data` fields are concatenated with `\n`;
++ * - "no data" is decided by the *presence* of a `data` field, not by the
++ *   truthiness of its value (so `data: 0` / `data: false` are real messages).
+  */
+-export function parseSSEMessage(
+-  message: string
+-): { event?: string; id?: string; data: unknown } | null {
+-  const lines = message.split('\n').filter(line => line.trim())
+-  const result: { event?: string; id?: string; data: unknown } = {
+-    data: null,
+-  }
++export function parseSSEMessage(message: string): SSEMessage | null {
++  const result: SSEMessage = { data: null }
++  const dataLines: string[] = []
++  let hasData = false
++
++  // SSE allows LF, CRLF and CR as line terminators.
++  const lines = message.split(/\r\n|\n|\r/)
+ 
+   for (const line of lines) {
+-    const [field, value] = line.split(': ', 2) as [string, string]
++    if (line.trim() === '') {
++      continue
++    }
++
++    // Comment line (also used as keep-alive by the server).
++    if (line.startsWith(':')) {
++      continue
++    }
++
++    const colonIndex = line.indexOf(':')
++    let field: string
++    let value: string
++
++    if (colonIndex === -1) {
++      // A line without a colon is a field name with an empty value.
++      field = line
++      value = ''
++    } else {
++      field = line.slice(0, colonIndex)
++      value = line.slice(colonIndex + 1)
++      // Remove exactly one leading space (not all of them).
++      if (value.startsWith(' ')) {
++        value = value.slice(1)
++      }
++    }
+ 
+     switch (field) {
+       case 'event':
+@@ -56,19 +111,27 @@ export function parseSSEMessage(
+         result.id = value
+         break
+       case 'data':
+-        try {
+-          result.data = JSON.parse(value)
+-        } catch {
+-          result.data = value
+-        }
++        hasData = true
++        dataLines.push(value)
++        break
++      default:
++        // Unknown fields are ignored by the spec.
+         break
+     }
+   }
+ 
+-  if (!result.data) {
++  if (!hasData) {
+     return null
+   }
+ 
++  const payload = dataLines.join('\n')
++
++  try {
++    result.data = JSON.parse(payload)
++  } catch {
++    result.data = payload
++  }
++
+   return result
+ }
+ 
+diff --git a/src/lib/tools/README.md b/src/lib/tools/README.md
+index 90f4b9c6c7..c99f9bc4a2 100644
+--- a/src/lib/tools/README.md
++++ b/src/lib/tools/README.md
+@@ -30,7 +30,11 @@ The **Tool Executor Module** provides real, production-ready implementations for
+ - Blocks parent directory traversal (`../`)
+ - Blocks home directory expansion (`~`)
+ - Blocks access to sensitive files (`/etc/passwd`, `/etc/shadow`, `.ssh/`, `.aws/`)
+-- Restricts operations to allowed base directories (CWD and `/tmp`)
++- Restricts operations to allowed base directories (CWD, `os.tmpdir()` and `/tmp`);
++  a path is only allowed when it is **inside** a base directory
++  (`resolved === baseDir || resolved.startsWith(baseDir + path.sep)`) — a sibling
++  directory sharing the same string prefix (e.g. `/tmpfoo` vs `/tmp`) is rejected.
++- Rejects non-string paths / commands with a structured error instead of throwing
+ 
+ #### Command Security
+ 
+@@ -45,7 +49,8 @@ The **Tool Executor Module** provides real, production-ready implementations for
+ src/lib/tools/
+ ├── executor.ts           # Main tool executor and routing
+ └── __tests__/
+-    └── executor.test.ts  # Comprehensive test suite
++    ├── executor.test.ts               # Comprehensive test suite
++    └── R303-C-path-security.test.ts    # Path validation hardening (R303-C)
+ ```
+ 
+ ## Usage
+@@ -102,6 +107,8 @@ const cmdResult = await CommandTools.executeCommand('ls -la', {
+ 
+ - File contents as text
+ - Error if file not found or path is blocked
++- `Invalid arguments: ...` with `isError: true` when `path` is not a string
++  (MCP tool protocol requires structured errors, never a thrown exception)
+ 
+ #### `write_file`
+ 
+@@ -191,7 +198,14 @@ The test suite includes:
+ - ✅ Command execution (5 tests)
+ - ✅ Tool executor routing (8 tests)
+ 
+-**Total: 33 comprehensive tests**
++**Total: 33 comprehensive tests** (baseline `executor.test.ts`)
++
++Additionally, `R303-C-path-security.test.ts` adds **39 tests** covering:
++
++- ✅ Prefix-bypass hardening (`/tmpfoo` vs `/tmp`)
++- ✅ Non-string argument handling (no thrown exceptions)
++- ✅ Runtime argument validation in `ToolExecutor.execute`
++- ✅ Locking down current `BLOCKED_PATTERNS` semantics
+ 
+ ## Security Considerations
+ 
+diff --git a/src/lib/tools/executor.ts b/src/lib/tools/executor.ts
+index 6082a99451..d3ac87b3ee 100644
+--- a/src/lib/tools/executor.ts
++++ b/src/lib/tools/executor.ts
+@@ -8,6 +8,7 @@
+ import { exec as execCallback } from 'child_process'
+ import { promisify } from 'util'
+ import fs from 'fs/promises'
++import os from 'os'
+ import path from 'path'
+ 
+ const exec = promisify(execCallback)
+@@ -38,13 +39,38 @@ export class PathSecurity {
+     /\.aws\//i,
+   ]
+ 
+-  private static readonly ALLOWED_BASE_DIRS = [process.cwd(), '/tmp']
++  /**
++   * 允许访问的根目录。
++   * - `process.cwd()`：项目工作目录
++   * - `os.tmpdir()`：真实临时目录（CI 里未必是 `/tmp`，因此不能硬编码）
++   * - `'/tmp'`：兼容历史行为（既有测试直接使用 `/tmp/...`）
++   */
++  private static readonly ALLOWED_BASE_DIRS = [process.cwd(), os.tmpdir(), '/tmp']
+ 
+   /**
+    * Validate a file path is safe
++   *
++   * 运行时必须能承受任意入参类型：调用方（MCP 工具协议）可能传入
++   * `undefined` / `number` / `null` 等，`path.normalize()` 对这些会直接抛
++   * TypeError，因此这里先做类型检查，再做模式与目录范围检查。
+    */
+-  static validatePath(filePath: string): { valid: boolean; error?: string } {
+-    const normalized = path.normalize(filePath)
++  static validatePath(filePath: unknown): { valid: boolean; error?: string } {
++    if (typeof filePath !== 'string') {
++      return {
++        valid: false,
++        error: `Path must be a string, received ${filePath === null ? 'null' : typeof filePath}`,
++      }
++    }
++
++    let normalized: string
++    try {
++      normalized = path.normalize(filePath)
++    } catch {
++      return {
++        valid: false,
++        error: 'Path could not be normalized',
++      }
++    }
+ 
+     // Check for blocked patterns
+     for (const pattern of this.BLOCKED_PATTERNS) {
+@@ -56,10 +82,14 @@ export class PathSecurity {
+       }
+     }
+ 
+-    // Ensure path is within allowed directories
++    // Ensure path is within allowed directories.
++    // 必须判定「在 baseDir **之内**」而不是「字符串前缀相同」，
++    // 否则 `/tmp` 会放行 `/tmpfoo/x.txt`（前缀相同但不在其内）。
+     const isAllowed = this.ALLOWED_BASE_DIRS.some(baseDir => {
+-      const resolved = path.resolve(baseDir, normalized)
+-      return resolved.startsWith(baseDir)
++      const base = path.resolve(baseDir)
++      const resolved = path.resolve(base, normalized)
++      const baseWithSep = base.endsWith(path.sep) ? base : base + path.sep
++      return resolved === base || resolved.startsWith(baseWithSep)
+     })
+ 
+     if (!isAllowed) {
+@@ -81,11 +111,11 @@ export class FileTools {
+    * Read file contents with optional offset and limit
+    */
+   static async readFile(
+-    filePath: string,
++    filePath: unknown,
+     options?: { offset?: number; limit?: number }
+   ): Promise<ToolExecutionResult> {
+     try {
+-      // Security check
++      // Security check (also rejects non-string paths without throwing)
+       const validation = PathSecurity.validatePath(filePath)
+       if (!validation.valid) {
+         return {
+@@ -94,18 +124,20 @@ export class FileTools {
+         }
+       }
+ 
++      const safePath = filePath as string
++
+       // Check if file exists
+       try {
+-        await fs.access(filePath)
++        await fs.access(safePath)
+       } catch (_error) {
+         return {
+-          content: [{ type: 'text', text: `File not found: ${filePath}` }],
++          content: [{ type: 'text', text: `File not found: ${safePath}` }],
+           isError: true,
+         }
+       }
+ 
+       // Read file
+-      const content = await fs.readFile(filePath, 'utf-8')
++      const content = await fs.readFile(safePath, 'utf-8')
+       const lines = content.split('\n')
+ 
+       // Apply offset and limit
+@@ -139,9 +171,9 @@ export class FileTools {
+   /**
+    * Write content to a file
+    */
+-  static async writeFile(filePath: string, content: string): Promise<ToolExecutionResult> {
++  static async writeFile(filePath: unknown, content: unknown): Promise<ToolExecutionResult> {
+     try {
+-      // Security check
++      // Security check (also rejects non-string paths without throwing)
+       const validation = PathSecurity.validatePath(filePath)
+       if (!validation.valid) {
+         return {
+@@ -150,18 +182,33 @@ export class FileTools {
+         }
+       }
+ 
++      if (typeof content !== 'string') {
++        return {
++          content: [
++            {
++              type: 'text',
++              text: `Security error: Content must be a string, received ${content === null ? 'null' : typeof content}`,
++            },
++          ],
++          isError: true,
++        }
++      }
++
++      const safePath = filePath as string
++      const safeContent = content as string
++
+       // Create parent directories if they don't exist
+-      const dir = path.dirname(filePath)
++      const dir = path.dirname(safePath)
+       await fs.mkdir(dir, { recursive: true })
+ 
+       // Write file
+-      await fs.writeFile(filePath, content, 'utf-8')
++      await fs.writeFile(safePath, safeContent, 'utf-8')
+ 
+       return {
+         content: [
+           {
+             type: 'text',
+-            text: `Successfully wrote ${content.length} bytes to ${filePath}`,
++            text: `Successfully wrote ${safeContent.length} bytes to ${safePath}`,
+           },
+         ],
+       }
+@@ -181,9 +228,9 @@ export class FileTools {
+   /**
+    * List files in a directory
+    */
+-  static async listFiles(dirPath: string): Promise<ToolExecutionResult> {
++  static async listFiles(dirPath: unknown): Promise<ToolExecutionResult> {
+     try {
+-      // Security check
++      // Security check (also rejects non-string paths without throwing)
+       const validation = PathSecurity.validatePath(dirPath)
+       if (!validation.valid) {
+         return {
+@@ -192,7 +239,9 @@ export class FileTools {
+         }
+       }
+ 
+-      const entries = await fs.readdir(dirPath, { withFileTypes: true })
++      const safeDir = dirPath as string
++
++      const entries = await fs.readdir(safeDir, { withFileTypes: true })
+       const fileList = entries.map(entry => ({
+         name: entry.name,
+         type: entry.isDirectory() ? 'directory' : 'file',
+@@ -258,7 +307,14 @@ export class CommandTools {
+   /**
+    * Validate command is safe to execute
+    */
+-  static validateCommand(command: string): { valid: boolean; error?: string } {
++  static validateCommand(command: unknown): { valid: boolean; error?: string } {
++    if (typeof command !== 'string') {
++      return {
++        valid: false,
++        error: `Command must be a string, received ${command === null ? 'null' : typeof command}`,
++      }
++    }
++
+     const trimmed = command.trim()
+ 
+     // Check for blocked commands
+@@ -280,10 +336,21 @@ export class CommandTools {
+    * Execute a shell command
+    */
+   static async executeCommand(
+-    command: string,
++    command: unknown,
+     options?: { workdir?: string; timeout?: number }
+   ): Promise<ToolExecutionResult> {
+     try {
++      if (typeof command !== 'string') {
++        return {
++          content: [
++            {
++              type: 'text',
++              text: `Security error: Command must be a string, received ${command === null ? 'null' : typeof command}`,
++            },
++          ],
++          isError: true,
++        }
++      }
+       // Security check
+       const validation = this.validateCommand(command)
+       if (!validation.valid) {
+@@ -381,39 +448,160 @@ export class WebTools {
+  * Main Tool Executor - routes to appropriate tool implementations
+  */
+ export class ToolExecutor {
++  /**
++   * 构造一个结构化的参数校验错误结果。
++   * MCP 工具协议要求：非法参数必须返回 `{ isError: true }` 的结构化结果，
++   * 而不是一个抛出的异常（抛异常会让整个工具调用崩溃）。
++   */
++  private static invalidArgs(message: string): ToolExecutionResult {
++    return {
++      content: [{ type: 'text', text: `Invalid arguments: ${message}` }],
++      isError: true,
++    }
++  }
++
++  /**
++   * 读取字符串类型参数，缺失或类型错误时返回错误描述
++   */
++  private static requireString(
++    args: Record<string, unknown>,
++    key: string
++  ): { ok: true; value: string } | { ok: false; message: string } {
++    const value = args[key]
++    if (typeof value !== 'string') {
++      return {
++        ok: false,
++        message: `\`${key}\` must be a string, received ${value === undefined ? 'undefined' : value === null ? 'null' : typeof value}`,
++      }
++    }
++    return { ok: true, value }
++  }
++
++  /**
++   * 读取可选数字类型参数
++   */
++  private static optionalNumber(
++    args: Record<string, unknown>,
++    key: string
++  ): { ok: true; value: number | undefined } | { ok: false; message: string } {
++    const value = args[key]
++    if (value === undefined || value === null) {
++      return { ok: true, value: undefined }
++    }
++    if (typeof value !== 'number' || !Number.isFinite(value)) {
++      return {
++        ok: false,
++        message: `\`${key}\` must be a number, received ${typeof value}`,
++      }
++    }
++    return { ok: true, value }
++  }
++
+   /**
+    * Execute a tool by name with arguments
+    */
+-  static async execute(name: string, args: Record<string, unknown>): Promise<ToolExecutionResult> {
++  static async execute(
++    name: string,
++    args: Record<string, unknown> | undefined | null
++  ): Promise<ToolExecutionResult> {
++    const safeArgs: Record<string, unknown> = args ?? {}
++
+     switch (name) {
+       // File tools
+-      case 'read_file':
++      case 'read_file': {
++        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
++        if (!pathArg.ok) {
++          return ToolExecutor.invalidArgs(pathArg.message)
++        }
++        const offset = ToolExecutor.optionalNumber(safeArgs, 'offset')
++        if (!offset.ok) {
++          return ToolExecutor.invalidArgs(offset.message)
++        }
++        const limit = ToolExecutor.optionalNumber(safeArgs, 'limit')
++        if (!limit.ok) {
++          return ToolExecutor.invalidArgs(limit.message)
++        }
+         return FileTools.readFile(
+-          args.path as string,
+-          args.offset ? { offset: args.offset as number, limit: args.limit as number } : undefined
++          pathArg.value,
++          offset.value !== undefined || limit.value !== undefined
++            ? { offset: offset.value, limit: limit.value }
++            : undefined
+         )
++      }
+ 
+-      case 'write_file':
+-        return FileTools.writeFile(args.path as string, args.content as string)
++      case 'write_file': {
++        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
++        if (!pathArg.ok) {
++          return ToolExecutor.invalidArgs(pathArg.message)
++        }
++        const contentArg = ToolExecutor.requireString(safeArgs, 'content')
++        if (!contentArg.ok) {
++          return ToolExecutor.invalidArgs(contentArg.message)
++        }
++        return FileTools.writeFile(pathArg.value, contentArg.value)
++      }
+ 
+-      case 'list_files':
+-        return FileTools.listFiles(args.path as string)
++      case 'list_files': {
++        const pathArg = ToolExecutor.requireString(safeArgs, 'path')
++        if (!pathArg.ok) {
++          return ToolExecutor.invalidArgs(pathArg.message)
++        }
++        return FileTools.listFiles(pathArg.value)
++      }
+ 
+       // Command tools
+-      case 'exec_command':
+-        return CommandTools.executeCommand(args.command as string, {
+-          workdir: args.workdir as string | undefined,
+-          timeout: args.timeout as number | undefined,
++      case 'exec_command': {
++        const commandArg = ToolExecutor.requireString(safeArgs, 'command')
++        if (!commandArg.ok) {
++          return ToolExecutor.invalidArgs(commandArg.message)
++        }
++        const workdir = safeArgs.workdir
++        if (workdir !== undefined && workdir !== null && typeof workdir !== 'string') {
++          return ToolExecutor.invalidArgs(`\`workdir\` must be a string, received ${typeof workdir}`)
++        }
++        const timeout = ToolExecutor.optionalNumber(safeArgs, 'timeout')
++        if (!timeout.ok) {
++          return ToolExecutor.invalidArgs(timeout.message)
++        }
++        return CommandTools.executeCommand(commandArg.value, {
++          workdir: typeof workdir === 'string' ? workdir : undefined,
++          timeout: timeout.value,
+         })
++      }
+ 
+       // Web tools
+-      case 'web_search':
+-        return WebTools.webSearch(args.query as string, { count: args.count as number | undefined })
++      case 'web_search': {
++        const queryArg = ToolExecutor.requireString(safeArgs, 'query')
++        if (!queryArg.ok) {
++          return ToolExecutor.invalidArgs(queryArg.message)
++        }
++        const count = ToolExecutor.optionalNumber(safeArgs, 'count')
++        if (!count.ok) {
++          return ToolExecutor.invalidArgs(count.message)
++        }
++        return WebTools.webSearch(queryArg.value, { count: count.value })
++      }
+ 
+-      case 'web_fetch':
+-        return WebTools.webFetch(args.url as string, {
+-          extractMode: args.extractMode as 'markdown' | 'text' | undefined,
++      case 'web_fetch': {
++        const urlArg = ToolExecutor.requireString(safeArgs, 'url')
++        if (!urlArg.ok) {
++          return ToolExecutor.invalidArgs(urlArg.message)
++        }
++        const extractMode = safeArgs.extractMode
++        if (
++          extractMode !== undefined &&
++          extractMode !== null &&
++          extractMode !== 'markdown' &&
++          extractMode !== 'text'
++        ) {
++          return ToolExecutor.invalidArgs(
++            `\`extractMode\` must be 'markdown' or 'text', received ${typeof extractMode}`
++          )
++        }
++        return WebTools.webFetch(urlArg.value, {
++          extractMode: extractMode === 'markdown' || extractMode === 'text' ? extractMode : undefined,
+         })
++      }
+ 
+       // Browser control (placeholder)
+       case 'browser_control':
+@@ -422,7 +610,7 @@ export class ToolExecutor {
+             {
+               type: 'text',
+               text:
+-                `[Integration Required] Browser action: ${args.action}\n\n` +
++                `[Integration Required] Browser action: ${safeArgs.action}\n\n` +
+                 `This tool requires integration with OpenClaw's browser control capability.`,
+             },
+           ],
+diff --git a/vendor/szspd-ecommerce/src/lib/date.test.ts b/vendor/szspd-ecommerce/src/lib/date.test.ts
+index 3621243338..b4fe68abed 100644
+--- a/vendor/szspd-ecommerce/src/lib/date.test.ts
++++ b/vendor/szspd-ecommerce/src/lib/date.test.ts
+@@ -147,6 +147,90 @@ describe('date.ts', () => {
+       expect(typeof result).toBe('string')
+       expect(result.length).toBeGreaterThan(0)
+     })
++
++    it('should handle normal Date object input', () => {
++      const date = new Date('2024-06-15T10:30:00.000Z')
++      const result = formatDate(date)
++      expect(typeof result).toBe('string')
++      expect(result).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/)
++    })
++
++    it('should handle valid date string input', () => {
++      const result = formatDate('2024-06-15')
++      expect(typeof result).toBe('string')
++      expect(result).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/)
++    })
++
++    it('should handle empty string input gracefully', () => {
++      const result = formatDate('')
++      expect(typeof result).toBe('string')
++    })
++
++    it('should handle null input gracefully', () => {
++      const result = formatDate(null as unknown as Date | string)
++      expect(typeof result).toBe('string')
++    })
++
++    it('should handle undefined input gracefully', () => {
++      const result = formatDate(undefined as unknown as Date | string)
++      expect(typeof result).toBe('string')
++    })
++
++    it('should handle invalid date string input', () => {
++      const result = formatDate('not-a-date')
++      expect(typeof result).toBe('string')
++    })
++
++    it('should handle NaN date input', () => {
++      const result = formatDate(new Date(NaN))
++      expect(typeof result).toBe('string')
++    })
++
++    it('should return formatted date with year-month-day format when using default locale options', () => {
++      const date = new Date('2024-03-22T12:00:00.000Z')
++      const result = formatDate(date)
++      // Default zh-CN locale returns format like "2024/3/22"
++      expect(result).toMatch(/^\d{4}\/\d{1,2}\/\d{1,2}$/)
++    })
++
++    it('should return formatted date with custom options preserving numeric values', () => {
++      const date = new Date('2024-03-22T12:00:00.000Z')
++      const options: Intl.DateTimeFormatOptions = {
++        year: 'numeric',
++        month: '2-digit',
++        day: '2-digit',
++      }
++      const result = formatDate(date, options)
++      expect(result).toMatch(/^\d{4}\/\d{2}\/\d{2}$/)
++    })
++
++    it('should return formatted date with long month name options', () => {
++      const date = new Date('2024-03-22T12:00:00.000Z')
++      const options: Intl.DateTimeFormatOptions = {
++        year: 'numeric',
++        month: 'long',
++        day: 'numeric',
++      }
++      const result = formatDate(date, options)
++      expect(typeof result).toBe('string')
++      expect(result.length).toBeGreaterThan(0)
++    })
++
++    it('should format date with only year option', () => {
++      const date = new Date('2024-03-22T12:00:00.000Z')
++      const options: Intl.DateTimeFormatOptions = { year: 'numeric' }
++      const result = formatDate(date, options)
++      // With Chinese locale, year: 'numeric' still includes the year marker
++      expect(result).toBe('2024年')
++    })
++
++    it('should format date with year and month options', () => {
++      const date = new Date('2024-03-22T12:00:00.000Z')
++      const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long' }
++      const result = formatDate(date, options)
++      expect(result).toContain('2024')
++      expect(result).toContain('3')
++    })
+   })
+ 
+   describe('formatDateTime', () => {

@@ -40,6 +40,14 @@ vi.mock('@/lib/notifications/api-client', async importOriginal => {
 const mockFetch = vi.mocked(fetchNotifications)
 const mockBulk = vi.mocked(bulkNotificationAction)
 
+/** 默认的 bulk 成功响应（可被单个用例覆盖）。 */
+const bulkOk = (ids: string[] = ['n-1']) => ({
+  success: true as const,
+  action: 'mark_read' as const,
+  results: ids.map(id => ({ id, ok: true })),
+  affected: ids.length,
+})
+
 const serverNotification = (overrides: Record<string, unknown> = {}) => ({
   id: 'n-1',
   user_id: 'u-1',
@@ -75,10 +83,76 @@ const openPanel = () => {
 /** 渲染服务端模式（不传 notifications）。 */
 const renderServer = () => render(<NotificationCenter />)
 
+// ---------------------------------------------------------------------------
+// 服务端状态模拟（R303-B 清理：把散落各处的 mockResolvedValue 收拢到一处）
+// ---------------------------------------------------------------------------
+
+interface ServerStateOptions {
+  /** 列表里的通知（默认 1 条未读）。 */
+  notifications?: Array<Record<string, unknown>>
+  /** 服务端 meta.unread_count（默认等于通知条数）。 */
+  unreadCount?: number
+  /** 总页数（默认 1）。 */
+  totalPages?: number
+}
+
+/**
+ * 装一套**有状态**的 mock：
+ *
+ * - `fetchNotifications` 按查询参数返回列表 / 未读子集；
+ * - `bulkNotificationAction` 标记成功后把「未读数」置 0 —— 这样
+ *   「标记 → refetch → 未读数更新」这条链路可以被真实地断言，
+ *   而不是靠写死一个恒定的 unread_count。
+ */
+const mockServer = (options: ServerStateOptions = {}) => {
+  const notifications = options.notifications ?? [serverNotification()]
+  const unreadCount = options.unreadCount ?? notifications.length
+  const totalPages = options.totalPages ?? 1
+  let marked = false
+
+  mockFetch.mockImplementation(async (params?: Record<string, unknown>) => {
+    const page = Number(params?.page ?? 1)
+    const perPage = Number(params?.per_page ?? 20)
+    const isUnreadQuery = params?.status === 'unread'
+
+    if (isUnreadQuery) {
+      // 「全部已读」收集未读 id 用的查询
+      const unread = marked ? [] : notifications.filter(n => n.status === 'unread')
+      return listResponse(unread, {
+        total: unread.length,
+        unread_count: marked ? 0 : unread.length,
+        page,
+        per_page: perPage,
+        total_pages: unread.length === 0 ? 0 : Math.ceil(unread.length / perPage),
+      })
+    }
+
+    return listResponse(notifications, {
+      total: notifications.length,
+      unread_count: marked ? 0 : unreadCount,
+      page,
+      per_page: perPage,
+      total_pages: totalPages,
+    })
+  })
+
+  mockBulk.mockImplementation(async (ids: string[]) => {
+    marked = true
+    return bulkOk(ids)
+  })
+}
+
+/** 等待首屏列表加载完成（否则面板里还没有「全部已读」按钮）。 */
+const waitLoaded = async () => {
+  await waitFor(() => {
+    expect(mockFetch).toHaveBeenCalled()
+  })
+}
+
 describe('R302-A NotificationCenter 批量标记全部已读', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockFetch.mockResolvedValue(listResponse())
+    mockServer()
   })
 
   it('加载成功 - 首屏自动拉取列表', async () => {
@@ -98,13 +172,6 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
   })
 
   it('批量标记全部已读成功 - 调用 bulkAction(ids, mark_read)', async () => {
-    mockBulk.mockResolvedValue({
-      success: true,
-      action: 'mark_read',
-      results: [{ id: 'n-1', ok: true }],
-      affected: 1,
-    })
-
     renderServer()
 
     await waitFor(() => {
@@ -120,12 +187,9 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
   })
 
   it('批量标记全部已读成功 - refetch 后未读数更新', async () => {
-    mockBulk.mockResolvedValue({
-      success: true,
-      action: 'mark_read',
-      results: [{ id: 'n-1', ok: true }],
-      affected: 1,
-    })
+    // R303-B 修复：夹具原先**恒定**返回 unread_count=1（与「标记后应为 0」的断言
+    // 自相矛盾）。现在夹具有状态：bulk 成功后未读数置 0，refetch 才真的返回 0。
+    mockServer()
 
     renderServer()
 
@@ -151,7 +215,15 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
 
     renderServer()
 
+    // R303-B 修复：原先**未等首屏加载完**就点按钮 → 列表为空 → 面板里连
+    // 「全部已读」按钮都还没渲染 → bulkAction 根本没被调用。
+    await waitLoaded()
+    await waitFor(() => {
+      expect(screen.getByLabelText('1 条未读通知')).toBeInTheDocument()
+    })
+
     openPanel()
+    fireEvent.click(screen.getByText('全部已读'))
 
     await waitFor(() => {
       expect(mockBulk).toHaveBeenCalledWith(['n-1'], 'mark_read')
@@ -221,13 +293,6 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
   })
 
   it('批量操作后重新拉取当前页', async () => {
-    mockBulk.mockResolvedValue({
-      success: true,
-      action: 'mark_read',
-      results: [{ id: 'n-1', ok: true }],
-      affected: 1,
-    })
-
     renderServer()
 
     await waitFor(() => {
@@ -258,14 +323,11 @@ describe('R302-A NotificationCenter 批量标记全部已读', () => {
   })
 
   it('批量标记全部已读包含当前页全部 ids', async () => {
-    mockBulk.mockResolvedValue({
-      success: true,
-      action: 'mark_read',
-      results: [
-        { id: 'n-1', ok: true },
-        { id: 'n-2', ok: true },
-      ],
-      affected: 2,
+    // R303-B 修复：原先夹具恒返回 1 条 / unread_count=1，却断言「2 条未读通知」
+    // —— 夹具与断言自相矛盾。现在夹具真的返回 2 条未读。
+    mockServer({
+      notifications: [serverNotification(), serverNotification({ id: 'n-2' })],
+      unreadCount: 2,
     })
 
     renderServer()

@@ -30,7 +30,11 @@ The **Tool Executor Module** provides real, production-ready implementations for
 - Blocks parent directory traversal (`../`)
 - Blocks home directory expansion (`~`)
 - Blocks access to sensitive files (`/etc/passwd`, `/etc/shadow`, `.ssh/`, `.aws/`)
-- Restricts operations to allowed base directories (CWD and `/tmp`)
+- Restricts operations to allowed base directories (CWD, `os.tmpdir()` and `/tmp`);
+  a path is only allowed when it is **inside** a base directory
+  (`resolved === baseDir || resolved.startsWith(baseDir + path.sep)`) — a sibling
+  directory sharing the same string prefix (e.g. `/tmpfoo` vs `/tmp`) is rejected.
+- Rejects non-string paths / commands with a structured error instead of throwing
 
 #### Command Security
 
@@ -45,7 +49,8 @@ The **Tool Executor Module** provides real, production-ready implementations for
 src/lib/tools/
 ├── executor.ts           # Main tool executor and routing
 └── __tests__/
-    └── executor.test.ts  # Comprehensive test suite
+    ├── executor.test.ts               # Comprehensive test suite
+    └── R303-C-path-security.test.ts    # Path validation hardening (R303-C)
 ```
 
 ## Usage
@@ -102,6 +107,8 @@ const cmdResult = await CommandTools.executeCommand('ls -la', {
 
 - File contents as text
 - Error if file not found or path is blocked
+- `Invalid arguments: ...` with `isError: true` when `path` is not a string
+  (MCP tool protocol requires structured errors, never a thrown exception)
 
 #### `write_file`
 
@@ -191,7 +198,14 @@ The test suite includes:
 - ✅ Command execution (5 tests)
 - ✅ Tool executor routing (8 tests)
 
-**Total: 33 comprehensive tests**
+**Total: 33 comprehensive tests** (baseline `executor.test.ts`)
+
+Additionally, `R303-C-path-security.test.ts` adds **39 tests** covering:
+
+- ✅ Prefix-bypass hardening (`/tmpfoo` vs `/tmp`)
+- ✅ Non-string argument handling (no thrown exceptions)
+- ✅ Runtime argument validation in `ToolExecutor.execute`
+- ✅ Locking down current `BLOCKED_PATTERNS` semantics
 
 ## Security Considerations
 

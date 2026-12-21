@@ -27,6 +27,8 @@ import { NotificationBadge } from './NotificationBadge'
 import { NotificationFilter } from './NotificationFilter'
 import { useNotificationsApi } from './useNotificationsApi'
 import { toUiNotifications } from './mapping'
+import { buildMarkAllMessage } from './markAll'
+import type { MarkAllMessage } from './markAll'
 import { useNotificationStore } from '@/lib/notifications/store'
 import { NotificationStatus } from '@/types/notifications'
 import type { NotificationPriority, NotificationType } from '@/types/notifications'
@@ -79,10 +81,14 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
     markAsRead,
     remove,
     bulkAction,
+    markAllAsRead,
   } = useNotificationsApi({
     autoLoad: live,
     params: { page: 1, per_page: pageSize },
   })
+
+  /** 「全部已读」的结果提示（R303-B）。 */
+  const [markAllNotice, setMarkAllNotice] = useState<MarkAllMessage | null>(null)
 
   // zustand store —— 纯 UI 状态：镜像列表与未读数（不改 store 语义）
   const storeNotifications = useNotificationStore(state => state.notifications)
@@ -212,14 +218,32 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   // --------------------------------------------------------------------------
 
   // 处理标记全部已读
+  //
+  // R303-B：旧实现用 `displayNotifications.map(n => n.id)` —— 那是**当前页**
+  // （服务端分页，最多 per_page 条）。用户点「全部已读」只标记了第一页，
+  // 翻页后依然是未读 → 语义与用户预期不符。
+  //
+  // 现在服务端模式走 `markAllAsRead()`：
+  // - **跨页**收集所有未读 id（受 maxIds / 最大翻页数限制）；
+  // - 按 bulk 端点单批上限（100）**分批**提交；
+  // - 结果以中文提示透出（成功 / 截断 / 降级 / 失败）。
+  //
+  // 受控模式（传 `notifications` prop）行为**不变** —— 只回调 `onMarkAllAsRead`。
   const handleMarkAllAsRead = () => {
     if (live) {
-      const ids = displayNotifications.map(n => n.id)
-      if (ids.length > 0) {
-        void bulkAction(ids, 'mark_read').then(() => {
-          refetch(page)
+      setMarkAllNotice(null)
+      void markAllAsRead().then(result => {
+        const message = buildMarkAllMessage({
+          affected: result.affected,
+          batches: result.batches,
+          degraded: result.degraded,
+          truncated: result.truncated,
+          remaining: result.remaining,
+          error: result.error,
         })
-      }
+        setMarkAllNotice(message)
+        refetch(page)
+      })
       onMarkAllAsRead?.()
       return
     }
@@ -305,7 +329,18 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
         </svg>
 
         {/* 未读徽章 */}
-        {showUnreadBadge && unreadCount > 0 && <NotificationBadge count={unreadCount} />}
+        {showUnreadBadge &&
+          (unreadCount > 0 ? (
+            <NotificationBadge count={unreadCount} />
+          ) : live ? (
+            // R303-B：服务端模式下未读数为 0 时，**仍然要给出可访问名称**
+            // （否则「0 条未读通知」这个状态完全不可观测 —— 屏幕阅读器与
+            // 自动化测试都无法区分「没有未读」与「徽章没渲染出来」）。
+            // 受控模式（传 notifications）保持旧行为：0 时不渲染徽章。
+            <span role="note" aria-label="0 条未读通知" className="sr-only">
+              0 条未读通知
+            </span>
+          ) : null)}
       </button>
 
       {/* 下拉面板 */}
@@ -346,6 +381,23 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                 className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
               >
                 {error}
+              </div>
+            )}
+
+            {/* 「全部已读」结果提示（R303-B） */}
+            {live && markAllNotice && (
+              <div
+                role="status"
+                aria-label="全部已读结果"
+                className={`border-b px-4 py-2 text-sm ${
+                  markAllNotice.tone === 'error'
+                    ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
+                    : markAllNotice.tone === 'warn'
+                      ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                {markAllNotice.text}
               </div>
             )}
 

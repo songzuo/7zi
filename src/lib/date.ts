@@ -43,8 +43,7 @@ export function formatTimeAgo(date: Date | string, now?: Date): string {
   // Valid here because diffMs >= 0 after the early return above.
   const diffDays = Math.floor(diffMs / MS_PER_DAY)
   const diffHours = diffDays * 24 + Math.floor((diffMs - diffDays * MS_PER_DAY) / MS_PER_HOUR)
-  const diffMins =
-    diffHours * 60 + Math.floor((diffMs - diffHours * MS_PER_HOUR) / MS_PER_MINUTE)
+  const diffMins = diffHours * 60 + Math.floor((diffMs - diffHours * MS_PER_HOUR) / MS_PER_MINUTE)
   if (diffMins < 120) return `${diffMins}分钟前` // Show minutes up to < 2 hours
   if (diffHours <= 24) return `${diffHours}小时前` // Show hours up to and including 24 hours
   if (diffDays <= 7) return `${diffDays}天前`

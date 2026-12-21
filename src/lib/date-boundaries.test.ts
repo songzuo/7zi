@@ -47,7 +47,10 @@ describe('date.formatTimeAgo boundaries', () => {
 describe('date.formatDate / formatDateTime', () => {
   it('formatDate honours explicit Intl options (UTC-pinned to avoid tz drift)', () => {
     const out = formatDate('2024-03-22T16:00:00.000Z', {
-      timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
     })
     expect(out).toContain('2024')
     expect(out).toContain('03')
