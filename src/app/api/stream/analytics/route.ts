@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server'
  */
 
 import { getGlobalStreamManager } from '@/lib/sse/stream'
-import { getSSEHeaders, isValidSSEConnection } from '@/lib/sse/utils'
+import { formatSSEEvent, getSSEHeaders, isValidSSEConnection } from '@/lib/sse/utils'
 import { createValidationError } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
 import { withUserAuth, RBACUserContext } from '@/lib/auth/middleware-rbac'
@@ -147,23 +147,4 @@ async function GETHandler(request: NextRequest, context: RBACUserContext): Promi
 
 export async function GET(request: NextRequest) {
   return withUserAuth(request, GETHandler)
-}
-
-/**
- * Format SSE event
- */
-function formatSSEEvent(data: unknown, eventType?: string, eventId?: string): string {
-  let event = ''
-
-  if (eventId) {
-    event += `id: ${eventId}\n`
-  }
-
-  if (eventType) {
-    event += `event: ${eventType}\n`
-  }
-
-  event += `data: ${JSON.stringify(data)}\n\n`
-
-  return event
 }

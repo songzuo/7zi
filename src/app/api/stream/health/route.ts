@@ -23,7 +23,7 @@ import { NextRequest } from 'next/server'
 import { performanceCollector } from '@/lib/monitoring/performance.monitor'
 import { detailedHealthCheck } from '@/lib/monitoring/health'
 import { getGlobalStreamManager } from '@/lib/sse/stream'
-import { getSSEHeaders, isValidSSEConnection } from '@/lib/sse/utils'
+import { formatSSEEvent, getSSEHeaders, isValidSSEConnection } from '@/lib/sse/utils'
 import {
   createValidationError,
   createServiceUnavailableError,
@@ -170,25 +170,6 @@ async function gatherDetailedHealth(): Promise<HealthEvent> {
       },
     }
   }
-}
-
-/**
- * Format SSE event
- */
-function formatSSEEvent(data: unknown, eventType?: string, eventId?: string): string {
-  let event = ''
-
-  if (eventId) {
-    event += `id: ${eventId}\n`
-  }
-
-  if (eventType) {
-    event += `event: ${eventType}\n`
-  }
-
-  event += `data: ${JSON.stringify(data)}\n\n`
-
-  return event
 }
 
 /**

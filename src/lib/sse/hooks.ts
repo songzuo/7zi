@@ -7,6 +7,8 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 
+import { parseSSEMessage, type SSEMessage } from '@/lib/sse/utils'
+
 /**
  * SSE connection state
  */
@@ -26,6 +28,18 @@ export interface SSEState<_T = unknown> {
 }
 
 /**
+ * Metadata of a received SSE event.
+ *
+ * `event` is the SSE `event:` field (undefined for the default `message` type),
+ * `id` is the SSE `id:` field (falls back to the native `lastEventId`).
+ */
+export interface SSEEventMeta {
+  event?: string
+  id?: string
+  data: unknown
+}
+
+/**
  * SSE hook options
  */
 export interface SSEOptions<T> {
@@ -33,6 +47,64 @@ export interface SSEOptions<T> {
   onMessage?: (data: T) => void
   onOpen?: () => void
   onError?: (error: Error) => void
+  /**
+   * Optional list of named event types (`event: xxx`) to subscribe to.
+   * Named events are not delivered to `onmessage` by the browser, so they have
+   * to be registered explicitly. Unknown/unsupported EventSource
+   * implementations are silently ignored (feature detection).
+   */
+  eventTypes?: string[]
+  /**
+   * Optional callback receiving the full event metadata (type / id / payload).
+   * Used when the parsed `event:` / `id:` fields must be observed without
+   * changing the shape of the returned state object.
+   */
+  onEvent?: (meta: SSEEventMeta) => void
+}
+
+/**
+ * Split a payload into its SSE data lines.
+ *
+ * Comment lines (leading `:`) are used by servers as keep-alives and carry no
+ * payload — they are dropped here so a keep-alive frame never turns into a
+ * bogus message.
+ */
+function splitPayloadLines(payload: string): string[] {
+  return payload
+    .split(/\r\n|\n|\r/)
+    .filter(line => !line.startsWith(':'))
+}
+
+/**
+ * Rebuild a standard SSE frame out of the raw payload the browser already
+ * un-framed for us.
+ *
+ * The browser joins multiple `data:` fields of one frame with `\n` and strips
+ * the trailing newline, so `event.data` is the *payload text* of the frame,
+ * not a frame. Feeding it back through {@link parseSSEMessage} therefore
+ * requires re-adding the `data:` field prefix to every line — which is exactly
+ * what the wire format looked like before the browser processed it.
+ */
+function toSSEFrame(dataLines: string[]): string {
+  return dataLines.map(line => `data: ${line}`).join('\n')
+}
+
+/**
+ * Parse an SSE payload with the shared parsing layer
+ * ({@link parseSSEMessage}) so that hook-side semantics (multi-line data,
+ * `event:` / `id:` fields, comment lines) match the rest of the SSE stack.
+ *
+ * Returns `null` when the payload carries no data at all (pure keep-alive).
+ */
+function parseSSEEvent(payload: string): { message: SSEMessage; text: string } | null {
+  const dataLines = splitPayloadLines(payload)
+  if (dataLines.length === 0) return null
+
+  const text = dataLines.join('\n')
+  const message = parseSSEMessage(toSSEFrame(dataLines))
+  if (!message) return null
+
+  return { message, text }
 }
 
 /**
@@ -50,6 +122,21 @@ export function useSSE<T = unknown>(url: string, options: SSEOptions<T> = {}): S
     reconnect: () => {},
   }))
   const eventSourceRef = useRef<EventSource | null>(null)
+
+  // Keep the optional, non-connection-affecting options in a ref so that
+  // changing them never tears down an established connection (the effect
+  // dependencies stay exactly as before — backwards compatible).
+  const optionsRef = useRef<{ eventTypes?: string[]; onEvent?: (meta: SSEEventMeta) => void }>({
+    eventTypes: options.eventTypes,
+    onEvent: options.onEvent,
+  })
+
+  useEffect(() => {
+    optionsRef.current = {
+      eventTypes: options.eventTypes,
+      onEvent: options.onEvent,
+    }
+  }, [options.eventTypes, options.onEvent])
 
   const disconnect = useCallback(() => {
     if (eventSourceRef.current) {
@@ -86,6 +173,50 @@ export function useSSE<T = unknown>(url: string, options: SSEOptions<T> = {}): S
     const eventSource = new EventSource(url)
     eventSourceRef.current = eventSource
 
+    /**
+     * Handle one incoming SSE event.
+     *
+     * The payload is parsed through the shared {@link parseSSEMessage} layer so
+     * multi-line `data:` payloads, `event:` / `id:` fields and comment
+     * (keep-alive) lines are interpreted exactly like on the server side.
+     */
+    const handleEvent = (
+      rawData: string,
+      eventType?: string,
+      lastEventId?: string
+    ): void => {
+      const parsed = parseSSEEvent(rawData)
+
+      // A pure keep-alive / comment frame carries no data → nothing to deliver.
+      if (!parsed) return
+
+      const { message, text } = parsed
+
+      // Distinguish "was valid JSON" from "fell back to the raw text":
+      // parseSSEMessage falls back to the raw payload text when JSON.parse
+      // throws, and a JSON *string* payload never equals its own raw text.
+      const payload = message.data
+      const isJson = typeof payload !== 'string' || payload !== text
+
+      setSSEState(prev => ({
+        ...prev,
+        data: isJson ? JSON.stringify(payload, null, 2) : text,
+      }))
+
+      onMessage?.((isJson ? payload : text) as T)
+
+      optionsRef.current.onEvent?.({
+        event: eventType ?? message.event,
+        id: message.id ?? lastEventId,
+        data: isJson ? payload : text,
+      })
+    }
+
+    const toRawData = (event: { data?: unknown; lastEventId?: string }): string => {
+      const data = event?.data
+      return typeof data === 'string' ? data : String(data ?? '')
+    }
+
     eventSource.onopen = () => {
       setSSEState(prev => ({
         ...prev,
@@ -98,14 +229,17 @@ export function useSSE<T = unknown>(url: string, options: SSEOptions<T> = {}): S
     }
 
     eventSource.onmessage = event => {
-      try {
-        const parsed = JSON.parse(event.data) as T
-        setSSEState(prev => ({ ...prev, data: JSON.stringify(parsed, null, 2) }))
-        onMessage?.(parsed)
-      } catch {
-        // If not JSON, pass the raw data as string
-        setSSEState(prev => ({ ...prev, data: event.data }))
-        onMessage?.(event.data as unknown as T)
+      handleEvent(toRawData(event), undefined, event?.lastEventId)
+    }
+
+    // Named events (`event: xxx`) are not routed to `onmessage` by the
+    // browser — subscribe to them explicitly when the caller asked for it.
+    const eventTypes = optionsRef.current.eventTypes
+    if (eventTypes && eventTypes.length > 0 && typeof eventSource.addEventListener === 'function') {
+      for (const type of eventTypes) {
+        eventSource.addEventListener(type, event => {
+          handleEvent(toRawData(event as { data?: unknown; lastEventId?: string }), type, event?.lastEventId)
+        })
       }
     }
 

@@ -25,14 +25,20 @@ vi.mock('@/lib/sse/stream', () => ({
   })),
 }))
 
-vi.mock('@/lib/sse/utils', () => ({
-  getSSEHeaders: vi.fn(() => ({
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache',
-    Connection: 'keep-alive',
-  })),
-  isValidSSEConnection: vi.fn(),
-}))
+// Keep the real `formatSSEEvent` (shared SSE framing implementation) while
+// stubbing only the connection/header helpers.
+vi.mock('@/lib/sse/utils', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/sse/utils')>()
+  return {
+    ...actual,
+    getSSEHeaders: vi.fn(() => ({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    })),
+    isValidSSEConnection: vi.fn(),
+  }
+})
 
 vi.mock('@/lib/api/error-handler', () => ({
   createValidationError: vi.fn(msg => ({
@@ -127,7 +133,7 @@ describe('SSE Health Stream API', () => {
       vi.mocked(isValidSSEConnection).mockReturnValue(true)
 
       const { getGlobalStreamManager } = await import('@/lib/sse/stream')
-      vi.mocked(getGlobalStreamManager).mockImplementation(() => {
+      vi.mocked(getGlobalStreamManager).mockImplementationOnce(() => {
         throw new Error('Stream manager not available')
       })
 
