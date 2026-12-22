@@ -12,6 +12,9 @@
  * (T734_报告.md) documents each divergence; everywhere else status is exact.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+// 这些路由（executions / history / metrics / versions 全部子路由）已接入
+// requireBearerAuth()；不 mock 会被 401 拦掉，永远走不到被测分支。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { NextRequest } from 'next/server'
 
 const m = vi.hoisted(() => ({
@@ -119,6 +122,19 @@ beforeEach(() => {
   m.getVersionSettings.mockResolvedValue({ maxVersions: 50, autoVersionOnUpdate: true, retentionDays: 90 })
   m.updateVersionSettings.mockResolvedValue({ maxVersions: 10, retentionDays: 30 })
   m.rollbackToVersion.mockResolvedValue({ id: 'ver_rb', versionNumber: 4 })
+})
+
+describe('auth gate', () => {
+  it('鉴权失败 → 401 且不调用任何 service（requireBearerAuth 拒绝分支）', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const r = await listExecutions(req('/api/workflow/wf_1/executions'), P({ id: 'wf_1' }))
+    expect(r.status).toBe(401)
+    expect(m.getExecutions).not.toHaveBeenCalled()
+  })
 })
 
 describe('executions list', () => {

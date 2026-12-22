@@ -38,7 +38,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         body: {},
       }
     )
-    const response = await POST(request, { params: { id: 'agent-123' } })
+    const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
     expect(response.status).toBe(401)
     const data = await response.json()
     expect(data.success).toBe(false)
@@ -58,7 +58,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       // May fail if agent doesn't exist
       expect([200, 404, 500]).toContain(response.status)
@@ -85,7 +85,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-456' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-456' }) })
 
       expect([200, 404, 500]).toContain(response.status)
       if (response.status === 200) {
@@ -108,7 +108,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-789' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-789' }) })
 
       expect([200, 404, 500]).toContain(response.status)
       if (response.status === 200) {
@@ -132,7 +132,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-abc' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-abc' }) })
 
       expect([200, 404, 500]).toContain(response.status)
       if (response.status === 200) {
@@ -155,7 +155,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'non-existent' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'non-existent' }) })
       const data = await response.json()
 
       expect([404, 500]).toContain(response.status)
@@ -174,7 +174,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         body: requestBody,
       })
 
-      const response = await POST(request, { params: { id: '' } })
+      const response = await POST(request, { params: Promise.resolve({ id: '' }) })
 
       expect([404, 500]).toContain(response.status)
     })
@@ -193,7 +193,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -208,7 +208,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
       const data = await response.json()
 
       expect([400, 500]).toContain(response.status)
@@ -229,7 +229,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -248,7 +248,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -267,7 +267,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -286,7 +286,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -305,7 +305,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -324,7 +324,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -343,7 +343,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -360,7 +360,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       expect(response.headers.get('content-type')).toContain('application/json')
     })
@@ -379,7 +379,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       if (response.status === 200) {
         const data = await response.json()
@@ -404,7 +404,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123' }) })
 
       if (response.status === 200) {
         const data = await response.json()
@@ -426,7 +426,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: 'agent-123_abc@xyz' } })
+      const response = await POST(request, { params: Promise.resolve({ id: 'agent-123_abc@xyz' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -445,7 +445,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: longId } })
+      const response = await POST(request, { params: Promise.resolve({ id: longId }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })
@@ -462,7 +462,7 @@ describe('/api/a2a/registry/[id]/heartbeat', () => {
         }
       )
 
-      const response = await POST(request, { params: { id: '12345' } })
+      const response = await POST(request, { params: Promise.resolve({ id: '12345' }) })
 
       expect([200, 404, 500]).toContain(response.status)
     })

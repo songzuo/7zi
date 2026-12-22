@@ -24,6 +24,9 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { NextRequest } from 'next/server'
 
+// run 路由已接入 requireBearerAuth()；不 mock 会被 401 拦掉，永远走不到被测分支。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
+
 const runSrc = existsSync(path.join(process.cwd(), 'src/app/api/workflow/[id]/run/route.ts'))
   ? require('node:fs').readFileSync(path.join(process.cwd(), 'src/app/api/workflow/[id]/run/route.ts'), 'utf8')
   : ''
@@ -70,6 +73,18 @@ afterEach(() => {
 
 // ==================== POST 触发运行 ====================
 describe('T743 workflow run POST', () => {
+  it('鉴权失败 → 401 且不触碰引擎（requireBearerAuth 拒绝分支）', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const res: any = await POST(mkPost('http://localhost/api/workflow/wf-1/run', { inputs: {} }), P('wf-1'))
+    expect(res.status).toBe(401)
+    expect(engine.registerWorkflow).not.toHaveBeenCalled()
+    expect(engine.createInstance).not.toHaveBeenCalled()
+  })
+
   it('成功触发 → 200 信封 success=true，data 含 instanceId/workflowId/status/message/metadata', async () => {
     const res: any = await POST(mkPost('http://localhost/api/workflow/wf-1/run', { inputs: { query: 'hi' } }), P('wf-1'))
     expect(res.status).toBe(200)
@@ -261,10 +276,24 @@ describe('T743 workflow run GET', () => {
     expect(body.data.limit).toBe(0)
   })
 
-  it('未知 status 值 → 空列表（无报错）', async () => {
+  it('未知 status 值 → 忽略该过滤并 warn（白名单回落，非空列表）', async () => {
+    // T1005（2026-12-13，reports/t1005-enum-hardening-20261213.md §1 + 
+    // docs/PAGINATION-GUARD-DESIGN.md §7「列表过滤端点：白名单回落默认或忽略 + warn」）：
+    // run GET 的 status 按 InstanceStatus 白名单收口，非法值不再当普通字符串过滤，
+    // 而是忽略过滤条件并 warn → 返回全量样本。
+    // 本用例原写于 2026-12-11（早于 T1005），当时语义是「未知值过滤 → 空列表」，
+    // 已被上述白名单收口取代。合法但不匹配的 status（如 failed）仍返回空列表，
+    // 见同文件「status=failed 过滤 → 空列表」用例与
+    // src/app/api/workflow/[id]/run/route.coverage.test.ts 的
+    // 「returns an empty list when the status matches nothing」。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const res: any = await GET(mkGet('http://localhost/api/workflow/wf-1/run?status=weird'), P('wf-1'))
     expect(res.status).toBe(200)
-    expect((await res.json()).data.instances).toHaveLength(0)
+    const body = await res.json()
+    expect(body.data.instances).toHaveLength(2)
+    expect(body.data.total).toBe(2)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('空 id → workspace 树 400；project 树仍返回样本列表（锁定树差异）', async () => {

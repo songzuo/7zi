@@ -8,9 +8,11 @@ import { withA2AAuth } from '@/lib/agents/a2a/auth'
 import { getAgentRegistry } from '@/lib/agents/a2a/agent-registry'
 
 interface RouteContext {
-  params: {
+  // Next.js 15+ / 16：动态路由段的 params 是 Promise，必须 await。
+  // 旧同步语义会让 id 恒为 undefined → updateHeartbeat(undefined) 必然 404。
+  params: Promise<{
     id: string
-  }
+  }>
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -23,7 +25,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
  */
 async function POSTHandler(request: NextRequest, context: RouteContext) {
   try {
-    const { id } = context.params
+    const { id } = await context.params
     const body = await request.json()
 
     const registry = getAgentRegistry()

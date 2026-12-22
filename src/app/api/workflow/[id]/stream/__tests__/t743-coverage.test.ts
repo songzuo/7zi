@@ -2,8 +2,10 @@
  * T743 — workflow/[id]/stream SSE 真实 handler 覆盖
  *
  * 边界 mock：@/lib/workflow/monitoring/RealtimeService（singleton realtimeService）。
- * 鉴权：源码无 authMiddleware 调用、也不读 Authorization 头 —— 任何请求（含无
- * 令牌）均建流，如实锁定（「鉴权分支」用例断言无令牌请求同样 200 + 已注册客户端）。
+ * 鉴权：路由已接入 requireBearerAuth()（commit 73d314f7dd「workflow 子路由加
+ * Bearer 鉴权门控」）。本文件通过 mock '@/lib/auth/require-bearer' 放行鉴权，
+ * 以便继续覆盖 SSE 流的真实逻辑；鉴权本身的 401 分支由同目录
+ * route.test.ts 覆盖，本文件不重复断言。
  *
  * 读取方式：jsdom/Node 下 ReadableStream 用 reader 限时读首帧后 cancel。
  *
@@ -23,6 +25,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { NextRequest } from 'next/server'
+
+// stream 路由已接入 requireBearerAuth()；不 mock 会被 401 拦掉，永远走不到被测分支。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 
 const streamPath = path.join(process.cwd(), 'src/app/api/workflow/[id]/stream/route.ts')
 const streamSrc = existsSync(streamPath) ? require('node:fs').readFileSync(streamPath, 'utf8') : ''
@@ -167,11 +172,23 @@ describe('T743 workflow stream GET', () => {
     if (winner.kind === 'resolved') await readFrames((winner as any).res, 1)
   })
 
-  it('无令牌请求同样建流（源码无鉴权分支，锁定实际行为）', async () => {
+  it('鉴权放行后建流（鉴权已 mock 放行；真实 401 分支见 route.test.ts）', async () => {
     const { winner } = await startGet(mkReq('http://localhost/api/workflow/wf-1/stream'), 'wf-1')
     expect(svc.registerClient).toHaveBeenCalledTimes(1)
     if (isWsTree) expect((winner as any).res.status).toBe(200)
     if (winner.kind === 'resolved') await readFrames((winner as any).res, 1)
+  })
+
+  it('鉴权失败 → 401 且不注册客户端（requireBearerAuth 拒绝分支）', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    const mocked = vi.mocked(requireBearerAuth)
+    mocked.mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const res: any = await GET(mkReq('http://localhost/api/workflow/wf-1/stream'), P('wf-1'))
+    expect(res.status).toBe(401)
+    expect(svc.registerClient).not.toHaveBeenCalled()
   })
 
   it('不存在的工作流 id 也照常订阅（源码无 404 分支）', async () => {
