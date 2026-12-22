@@ -1,7 +1,7 @@
 # 7zi Project API Endpoints Summary
 
 **Generated**: 2026-03-21
-**最后更新**: 2026-12-22 — R308-B 文档补录：新增 `/api/v1/feedback`（反馈统计摘要）端点条目（实现见 `src/app/api/v1/feedback/route.ts`，R307-B 引入）。
+**最后更新**: 2026-12-23 — R309-C 修订：`/api/v1/feedback` 端点条目按最终实现更新（路由层 `requireBearerAuth` + proxy 兜底双保险；空表计数兜底为 0；趋势窗口改为最近 7 个自然日 UTC）。
 **Version**: 0.2.0
 
 ## Quick Reference
@@ -30,7 +30,7 @@
 | `/api/admin/rate-limit/rules/[id]`  | GET, PUT, DELETE    | Single rate limit rule          | Admin                      |
 | `/api/admin/rate-limit/statistics`  | GET, OPTIONS        | Rate limit statistics           | Admin                      |
 | `/api/admin/security/blacklist`     | GET, POST, OPTIONS  | IP / user / api-key blacklist   | Admin                      |
-| `/api/v1/feedback`                  | GET                 | Feedback statistics summary     | Bearer (proxy fallback)     |
+| `/api/v1/feedback`                  | GET                 | Feedback statistics summary     | Bearer (route + proxy)      |
 
 **Note**: Proxy endpoints use server-side GITHUB_TOKEN, no client auth required.
 **Note**: Consider adding authentication for A2A endpoint in production.
@@ -56,6 +56,10 @@
   该路径既不在 `PUBLIC_API_PATHS` 也不在 `ROUTE_MANAGED_API_PREFIXES` 白名单内，故要求
   `Authorization: Bearer <JWT>`（或 `auth_token` / `token` cookie）；缺失/验签失败/token 非 user 类型 → `401`。
   注：非生产环境可用 `X-Debug-Bypass: 1` 绕过（生产忽略）。
+- **Bearer (route + proxy)** — **双保险**：路由层显式调用 `requireBearerAuth()`
+  （`src/lib/auth/require-bearer.ts`，与 `/api/search/**` 一致；缺失/非 Bearer/token 无效 → `401`，
+  且鉴权失败时**不访问数据库**），同时 `src/proxy.ts` 全局代理仍会兜底要求 Bearer。
+  即便该路径被绕过 proxy 直接调用（内部调用 / 单测 / 后续调整 matcher），也不会匿名可读。
 
 ---
 
@@ -136,7 +140,7 @@
 
 ### Feedback · Summary (1 route file / 1 endpoint)
 
-- `GET /api/v1/feedback` - 反馈统计摘要（Bearer，proxy 兜底）
+- `GET /api/v1/feedback` - 反馈统计摘要（Bearer，路由层 requireBearerAuth + proxy 兜底双保险）
 
 #### `GET /api/v1/feedback`
 
@@ -144,9 +148,9 @@
 | --- | --- |
 | **方法** | `GET` |
 | **路径** | `/api/v1/feedback` |
-| **实现** | `src/app/api/v1/feedback/route.ts`（R307-B 引入） |
+| **实现** | `src/app/api/v1/feedback/route.ts`（R307-B 引入，R309-C 修订） |
 | **类型** | `src/types/feedback-summary.ts` |
-| **鉴权** | 路由本体无鉴权；由 `src/proxy.ts` 全局兜底要求 Bearer（或 `auth_token` cookie），缺失/无效 → `401` |
+| **鉴权** | **双保险**：① 路由层显式 `requireBearerAuth()`（`src/lib/auth/require-bearer.ts`，与 `/api/search/**` 一致）—— 缺失/非 Bearer/token 无效 → `401`，且**鉴权失败时不访问数据库**；② `src/proxy.ts` 全局兜底仍要求 Bearer（或 `auth_token` cookie），缺失/无效 → `401` |
 | **Query 参数** | 无（该端点不接受任何 query 参数） |
 | **请求体** | 无 |
 
@@ -155,12 +159,12 @@
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `total` | `number` | 反馈总数（`COUNT(*)`） |
-| `by_type` | `Record<string, number>` | 按类型计数，7 个键：`general` / `bug` / `feature` / `suggestion` / `complaint` / `compliment` / `other` |
-| `by_status` | `Record<string, number>` | 按状态计数，5 个键：`pending` / `reviewed` / `approved` / `rejected` / `resolved` |
-| `by_priority` | `Record<string, number>` | 按优先级计数，4 个键：`low` / `medium` / `high` / `urgent` |
-| `average_rating` | `number` | 平均评分（1-5，保留 1 位小数；无评分时为 `0`） |
-| `rating_distribution` | `Record<string, number>` | 评分分布，键为 `"1"` ~ `"5"` |
-| `recent_trend` | `Array<{ date: string; count: number }>` | 最近 7 天每日反馈计数，**固定 7 个点**、按日期升序；缺失的日期补 `0` |
+| `by_type` | `Record<string, number>` | 按类型计数，7 个键：`general` / `bug` / `feature` / `suggestion` / `complaint` / `compliment` / `other`；**空表时为 0 而非 null** |
+| `by_status` | `Record<string, number>` | 按状态计数，5 个键：`pending` / `reviewed` / `approved` / `rejected` / `resolved`；空表时为 0 |
+| `by_priority` | `Record<string, number>` | 按优先级计数，4 个键：`low` / `medium` / `high` / `urgent`；空表时为 0 |
+| `average_rating` | `number` | 平均评分（1-5，保留 1 位小数；无评分时为 `0`；恒为有限数字，不会输出 `NaN`/`null`） |
+| `rating_distribution` | `Record<string, number>` | 评分分布，键为 `"1"` ~ `"5"`；空表时为 0 |
+| `recent_trend` | `Array<{ date: string; count: number }>` | 最近 **7 个自然日（UTC）** 每日反馈计数，**固定 7 个点**、按日期升序；缺失的日期补 `0`（窗口口径与 SQL `DATE(created_at)` 一致，UTC） |
 
 **JSON 示例**:
 
@@ -218,12 +222,18 @@
 **状态码**:
 
 - `200 OK` — 统计摘要返回成功
-- `401 Unauthorized` — proxy 兜底鉴权失败（路由本体不产生）
+- `401 Unauthorized` — 鉴权失败（路由层 `requireBearerAuth` 或 proxy 兜底触发）：缺失/非 Bearer/token 无效
 - `500 Internal Server Error` — 数据库不可用 / SQL 执行失败，错误信封 `{ success: false, error: { type, message, timestamp } }`
 
-> ⚠️ **已知缺陷（2026-12-22 R308-B 记录）**：空表时 SQLite 的 `SUM(CASE ...)` 返回 `NULL`，
-> 路由未做 `?? 0` 兜底，`by_type` / `by_status` / `by_priority` / `rating_distribution`
-> 的计数会输出 `null` 而非 `0`。详见 `docs/reports/2026-12-22-R308-B-feedback-summary-tests-and-docs.md`。
+> ✅ **R309-C 已修复（原 R308-B 记录的两处缺陷）**：
+> 1. 空表时 SQLite `SUM(CASE ...)` 返回 `NULL` → 路由已改为 SQL 侧 `COALESCE(SUM(...), 0)`
+>    + JS 侧 `?? 0` 双保险，`by_type` / `by_status` / `by_priority` / `rating_distribution`
+>    恒为数字 `0`（与 `src/types/feedback-summary.ts` 的 `number` 声明一致）。
+> 2. 趋势 SQL 原为 `ORDER BY date DESC LIMIT 7`（=「最近 7 个**有数据的日期**」）→
+>    现改为 `WHERE DATE(created_at) >= <窗口起点>` + `LIMIT 7`，口径为**最近 7 个自然日（UTC）**；
+>    路由侧窗口计算统一走 UTC（原 `sevenDaysAgo` 死变量已删除）。
+>
+> 详见 `docs/reports/2026-12-23-R309-C-feedback-defects-and-auth.md`。
 
 ---
 
@@ -353,4 +363,4 @@ src/app/api/
 - Authoritative reference: root [`API.md`](../API.md)
 - Archived snapshot (2026-04-30): [`docs/API.md`](./API.md) — 以根 `API.md` 为准
 
-**Last updated**: 2026-12-22 (R308-B · 反馈统计摘要 API 文档补录)
+**Last updated**: 2026-12-23 (R309-C · /api/v1/feedback 缺陷修复与路由层鉴权修订)

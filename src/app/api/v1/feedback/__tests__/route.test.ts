@@ -1,5 +1,5 @@
 /**
- * @fileoverview /api/v1/feedback (GET) 反馈统计摘要 —— 端点层固化测试 (R308-B)
+ * @fileoverview /api/v1/feedback (GET) 反馈统计摘要 —— 端点层固化测试 (R308-B / R309-C)
  *
  * 覆盖 `src/app/api/v1/feedback/route.ts`：
  * - 200 正常返回：`success: true` + `data.summary`
@@ -7,12 +7,15 @@
  *   / average_rating / rating_distribution(1-5) / recent_trend(7 天，按日期升序)
  * - 空表场景：total 0、计数全 0、无评分 average_rating 0、recent_trend 仍为 7 个补 0 点
  * - DB 抛错 → 500，错误信封与 createErrorResponse 一致
- * - 鉴权：路由本体**不做**鉴权（由 `src/proxy.ts` 全局兜底），此处固化「路由不拦截、
- *   也不查用户」这一事实，避免后续误加鉴权或漏加。
+ * - 鉴权（R309-C 新增）：路由层 `requireBearerAuth()` —— 无 token → 401、
+ *   无效 token → 401、有效 token → 200（与 proxy 兜底构成双保险）
+ * - UTC 窗口口径（R309-C 新增）：recent_trend 为最近 7 个**自然日（UTC）**
  *
- * 只桩外部边界：`@/lib/db/index` 的 `getDatabaseAsync`（返回可控 queryRows）
- * 与 `@/lib/api/api-logger`；错误信封走**真实** `@/lib/api/error-handler`，
- * 以验证真实响应结构（success:false / error.type / error.message）。
+ * 只桩外部边界：`@/lib/db/index` 的 `getDatabaseAsync`（返回可控 queryRows）、
+ * `@/lib/api/api-logger`、以及 `@/lib/auth/service` 的 `authenticateToken`
+ * （**不桩** `@/lib/auth/require-bearer` 本身，让真实鉴权门禁逻辑跑起来，
+ *   否则 401 断言会退化成自证）。
+ * 错误信封走**真实** `@/lib/api/error-handler`，以验证真实响应结构。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -21,6 +24,7 @@ import { NextRequest } from 'next/server'
 const h = vi.hoisted(() => ({
   queryRows: vi.fn(),
   getDatabaseAsync: vi.fn(),
+  authenticateToken: vi.fn(),
 }))
 
 vi.mock('@/lib/db/index', () => ({
@@ -38,7 +42,14 @@ vi.mock('@/lib/api/api-logger', () => ({
   logRequestError: vi.fn(),
 }))
 
+// 只桩 token 校验这一层外部依赖，保留真实的 requireBearerAuth 门禁逻辑
+vi.mock('@/lib/auth/service', () => ({
+  authenticateToken: h.authenticateToken,
+}))
+
 import { GET } from '../route'
+
+const VALID_TOKEN = 'valid-token'
 
 /** 路由的大聚合查询返回行（列名与 SQL 别名严格一致） */
 function aggregateRow(overrides: Record<string, unknown> = {}) {
@@ -70,7 +81,11 @@ function aggregateRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-/** 空表：SQLite 的 SUM() 在无匹配行时返回 NULL（COUNT(*) 返回 0） */
+/**
+ * 空表：SQLite 的 SUM() 在无匹配行时返回 NULL（COUNT(*) 返回 0）。
+ * 注意：路由现在用了 COALESCE(..., 0)，所以真实 SQL 不再返回 null；
+ * 但这里保留 null 输入，用于验证 JS 侧的 `?? 0` 兜底（驱动/桩返回 null 时）。
+ */
 function emptyAggregateRow() {
   const row: Record<string, unknown> = { total: 0, avg_rating: null }
   for (const key of [
@@ -85,11 +100,14 @@ function emptyAggregateRow() {
   return row
 }
 
-/** 路由用 UTC 计算 7 天窗口（与 SQL DATE(created_at) 的 UTC 口径一致） */
+/**
+ * 纯 UTC 的日期偏移（与路由的窗口口径一致）。
+ * 用 Date.UTC 做数值偏移，不经过本地时区。
+ */
 function utcDateOffset(daysAgo: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - daysAgo)
-  return d.toISOString().split('T')[0]
+  const now = new Date()
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  return new Date(todayUtc - daysAgo * 86400000).toISOString().split('T')[0]
 }
 
 /** 默认：聚合查询 + 趋势查询（两条 SQL 形态不同，按内容分派） */
@@ -100,10 +118,15 @@ function defaultQueryRows(agg = aggregateRow(), trend: unknown[] = []) {
   }
 }
 
-function makeRequest(): NextRequest {
+/** 带有效 Bearer token 的请求 */
+function makeRequest(headers: Record<string, string> = {}): NextRequest {
   return new NextRequest('http://localhost/api/v1/feedback', {
     method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${VALID_TOKEN}`,
+      ...headers,
+    },
   })
 }
 
@@ -111,6 +134,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.getDatabaseAsync.mockResolvedValue({ queryRows: h.queryRows })
   h.queryRows.mockImplementation(defaultQueryRows())
+  h.authenticateToken.mockImplementation(async (token: string) =>
+    token === VALID_TOKEN ? { user: { id: 'u-1' }, context: { userId: 'u-1' } } : null
+  )
 })
 
 afterEach(() => {
@@ -191,6 +217,15 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     expect(summary.average_rating).toBe(0)
   })
 
+  it('avg_rating 为 undefined（驱动异常）时 average_rating 为 0，不产生 NaN', async () => {
+    h.queryRows.mockImplementation(defaultQueryRows(aggregateRow({ avg_rating: undefined })))
+    const res = await GET(makeRequest())
+    const { summary } = (await res.json()).data
+
+    expect(summary.average_rating).toBe(0)
+    expect(Number.isNaN(summary.average_rating)).toBe(false)
+  })
+
   it('recent_trend 长度固定为 7，且按日期升序排列', async () => {
     const res = await GET(makeRequest())
     const { summary } = (await res.json()).data
@@ -206,6 +241,19 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     expect(new Set(dates).size).toBe(7)
     summary.recent_trend.forEach((p: { count: number }) => {
       expect(typeof p.count).toBe('number')
+    })
+  })
+
+  it('recent_trend 的日期按 UTC 自然日计算（不受本地时区影响）', async () => {
+    const res = await GET(makeRequest())
+    const { summary } = (await res.json()).data
+
+    const dates = summary.recent_trend.map((p: { date: string }) => p.date)
+    const expected = [6, 5, 4, 3, 2, 1, 0].map((d) => utcDateOffset(d))
+    expect(dates).toEqual(expected)
+    // 每个日期都必须是合法 UTC 日（午夜 UTC）
+    dates.forEach((d) => {
+      expect(new Date(`${d}T00:00:00.000Z`).toISOString().split('T')[0]).toBe(d)
     })
   })
 
@@ -230,7 +278,7 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     expect(byDate[utcDateOffset(5)]).toBe(0)
   })
 
-  it('趋势查询 SQL 按 DATE(created_at) 分组，并使用 7 天窗口', async () => {
+  it('趋势查询 SQL 按 DATE(created_at) 分组，并以窗口起点做 WHERE 过滤', async () => {
     await GET(makeRequest())
 
     const trendCall = h.queryRows.mock.calls.find(([sql]) =>
@@ -239,6 +287,9 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     expect(trendCall).toBeDefined()
     expect(String(trendCall![0])).toMatch(/GROUP BY DATE\(created_at\)/)
     expect(String(trendCall![0])).toMatch(/LIMIT 7/)
+    // 窗口语义：只取最近 7 个**自然日**，而不是"最近 7 个有数据的日期"
+    expect(String(trendCall![0])).toMatch(/WHERE DATE\(created_at\) >= \?/)
+    expect((trendCall![1] as unknown[])[0]).toBe(utcDateOffset(6))
   })
 
   it('空表场景：total 0、计数全 0、average_rating 0、recent_trend 仍为 7 个补 0 的点', async () => {
@@ -263,9 +314,9 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     summary.recent_trend.forEach((p: { count: number }) => expect(p.count).toBe(0))
   })
 
-  it('【已知缺陷】真实 SQLite 空表时 SUM() 返回 NULL，路由未做 0 兜底 → 计数字段为 null', async () => {
-    // SQLite: SUM(CASE ...) 在无行时返回 NULL；路由直接透传，未 Number() 兜底。
-    // 本测试固化「当前实现行为」，作为修复前的对照基线。
+  it('【R309-C 修复】聚合列为 NULL 时一律兜底为 0（不再是 null）', async () => {
+    // 修复前：SQLite 空表 SUM() → NULL，路由直接透传 → 计数字段为 null。
+    // 修复后：SQL 侧 COALESCE(...,0) + JS 侧 ?? 0 双保险 → 永远为数字 0。
     h.queryRows.mockImplementation(defaultQueryRows(emptyAggregateRow(), []))
 
     const res = await GET(makeRequest())
@@ -273,10 +324,18 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
 
     expect(summary.total).toBe(0)
     expect(summary.average_rating).toBe(0)
-    expect(summary.by_type.general).toBeNull()
-    expect(summary.by_status.pending).toBeNull()
-    expect(summary.by_priority.low).toBeNull()
-    expect(summary.rating_distribution[1]).toBeNull()
+    expect(summary.by_type.general).toBe(0)
+    expect(summary.by_status.pending).toBe(0)
+    expect(summary.by_priority.low).toBe(0)
+    expect(summary.rating_distribution[1]).toBe(0)
+
+    for (const value of Object.values(summary.by_type)) {
+      expect(typeof value).toBe('number')
+      expect(value).not.toBeNull()
+    }
+    for (const value of Object.values(summary.rating_distribution)) {
+      expect(typeof value).toBe('number')
+    }
     expect(summary.recent_trend).toHaveLength(7)
   })
 
@@ -307,13 +366,44 @@ describe('/api/v1/feedback GET — 反馈统计摘要', () => {
     expect(body.error.message).toBe('db connect failed')
   })
 
-  it('鉴权：路由本体不做鉴权（由 src/proxy.ts 全局兜底），故无 Authorization 头也返回 200', async () => {
+  it('【R309-C 新增】无 Authorization 头 → 401，且不查询数据库', async () => {
+    const res = await GET(
+      new NextRequest('http://localhost/api/v1/feedback', { method: 'GET' })
+    )
+
+    expect(res.status).toBe(401)
+    const body = await res.json()
+    expect(body.success).toBe(false)
+    expect(String(body.error)).toMatch(/Authorization header/i)
+    // 鉴权失败发生在 DB 访问之前
+    expect(h.getDatabaseAsync).not.toHaveBeenCalled()
+    expect(h.queryRows).not.toHaveBeenCalled()
+  })
+
+  it('【R309-C 新增】非 Bearer 方案（如 Basic）→ 401', async () => {
+    const res = await GET(makeRequest({ Authorization: 'Basic abc' }))
+
+    expect(res.status).toBe(401)
+    expect((await res.json()).success).toBe(false)
+    expect(h.authenticateToken).not.toHaveBeenCalled()
+  })
+
+  it('【R309-C 新增】Bearer token 无效 → 401（Invalid or expired token）', async () => {
+    const res = await GET(makeRequest({ Authorization: 'Bearer wrong-token' }))
+
+    expect(res.status).toBe(401)
+    const body = await res.json()
+    expect(body.success).toBe(false)
+    expect(String(body.error)).toMatch(/Invalid or expired token/i)
+    expect(h.getDatabaseAsync).not.toHaveBeenCalled()
+  })
+
+  it('【R309-C 新增】有效 Bearer token → 200，且 token 已被校验', async () => {
     const res = await GET(makeRequest())
 
     expect(res.status).toBe(200)
-    // 路由不读取 Authorization / cookie，也不调用任何鉴权中间件
-    const body = await res.json()
-    expect(body.success).toBe(true)
+    expect(h.authenticateToken).toHaveBeenCalledWith(VALID_TOKEN)
+    expect((await res.json()).success).toBe(true)
   })
 
   it('不向客户端泄露 SQL 或内部堆栈', async () => {

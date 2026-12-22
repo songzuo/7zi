@@ -18,6 +18,12 @@ export interface FeedbackTrendPoint {
 
 /**
  * 反馈统计摘要
+ *
+ * 约定（R309-C 起与实现一致）：
+ * - 所有计数字段为 **number**，无数据时为 `0`（不会输出 `null`）。
+ *   路由侧由 SQL `COALESCE(SUM(...), 0)` + JS `?? 0` 双保险保证。
+ * - `average_rating` 恒为有限数字（1-5 均值，保留 1 位小数；无评分时为 `0`）。
+ * - `recent_trend` 固定 7 个点，日期为最近 7 个**自然日（UTC）**，升序，缺失日补 `0`。
  */
 export interface FeedbackSummary {
   /** 总反馈数 */
@@ -28,11 +34,11 @@ export interface FeedbackSummary {
   by_status: Record<FeedbackStatus, number>
   /** 按优先级分组的反馈计数 */
   by_priority: Record<FeedbackPriority, number>
-  /** 平均评分（1-5 的平均值，保留 1 位小数；无评分时为 0） */
+  /** 平均评分（1-5 的平均值，保留 1 位小数；无评分时为 0；恒为有限数字） */
   average_rating: number
-  /** 评分分布（键为 1-5） */
+  /** 评分分布（键为 1-5，无评分时为 0） */
   rating_distribution: Record<number, number>
-  /** 最近7天每日趋势（按时间升序排列） */
+  /** 最近 7 个自然日（UTC）每日趋势，固定 7 点，按日期升序；缺失日补 0 */
   recent_trend: FeedbackTrendPoint[]
 }
 
