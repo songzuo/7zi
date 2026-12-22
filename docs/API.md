@@ -10,9 +10,12 @@
 
 # API 完整文档
 
-**最后更新**: 2026-04-30
-**版本**: v1.14.1
+**最后更新**: 2026-12-22 —— R305-C 文档收口：依据 R304（`/api/user/profile` 鉴权与可写字段加固）与 R305（`/api/admin/rate-limit/**` 鉴权收敛、`/api/database/*` 鉴权与 CORS 门禁）实现核对后，补齐新增端点条目并修正与实现漂移的鉴权说明。
+**版本**: v1.14.1（归档快照基线）
 **API 端点总数**: 170+
+
+> ⚠️ 本文件是 2026-04-30 的**归档快照**（见顶部横幅）。下列 2026-12-22 的补充条目按现行实现核对，
+> 仅代表「实现现状」，**不表示**本归档快照已整体刷新；两者冲突时一律以根目录 `API.md` 为准。
 
 ---
 
@@ -38,6 +41,8 @@
 18. [GitHub 集成 API](#github-集成-api)
 19. [健康检查 API](#健康检查-api)
 20. [工作流编排 API](#工作流编排-api)
+19a. [数据库运维 API](#数据库运维-api) *(2026-12-22 补充)*
+19b. [管理端 · 限流与安全 API](#管理端--限流与安全-api) *(2026-12-22 补充)*
 21. [告警系统 API](#告警系统-api)
 22. [工作流版本历史管理 API](#工作流版本历史管理-api-v191) *(v1.9.1 新增)*
 23. [RCA 根因分析 API](#rca-根因分析-api-v190) *(v1.9.0 新增)*
@@ -545,11 +550,15 @@ v1.4.0 版本引入了三大核心功能：
 | **审计日志**   | 3        | 审计日志查询、详情、导出        | 见本文档 (v1.12.x 新增)                        |
 | **Webhook 系统** | 5        | Webhook 创建、管理、测试        | 见本文档 (v1.12.x 新增)                        |
 | **认证与授权** | 5        | 登录、注册、刷新 Token         | 见本文档                                       |
+| **用户资料** | 2        | GET / PATCH 个人资料           | 见本文档 *(2026-12-22 补充)*                   |
+| **数据库运维** | 4        | 健康检查、优化、连接池配置      | 见本文档 *(2026-12-22 补充)*                   |
+| **管理端限流/安全** | 8 | 规则 CRUD、统计、黑名单        | 见本文档 *(2026-12-22 补充)*                   |
 | **任务管理**   | 1        | 任务增删改查、批量操作         | 见本文档                                       |
 | **项目管理**   | 1        | 项目管理                       | 见本文档                                       |
 | **性能监控**   | 7        | 性能指标、告警、Web Vitals     | 见本文档                                       |
 | **分析**       | 2        | 数据分析、导出                 | 见本文档                                       |
 | **搜索**       | 3        | 搜索、自动完成、历史           | 见本文档                                       |
+| **搜索 v2**   | 2        | 高级搜索 GET / POST            | 见本文档 *(2026-12-22 补充)*                   |
 | **RBAC**       | 8        | 角色、权限、用户权限管理       | 见本文档                                       |
 | **多模态**     | 2        | 图像、音频处理                 | 见本文档                                       |
 | **A2A 通信**   | 5        | Agent 间通信、任务队列         | [agent-scheduler.md](./api/agent-scheduler.md) |
@@ -1270,17 +1279,23 @@ POST /api/auth/register
 GET /api/auth/me
 ```
 
-**响应:**
+**认证**: 需要 Bearer token（`withProtectedSecurity` + `withUserAuth`）
+缺失 / 非 Bearer 前缀 / token 长度 < 10 / token 无效或过期 → `401`；用户不存在或状态为 `deleted` → `404`。
+
+**响应**（用户对象在 `data.user` 下；`password` 字段已剔除）:
 
 ```json
 {
   "success": true,
   "data": {
-    "id": "user-001",
-    "email": "user@example.com",
-    "name": "John Doe",
-    "role": "member"
-  }
+    "user": {
+      "id": "user-001",
+      "email": "user@example.com",
+      "name": "John Doe",
+      "role": "member"
+    }
+  },
+  "timestamp": "2026-12-22T00:00:00.000Z"
 }
 ```
 
@@ -1292,6 +1307,16 @@ GET /api/auth/me
 POST /api/auth/refresh
 ```
 
+**认证**: 鉴权材料在**请求体**的 `refreshToken`，不要求 `Authorization` 头。
+
+**状态码**:
+
+- `400 Bad Request` - `refreshToken` 缺失 / 长度 < 10
+- `401 Unauthorized` - JWT 结构或签名校验失败（`verifyJwtToken`）、或刷新流程失败
+- `500 Internal Server Error` - 其它异常
+
+刷新失败时同时清除 auth cookies（`clearAuthCookies`）。
+
 **请求体:**
 
 ```json
@@ -1300,6 +1325,23 @@ POST /api/auth/refresh
 }
 ```
 
+**响应**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIs...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIs...",
+    "expiresAt": "2026-12-22T08:00:00.000Z"
+  },
+  "timestamp": "2026-12-22T00:00:00.000Z"
+}
+```
+
+> 成功时通过 `Set-Cookie` 写回 httpOnly 的 `auth_token` / `refresh_token` cookie。
+> `expiresAt` 来自 `result.expiresAt?.toISOString()`，缺省时为 `undefined`（JSON 中该键会被省略）。
+
 ---
 
 ### 登出
@@ -1307,6 +1349,95 @@ POST /api/auth/refresh
 ```
 POST /api/auth/logout
 ```
+
+---
+
+### 获取当前用户资料
+
+```
+GET /api/user/profile
+```
+
+**认证**: `Authorization: Bearer <JWT>` 优先；缺失时回退 httpOnly 的 `auth_token` cookie。
+两者都无 → `401`；token 无效 → `401`；token 非用户主体（如 agent token）→ `403`。
+
+**Query 参数（可选）**:
+
+- `user_id`: 必须与 token 主体一致，否则 `403`（IDOR 防护）
+
+**响应**:
+
+```json
+{
+  "success": true,
+  "profile": {
+    "id": "user-001",
+    "username": "John Doe",
+    "name": "John Doe",
+    "email": "user@example.com",
+    "avatar": null,
+    "bio": ""
+  }
+}
+```
+
+**状态码**:
+
+- `200 OK` - 成功
+- `401 Unauthorized` - 缺少或无效的令牌
+- `403 Forbidden` - `user_id` 与 token 主体不一致，或 token 不关联用户
+- `404 Not Found` - 用户不存在或已被删除
+- `500 Internal Server Error` - 服务端异常
+
+---
+
+### 更新当前用户资料
+
+```
+PATCH /api/user/profile
+```
+
+**认证**: 同 `GET /api/user/profile`（Bearer 优先，回退 `auth_token` cookie）。
+
+**可写字段（仅此两个）**:
+
+| 字段   | 类型   | 约束                                              |
+| ------ | ------ | ------------------------------------------------- |
+| `name` | string | 必须是字符串；`trim()` 后不得为空；原始长度 ≤ 100 |
+| `bio`  | string | 必须是字符串；长度 ≤ 200                          |
+
+> `bio` 存储在用户记录的 `metadata.bio`；`username` 与 `name` 同源。
+
+**不可写字段（出现即 `400`，不静默丢弃）**:
+
+`id`、`email`、`role`、`roles`、`status`、`permissions`、`customPermissions`、
+`custom_permissions`、`password`、`metadata`。
+
+> `email` 不可通过本端点修改；角色 / 状态 / 权限类字段一律不可写。
+
+**IDOR 防护**: 查询串或请求体中的 `user_id` 必须等于 token 主体，否则 `403`。
+
+**请求体**:
+
+```json
+{
+  "name": "John Doe",
+  "bio": "7zi 平台管理员"
+}
+```
+
+**响应**: 同 `GET /api/user/profile`，返回更新后的 `profile`。
+
+**状态码**:
+
+- `200 OK` - 更新成功
+- `400 Bad Request` - 请求体非法（JSON 格式错误、字段类型/长度不符、含不可写字段）
+- `401 Unauthorized` - 缺少或无效的令牌
+- `403 Forbidden` - `user_id` 与 token 主体不一致，或 token 不关联用户
+- `404 Not Found` - 用户不存在或已被删除
+- `500 Internal Server Error` - 服务端异常
+
+> 实现位置：`src/app/api/user/profile/route.ts`（R304 加固）。
 
 ---
 
@@ -1554,6 +1685,12 @@ GET /api/stream/analytics
 
 ## 搜索 API
 
+> 以下所有搜索端点统一使用 `requireBearerAuth()`（`src/lib/auth/require-bearer.ts`）门禁：
+> 缺少 `Authorization: Bearer` 头、非 Bearer 前缀、token 校验失败 → `401`。
+> 分页/限流参数经 `parseBoundedIntParam` / `parseBoundedFloatParam` 收口（`src/lib/api/pagination.ts`），
+> 非法值回落到默认值，不会有 NaN 泄漏到分页计算。上限：
+> `SEARCH_LIST_MAX_LIMIT=1000`、`SEARCH_LIST_MAX_OFFSET=1000`、`AUTOCOMPLETE_MAX_LIMIT=100`。
+
 ### 搜索
 
 ```
@@ -1562,10 +1699,74 @@ GET /api/search
 
 **Query 参数:**
 
-- `q`: 搜索查询
-- `type`: 搜索类型（tasks, users, projects）
-- `page`: 页码
-- `limit`: 每页数量
+- `q`: 搜索查询（默认空串）
+- `target`: 搜索目标，白名单 `all` / `tasks` / `projects` / `members`；非法值回落 `all`（并记 warn 日志）
+- `limit`: 每页数量，默认 `50`，上限 `1000`，非法/越界回落或截断
+- `offset`: 偏移量，默认 `0`，上限 `1000`（**本端点为 offset 分页，没有 `page` 参数**）
+- `history`: `true` 时额外返回最近 5 条搜索历史
+- `status` / `priority` / `labels` / `assignees`: 逗号分隔多值过滤
+- `createdAfter` / `createdBefore` / `updatedAfter` / `updatedBefore`: 时间范围过滤
+- `fuzzy`: 模糊匹配开关，默认开启（`fuzzy=false` 关闭）
+- `fuzzyThreshold`: 模糊阈值，默认 `0.3`，范围 `[0, 1]`
+- `caseSensitive`: `true` 开启大小写敏感，默认关闭
+- `highlights`: `false` 关闭高亮，默认开启
+
+**响应**（`success: true` + `data`）:
+
+```json
+{
+  "success": true,
+  "data": {
+    "results": [],
+    "total": 0,
+    "page": 1,
+    "pageSize": 50,
+    "hasMore": false
+  }
+}
+```
+
+---
+
+### 高级搜索 v2
+
+```
+GET /api/search/v2
+POST /api/search/v2
+```
+
+`GET` 用查询参数，`POST` 用 JSON body。**两者字段名不完全相同**，注意区分。
+
+**GET 查询参数:**
+
+- `q`: 搜索查询（默认空串）
+- `targets`: 逗号分隔的搜索目标
+- `limit`: 默认 `50`，上限 `1000`
+- `offset`: 默认 `0`，上限 `1000`
+- `engine`: 搜索引擎，白名单 `memory` / `fuse` / `sqlite-fts`；非法值回落 `fuse`（并打 warn 日志）
+- `sort`: 排序，默认 `relevance`
+- `fuzzy`: 模糊搜索开关，默认开启（`fuzzy=false` 关闭）
+- `fuzzyThreshold`: 默认 `0.3`，范围 `[0, 1]`
+- `highlights`: 高亮开关，默认开启（`highlights=false` 关闭）
+- `status` / `priority` / `labels` / `assignees`: 逗号分隔多值过滤
+- `createdAfter` / `createdBefore` / `updatedAfter` / `updatedBefore`: 时间范围过滤
+- `custom`: JSON 字符串，解析失败时忽略（warn 日志），不报错
+
+**POST 请求体:**
+
+- `query`: 搜索查询（默认空串；**注意是 `query` 而非 `q`**）
+- `targets`: 搜索目标数组
+- `filters`: 过滤条件对象（`status` / `priority` / `labels` / `assignees` / 时间范围 / `custom`）
+- `sort`: 排序，默认 `relevance`
+- `limit` / `offset`: 默认 `50` / `0`，上限 `1000` / `1000`
+- `engine`: 搜索引擎，默认 `fuse`（POST 路径**未做白名单收口**，非法值透传给下游）
+- `includeHighlights`: 高亮开关，默认 `true`
+- `fuzzySearch`: 模糊搜索开关，默认 `true`
+- `fuzzyThreshold`: 默认 `0.3`，范围 `[0, 1]`
+
+> `POST` 的 `limit` / `offset` 显式给 `0` 时会落到下限（`limit→1`、`offset→0`），不会被当作「未传」。
+
+**响应**: `{ success: true, data: { results, pagination, statistics, query, filters, sort, engine } }`
 
 ---
 
@@ -1575,6 +1776,35 @@ GET /api/search
 GET /api/search/autocomplete
 ```
 
+**Query 参数:**
+
+- `q`: 补全查询（默认空串）
+- `target`: 白名单 `all` / `tasks` / `projects` / `members`；兼容单数别名 `task` / `project` / `member`；非法值回落 `all`（并打 warn 日志）
+- `limit`: 默认 `10`，上限 `100`（`AUTOCOMPLETE_MAX_LIMIT`），非法/越界回落或截断（截断在引擎返回后切片）
+- `history`: `false` 时不纳入历史建议，默认开启
+
+**响应**（注意：此处直接返回 JSON，**不包 `success`**）:
+
+```json
+{
+  "suggestions": [],
+  "query": "jo",
+  "count": 0,
+  "hasMore": false
+}
+```
+
+`hasMore` 按**切片前**的引擎返回条数与实际返回条数比较得出（引擎恰好返回 `limit` 条且无剩余时为 `false`）。
+
+**错误响应**（500）:
+
+```json
+{
+  "error": "Failed to get suggestions",
+  "message": "..."
+}
+```
+
 ---
 
 ### 搜索历史
@@ -1582,6 +1812,52 @@ GET /api/search/autocomplete
 ```
 GET /api/search/history
 ```
+
+**Query 参数:**
+
+- `limit`: 默认 `20`，上限 `1000`
+- `type`: 白名单 `recent` / `popular` / `trending`；非法值回落 `recent`
+- `target`: 白名单 `all` / `tasks` / `projects` / `members` / `agents`；非法值视为未传
+
+**响应**: `{ success: true, data: { entries, type, limit, total } }`
+
+---
+
+### 写入搜索历史
+
+```
+POST /api/search/history
+```
+
+**请求体**:
+
+```json
+{
+  "query": "工作流",
+  "resultCount": 12,
+  "target": "all"
+}
+```
+
+`query` 必填且必须是字符串，否则 `400`（`createValidationError`）。
+写入时 `resultCount` 缺省为 `0`，`target` 缺省为 `all`（注意：**响应回显的 `entry` 是原始 body 字段**，
+缺省时可能为 `undefined`，与实际落库值不一致）。
+
+**响应**: `{ success: true, data: { message: "Search added to history", entry: { query, resultCount, target } } }`
+
+---
+
+### 删除搜索历史
+
+```
+DELETE /api/search/history
+```
+
+**Query 参数:**
+
+- `query`: 传入则删除该条；不传则清空全部历史
+
+**响应**: `{ success: true, data: { message: "..." } }`
 
 ---
 
@@ -2578,6 +2854,272 @@ Kubernetes 就绪探针。仅当所有关键依赖可用时返回 200。
 
 - `githubApi`: 检查 GitHub API 可达性（5秒超时）
 - `emailService`: 检查 Resend API（如已配置）
+
+---
+
+## 数据库运维 API
+
+> 2026-12-22 补充。依据 `src/app/api/database/health/route.ts` 与 `src/app/api/database/optimize/route.ts` 核对。
+
+### 数据库健康状态
+
+```
+GET /api/database/health
+OPTIONS /api/database/health
+```
+
+**认证**: 无鉴权门禁（任何人都可读）。但**生产环境 CORS fail-closed**：
+
+- `NODE_ENV=production` 且未配置 `CORS_ALLOWED_ORIGINS` → 所有带 `Origin` 头的请求返回 `403`
+  （`error.type = "CORS_ERROR"`，`error.reason = "CORS_ALLOWED_ORIGINS_NOT_CONFIGURED"`）
+- 来源不在白名单 → `403`（`error.reason = "ORIGIN_NOT_ALLOWED"`，响应带 `allowedOrigins` 便于诊断）
+- 无 `Origin` 头（同源 / curl / 服务端探针）→ 放行
+- 非生产环境使用 `CORS_DEV_ORIGINS`，未配置则回落 localhost 列表
+
+**限流**: 60 秒窗口内最多 50 次，响应暴露 `X-RateLimit-Limit` / `X-RateLimit-Remaining` / `X-RateLimit-Reset` / `Retry-After`。
+
+**响应**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "health": "healthy",
+    "healthScore": 95.5,
+    "connection": {
+      "connected": true,
+      "isOpen": true,
+      "isMemoryDatabase": false,
+      "connectionCount": 1
+    },
+    "database": {
+      "size": {},
+      "migrations": {
+        "current": 1,
+        "latest": 1,
+        "needsMigration": false
+      }
+    },
+    "performance": {
+      "slowQueries": 0,
+      "missingIndexes": 0,
+      "databaseSize": {}
+    },
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "hitRate": 0,
+      "entries": 0,
+      "totalSize": 0,
+      "evictions": 0,
+      "hitRatePercent": 0,
+      "totalSizeMB": 0,
+      "status": "poor"
+    },
+    "recommendations": [],
+    "details": { "tables": [] }
+  }
+}
+```
+
+**状态码**:
+
+- `200 OK` - 健康检查成功（`health` 为 `healthy` / `degraded` / `unhealthy`）
+- `403 Forbidden` - 生产环境 CORS 拒绝
+- `503 Service Unavailable` - 数据库连接失败（`success: false`，`health: "unhealthy"`）
+- `500 Internal Server Error` - 其它异常
+
+**健康分数规则**: 初始 100 分，扣分项包括待执行迁移（-20）、慢查询（-5/-15/-30）、
+缺失索引（-10/-20）、库体积（-5/-15）、碎片率（-5/-15）、缓存命中率（-5/-10/-20）；
+`< 80` 判为 `degraded`，`< 50` 判为 `unhealthy`。
+
+---
+
+### 数据库优化（健康报告）
+
+```
+GET /api/database/optimize
+```
+
+**认证**: **需要 admin**（`withAdmin()` → `withRole(Role.ADMIN)` → `withUserAuth`）。
+缺失 / 非 Bearer 前缀 / token 长度 < 10 / 验签失败 → `401`；已认证但 RBAC 角色不含 `admin` → `403`；
+权限上下文缺失 → `500`。
+
+**响应**: `{ success: true, data: { pool, health, performance, dbAnalysis, stats, timestamp } }`
+
+---
+
+### 执行数据库优化
+
+```
+POST /api/database/optimize
+```
+
+**认证**: **需要 admin**（`withAdmin()` → `withRole(Role.ADMIN)` → `withUserAuth`）。
+缺失 / 非 Bearer 前缀 / token 长度 < 10 / 验签失败 → `401`；已认证但 RBAC 角色不含 `admin` → `403`；
+权限上下文缺失 → `500`。
+
+**请求体**:
+
+```json
+{
+  "operations": ["vacuum", "analyze"]
+}
+```
+
+`operations` 为必填数组，元素枚举：`vacuum` / `analyze` / `clear_metrics` / `rebuild_indexes`，至少 1 个。
+校验失败 → `400`（字段级错误）。
+
+**响应**: `{ success: true, data: { results: [{ operation, success, message | error }], timestamp } }`
+
+> 单个操作失败不会中断整批，失败项在 `results` 中以 `success: false` + `error` 呈现。
+
+---
+
+### 更新数据库连接池配置
+
+```
+PUT /api/database/optimize
+```
+
+**认证**: **需要 admin**（`withAdmin()` → `withRole(Role.ADMIN)` → `withUserAuth`）。
+缺失 / 非 Bearer 前缀 / token 长度 < 10 / 验签失败 → `401`；已认证但 RBAC 角色不含 `admin` → `403`；
+权限上下文缺失 → `500`。
+
+**请求体**:
+
+```json
+{
+  "config": {
+    "maxConnections": 10,
+    "minConnections": 2,
+    "connectionTimeout": 30000
+  }
+}
+```
+
+`config` 必填，缺失 → `400`。
+
+**响应**: `{ success: true, data: { message, oldStats, newConfig, timestamp } }`
+
+> ⚠️ 当前实现**不会真正热更新连接池**，仅返回「需重启生效」的提示与新旧配置对比。
+
+---
+
+## 管理端 · 限流与安全 API
+
+> 2026-12-22 补充。依据 `src/app/api/admin/rate-limit/**` 与 `src/app/api/admin/security/blacklist/route.ts` 核对。
+> **全部为 admin-only**：使用 `checkAdminAuth()`（`src/lib/api/admin-auth.ts`）——真实 JWT 验签
+> （签名 / issuer / audience / 过期）+ 角色判定（`payload.role === 'admin'` 或 `payload.roles` 含 `admin`）。
+> 缺失 / 格式错误 / 验签失败 → `401`；已认证但非 admin → `403`。
+> ⚠️ 根目录 `API.md` 旧稿曾记为「任意非空 token 即放行、userId 硬编码 'admin'」的占位实现，**该描述已过时**；
+> 当前实现为真实验签 + admin 角色判定（401 / 403 分明）。
+> R305-A 已落地（2026-12-22 复核）：`rules/route.ts` 原有的本地 `checkAuth()` 已删除，
+> 与 `rules/[id]` / `statistics` / `blacklist` 一致，全部统一改用共享 `checkAdminAuth()`（`src/lib/api/admin-auth.ts`）。
+
+### 限流规则列表 / 创建
+
+```
+GET /api/admin/rate-limit/rules
+POST /api/admin/rate-limit/rules
+OPTIONS /api/admin/rate-limit/rules
+```
+
+**认证**: admin-only（共享 `checkAdminAuth()`，R305-A 已收敛，本地 `checkAuth()` 已删除）。
+
+**GET Query 参数**:
+
+- `enabled`: 布尔过滤
+- `algorithm`: `sliding-window` | `token-bucket`
+- `keyType`: `ip` | `user` | `api-key` | `custom`
+- `search`: 关键字
+- `page`: 页码（默认 1）
+- `limit`: 每页数量，默认 20，上限 100
+
+**POST 请求体**:
+
+| 字段          | 类型    | 约束                                                     |
+| ------------- | ------- | -------------------------------------------------------- |
+| `name`        | string  | 必填，1–100 字符                                          |
+| `description` | string? | ≤ 500 字符                                                |
+| `pattern`     | string  | 必填，1–200 字符                                          |
+| `algorithm`   | enum    | 必填，`sliding-window` \| `token-bucket`                   |
+| `windowMs`    | number  | 必填，1000–86400000                                       |
+| `maxRequests` | number  | 必填，1–10000                                             |
+| `keyType`     | enum    | 必填，`ip` \| `user` \| `api-key` \| `custom`              |
+| `priority`    | number? | 0–100                                                     |
+| `enabled`     | bool?   | 默认启用                                                  |
+
+校验失败 → `400`。创建成功 → `201`，并写入审计日志 `CREATE_RATE_LIMIT_RULE`。
+
+---
+
+### 单条限流规则
+
+```
+GET /api/admin/rate-limit/rules/[id]
+PUT /api/admin/rate-limit/rules/[id]
+DELETE /api/admin/rate-limit/rules/[id]
+```
+
+**认证**: admin-only（`checkAdminAuth()`）。
+
+**路径参数**: `id` 必须匹配 `^[0-9]{13}-[a-z0-9]{9}$`，否则 `400`；规则不存在 → `404`。
+
+**PUT 请求体**: 与创建同构，但所有字段可选（`name` / `description` / `pattern` / `algorithm` /
+`windowMs` / `maxRequests` / `keyType` / `priority` / `enabled`）。更新成功写入审计日志 `UPDATE_RATE_LIMIT_RULE`。
+
+**DELETE**: 删除成功写入审计日志 `DELETE_RATE_LIMIT_RULE`；规则不存在 → `404`。
+
+---
+
+### 限流统计
+
+```
+GET /api/admin/rate-limit/statistics
+OPTIONS /api/admin/rate-limit/statistics
+```
+
+**认证**: admin-only（`checkAdminAuth()`）。
+
+**Query 参数**:
+
+- `timeRange`: `1h` | `24h` | `7d` | `30d`，默认 `24h`
+- `start` / `end`: 毫秒时间戳；同时提供时优先于 `timeRange`
+
+非法值 → `400`。
+
+> ⚠️ 技术债：该路由当前直接访问 `repositories.rateLimitEvents['db']` 裸 db handle 执行 SQL，
+> 绕过 repository 层；收敛需改动 `src/lib/rate-limit-dashboard/database.ts`（本轮越界，留待主管裁决）。
+
+---
+
+### 安全黑名单
+
+```
+GET /api/admin/security/blacklist
+POST /api/admin/security/blacklist
+OPTIONS /api/admin/security/blacklist
+```
+
+**认证**: admin-only（`checkAdminAuth()`）。
+
+**GET Query 参数**:
+
+- `type`: `ip` | `user-id` | `api-key` | `email`
+- `page`: 页码（默认 1）
+- `limit`: 每页数量，默认 20，上限 100
+
+**POST 请求体**:
+
+| 字段       | 类型    | 约束                                                    |
+| ---------- | ------- | ------------------------------------------------------- |
+| `type`     | enum    | 必填，`ip` \| `user-id` \| `api-key` \| `email`         |
+| `value`    | string  | 必填，1–500 字符                                        |
+| `reason`   | string? | ≤ 1000 字符                                             |
+| `expiresAt`| number? | 毫秒时间戳（正整数），可空 → 永不过期                  |
+
+校验失败 → `400`。
 
 ---
 

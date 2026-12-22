@@ -1,26 +1,56 @@
 # 7zi Project API Endpoints Summary
 
 **Generated**: 2026-03-21
+**最后更新**: 2026-12-22 — R305-C 文档收口：依据 R304（`/api/user/profile` 加固）与 R305（`/api/admin/rate-limit/**` 鉴权/封装收敛、`/api/database/*` 鉴权修正）实现核对后更新本表。
 **Version**: 0.2.0
 
 ## Quick Reference
 
-| Endpoint                 | Method | Description                | Auth    |
-| ------------------------ | ------ | -------------------------- | ------- |
-| `/api/status`            | GET    | Public status page data    | No      |
-| `/api/health`            | GET    | Basic health check         | No      |
-| `/api/health/live`       | GET    | Kubernetes liveness probe  | No      |
-| `/api/health/ready`      | GET    | Kubernetes readiness probe | No      |
-| `/api/health/detailed`   | GET    | Detailed health check      | No      |
-| `/api/csrf-token`        | GET    | Generate CSRF token        | No      |
-| `/api/database/health`   | GET    | Database health stats      | No      |
-| `/api/database/optimize` | POST   | Optimize database          | No      |
-| `/api/github/commits`    | GET    | Get repository commits     | Proxy\* |
-| `/api/github/issues`     | GET    | Get repository issues      | Proxy\* |
-| `/api/a2a/jsonrpc`       | POST   | A2A JSON-RPC endpoint      | No\*\*  |
+| Endpoint                            | Method              | Description                     | Auth                       |
+| ----------------------------------- | ------------------- | ------------------------------- | -------------------------- |
+| `/api/status`                       | GET                 | Public status page data         | No                         |
+| `/api/health`                       | GET                 | Basic health check              | No                         |
+| `/api/health/live`                  | GET                 | Kubernetes liveness probe       | No                         |
+| `/api/health/ready`                 | GET                 | Kubernetes readiness probe      | No                         |
+| `/api/health/detailed`              | GET                 | Detailed health check           | No                         |
+| `/api/csrf-token`                   | GET                 | Generate CSRF token             | No                         |
+| `/api/database/health`              | GET, OPTIONS       | Database health stats           | No (CORS-gated)            |
+| `/api/database/optimize`            | GET, POST, PUT      | Database health / optimization  | Admin (withAdmin)          |
+| `/api/github/commits`               | GET                 | Get repository commits          | Proxy                      |
+| `/api/github/issues`                | GET                 | Get repository issues           | Proxy                      |
+| `/api/a2a/jsonrpc`                  | POST                | A2A JSON-RPC endpoint           | No                         |
+| `/api/auth/me`                      | GET                 | Current authenticated user      | Bearer                     |
+| `/api/auth/refresh`                 | POST                | Exchange refresh token          | Body token                  |
+| `/api/user/profile`                 | GET, PATCH          | Read / update own profile       | Bearer or Cookie            |
+| `/api/search`                       | GET                 | Global search                   | Bearer                     |
+| `/api/search/v2`                    | GET, POST           | Advanced search (multi-engine)  | Bearer                     |
+| `/api/search/autocomplete`          | GET                 | Search autocomplete suggestions | Bearer                     |
+| `/api/search/history`               | GET, POST, DELETE   | Search history                  | Bearer                     |
+| `/api/admin/rate-limit/rules`       | GET, POST, OPTIONS  | Manage rate limit rules         | Admin                      |
+| `/api/admin/rate-limit/rules/[id]`  | GET, PUT, DELETE    | Single rate limit rule          | Admin                      |
+| `/api/admin/rate-limit/statistics`  | GET, OPTIONS        | Rate limit statistics           | Admin                      |
+| `/api/admin/security/blacklist`     | GET, POST, OPTIONS  | IP / user / api-key blacklist   | Admin                      |
 
 **Note**: Proxy endpoints use server-side GITHUB_TOKEN, no client auth required.
 **Note**: Consider adding authentication for A2A endpoint in production.
+
+**Auth 列图例（依据源码核对）**
+
+- **No** — 无鉴权门禁。
+- **No (CORS-gated)** — 无鉴权门禁，但**生产环境 CORS fail-closed**：`/api/database/health` 在 `NODE_ENV=production` 时读取
+  `CORS_ALLOWED_ORIGINS`（回退 `ALLOWED_ORIGINS`），未配置则所有带 `Origin` 头的跨域请求返回 `403 CORS_ERROR`
+  （`reason: CORS_ALLOWED_ORIGINS_NOT_CONFIGURED`）；无 `Origin` 头（curl / 同源 / 服务端探针）放行；
+  来源不在白名单时同样 403（`reason: ORIGIN_NOT_ALLOWED`）。非生产环境回落 `CORS_DEV_ORIGINS` / localhost 列表。
+  实现见 `src/app/api/database/health/route.ts` 的 `productionCorsGuard()`。
+- **Admin (withAdmin)** — `withAdmin()` 门控（`src/lib/auth/middleware-rbac.ts` → `withRole(Role.ADMIN)` → `withUserAuth`）。
+  缺失 / 非 Bearer 前缀 / token 长度 < 10 / 验签失败 → `401`；已认证但 RBAC 角色不含 `admin` → `403`；
+  角色来自**数据库权限上下文**（`getUserPermissionContext`），查不到时 → `500`。
+- **Proxy** — 服务端代持 `GITHUB_TOKEN`。
+- **Bearer** — `Authorization: Bearer <JWT>`，缺失/非 Bearer 前缀/token 校验失败 → `401`。
+- **Body token** — 鉴权材料在**请求体**（`refreshToken`），不要求 `Authorization` 头；JWT 结构/签名校验失败 → `401`。
+- **Bearer or Cookie** — `Authorization: Bearer <JWT>` 优先，缺失时回退 httpOnly 的 `auth_token` cookie；两者都无 → `401`。
+- **Admin** — `checkAdminAuth()`（`src/lib/api/admin-auth.ts`）：真实 JWT 验签（签名/issuer/audience/过期）+
+  `payload.role === 'admin'` 或 `payload.roles` 含 `admin`；缺失/格式错误/验签失败 → `401`，已认证但非 admin → `403`。
 
 ---
 
@@ -38,10 +68,66 @@
 
 - `GET /api/csrf-token` - CSRF token generation
 
-### Database (2 endpoints)
+### Database (2 route files / 5 endpoints)
 
-- `GET /api/database/health` - Database stats
-- `POST /api/database/optimize` - Database optimization
+- `GET /api/database/health` - Database stats (无鉴权；生产 CORS fail-closed）
+- `OPTIONS /api/database/health` - CORS 预检 (同 CORS 策略)
+- `GET /api/database/optimize` - Database health report（**Admin**，`withAdmin`）
+- `POST /api/database/optimize` - Run optimization operations（**Admin**，`withAdmin`）
+- `PUT /api/database/optimize` - Update pool config（**Admin**，`withAdmin`；仅返回「需重启」提示，不落盘生效）
+
+> ⚠️ 旧文档把 `POST /api/database/optimize` 标为「Auth: No」——已过时。
+> R305 起 `GET/POST/PUT` 三个方法统一经 `withAdmin()` 门控（`src/app/api/database/optimize/route.ts`）。
+
+### Auth & User Profile (3 route files / 4 endpoints)
+
+- `GET /api/auth/me` - Current user（Bearer，`withProtectedSecurity` + `withUserAuth`）
+- `POST /api/auth/refresh` - Refresh token（body 内 `refreshToken`，JWT 结构校验）
+- `GET /api/user/profile` - Read own profile（Bearer 或 `auth_token` cookie）
+- `PATCH /api/user/profile` - Update own profile（**仅 `name` / `bio` 可写**）
+
+> R304 加固要点（`src/app/api/user/profile/route.ts`）：
+> - 身份来自已验签 token；请求自报的 `user_id`（query 或 body）必须等于 token 主体，否则 `403`（IDOR 防护）。
+> - `email` 不可变 → `400`；`id/role/roles/status/permissions/password/metadata` 等字段出现即 `400`（不静默丢弃）。
+> - `name` 非空字符串且 ≤ 100 字符；`bio` ≤ 200 字符。
+> - `PATCH` 响应体形如 `{ success: true, profile: { id, username, name, email, avatar, bio } }`。
+
+### Search (4 route files / 7 endpoints)
+
+- `GET /api/search` - Global search（Bearer）
+- `GET /api/search/v2` - Advanced search, multi-engine（Bearer）
+- `POST /api/search/v2` - Advanced search via JSON body（Bearer）
+- `GET /api/search/autocomplete` - Autocomplete suggestions（Bearer）
+- `GET /api/search/history` - Read history（Bearer）
+- `POST /api/search/history` - Add history entry（Bearer）
+- `DELETE /api/search/history` - Remove one entry / clear all（Bearer）
+
+> 搜索全部端点使用 `requireBearerAuth()`（`src/lib/auth/require-bearer.ts`），无 `Authorization: Bearer` 头即 `401`。
+> 分页/限流参数由 `parseBoundedIntParam` 收口（`src/lib/api/pagination.ts`）：`SEARCH_LIST_MAX_LIMIT=1000`、`SEARCH_LIST_MAX_OFFSET=1000`、`AUTOCOMPLETE_MAX_LIMIT=100`；非法值回落默认值而非 NaN。
+
+### Admin · Rate Limit (3 route files / 6 endpoints)
+
+- `GET /api/admin/rate-limit/rules` - List rules（**Admin**）
+- `POST /api/admin/rate-limit/rules` - Create rule（**Admin**，写审计日志 `CREATE_RATE_LIMIT_RULE`）
+- `GET /api/admin/rate-limit/rules/[id]` - Get rule（**Admin**）
+- `PUT /api/admin/rate-limit/rules/[id]` - Update rule（**Admin**，写审计日志 `UPDATE_RATE_LIMIT_RULE`）
+- `DELETE /api/admin/rate-limit/rules/[id]` - Delete rule（**Admin**，写审计日志 `DELETE_RATE_LIMIT_RULE`）
+- `GET /api/admin/rate-limit/statistics` - Statistics（**Admin**）
+
+> **鉴权实现（2026-12-22 复核，R305-A 已落地）**：
+> - `rules/route.ts`、`rules/[id]/route.ts`、`statistics/route.ts` 与 `admin/security/blacklist/route.ts`
+>   **全部统一使用共享 `checkAdminAuth()`**（`src/lib/api/admin-auth.ts`）——真实 JWT 验签（签名 / issuer / audience / 过期）
+>   + admin 角色判定（401 / 403 分明）。
+> - 根目录 `API.md` 旧稿曾把 `[id]` 与 `statistics` 记为「占位：任意非空 token 即放行（userId 硬编码 'admin'）」——**该描述已过时**。
+> - 遗留技术债：`statistics/route.ts` 仍直接访问 `repositories.rateLimitEvents['db']` 裸 db handle 执行 SQL，
+>   绕过 repository 层（需改动 `src/lib/rate-limit-dashboard/database.ts`，本轮越界，待主管裁决）。
+
+### Admin · Security (1 route file / 2 endpoints)
+
+- `GET /api/admin/security/blacklist` - List blacklist entries（**Admin**）
+- `POST /api/admin/security/blacklist` - Add entry（**Admin**）
+
+> 同样使用 `checkAdminAuth()`（`src/lib/api/admin-auth.ts`），不再是占位实现。
 
 ### GitHub Integration (2 endpoints)
 
@@ -63,10 +149,13 @@
 
 ## Total Count
 
-- **Total Routes**: 65+ API routes
-- **API Modules**: 26 API modules
-- **Total Methods**: 65+ HTTP endpoints
-- **Protocols**: REST (65), WebSocket (via `/api/ws`), JSON-RPC (1)
+> 以下数字为 R305-C 于 2026-12-22 依源码重新统计：`src/app/api/**/route.ts` 共 **133** 个路由文件，一级模块目录 **44** 个。
+> HTTP 方法数按各 `route.ts` 导出的 handler 方法计数（含 `OPTIONS` 预检）。
+
+- **Total Routes**: 133 route files under `src/app/api/`
+- **API Modules**: 44 top-level module directories
+- **Total Methods**: 240 exported HTTP handlers（GET 106 / POST 77 / DELETE 29 / PUT 13 / PATCH 7 / OPTIONS 6 / HEAD 2）
+- **Protocols**: REST (133 route files), WebSocket (via `/api/ws`), JSON-RPC (1)
 
 > **Note**: The project has expanded significantly since v0.1.0. The API now includes modules for:
 >
@@ -84,7 +173,11 @@
 > - Web Vitals
 > - WebSocket real-time communication (`/api/ws`)
 
-Full endpoint list available in [API-COMPLETE-REFERENCE.md](./API-COMPLETE-REFERENCE.md).
+Full endpoint list available in [API-DOCUMENTATION.md](./api/API-DOCUMENTATION.md) and the
+authoritative root reference [`API.md`](../API.md).
+
+> **Note**: the previously linked `docs/API-COMPLETE-REFERENCE.md` does **not** exist in this repo; the
+> link was pointing at a non-existent file and has been replaced with the two real references above.
 
 ---
 
@@ -105,8 +198,38 @@ src/app/api/
 ├── csrf-token/
 │   └── route.ts
 ├── database/
-│   └── health/
+│   ├── health/
+│   │   └── route.ts
+│   └── optimize/
 │       └── route.ts
+├── auth/
+│   ├── me/
+│   │   └── route.ts
+│   └── refresh/
+│       └── route.ts
+├── user/
+│   └── profile/
+│       └── route.ts
+├── search/
+│   ├── route.ts
+│   ├── params.ts
+│   ├── v2/
+│   │   └── route.ts
+│   ├── autocomplete/
+│   │   └── route.ts
+│   └── history/
+│       └── route.ts
+├── admin/
+│   ├── rate-limit/
+│   │   ├── rules/
+│   │   │   ├── route.ts
+│   │   │   └── [id]/
+│   │   │       └── route.ts
+│   │   └── statistics/
+│   │       └── route.ts
+│   └── security/
+│       └── blacklist/
+│           └── route.ts
 ├── github/
 │   ├── commits/
 │   │   └── route.ts
@@ -117,8 +240,15 @@ src/app/api/
         └── route.ts
 ```
 
+> 以上为本文档所覆盖端点的实际文件布局（2026-12-22 核对）。
+> `src/app/api/` 下共 44 个一级模块目录、133 个 `route.ts`；本树仅展开与本文档相关的部分。
+
 ---
 
 ## Documentation
 
-Full API documentation available at: `docs/API-DOCUMENTATION.md`
+- Full API documentation: [`docs/api/API-DOCUMENTATION.md`](./api/API-DOCUMENTATION.md)
+- Authoritative reference: root [`API.md`](../API.md)
+- Archived snapshot (2026-04-30): [`docs/API.md`](./API.md) — 以根 `API.md` 为准
+
+**Last updated**: 2026-12-22 (R305-C · API 文档收口)

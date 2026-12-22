@@ -12,7 +12,7 @@ import { repositories } from '@/lib/rate-limit-dashboard/database'
 import type   { CreateRateLimitRuleDTO, RuleFilters } from '@/lib/rate-limit-dashboard/types'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, createValidationError } from '@/lib/api/error-handler'
-import { verify } from '@/lib/auth/jwt'
+import { checkAdminAuth } from '@/lib/api/admin-auth'
 
 // ============================================================================
 // Validation Schemas
@@ -47,55 +47,7 @@ const listRulesSchema = z.object({
 // Helper Functions
 // ============================================================================
 
-/**
- * Auth result
- */
-interface AuthResult {
-  success: boolean
-  userId?: string
-  error?: string
-  /** HTTP status to use when authentication/authorization fails (401 = unauthenticated, 403 = forbidden) */
-  status?: number
-}
 
-/**
- * Check if user is authenticated and has admin privileges
- *
- * Verifies the JWT signature/claims via `@/lib/auth/jwt` `verify()` and then
- * enforces the admin role (payload.role === 'admin' or payload.roles includes 'admin').
- */
-async function checkAuth(request: NextRequest): Promise<AuthResult> {
-  const authHeader = request.headers.get('authorization')
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { success: false, error: 'Missing or invalid authorization header', status: 401 }
-  }
-
-  const token = authHeader.substring('Bearer '.length).trim()
-
-  if (!token) {
-    return { success: false, error: 'Missing or invalid authorization header', status: 401 }
-  }
-
-  // Real JWT verification (signature, issuer, audience, expiration)
-  const result = await verify(token)
-
-  if (!result.valid || !result.payload) {
-    return { success: false, error: result.error || 'Invalid token', status: 401 }
-  }
-
-  const { payload } = result
-
-  // Admin role check
-  const roles = payload.roles || []
-  const isAdmin = payload.role === 'admin' || roles.includes('admin')
-
-  if (!isAdmin) {
-    return { success: false, error: 'Admin privileges required', status: 403 }
-  }
-
-  return { success: true, userId: payload.sub }
-}
 
 /**
  * Get client IP address from request
@@ -122,7 +74,7 @@ function getClientIP(request: NextRequest): string {
 export async function GET(request: NextRequest) {
   try {
     // Check authentication
-    const auth = await checkAuth(request)
+    const auth = await checkAdminAuth(request)
     if (!auth.success) {
       return NextResponse.json(
         { success: false, error: auth.error },
@@ -185,7 +137,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // Check authentication
-    const auth = await checkAuth(request)
+    const auth = await checkAdminAuth(request)
     if (!auth.success) {
       return NextResponse.json(
         { success: false, error: auth.error },
