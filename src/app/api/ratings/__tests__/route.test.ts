@@ -3,7 +3,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { GET, POST, GET_RATING, DELETE_RATING, POST_HELPFUL } from '@/app/api/ratings/route'
+import { GET, POST, GET_RATING, DELETE_RATING } from '@/app/api/ratings/route'
+// R310-A：原先 `POST_HELPFUL` 具名导出（死代码，Next.js 从不绑定）已删除；
+// 「有用」投票的唯一权威实现是路由文件里的 POST。
+import { POST as POST_HELPFUL } from '@/app/api/ratings/[id]/helpful/route'
 import { NextRequest } from 'next/server'
 import type { DatabaseConnection } from '@/lib/db/index'
 

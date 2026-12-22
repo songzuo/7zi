@@ -10,7 +10,7 @@
 
 # API 完整文档
 
-**最后更新**: 2026-12-23 —— R309-C 修订：`/api/v1/feedback`（反馈统计摘要）端点小节按最终实现更新（路由层 `requireBearerAuth` + proxy 兜底双保险；空表计数兜底为 0；趋势窗口为最近 7 个自然日 UTC）。
+**最后更新**: 2026-12-23 —— R310-C 修订：按现行源码补齐三组端点的鉴权口径 —— **工作流**（`/api/workflow/**`，15 个路由文件 / 22 个方法，统一 `requireBearerAuth` + proxy 兜底双保险）、**评分**（`/api/ratings/**`，3 / 6，路由层 `resolveOptionalAuth` 可选身份 + proxy 全局兜底仍要求 Bearer）、**多租户**（`/api/v1/tenants/**`，9 / 12，公开 login / 路由自理 invite·accept·switch·transfer / tenant token + permission 的列表与单条族）；并补记 `PATCH /api/ratings/[id]`。详细清单见 [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md)。
 **版本**: v1.14.1（归档快照基线）
 **API 端点总数**: 170+
 
@@ -290,6 +290,20 @@ v1.9.1 版本引入了工作流版本历史管理功能：
 | `POST /api/workflow/:id/versions/:versionId/rollback` | 回滚到指定版本 |
 | `GET /api/workflow/:id/versions/settings` | 获取版本设置 |
 | `PUT /api/workflow/:id/versions/settings` | 更新版本设置 |
+
+> **R310-C 补充（2026-12-23，按现行源码核对）**
+>
+> - **鉴权**：上表全部 8 个端点 + `/api/workflow` 的 GET/POST、
+>   `/api/workflow/[id]` 的 GET/PUT/DELETE、`/api/workflow/[id]/run`、`/stream`、
+>   `metrics`、`history`、`executions/**`、`history/export` 共 **15 个路由文件 / 22 个方法**，
+>   统一走 `requireBearerAuth(request)`（`src/lib/auth/require-bearer.ts`）
+>   → 缺失/非 Bearer/token 无效 → `401`，且**鉴权失败时不访问数据库**；
+>   `src/proxy.ts` 全局兜底同样要求 Bearer → **双保险**。
+> - **路径写法**：本归档快照用 `:id` 冒号记法；现行 Next.js 路由段为方括号，
+>   实际路径是 `/api/workflow/[id]/versions`（`:id` → `[id]`）。
+> - **动态段语义**：Next 15+/16 下 `params` 是 **Promise**（`await params`）。
+> - 完整清单（含 `run` / `stream` / `executions` / `metrics` / `history` / `history/export`）
+>   见 [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 的「Workflow」小节。
 
 ---
 
@@ -1204,6 +1218,32 @@ POST /api/v1/tenants/transfer
   "newOwnerId": "user-002"
 }
 ```
+
+---
+
+> **R310-C 补充（2026-12-23，按现行源码核对）**
+>
+> 本节共 **9 个路由文件 / 12 个方法**，鉴权分**三种**口径，务必区分：
+>
+> | 端点 | 鉴权口径 | 源码依据 |
+> |---|---|---|
+> | `POST /api/v1/tenants/login` | **无（公开）** | `src/proxy.ts:278` 的 `PUBLIC_API_PATHS` 显式包含该路径；路由只校验 `email`/`password`（`login/route.ts:17`），失败 → `401`（`:34`） |
+> | `POST /api/v1/tenants/invite` \| `switch` \| `transfer` | **Tenant token（路由自理）** | 路由层 `tenantAuthMiddleware(request)`（`invite/route.ts:15`、`switch/route.ts:14`、`transfer/route.ts:15`）；且被 `src/proxy.ts` 的 `ROUTE_MANAGED_API_PREFIXES`（`:294-297`）显式豁免 → proxy 不再重复要求用户 JWT。凭据提取顺序：`Authorization: Bearer` → `token` cookie → `?token=`（`src/lib/auth/tenant/middleware.ts:138-158`）。缺失 → `401 AUTHENTICATION_REQUIRED`；验签失败 → `401 INVALID_TOKEN`；租户不存在 → `404 TENANT_NOT_FOUND`；租户非 active → `403 TENANT_INACTIVE` |
+> | `POST /api/v1/tenants/accept` | **Bearer** | 虽在 `ROUTE_MANAGED_API_PREFIXES`（`:295`），但路由**自己**要求 `Authorization: Bearer`（`accept/route.ts:30-40`）→ 缺失 → `401 UNAUTHORIZED`；token 校验失败 → `401 INVALID_TOKEN`（`:52`） |
+> | `GET /api/v1/tenants` \| `POST /api/v1/tenants` \| `GET|PUT|DELETE /api/v1/tenants/[id]` \| `GET /api/v1/tenants/[id]/stats` \| `GET /api/v1/tenants/[id]/quota` | **Tenant token + permission** | `requirePermission('tenant', <read\|write\|delete>)(request)`（`src/lib/tenant/middleware.ts:108-185`）+ `requireIdentity(request)`（`src/lib/tenant/identity.ts:101-113`）。权限需 `perm_tenant_<action>`；写类 action（`create`/`update`/`write`/`edit`）额外接受 `perm_tenant_write` 兜底 —— 但**写权限不隐含删除权限**（`middleware.ts:145-152`）。这些路径**不在** `PUBLIC_API_PATHS` / `ROUTE_MANAGED_API_PREFIXES` → `src/proxy.ts` 的 `applyGlobalApiAuth()` 兜底要求有效用户 JWT（`type === 'user'`）→ `401` |
+>
+> ⚠️ **已知运行时限制**：`requirePermission` 第一步要求 `request.tenantContext`
+> （`src/lib/tenant/middleware.ts:114-119`），而该字段只由 `tenantMiddleware()` 写入 ——
+> 全仓**没有任何 proxy / 路由调用 `tenantMiddleware`** → 真实请求会先被 `400 TENANT_REQUIRED`
+> 挡下（详见 `docs/reports/2026-12-23-R309-B-tenants-dead-handler-cleanup.md` 遗留风险 1）。
+> 兜底：`src/proxy.ts` 仍要求有效 Bearer → 端点不会裸奔。
+>
+> 📌 **路径写法**：本归档快照用 `[id]` 记法；Next 15+/16 下 `params` 是 **Promise**
+> （`{ params: Promise<{ id: string }> }`，`await params`）——
+> `[id]/route.ts:30`、`[id]/stats/route.ts:14`、`[id]/quota/route.ts:14`。
+> `GET /api/v1/tenants/[id]/stats` 与 `GET /api/v1/tenants/[id]/quota` 是 R309-B
+> 新建的**真实动态路由**（此前只是挂在列表路由文件上的死代码导出）。
+> 完整清单见 [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 的「Tenants · v1」小节。
 
 ---
 
@@ -2546,6 +2586,18 @@ GET /api/ratings/[id]
 
 ---
 
+### 更新评分
+
+```
+PATCH /api/ratings/[id]
+```
+
+> **R310-C 补充（2026-12-23）**：`PATCH /api/ratings/[id]` 存在，
+> 实现为「改写为 `POST` 语义并把 `id` 注入请求体后转交 `POST /api/ratings`」
+> （`src/app/api/ratings/[id]/route.ts`）。本归档快照（2026-04-30）成文时该端点尚不存在。
+
+---
+
 ### 删除评分
 
 ```
@@ -2575,6 +2627,25 @@ POST /api/ratings/[id]/helpful
 - 每个用户对每个评分只能投票一次
 - 重复提交会更新投票
 - 更新评分的 `helpful_count` 和 `not_helpful_count`
+
+> **R310-C 补充（2026-12-23，按现行源码核对）**
+>
+> - **完整端点集（3 个路由文件 / 6 个方法）**：`GET|POST /api/ratings`、
+>   `GET|DELETE|PATCH /api/ratings/[id]`、`POST /api/ratings/[id]/helpful`。
+> - **鉴权（路由层 + proxy 兜底）**：
+>   - 路由层用 `resolveOptionalAuth(request)`（`src/lib/api/optional-auth.ts`）解析
+>     **可选身份** —— 只认**已验签**的 Bearer token；无 token / 验签失败 → 归入匿名桶
+>     `user_id='anonymous'`，**不抛异常、不返回 401**；请求体自报的 `user_id` 不被信任。
+>   - 但 `/api/ratings/**` 既不在 `src/proxy.ts` 的 `PUBLIC_API_PATHS`（`:268-284`），
+>     也不在 `ROUTE_MANAGED_API_PREFIXES`（`:289-298`）→ **proxy 全局兜底仍要求 Bearer**
+>     （`applyGlobalApiAuth()`，`:329-356`），缺失/验签失败/token `type !== 'user'` → `401`。
+>   - 实际口径 = **必须带 Bearer 才能通过 proxy；路由层把身份当作可选的**，
+>     鉴权失败时按匿名归集，而不是 401。
+>   - `DELETE /api/ratings/[id]` 额外做归属校验（`canAccessOwnedRecord`）：
+>     仅记录归属者本人或 claims 中的 admin 可删；匿名记录禁止匿名删除 → `403`。
+> - **请求体字段向后兼容**：`helpful` 与 `is_helpful` 两者任一即可（布尔值），
+>   两者都给时以 `helpful` 为准；投票去重落 `helpful_votes` 表
+>   （同一 `(rating_id, user_id)` 只保留一票，改票走 `MAX(0, ...)` 防止计数变负）。
 
 **响应:**
 

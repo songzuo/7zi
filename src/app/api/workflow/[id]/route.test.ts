@@ -29,17 +29,19 @@ const { mockDb, dbRows, mockVersionService } = vi.hoisted(() => {
       if (!id) return { changes: 0 }
       if (/UPDATE workflows/i.test(sql)) {
         if (!dbRows[id]) return { changes: 0 }
+        // 参数顺序与 route.ts 的 UPDATE 语句一致：
+        // name, description, version, status, nodes, edges, config, updated_at, updated_by, id
         dbRows[id] = {
           ...dbRows[id],
           name: params?.[0],
           description: params?.[1],
-          status: params?.[2],
-          nodes: params?.[3],
-          edges: params?.[4],
-          config: params?.[5],
-          updated_at: params?.[6],
-          updated_by: params?.[7],
-          version: ((dbRows[id]!.version as number) || 1) + 1,
+          version: params?.[2],
+          status: params?.[3],
+          nodes: params?.[4],
+          edges: params?.[5],
+          config: params?.[6],
+          updated_at: params?.[7],
+          updated_by: params?.[8],
         }
         return { changes: 1 }
       }
@@ -206,7 +208,9 @@ describe('Workflow [id] API', () => {
       expect(data.data.name).toBe('更新后的工作流')
       expect(data.data.status).toBe('draft')
       expect(data.data.version).toBe(2)
-      expect(data.data.updated_by).toBe('user_2')
+      // 身份只认 token（mock 的 requireBearerAuth 返回 u-test），
+      // 请求体自报的 userId: 'user_2' 不得生效
+      expect(data.data.updated_by).toBe('u-test')
       expect(data.data.nodes).toContain('node_1')
       expect(data.data.edges).toContain('edge_1')
       expect(data.data.config).toContain('timeout')
@@ -240,6 +244,149 @@ describe('Workflow [id] API', () => {
       expect(data.error.type).toBe('VALIDATION_ERROR')
       expect(data.error.message).toBe('工作流验证失败')
       expect(data.error.details.errors).toContain('工作流必须包含至少一个节点')
+
+      // 库完全未被修改：version 未被 +1，name / updated_by 仍是原值
+      expect(dbRows['wf_put_bad'].version).toBe(1)
+      expect(dbRows['wf_put_bad'].name).toBe('已存在的工作流')
+      expect(dbRows['wf_put_bad'].updated_by).toBe('user_1')
+    })
+
+    it('should not touch the database at all when validation fails', async () => {
+      seedWorkflow('wf_put_invalid')
+      const request = createRequest('/api/workflow/wf_put_invalid', 'PUT', {
+        name: '缺节点的工作流',
+        nodes: [],
+        edges: [],
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_invalid' }) })
+      const data = await response.json()
+
+      expect(response.status).toBe(400)
+      expect(data.error.type).toBe('VALIDATION_ERROR')
+
+      // 校验失败 -> 一条 UPDATE 都不能执行
+      const updateCalls = mockDb.exec.mock.calls.filter(
+        call => typeof call[0] === 'string' && /UPDATE\s+workflows/i.test(call[0] as string)
+      )
+      expect(updateCalls).toHaveLength(0)
+      expect(mockDb.exec).not.toHaveBeenCalled()
+    })
+
+    it('should not bump the version when validation fails', async () => {
+      seedWorkflow('wf_put_invalid_version')
+      expect(dbRows['wf_put_invalid_version'].version).toBe(1)
+
+      const request = createRequest('/api/workflow/wf_put_invalid_version', 'PUT', {
+        name: '缺节点的工作流',
+        nodes: [],
+        edges: [],
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_invalid_version' }) })
+
+      expect(response.status).toBe(400)
+      // version 未被 +1，且库里的其它字段也保持原值
+      expect(dbRows['wf_put_invalid_version'].version).toBe(1)
+      expect(dbRows['wf_put_invalid_version'].name).toBe('已存在的工作流')
+      expect(dbRows['wf_put_invalid_version'].updated_by).toBe('user_1')
+    })
+
+    it('should bump the version by exactly one and run a single UPDATE when validation passes', async () => {
+      seedWorkflow('wf_put_version')
+      const request = createRequest('/api/workflow/wf_put_version', 'PUT', {
+        name: '合法更新',
+        description: '新描述',
+        status: 'draft',
+        nodes: [
+          { id: 'node_1', type: 'start', name: '开始', position: { x: 0, y: 0 } },
+          { id: 'node_2', type: 'end', name: '结束', position: { x: 10, y: 0 } },
+        ],
+        edges: [{ id: 'edge_1', source: 'node_1', target: 'node_2', type: 'sequence' }],
+        config: { timeout: 60 },
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_version' }) })
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(data.data.version).toBe(2)
+
+      const updateCalls = mockDb.exec.mock.calls.filter(
+        call => typeof call[0] === 'string' && /UPDATE\s+workflows/i.test(call[0] as string)
+      )
+      expect(updateCalls).toHaveLength(1)
+      expect(dbRows['wf_put_version'].version).toBe(2)
+    })
+
+    it('should keep the original name when the request body omits it', async () => {
+      seedWorkflow('wf_put_no_name')
+      const request = createRequest('/api/workflow/wf_put_no_name', 'PUT', {
+        description: '只改描述',
+        nodes: [
+          { id: 'node_1', type: 'start', name: '开始', position: { x: 0, y: 0 } },
+          { id: 'node_2', type: 'end', name: '结束', position: { x: 10, y: 0 } },
+        ],
+        edges: [{ id: 'edge_1', source: 'node_1', target: 'node_2', type: 'sequence' }],
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_no_name' }) })
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      // name 缺失时保持原值，不能被静默改成「未命名工作流」
+      expect(data.data.name).toBe('已存在的工作流')
+      expect(data.data.name).not.toBe('未命名工作流')
+      expect(dbRows['wf_put_no_name'].name).toBe('已存在的工作流')
+    })
+
+    it('should use the token identity for updated_by and ignore a forged body userId', async () => {
+      seedWorkflow('wf_put_identity')
+      const request = createRequest('/api/workflow/wf_put_identity', 'PUT', {
+        name: '合法更新',
+        nodes: [
+          { id: 'node_1', type: 'start', name: '开始', position: { x: 0, y: 0 } },
+          { id: 'node_2', type: 'end', name: '结束', position: { x: 10, y: 0 } },
+        ],
+        edges: [{ id: 'edge_1', source: 'node_1', target: 'node_2', type: 'sequence' }],
+        userId: 'attacker_forged_id',
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_identity' }) })
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(data.data.updated_by).toBe('u-test')
+      expect(data.data.updated_by).not.toBe('attacker_forged_id')
+      expect(dbRows['wf_put_identity'].updated_by).toBe('u-test')
+    })
+
+    it('should use the token identity for the auto version snapshot createdBy', async () => {
+      seedWorkflow('wf_put_snapshot')
+      mockVersionService.getVersionSettings.mockResolvedValueOnce({
+        workflowId: 'wf_put_snapshot',
+        maxVersions: 50,
+        autoVersionOnUpdate: true,
+        retentionDays: 90,
+      } as never)
+
+      const request = createRequest('/api/workflow/wf_put_snapshot', 'PUT', {
+        name: '合法更新',
+        nodes: [
+          { id: 'node_1', type: 'start', name: '开始', position: { x: 0, y: 0 } },
+          { id: 'node_2', type: 'end', name: '结束', position: { x: 10, y: 0 } },
+        ],
+        edges: [{ id: 'edge_1', source: 'node_1', target: 'node_2', type: 'sequence' }],
+        userId: 'attacker_forged_id',
+      })
+
+      const response = await PUT(request, { params: Promise.resolve({ id: 'wf_put_snapshot' }) })
+
+      expect(response.status).toBe(200)
+      expect(mockVersionService.createVersion).toHaveBeenCalledTimes(1)
+      const options = mockVersionService.createVersion.mock.calls[0][1] as { createdBy: string }
+      expect(options.createdBy).toBe('u-test')
+      expect(options.createdBy).not.toBe('attacker_forged_id')
     })
   })
 

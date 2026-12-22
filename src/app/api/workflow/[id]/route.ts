@@ -50,6 +50,43 @@ interface RouteParams {
   params: Promise<{ id: string }>
 }
 
+/** workflows 表行结构（PUT/GET 共用） */
+interface WorkflowRow {
+  id: string
+  name: string
+  description: string | null
+  version: number
+  status: string
+  nodes: string | null
+  edges: string | null
+  config: string | null
+  created_at: string
+  updated_at: string
+  created_by: string
+  updated_by: string
+}
+
+/** 容错解析库里的 JSON 列，解析失败时退回默认值（不抛异常，避免 500） */
+function parseJsonArray(raw: string | null | undefined): unknown[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function parseJsonObject(raw: string | null | undefined): Record<string, unknown> {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
 /**
  * GET /api/workflow/[id]
  * 获取工作流详情 (with 5-min cache)
@@ -123,6 +160,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 /**
  * PUT /api/workflow/[id]
  * 更新工作流 (invalidates cache)
+ *
+ * 关键约束：**先校验、后落库**（validate-first）。
+ * 校验失败时数据库完全不被修改，version 不会被虚增。
  */
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const auth = await requireBearerAuth(request)
@@ -134,20 +174,67 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { getDatabase } = await import('@/lib/db/connection')
     const db = getDatabase()
 
-    // Check if workflow exists
-    const existing = db.get('SELECT id FROM workflows WHERE id = ?', [id])
+    // 读取当前行（含当前 version），既是存在性判断也是新值的兜底来源
+    const existing = db.get<WorkflowRow>(`
+      SELECT * FROM workflows WHERE id = ?
+    `, [id])
     if (!existing) {
       return createNotFoundError('工作流不存在')
     }
 
-    const now = new Date().toISOString()
+    // 操作者身份：只认已验签的 token 身份，不采信请求体自报的 userId
+    const operatorId = auth.user?.userId || 'unknown'
 
-    // Update workflow in database
+    const currentVersion = typeof existing.version === 'number' ? existing.version : 1
+    const nextVersion = currentVersion + 1
+
+    // 构造「待写入对象」：请求体未提供的字段保留库中原值（不做静默覆盖）
+    const candidate = {
+      id,
+      name: body.name !== undefined && body.name !== null ? body.name : existing.name,
+      description:
+        body.description !== undefined && body.description !== null
+          ? body.description
+          : (existing.description ?? ''),
+      version: nextVersion,
+      status: body.status !== undefined && body.status !== null ? body.status : existing.status,
+      nodes:
+        body.nodes !== undefined && body.nodes !== null
+          ? body.nodes
+          : parseJsonArray(existing.nodes),
+      edges:
+        body.edges !== undefined && body.edges !== null
+          ? body.edges
+          : parseJsonArray(existing.edges),
+      config:
+        body.config !== undefined && body.config !== null
+          ? body.config
+          : parseJsonObject(existing.config),
+      metadata: {
+        createdAt: existing.created_at,
+        updatedAt: new Date().toISOString(),
+        createdBy: existing.created_by,
+        updatedBy: operatorId,
+      },
+    }
+
+    // ---- 校验前置：校验通过才允许落库 ----
+    const validation = workflowEngine.validateWorkflow(candidate as unknown as WorkflowDefinition)
+    if (!validation.valid) {
+      // 库完全未被修改，version 未被 +1
+      return createValidationError('工作流验证失败', { errors: validation.errors })
+    }
+
+    const now = candidate.metadata.updatedAt
+
+    // Update workflow in database（写入值与被校验的 candidate 完全一致）
+    // 写入的 version 与被校验的 candidate.version 完全一致（显式赋值，不用 version + 1，
+    // 避免「校验的是 A、写入的是 B」以及读写之间的并发漂移）
     db.exec(`
       UPDATE workflows SET
         name = ?,
         description = ?,
-        version = version + 1,
+        version = ?,
         status = ?,
         nodes = ?,
         edges = ?,
@@ -156,14 +243,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         updated_by = ?
       WHERE id = ?
     `, [
-      body.name || '未命名工作流',
-      body.description,
-      body.status || 'draft',
-      body.nodes ? JSON.stringify(body.nodes) : null,
-      body.edges ? JSON.stringify(body.edges) : null,
-      body.config ? JSON.stringify(body.config) : null,
+      candidate.name,
+      candidate.description,
+      candidate.version,
+      candidate.status,
+      JSON.stringify(candidate.nodes),
+      JSON.stringify(candidate.edges),
+      JSON.stringify(candidate.config),
       now,
-      body.userId || 'system',
+      operatorId,
       id,
     ])
 
@@ -176,16 +264,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       SELECT * FROM workflows WHERE id = ?
     `, [id])
 
-    // Verify workflow
-    const validation = workflowEngine.validateWorkflow({
-      ...body,
-      id,
-      version: (updatedWorkflow as { version: number })?.version || 1,
-    })
-    if (!validation.valid) {
-      return createValidationError('工作流验证失败', { errors: validation.errors })
-    }
-
     // Auto-create version snapshot (if enabled)
     const settings = await workflowVersionService.getVersionSettings(id)
     if (settings.autoVersionOnUpdate) {
@@ -193,7 +271,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         await workflowVersionService.createVersion(updatedWorkflow as unknown as WorkflowDefinition, {
           changeSummary: body.changeSummary || '工作流更新',
           changeType: 'update',
-          createdBy: body.userId || 'system',
+          createdBy: operatorId,
         })
       } catch (versionError) {
         console.error('Failed to create version snapshot:', versionError)

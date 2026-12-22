@@ -540,114 +540,15 @@ export async function DELETE_RATING(request: NextRequest, { params }: { params: 
 }
 
 /**
- * POST /api/ratings/[id]/helpful
- * Mark rating as helpful or not helpful
+ * 说明：原先此处存在一个具名导出 `POST_HELPFUL`（注释写着 "POST /api/ratings/[id]/helpful"）。
+ * R310-A 已将其删除 —— Next.js 只绑定**路由文件**里的具名导出动词；本文件是
+ * `/api/ratings` 的路由文件，`POST_HELPFUL` 不会被 Next.js 识别为
+ * `/api/ratings/[id]/helpful` 的处理器（真正的处理器在
+ * `src/app/api/ratings/[id]/helpful/route.ts`）。该导出没有任何生产代码引用，
+ * 唯一 import 者是自己目录下的测试 → 纯死代码。
+ * 去重 / 改票抵消 / 身份归属的唯一权威实现现位于
+ * `src/app/api/ratings/[id]/helpful/route.ts`。
  */
-export async function POST_HELPFUL(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const startTime = Date.now()
-  const metadata = logRequestStart(request)
-
-  try {
-    const { id } = await params
-    const body = await request.json()
-
-    const { is_helpful } = body as { is_helpful: boolean }
-
-    if (typeof is_helpful !== 'boolean') {
-      const response = await createValidationError('is_helpful must be a boolean')
-      logRequestComplete(metadata, response, startTime)
-      return response
-    }
-
-    // 投票身份同样只来自已验签 token；匿名投票归入 'anonymous' 桶。
-    const identity = await resolveOptionalAuth(request)
-    const userId = identity.userId || 'anonymous'
-
-    const db = await getDatabaseAsync()
-
-    // Check if rating exists
-    const rating = db.queryRows('SELECT * FROM ratings WHERE id = ?', [id])[0] as unknown as
-      | Rating
-      | undefined
-
-    if (!rating) {
-      const response = await createNotFoundError('Rating not found')
-      logRequestComplete(metadata, response, startTime)
-      return response
-    }
-
-    // Check if user already voted
-    const existingVote = db.queryRows(
-      'SELECT * FROM helpful_votes WHERE rating_id = ? AND user_id = ?',
-      [id, userId]
-    )[0] as
-      | {
-          rating_id: string
-          user_id: string
-          is_helpful: boolean
-          created_at: string
-        }
-      | undefined
-
-    if (existingVote) {
-      // Update existing vote
-      if (existingVote.is_helpful !== is_helpful) {
-        // Remove old vote count
-        if (existingVote.is_helpful) {
-          db.exec('UPDATE ratings SET helpful_count = helpful_count - 1 WHERE id = ?', [id])
-        } else {
-          db.exec('UPDATE ratings SET not_helpful_count = not_helpful_count - 1 WHERE id = ?', [id])
-        }
-
-        // Add new vote count
-        if (is_helpful) {
-          db.exec('UPDATE ratings SET helpful_count = helpful_count + 1 WHERE id = ?', [id])
-        } else {
-          db.exec('UPDATE ratings SET not_helpful_count = not_helpful_count + 1 WHERE id = ?', [id])
-        }
-
-        db.exec('UPDATE helpful_votes SET is_helpful = ? WHERE rating_id = ? AND user_id = ?', [
-          is_helpful ? 1 : 0,
-          id,
-          userId,
-        ])
-      }
-    } else {
-      // Create new vote
-      db.exec(
-        'INSERT INTO helpful_votes (id, rating_id, user_id, is_helpful, created_at) VALUES (?, ?, ?, ?, ?)',
-        [crypto.randomUUID(), id, userId, is_helpful ? 1 : 0, new Date().toISOString()]
-      )
-
-      // Update rating counts
-      if (is_helpful) {
-        db.exec('UPDATE ratings SET helpful_count = helpful_count + 1 WHERE id = ?', [id])
-      } else {
-        db.exec('UPDATE ratings SET not_helpful_count = not_helpful_count + 1 WHERE id = ?', [id])
-      }
-    }
-
-    // Get updated rating
-    const updatedRating = db.queryRows('SELECT * FROM ratings WHERE id = ?', [
-      id,
-    ])[0] as unknown as Rating
-
-    const response = createSuccessResponse({
-      ...updatedRating,
-      metadata: updatedRating.metadata
-        ? JSON.parse(updatedRating.metadata as unknown as string)
-        : undefined,
-      verified: Boolean(updatedRating.verified),
-      user_vote: is_helpful,
-    })
-
-    logRequestComplete(metadata, response, startTime)
-    return response
-  } catch (error) {
-    logRequestError(metadata, error, startTime)
-    return createErrorResponse(error instanceof Error ? error : new Error(String(error)))
-  }
-}
 
 /**
  * Helper function to get rating statistics (optimized)
