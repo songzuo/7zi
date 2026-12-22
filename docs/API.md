@@ -10,7 +10,7 @@
 
 # API 完整文档
 
-**最后更新**: 2026-12-22 —— R305-C 文档收口：依据 R304（`/api/user/profile` 鉴权与可写字段加固）与 R305（`/api/admin/rate-limit/**` 鉴权收敛、`/api/database/*` 鉴权与 CORS 门禁）实现核对后，补齐新增端点条目并修正与实现漂移的鉴权说明。
+**最后更新**: 2026-12-22 —— R308-B 文档补录：新增 `/api/v1/feedback`（反馈统计摘要）端点小节，依据 `src/app/api/v1/feedback/route.ts` 实现核对。
 **版本**: v1.14.1（归档快照基线）
 **API 端点总数**: 170+
 
@@ -2344,6 +2344,92 @@ DELETE /api/feedback/[id]
 ```
 
 **权限**: 需要管理员权限
+
+---
+
+### 获取反馈统计摘要
+
+> 2026-12-22 补充。依据 `src/app/api/v1/feedback/route.ts` 核对（R307-B 引入路由，R308-B 补录本文档）。
+
+```
+GET /api/v1/feedback
+```
+
+**认证**: 路由本体**不做鉴权**，由全局代理 `src/proxy.ts` 的 `applyGlobalApiAuth()` 兜底：
+该路径不在 `PUBLIC_API_PATHS` / `ROUTE_MANAGED_API_PREFIXES` 白名单内，故要求
+`Authorization: Bearer <JWT>`（或 `auth_token` / `token` cookie）；缺失 / 验签失败 / token 非 user 类型 → `401`。
+（非生产环境可用 `X-Debug-Bypass: 1` 绕过，生产忽略。）
+
+**Query 参数**: 无
+
+**响应字段**（`data.summary`）:
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `total` | `number` | 反馈总数 |
+| `by_type` | `Record<string, number>` | 按类型计数（7 键：`general`/`bug`/`feature`/`suggestion`/`complaint`/`compliment`/`other`） |
+| `by_status` | `Record<string, number>` | 按状态计数（5 键：`pending`/`reviewed`/`approved`/`rejected`/`resolved`） |
+| `by_priority` | `Record<string, number>` | 按优先级计数（4 键：`low`/`medium`/`high`/`urgent`） |
+| `average_rating` | `number` | 平均评分（1-5，保留 1 位小数；无评分时为 `0`） |
+| `rating_distribution` | `Record<string, number>` | 评分分布（键 `"1"` ~ `"5"`） |
+| `recent_trend` | `Array<{ date: string; count: number }>` | 最近 7 天每日计数，固定 7 点、日期升序，缺失日补 `0` |
+
+**响应**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "summary": {
+      "total": 10,
+      "by_type": {
+        "general": 1,
+        "bug": 2,
+        "feature": 3,
+        "suggestion": 4,
+        "complaint": 5,
+        "compliment": 6,
+        "other": 7
+      },
+      "by_status": {
+        "pending": 1,
+        "reviewed": 2,
+        "approved": 3,
+        "rejected": 4,
+        "resolved": 5
+      },
+      "by_priority": {
+        "low": 1,
+        "medium": 2,
+        "high": 3,
+        "urgent": 4
+      },
+      "average_rating": 4.3,
+      "rating_distribution": { "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 },
+      "recent_trend": [
+        { "date": "2026-12-16", "count": 0 },
+        { "date": "2026-12-17", "count": 1 },
+        { "date": "2026-12-18", "count": 0 },
+        { "date": "2026-12-19", "count": 2 },
+        { "date": "2026-12-20", "count": 0 },
+        { "date": "2026-12-21", "count": 0 },
+        { "date": "2026-12-22", "count": 3 }
+      ]
+    }
+  },
+  "timestamp": "2026-12-22T12:00:00.000Z"
+}
+```
+
+**状态码**:
+
+- `200 OK` — 成功
+- `401 Unauthorized` — proxy 兜底鉴权失败（路由本体不产生）
+- `500 Internal Server Error` — 数据库不可用 / SQL 失败（`success: false` + `error` 信封）
+
+> ⚠️ **已知缺陷（2026-12-22 R308-B 记录）**：空表时 SQLite `SUM(CASE ...)` 返回 `NULL`，
+> 路由未做 `?? 0` 兜底，分类计数会输出 `null` 而非 `0`。
+> 详见 `docs/reports/2026-12-22-R308-B-feedback-summary-tests-and-docs.md`。
 
 ---
 

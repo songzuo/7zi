@@ -1,7 +1,7 @@
 # 7zi Project API Endpoints Summary
 
 **Generated**: 2026-03-21
-**最后更新**: 2026-12-22 — R305-C 文档收口：依据 R304（`/api/user/profile` 加固）与 R305（`/api/admin/rate-limit/**` 鉴权/封装收敛、`/api/database/*` 鉴权修正）实现核对后更新本表。
+**最后更新**: 2026-12-22 — R308-B 文档补录：新增 `/api/v1/feedback`（反馈统计摘要）端点条目（实现见 `src/app/api/v1/feedback/route.ts`，R307-B 引入）。
 **Version**: 0.2.0
 
 ## Quick Reference
@@ -30,6 +30,7 @@
 | `/api/admin/rate-limit/rules/[id]`  | GET, PUT, DELETE    | Single rate limit rule          | Admin                      |
 | `/api/admin/rate-limit/statistics`  | GET, OPTIONS        | Rate limit statistics           | Admin                      |
 | `/api/admin/security/blacklist`     | GET, POST, OPTIONS  | IP / user / api-key blacklist   | Admin                      |
+| `/api/v1/feedback`                  | GET                 | Feedback statistics summary     | Bearer (proxy fallback)     |
 
 **Note**: Proxy endpoints use server-side GITHUB_TOKEN, no client auth required.
 **Note**: Consider adding authentication for A2A endpoint in production.
@@ -51,6 +52,10 @@
 - **Bearer or Cookie** — `Authorization: Bearer <JWT>` 优先，缺失时回退 httpOnly 的 `auth_token` cookie；两者都无 → `401`。
 - **Admin** — `checkAdminAuth()`（`src/lib/api/admin-auth.ts`）：真实 JWT 验签（签名/issuer/audience/过期）+
   `payload.role === 'admin'` 或 `payload.roles` 含 `admin`；缺失/格式错误/验签失败 → `401`，已认证但非 admin → `403`。
+- **Bearer (proxy fallback)** — 路由**自身不做鉴权**，由全局代理 `src/proxy.ts` 的 `applyGlobalApiAuth()` 兜底：
+  该路径既不在 `PUBLIC_API_PATHS` 也不在 `ROUTE_MANAGED_API_PREFIXES` 白名单内，故要求
+  `Authorization: Bearer <JWT>`（或 `auth_token` / `token` cookie）；缺失/验签失败/token 非 user 类型 → `401`。
+  注：非生产环境可用 `X-Debug-Bypass: 1` 绕过（生产忽略）。
 
 ---
 
@@ -129,6 +134,99 @@
 
 > 同样使用 `checkAdminAuth()`（`src/lib/api/admin-auth.ts`），不再是占位实现。
 
+### Feedback · Summary (1 route file / 1 endpoint)
+
+- `GET /api/v1/feedback` - 反馈统计摘要（Bearer，proxy 兜底）
+
+#### `GET /api/v1/feedback`
+
+| 项 | 说明 |
+| --- | --- |
+| **方法** | `GET` |
+| **路径** | `/api/v1/feedback` |
+| **实现** | `src/app/api/v1/feedback/route.ts`（R307-B 引入） |
+| **类型** | `src/types/feedback-summary.ts` |
+| **鉴权** | 路由本体无鉴权；由 `src/proxy.ts` 全局兜底要求 Bearer（或 `auth_token` cookie），缺失/无效 → `401` |
+| **Query 参数** | 无（该端点不接受任何 query 参数） |
+| **请求体** | 无 |
+
+**响应字段表**（`data.summary`）:
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `total` | `number` | 反馈总数（`COUNT(*)`） |
+| `by_type` | `Record<string, number>` | 按类型计数，7 个键：`general` / `bug` / `feature` / `suggestion` / `complaint` / `compliment` / `other` |
+| `by_status` | `Record<string, number>` | 按状态计数，5 个键：`pending` / `reviewed` / `approved` / `rejected` / `resolved` |
+| `by_priority` | `Record<string, number>` | 按优先级计数，4 个键：`low` / `medium` / `high` / `urgent` |
+| `average_rating` | `number` | 平均评分（1-5，保留 1 位小数；无评分时为 `0`） |
+| `rating_distribution` | `Record<string, number>` | 评分分布，键为 `"1"` ~ `"5"` |
+| `recent_trend` | `Array<{ date: string; count: number }>` | 最近 7 天每日反馈计数，**固定 7 个点**、按日期升序；缺失的日期补 `0` |
+
+**JSON 示例**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "summary": {
+      "total": 10,
+      "by_type": {
+        "general": 1,
+        "bug": 2,
+        "feature": 3,
+        "suggestion": 4,
+        "complaint": 5,
+        "compliment": 6,
+        "other": 7
+      },
+      "by_status": {
+        "pending": 1,
+        "reviewed": 2,
+        "approved": 3,
+        "rejected": 4,
+        "resolved": 5
+      },
+      "by_priority": {
+        "low": 1,
+        "medium": 2,
+        "high": 3,
+        "urgent": 4
+      },
+      "average_rating": 4.3,
+      "rating_distribution": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5
+      },
+      "recent_trend": [
+        { "date": "2026-12-16", "count": 0 },
+        { "date": "2026-12-17", "count": 1 },
+        { "date": "2026-12-18", "count": 0 },
+        { "date": "2026-12-19", "count": 2 },
+        { "date": "2026-12-20", "count": 0 },
+        { "date": "2026-12-21", "count": 0 },
+        { "date": "2026-12-22", "count": 3 }
+      ]
+    }
+  },
+  "timestamp": "2026-12-22T12:00:00.000Z"
+}
+```
+
+**状态码**:
+
+- `200 OK` — 统计摘要返回成功
+- `401 Unauthorized` — proxy 兜底鉴权失败（路由本体不产生）
+- `500 Internal Server Error` — 数据库不可用 / SQL 执行失败，错误信封 `{ success: false, error: { type, message, timestamp } }`
+
+> ⚠️ **已知缺陷（2026-12-22 R308-B 记录）**：空表时 SQLite 的 `SUM(CASE ...)` 返回 `NULL`，
+> 路由未做 `?? 0` 兜底，`by_type` / `by_status` / `by_priority` / `rating_distribution`
+> 的计数会输出 `null` 而非 `0`。详见 `docs/reports/2026-12-22-R308-B-feedback-summary-tests-and-docs.md`。
+
+---
+
 ### GitHub Integration (2 endpoints)
 
 - `GET /api/github/commits` - Repository commits
@@ -149,13 +247,14 @@
 
 ## Total Count
 
-> 以下数字为 R305-C 于 2026-12-22 依源码重新统计：`src/app/api/**/route.ts` 共 **133** 个路由文件，一级模块目录 **44** 个。
-> HTTP 方法数按各 `route.ts` 导出的 handler 方法计数（含 `OPTIONS` 预检）。
+> 以下数字为 R308-B 于 2026-12-22 依源码重新统计：`src/app/api/**/route.ts` 共 **134** 个路由文件，一级模块目录 **44** 个。
+> HTTP 方法数按各 `route.ts` 导出的 handler 方法计数（含 `OPTIONS` 预检、`export { GET, ... }` 再导出形式）。
+> （R305-C 统计为 133 / 240；差额来自 R307 之后新增的 `/api/v1/feedback` 路由文件。）
 
-- **Total Routes**: 133 route files under `src/app/api/`
+- **Total Routes**: 134 route files under `src/app/api/`
 - **API Modules**: 44 top-level module directories
-- **Total Methods**: 240 exported HTTP handlers（GET 106 / POST 77 / DELETE 29 / PUT 13 / PATCH 7 / OPTIONS 6 / HEAD 2）
-- **Protocols**: REST (133 route files), WebSocket (via `/api/ws`), JSON-RPC (1)
+- **Total Methods**: 236 exported HTTP handlers（GET 103 / POST 77 / DELETE 26 / PUT 13 / PATCH 9 / OPTIONS 6 / HEAD 2）
+- **Protocols**: REST (134 route files), WebSocket (via `/api/ws`), JSON-RPC (1)
 
 > **Note**: The project has expanded significantly since v0.1.0. The API now includes modules for:
 >
@@ -235,13 +334,16 @@ src/app/api/
 │   │   └── route.ts
 │   └── issues/
 │       └── route.ts
+├── v1/
+│   └── feedback/
+│       └── route.ts
 └── a2a/
     └── jsonrpc/
         └── route.ts
 ```
 
 > 以上为本文档所覆盖端点的实际文件布局（2026-12-22 核对）。
-> `src/app/api/` 下共 44 个一级模块目录、133 个 `route.ts`；本树仅展开与本文档相关的部分。
+> `src/app/api/` 下共 44 个一级模块目录、134 个 `route.ts`；本树仅展开与本文档相关的部分。
 
 ---
 
@@ -251,4 +353,4 @@ src/app/api/
 - Authoritative reference: root [`API.md`](../API.md)
 - Archived snapshot (2026-04-30): [`docs/API.md`](./API.md) — 以根 `API.md` 为准
 
-**Last updated**: 2026-12-22 (R305-C · API 文档收口)
+**Last updated**: 2026-12-22 (R308-B · 反馈统计摘要 API 文档补录)
