@@ -22,6 +22,11 @@ import type {
   RuleFilters,
   SecurityFilters,
   AttackEventFilters,
+  RateLimitStatistics,
+  Violator,
+  PathStats,
+  TimeSeriesDataPoint,
+  TimeRange,
 } from './types'
 
 // ============================================================================
@@ -841,6 +846,213 @@ export class RateLimitEventsRepository {
     const stmt = this.db.prepare('DELETE FROM rate_limit_events WHERE timestamp < ?')
     const result = stmt.run(olderThan)
     return result.changes
+  }
+
+  // ==========================================================================
+  // Statistics
+  // ==========================================================================
+
+  /**
+   * 区间内总请求数。
+   */
+  async countByTimeRange(startTime: number, endTime: number): Promise<number> {
+    const stmt = this.db.prepare(`
+      SELECT COUNT(*) as total
+      FROM rate_limit_events
+      WHERE timestamp >= ? AND timestamp <= ?
+    `)
+    const row = stmt.get(startTime, endTime) as { total: number }
+    return row?.total ?? 0
+  }
+
+  /**
+   * 区间内 allowed / blocked 计数。
+   *
+   * SQLite 的 SUM() 在没有匹配行时返回 NULL，这里统一归零（与旧实现一致）。
+   */
+  async countAllowedBlockedByTimeRange(
+    startTime: number,
+    endTime: number
+  ): Promise<{ allowed: number; blocked: number }> {
+    const stmt = this.db.prepare(`
+      SELECT
+        SUM(CASE WHEN allowed = 1 THEN 1 ELSE 0 END) as allowed,
+        SUM(CASE WHEN allowed = 0 THEN 1 ELSE 0 END) as blocked
+      FROM rate_limit_events
+      WHERE timestamp >= ? AND timestamp <= ?
+    `)
+    const row = stmt.get(startTime, endTime) as
+      | { allowed: number | null; blocked: number | null }
+      | undefined
+    return {
+      allowed: row?.allowed ?? 0,
+      blocked: row?.blocked ?? 0,
+    }
+  }
+
+  /**
+   * Top violators：按 identifier 聚合被拦截（allowed = 0）的次数，最多 10 条。
+   *
+   * severity 判定沿用旧实现：> 100 → high，> 50 → medium，否则 low。
+   */
+  async getTopViolators(startTime: number, endTime: number, limit: number = 10): Promise<Violator[]> {
+    const stmt = this.db.prepare(`
+      SELECT
+        identifier,
+        COUNT(*) as violations,
+        MAX(timestamp) as last_violation
+      FROM rate_limit_events
+      WHERE timestamp >= ? AND timestamp <= ? AND allowed = 0
+      GROUP BY identifier
+      ORDER BY violations DESC
+      LIMIT ?
+    `)
+    const rows = stmt.all(
+      startTime,
+      endTime,
+      normalizeRowLimit(limit, 10, 100)
+    ) as Array<{ identifier: string; violations: number; last_violation: number }>
+
+    return rows.map(row => ({
+      identifier: row.identifier,
+      violations: row.violations,
+      lastViolation: row.last_violation,
+      severity: row.violations > 100 ? 'high' : row.violations > 50 ? 'medium' : 'low',
+    }))
+  }
+
+  /**
+   * Top paths：按 path 聚合请求数，最多 10 条。
+   */
+  async getTopPaths(startTime: number, endTime: number, limit: number = 10): Promise<PathStats[]> {
+    const stmt = this.db.prepare(`
+      SELECT
+        path,
+        COUNT(*) as requests,
+        SUM(CASE WHEN allowed = 0 THEN 1 ELSE 0 END) as violations
+      FROM rate_limit_events
+      WHERE timestamp >= ? AND timestamp <= ?
+      GROUP BY path
+      ORDER BY requests DESC
+      LIMIT ?
+    `)
+    const rows = stmt.all(
+      startTime,
+      endTime,
+      normalizeRowLimit(limit, 10, 100)
+    ) as Array<{ path: string; requests: number; violations: number | null }>
+
+    return rows.map(row => {
+      const requests = row.requests ?? 0
+      const violations = row.violations ?? 0
+      return {
+        path: row.path,
+        requests,
+        violations,
+        blockRate: requests > 0 ? violations / requests : 0,
+      }
+    })
+  }
+
+  /**
+   * 时间序列分桶计数：按 interval 毫秒分桶，返回 requests / blocked 两个 series。
+   *
+   * 分桶起点与旧实现一致：`Math.floor(start / interval) * interval`，
+   * 空桶补 0，保证前端图表 x 轴连续。
+   */
+  async getTimeSeriesBuckets(
+    startTime: number,
+    endTime: number,
+    interval: number
+  ): Promise<{ requests: TimeSeriesDataPoint[]; blocked: TimeSeriesDataPoint[] }> {
+    const safeInterval = interval > 0 ? Math.floor(interval) : 1
+
+    const stmt = this.db.prepare(`
+      SELECT
+        (timestamp / ?) * ? as bucket,
+        COUNT(*) as count,
+        SUM(CASE WHEN allowed = 0 THEN 1 ELSE 0 END) as blocked_count
+      FROM rate_limit_events
+      WHERE timestamp >= ? AND timestamp <= ?
+      GROUP BY bucket
+      ORDER BY bucket
+    `)
+    const rows = stmt.all(safeInterval, safeInterval, startTime, endTime) as Array<{
+      bucket: number
+      count: number
+      blocked_count: number | null
+    }>
+
+    const requestMap = new Map<number, number>()
+    const blockedMap = new Map<number, number>()
+    for (const row of rows) {
+      requestMap.set(row.bucket, row.count ?? 0)
+      blockedMap.set(row.bucket, row.blocked_count ?? 0)
+    }
+
+    const requests: TimeSeriesDataPoint[] = []
+    const blocked: TimeSeriesDataPoint[] = []
+    let current = Math.floor(startTime / safeInterval) * safeInterval
+
+    while (current <= endTime) {
+      const label = new Date(current).toISOString()
+      requests.push({
+        timestamp: current,
+        value: requestMap.get(current) || 0,
+        label,
+      })
+      blocked.push({
+        timestamp: current,
+        value: blockedMap.get(current) || 0,
+        label,
+      })
+      current += safeInterval
+    }
+
+    return { requests, blocked }
+  }
+
+  /**
+   * 汇总限流统计（路由层的唯一数据入口）。
+   *
+   * 语义与旧路由内联实现逐字段一致：
+   * - blockRate = blockedRequests / totalRequests（totalRequests 为 0 时取 0）
+   * - topViolators severity 阈值：> 100 high，> 50 medium，否则 low
+   * - topPaths blockRate = violations / requests（requests 为 0 时取 0）
+   * - timeSeriesData 为 requests series（空桶补 0）
+   */
+  async getStatistics(timeRange: TimeRange): Promise<RateLimitStatistics> {
+    const { start, end } = timeRange
+
+    const totalRequests = await this.countByTimeRange(start, end)
+    const { allowed, blocked } = await this.countAllowedBlockedByTimeRange(start, end)
+
+    const blockRate = totalRequests > 0 ? blocked / totalRequests : 0
+
+    const topViolators = await this.getTopViolators(start, end)
+    const topPaths = await this.getTopPaths(start, end)
+
+    const duration = end - start
+    let interval: number
+    if (duration <= 60 * 60 * 1000) {
+      interval = 60 * 1000 // 1 minute
+    } else if (duration <= 24 * 60 * 60 * 1000) {
+      interval = 60 * 60 * 1000 // 1 hour
+    } else {
+      interval = 24 * 60 * 60 * 1000 // 1 day
+    }
+
+    const { requests: timeSeriesData } = await this.getTimeSeriesBuckets(start, end, interval)
+
+    return {
+      totalRequests,
+      allowedRequests: allowed || 0,
+      blockedRequests: blocked || 0,
+      blockRate,
+      topViolators,
+      topPaths,
+      timeSeriesData,
+    }
   }
 }
 

@@ -20,8 +20,8 @@
  *  - workspace 树 download：jobId 严格格式校验（`export_\d+_[0-9a-z]+$`）+ realpath
  *    目录校验；project 树：直接 path.join(`${jobId}.xlsx`)，无格式校验。
  *
- * params 形状：export jobs/download 用同步 `{ params: { jobId } }`（源码直取），
- * 故测试传普通对象；workflow run/stream 用 Promise params，另文件处理。
+ * params 形状：export jobs/download 用 `{ params: Promise.resolve({ jobId }) }`
+ * （Next 16 运行时 params 为 Promise，源码 await 后取值）；workflow run/stream 同理。
  */
 import { existsSync } from 'node:fs'
 import path from 'path'
@@ -273,7 +273,7 @@ describe('T743 export/jobs/[jobId] GET', () => {
       jobId: 'job-9', status: 'completed', requestId: 'req-9', message: '完成',
       progress: 100, resultUrl: '/api/export/jobs/job-9/download', expiresAt: '2099-01-01',
     })
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/job-9'), { params: { jobId: 'job-9' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/job-9'), { params: Promise.resolve({ jobId: 'job-9' }) })
     expect(res.status).toBe(200)
     const data = await readJson(res)
     expect(data).toMatchObject({ success: true, jobId: 'job-9', status: 'completed', progress: 100 })
@@ -283,34 +283,34 @@ describe('T743 export/jobs/[jobId] GET', () => {
 
   it.each(['pending', 'running', 'failed'])('状态 %s 原样回显', async (status) => {
     getJobStatus.mockResolvedValue({ jobId: 'j', status, requestId: 'r', message: 'm', progress: 0, resultUrl: undefined, expiresAt: undefined })
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: { jobId: 'j' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: Promise.resolve({ jobId: 'j' }) })
     expect(res.status).toBe(200)
     expect((await readJson(res)).status).toBe(status)
   })
 
   it('任务不存在（getJobStatus 返回 null）→ 404 任务不存在', async () => {
     getJobStatus.mockResolvedValue(null)
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/nope'), { params: { jobId: 'nope' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/nope'), { params: Promise.resolve({ jobId: 'nope' }) })
     expect(res.status).toBe(404)
     expect((await readJson(res)).error).toBe('任务不存在')
   })
 
   it('jobId 为空 → 400 缺少 jobId 参数（不查服务）', async () => {
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/'), { params: { jobId: '' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/'), { params: Promise.resolve({ jobId: '' }) })
     expect(res.status).toBe(400)
     expect(getJobStatus).not.toHaveBeenCalled()
   })
 
   it('getJobStatus 抛错 → 500 查询任务状态失败', async () => {
     getJobStatus.mockRejectedValue(new Error('存储挂了'))
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: { jobId: 'j' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: Promise.resolve({ jobId: 'j' }) })
     expect(res.status).toBe(500)
     expect((await readJson(res)).error).toBe('查询任务状态失败')
   })
 
   it('未登录 → 401 透传，不查服务', async () => {
     authMock.mockResolvedValue(NextResponse.json({ error: '无令牌' }, { status: 401 }))
-    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: { jobId: 'j' } })
+    const res: any = await jobGET(mkGet('http://localhost/api/export/jobs/j'), { params: Promise.resolve({ jobId: 'j' }) })
     expect(res.status).toBe(401)
     expect(getJobStatus).not.toHaveBeenCalled()
   })
@@ -319,7 +319,7 @@ describe('T743 export/jobs/[jobId] GET', () => {
 describe('T743 export/jobs/[jobId] DELETE', () => {
   it('可取消 → 200 任务已取消（不调 deleteJob）', async () => {
     cancelJob.mockResolvedValue(true)
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j1'), { params: { jobId: 'j1' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j1'), { params: Promise.resolve({ jobId: 'j1' }) })
     expect(res.status).toBe(200)
     expect((await readJson(res)).message).toBe('任务已取消')
     expect(deleteJob).not.toHaveBeenCalled()
@@ -328,7 +328,7 @@ describe('T743 export/jobs/[jobId] DELETE', () => {
   it('不可取消但可删除 → 200 任务已删除', async () => {
     cancelJob.mockResolvedValue(false)
     deleteJob.mockResolvedValue(true)
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j2'), { params: { jobId: 'j2' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j2'), { params: Promise.resolve({ jobId: 'j2' }) })
     expect(res.status).toBe(200)
     expect((await readJson(res)).message).toBe('任务已删除')
     expect(cancelJob).toHaveBeenCalledWith('j2')
@@ -338,27 +338,27 @@ describe('T743 export/jobs/[jobId] DELETE', () => {
   it('不可取消且不可删除 → 404 任务不存在或无法取消', async () => {
     cancelJob.mockResolvedValue(false)
     deleteJob.mockResolvedValue(false)
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j3'), { params: { jobId: 'j3' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j3'), { params: Promise.resolve({ jobId: 'j3' }) })
     expect(res.status).toBe(404)
     expect((await readJson(res)).error).toBe('任务不存在或无法取消')
   })
 
   it('jobId 为空 → 400', async () => {
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/'), { params: { jobId: '' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/'), { params: Promise.resolve({ jobId: '' }) })
     expect(res.status).toBe(400)
     expect(cancelJob).not.toHaveBeenCalled()
   })
 
   it('cancelJob 抛错 → 500 取消/删除任务失败', async () => {
     cancelJob.mockRejectedValue(new Error('挂了'))
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j4'), { params: { jobId: 'j4' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j4'), { params: Promise.resolve({ jobId: 'j4' }) })
     expect(res.status).toBe(500)
     expect((await readJson(res)).error).toBe('取消/删除任务失败')
   })
 
   it('未登录 → 401 透传', async () => {
     authMock.mockResolvedValue(NextResponse.json({ error: '无令牌' }, { status: 401 }))
-    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j5'), { params: { jobId: 'j5' } })
+    const res: any = await jobDELETE(mkDel('http://localhost/api/export/jobs/j5'), { params: Promise.resolve({ jobId: 'j5' }) })
     expect(res.status).toBe(401)
     expect(cancelJob).not.toHaveBeenCalled()
   })
@@ -380,7 +380,7 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
 
   it('文件存在 → 200 且 Content-Type 为 xlsx、Content-Disposition 附件、Cache-Control no-cache、长度正确、内容一致', async () => {
     stubFileOk()
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_1700000000001_job1/download'), { params: { jobId: 'export_1700000000001_job1' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_1700000000001_job1/download'), { params: Promise.resolve({ jobId: 'export_1700000000001_job1' }) })
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Type')).toBe(XLSX_CT)
     expect(res.headers.get('Content-Disposition')).toContain('attachment')
@@ -393,27 +393,27 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
 
   it('文件名回显：不同 jobId → disposition 含该文件名', async () => {
     stubFileOk(Buffer.from('x'), 1)
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_42_abc/download'), { params: { jobId: 'export_42_abc' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_42_abc/download'), { params: Promise.resolve({ jobId: 'export_42_abc' }) })
     expect(res.headers.get('Content-Disposition')).toContain('export_42_abc.xlsx')
   })
 
   it('文件不存在（access 抛错）→ 404 文件不存在或已过期', async () => {
     if (hasTaskRepo) fsp.realpath.mockRejectedValue(new Error('ENOENT'))
     fsp.access.mockRejectedValue(new Error('ENOENT'))
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/ghost/download'), { params: { jobId: 'export_1700000000002_ghost' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/ghost/download'), { params: Promise.resolve({ jobId: 'export_1700000000002_ghost' }) })
     expect(res.status).toBe(404)
     expect((await readJson(res)).error).toContain('文件不存在')
   })
 
   it('jobId 为空 → 400 缺少 jobId 参数', async () => {
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs//download'), { params: { jobId: '' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs//download'), { params: Promise.resolve({ jobId: '' }) })
     expect(res.status).toBe(400)
     expect(fsp.access).not.toHaveBeenCalled()
   })
 
   it('未登录 → 401 透传，不读文件', async () => {
     authMock.mockResolvedValue(NextResponse.json({ error: '无令牌' }, { status: 401 }))
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/j/download'), { params: { jobId: 'j' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/j/download'), { params: Promise.resolve({ jobId: 'j' }) })
     expect(res.status).toBe(401)
     expect(fsp.access).not.toHaveBeenCalled()
   })
@@ -421,7 +421,7 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
   it('readFile 抛错（access 通过后读失败）→ 500 下载文件失败', async () => {
     stubFileOk()
     fsp.readFile.mockRejectedValue(new Error('IO error'))
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/jobE/download'), { params: { jobId: 'export_1700000000003_jobe' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/jobE/download'), { params: Promise.resolve({ jobId: 'export_1700000000003_jobe' }) })
     expect(res.status).toBe(500)
     expect((await readJson(res)).error).toBe('下载文件失败')
   })
@@ -429,13 +429,13 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
   it('stat 抛错 → 500', async () => {
     stubFileOk()
     fsp.stat.mockRejectedValue(new Error('stat fail'))
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/jobS/download'), { params: { jobId: 'export_1700000000004_jobs' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/jobS/download'), { params: Promise.resolve({ jobId: 'export_1700000000004_jobs' }) })
     expect(res.status).toBe(500)
   })
 
   it('路径穿越 jobId（../secret）→ workspace 树 400 jobId 参数格式非法且不读文件；project 树拼为 /tmp/exports/../secret.xlsx 并走 access（mock 成功则 200，锁定差异）', async () => {
     stubFileOk()
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/x/download'), { params: { jobId: '../secret' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/x/download'), { params: Promise.resolve({ jobId: '../secret' }) })
     if (hasTaskRepo) {
       expect(res.status).toBe(400)
       expect((await readJson(res)).error).toContain('参数格式非法')
@@ -452,7 +452,7 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
   it('含斜杠/编码残留的 jobId → workspace 树 400；project 树无此门禁（仅断言其不做格式拒绝）', async () => {
     stubFileOk()
     const malicious = 'a%2fb'
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/x/download'), { params: { jobId: malicious } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/x/download'), { params: Promise.resolve({ jobId: malicious }) })
     if (hasTaskRepo) {
       expect(res.status).toBe(400)
       expect(fsp.readFile).not.toHaveBeenCalled()
@@ -463,7 +463,7 @@ describe('T743 export/jobs/[jobId]/download GET', () => {
 
   it('合法 export_<ts>_<base36> jobId 在双树均可下载', async () => {
     stubFileOk()
-    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_1700000000000_x7k2/download'), { params: { jobId: 'export_1700000000000_x7k2' } })
+    const res: any = await downloadGET(mkGet('http://localhost/api/export/jobs/export_1700000000000_x7k2/download'), { params: Promise.resolve({ jobId: 'export_1700000000000_x7k2' }) })
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Disposition')).toContain('export_1700000000000_x7k2.xlsx')
   })

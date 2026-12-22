@@ -13,12 +13,13 @@ import { dataImportService } from '@/lib/import'
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: { taskId: string } }
+  { params }: { params: Promise<{ taskId: string }> }
 ) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const task = dataImportService.getTask(params.taskId)
+    const { taskId } = await params
+    const task = dataImportService.getTask(taskId)
 
     if (!task) {
       return NextResponse.json({ error: '任务不存在' }, { status: 404 })
@@ -27,7 +28,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       task,
-      progress: dataImportService.getProgress(params.taskId),
+      progress: dataImportService.getProgress(taskId),
     })
   } catch (error) {
     console.error('获取导入任务失败:', error)
@@ -45,12 +46,13 @@ export async function GET(
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { taskId: string } }
+  { params }: { params: Promise<{ taskId: string }> }
 ) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const cancelled = dataImportService.cancelTask(params.taskId)
+    const { taskId } = await params
+    const cancelled = dataImportService.cancelTask(taskId)
 
     if (!cancelled) {
       return NextResponse.json({ error: '无法取消任务' }, { status: 400 })

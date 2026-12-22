@@ -109,7 +109,7 @@ const postJson = (url: string, body: unknown, headers: Record<string, string> = 
     headers: { 'Content-Type': 'application/json', ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   })
-const params = (jobId: string) => ({ params: { jobId } })
+const params = (jobId: string) => ({ params: Promise.resolve({ jobId }) })
 
 // ==================== 1. 未授权透传（401 / 403，业务零调用） ====================
 describe('R155-T856 未授权透传：auth 非 200 原样返回且不进业务', () => {

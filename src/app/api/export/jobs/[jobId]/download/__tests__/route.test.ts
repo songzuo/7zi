@@ -31,7 +31,7 @@ function makeRequest(jobId: string): NextRequest {
 }
 
 async function call(jobId: string) {
-  return GET(makeRequest(jobId), { params: { jobId } })
+  return GET(makeRequest(jobId), { params: Promise.resolve({ jobId }) })
 }
 
 describe('T644 GET /api/export/jobs/[jobId]/download 路径穿越防护', () => {

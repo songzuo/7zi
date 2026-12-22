@@ -34,7 +34,7 @@ function getExportService(): ExportService {
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: { jobId: string } }
+  { params }: { params: Promise<{ jobId: string }> }
 ) {
   // 认证检查
   const authResponse = await authMiddleware(request)
@@ -43,7 +43,7 @@ export async function GET(
   }
 
   try {
-    const { jobId } = params
+    const { jobId } = await params
 
     if (!jobId) {
       return NextResponse.json(
@@ -90,7 +90,7 @@ export async function GET(
  */
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { jobId: string } }
+  { params }: { params: Promise<{ jobId: string }> }
 ) {
   // 认证检查
   const authResponse = await authMiddleware(request)
@@ -99,7 +99,7 @@ export async function DELETE(
   }
 
   try {
-    const { jobId } = params
+    const { jobId } = await params
 
     if (!jobId) {
       return NextResponse.json(

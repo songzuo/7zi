@@ -470,7 +470,7 @@ describe('GET /api/import/[taskId]', () => {
     h.requireBearerAuth.mockResolvedValue(authFail())
 
     const res = await taskGET(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
 
     expect(res.status).toBe(401)
@@ -479,7 +479,7 @@ describe('GET /api/import/[taskId]', () => {
 
   it('任务存在时返回任务与进度', async () => {
     const res = await taskGET(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
     const body = await res.json()
 
@@ -494,7 +494,7 @@ describe('GET /api/import/[taskId]', () => {
     h.getTask.mockReturnValue(undefined)
 
     const res = await taskGET(new NextRequest('http://localhost/api/import/none'), {
-      params: { taskId: 'none' },
+      params: Promise.resolve({ taskId: 'none' }),
     })
     const body = await res.json()
 
@@ -508,7 +508,7 @@ describe('GET /api/import/[taskId]', () => {
     })
 
     const res = await taskGET(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
 
     expect(res.status).toBe(500)
@@ -521,7 +521,7 @@ describe('DELETE /api/import/[taskId]', () => {
     h.requireBearerAuth.mockResolvedValue(authFail())
 
     const res = await taskDELETE(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
 
     expect(res.status).toBe(401)
@@ -530,7 +530,7 @@ describe('DELETE /api/import/[taskId]', () => {
 
   it('取消成功时返回 success', async () => {
     const res = await taskDELETE(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
     const body = await res.json()
 
@@ -544,7 +544,7 @@ describe('DELETE /api/import/[taskId]', () => {
     h.cancelTask.mockReturnValue(false)
 
     const res = await taskDELETE(new NextRequest('http://localhost/api/import/none'), {
-      params: { taskId: 'none' },
+      params: Promise.resolve({ taskId: 'none' }),
     })
     const body = await res.json()
 
@@ -558,7 +558,7 @@ describe('DELETE /api/import/[taskId]', () => {
     })
 
     const res = await taskDELETE(new NextRequest('http://localhost/api/import/task-1'), {
-      params: { taskId: 'task-1' },
+      params: Promise.resolve({ taskId: 'task-1' }),
     })
 
     expect(res.status).toBe(500)
