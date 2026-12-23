@@ -1,9 +1,10 @@
+// @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const h = vi.hoisted(() => ({
   createTask: vi.fn(), executeTask: vi.fn(), getTask: vi.fn(), getProgress: vi.fn(),
-  cancelTask: vi.fn(), previewFile: vi.fn(), detectFormat: vi.fn((n: string) => 'csv'),
+  cancelTask: vi.fn(), previewFile: vi.fn(), detectFormat: vi.fn((n: string) => 'csv'), getAllTasks: vi.fn(),
   generate: vi.fn(), generateCustom: vi.fn(),
   getTemplates: vi.fn(), getSupportedTemplateTypes: vi.fn(),
   getAutocompleteSuggestions: vi.fn(),
@@ -12,8 +13,12 @@ const h = vi.hoisted(() => ({
   unifiedSearch: vi.fn(),
   emailInit: vi.fn(), emailSend: vi.fn(),
   verify: vi.fn(), getById: vi.fn(),
+  requireBearerAuth: vi.fn(),
 }))
-const IMPORT_SVC = { dataImportService: { createTask: h.createTask, executeTask: h.executeTask, getTask: h.getTask, getProgress: h.getProgress, cancelTask: h.cancelTask, previewFile: h.previewFile, detectFormat: h.detectFormat } }
+// R312-A：import/reports/search 路由已接入 requireBearerAuth()（src/lib/auth/require-bearer.ts），
+// 不 mock 会被 401 拦掉，永远走不到被测分支。这里按仓内既有范式（R311 t743-coverage）mock 成通过态。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: h.requireBearerAuth }))
+const IMPORT_SVC = { dataImportService: { createTask: h.createTask, executeTask: h.executeTask, getTask: h.getTask, getAllTasks: h.getAllTasks, getProgress: h.getProgress, cancelTask: h.cancelTask, previewFile: h.previewFile, detectFormat: h.detectFormat } }
 vi.mock('@/lib/import', () => IMPORT_SVC)
 vi.mock('@/lib/ai/reports', () => ({ reportGenerator: { generate: h.generate, generateCustom: h.generateCustom, getTemplates: h.getTemplates, getSupportedTemplateTypes: h.getSupportedTemplateTypes } }))
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
@@ -32,11 +37,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.detectFormat.mockImplementation((n: string) => n.endsWith('.json') ? 'json' : 'csv')
   h.executeTask.mockResolvedValue(undefined)
+  // R312-A：templates 路由自 T1004 起对 ?type= / ?language= 做枚举白名单校验
+  // （src/app/api/reports/templates/route.ts:31-38，非法值 400）。
+  // 原 fixture 用的 'sales' / 'hr' 不在 ReportTemplateType 枚举内，会被 400 拦掉，
+  // 故改用真实枚举值（src/lib/ai/reports/types.ts:12-41）。
   h.getTemplates.mockReturnValue([
-    { id: 't1', type: 'sales', name: 'Sales', description: 'd1', version: '1', supportedLanguages: ['zh-CN', 'en-US'], supportedTones: ['formal'], variables: [{ key: 'k', label: 'L', type: 'string', required: true, description: 'vd' }], metadata: {} },
-    { id: 't2', type: 'hr', name: 'HR', description: 'd2', version: '2', supportedLanguages: ['ja-JP'], supportedTones: ['casual'], variables: [], metadata: { a: 1 } },
+    { id: 't1', type: 'project_progress', name: 'Sales', description: 'd1', version: '1', supportedLanguages: ['zh-CN', 'en-US'], supportedTones: ['formal'], variables: [{ key: 'k', label: 'L', type: 'string', required: true, description: 'vd' }], metadata: {} },
+    { id: 't2', type: 'team_performance', name: 'HR', description: 'd2', version: '2', supportedLanguages: ['ja-JP'], supportedTones: ['casual'], variables: [], metadata: { a: 1 } },
   ])
   h.getSupportedTemplateTypes.mockReturnValue(['sales', 'hr'])
+  h.getAllTasks.mockReturnValue([])
   h.getAutocompleteSuggestions.mockResolvedValue([{ text: 'alpha' }, { text: 'alphabet' }, { text: 'alps' }])
   h.getRecent.mockResolvedValue([{ query: 'foo', resultCount: 3, target: 'all' }])
   h.getByTarget.mockResolvedValue([{ query: 'bar', resultCount: 1, target: 'tasks' }])
@@ -45,6 +55,7 @@ beforeEach(() => {
   h.getAll.mockResolvedValue([{ query: 'foo' }, { query: 'bar' }, { query: 'Trendy' }])
   h.unifiedSearch.mockResolvedValue({ results: [{ id: 'r1' }], pagination: { total: 1, limit: 50, offset: 0 }, statistics: { count: 1 } })
   h.verify.mockResolvedValue({ valid: true, payload: { role: 'admin', permissions: [] } })
+  h.requireBearerAuth.mockResolvedValue({ ok: true, user: { userId: 'u-test' } })
   h.getById.mockResolvedValue({ id: 'log1', action: 'login' })
   delete process.env.RESEND_API_KEY
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -145,9 +156,9 @@ describe('T739 reports', () => {
     const { GET } = await import('../reports/templates/route')
     let res = await GET(getReq('/api/reports/templates'))
     let j = await res.json(); expect(res.status).toBe(200); expect(j.data.total).toBe(2); expect(j.data.templates[0].variables[0].key).toBe('k')
-    res = await GET(getReq('/api/reports/templates?type=hr')); j = await res.json(); expect(j.data.total).toBe(1); expect(j.data.templates[0].id).toBe('t2')
+    res = await GET(getReq('/api/reports/templates?type=team_performance')); j = await res.json(); expect(j.data.total).toBe(1); expect(j.data.templates[0].id).toBe('t2')
     res = await GET(getReq('/api/reports/templates?language=ja-JP')); j = await res.json(); expect(j.data.total).toBe(1)
-    res = await GET(getReq('/api/reports/templates?type=hr&language=zh-CN')); j = await res.json(); expect(j.data.total).toBe(0); expect(j.data.templates).toEqual([])
+    res = await GET(getReq('/api/reports/templates?type=team_performance&language=zh-CN')); j = await res.json(); expect(j.data.total).toBe(0); expect(j.data.templates).toEqual([])
   })
   it('templates failure -> error response (non-200)', async () => {
     h.getTemplates.mockImplementation(() => { throw new Error('boom') })
@@ -157,10 +168,11 @@ describe('T739 reports', () => {
   })
   it('generate GET options structure', async () => {
     const { GET } = await import('../reports/generate/route')
-    const res = await GET()
+    // R312-A：GET 需要合法的 NextRequest（此前传 undefined → requireBearerAuth 读 headers 抛错）
+    const res = await GET(getReq('/api/reports/generate') as never)
     const j = await res.json()
     expect(res.status).toBe(200); expect(j.data.supportedTypes).toEqual(['sales', 'hr'])
-    expect(j.data.templates[0]).toMatchObject({ id: 't1', type: 'sales' })
+    expect(j.data.templates[0]).toMatchObject({ id: 't1', type: 'project_progress' })
     expect(j.data.options.timeRanges).toContain('custom')
   })
   it('generate POST missing timeRange ->400 validation', async () => {
@@ -344,6 +356,83 @@ describe('T739 monitoring/realtime + audit/[id]', () => {
   })
 })
 
+describe('T739 鉴权拒绝分支 (R312-A)', () => {
+  /** 让 requireBearerAuth 走拒绝分支：返回 401 且不带 user */
+  const rejectAuth = () =>
+    h.requireBearerAuth.mockResolvedValue({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+
+  it('import POST 无鉴权 -> 401，且不创建导入任务', async () => {
+    rejectAuth()
+    const { POST } = await import('../import/route')
+    const fd = new FormData(); fd.set('file', new File(['x'], 'd.csv')); fd.set('options', JSON.stringify({}))
+    const res = await POST(fdReq('/api/import', fd) as never)
+    expect(res.status).toBe(401)
+    expect(h.createTask).not.toHaveBeenCalled()
+    expect(h.executeTask).not.toHaveBeenCalled()
+  })
+
+  it('import GET 无鉴权 -> 401，且不查任务列表', async () => {
+    rejectAuth()
+    const { GET } = await import('../import/route')
+    const res = await GET(getReq('/api/import') as never)
+    expect(res.status).toBe(401)
+    expect(h.getTask).not.toHaveBeenCalled()
+  })
+
+  it('import/[taskId] GET 无鉴权 -> 401，且不查任务', async () => {
+    rejectAuth()
+    const { GET } = await import('../import/[taskId]/route')
+    const res = await GET(getReq('/api/import/x') as never, { params: { taskId: 'x' } } as never)
+    expect(res.status).toBe(401)
+    expect(h.getTask).not.toHaveBeenCalled()
+    expect(h.getProgress).not.toHaveBeenCalled()
+  })
+
+  it('reports/generate GET 无鉴权 -> 401，且不读模板', async () => {
+    rejectAuth()
+    const { GET } = await import('../reports/generate/route')
+    const res = await GET(getReq('/api/reports/generate') as never)
+    expect(res.status).toBe(401)
+    expect(h.getTemplates).not.toHaveBeenCalled()
+    expect(h.getSupportedTemplateTypes).not.toHaveBeenCalled()
+  })
+
+  it('reports/custom POST 无鉴权 -> 401，且不生成报表', async () => {
+    rejectAuth()
+    const { POST } = await import('../reports/custom/route')
+    const res = await POST(jsonReq('/api/reports/custom', { title: 'T', timeRange: 'month', sections: [{ type: 'text' }] }) as never)
+    expect(res.status).toBe(401)
+    expect(h.generateCustom).not.toHaveBeenCalled()
+  })
+
+  it('search/autocomplete GET 无鉴权 -> 401，且不查自动补全', async () => {
+    rejectAuth()
+    const { GET } = await import('../search/autocomplete/route')
+    const res = await GET(getReq('/api/search/autocomplete?q=x') as never)
+    expect(res.status).toBe(401)
+    expect(h.getAutocompleteSuggestions).not.toHaveBeenCalled()
+  })
+
+  it('search/history GET 无鉴权 -> 401，且不查历史', async () => {
+    rejectAuth()
+    const { GET } = await import('../search/history/route')
+    const res = await GET(getReq('/api/search/history') as never)
+    expect(res.status).toBe(401)
+    expect(h.getRecent).not.toHaveBeenCalled()
+  })
+
+  it('search/v2 GET 无鉴权 -> 401，且不调用搜索引擎', async () => {
+    rejectAuth()
+    const { GET } = await import('../search/v2/route')
+    const res = await GET(getReq('/api/search/v2?q=x') as never)
+    expect(res.status).toBe(401)
+    expect(h.unifiedSearch).not.toHaveBeenCalled()
+  })
+})
+
 describe('T739 extra branches', () => {
   it('import GET taskId lookup throws ->500', async () => {
     h.getTask.mockImplementation(() => { throw new Error('x') })
@@ -358,7 +447,8 @@ describe('T739 extra branches', () => {
   it('reports generate GET failure -> error', async () => {
     h.getSupportedTemplateTypes.mockImplementation(() => { throw new Error('x') })
     const { GET } = await import('../reports/generate/route')
-    expect((await GET()).status).toBeGreaterThanOrEqual(400)
+    // R312-A：GET 需要合法的 NextRequest（此前传 undefined → requireBearerAuth 读 headers 抛错）
+    expect((await GET(getReq('/api/reports/generate') as never)).status).toBeGreaterThanOrEqual(400)
   })
   it('autocomplete limit=1 slices to one', async () => {
     const { GET } = await import('../search/autocomplete/route')

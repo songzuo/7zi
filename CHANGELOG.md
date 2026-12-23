@@ -7,6 +7,145 @@
 
 ---
 
+## [未发布] / 2026-12-23（R281–R313 收口补登：utils/audit-log/backup/cache 缺陷修复、中间件与 API 扩容、Next 16 `params` Promise 迁移、文档索引一致性收口）
+
+> **依据来源**：① `git log --oneline` 实测区间 **`12004d68a2`（2026-12-16，R281-A）～ `ebe6fc5841`（2026-12-23，R311 入库）**，共 39 个提交（`git log --since=2026-12-16 --until=2026-12-24` 实测）；② `docs/reports/` 下已归档的 R281–R313 轮次报告（实测各轮报告份数：R281=2、R282=3、R283=3、R284=3、R285=2、R286=3、R287=2、R288=3、R289=3、R290=2、R291=4、R292=3、R293=3、R294=0、R295=0、R296=2、R297=1、R298=2、R299=3、R300=1、R301=2、R302=3、R303=3、R304=3、R305=2、R306=2、R307=3、R308=2、R309=3、R310=3、R311=3、R312=2、R313=2）；③ `DEV_TASKS_*.md` 任务书（R281–R312 在库，R314 为本轮任务书）。
+> **本段由 R314-C 子代理于 2026-12-23 收口补登**，只登记能从上述 git log / 归档报告中核实的实际改动（文件名、用例数、模块名），**未核实的轮次一律标注「待人工确认」，不臆造数字**。
+> 版本口径不变：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**，`package.json` 与锁文件未改动。
+
+### 🐛 Bug 修复
+
+- **R281-A（`12004d68a2`）** — `src/lib/utils/download.ts` 分片下载把 object URL 字符串当文件内容（用户下载到 `"blob:..."` 文本）且从不 revoke；`src/lib/utils/browser.ts` 剪贴板回退分支丢弃 `execCommand('copy')` 返回值、失败仍返回 `true`；`src/lib/utils/env.ts` `checkMediaQuery` 未防御 `window.matchMedia` 缺失。同步更新 3 个边界测试文件（`browser-boundaries-20261216` / `download-boundaries-20261216` / `env-boundaries-20261216`）。
+- **R282-A（`10c1c5c57f`）** — `src/lib/audit-log/export-service.ts` 修复 CSV 注入、路径穿越与解析丢行三处缺陷（该文件 283 行改动），新增 `export-service-r282.test.ts`（504 行）。
+- **R283-A（`6d8f6a463c`）** — `src/lib/cache/MultiLevelCache.ts` 修复预热丢 key 与标签过期滞留缺陷（88 行改动），新增 `multilevel-r283.test.ts`（323 行）。
+- **R284-A（`328017d08c`）** — `src/lib/import/validator.ts` 实现 `unique` 跨行去重校验，并修正统计口径与自定义规则异常语义（234 行改动），新增 `validator-r284.test.ts`（474 行）。
+- **R285-A** — `src/lib/security/masking.ts` 修复四处脱敏失效/信息泄露（`maskIdCard` 位数错且泄露出生日期、`maskPhone` 非 11 位完全放行、`maskAddress` 只匹配到首个「市/区/县」、`maskEmail` 单字符用户名不掩码）；新增 `masking-r285.test.ts` 35 条用例，实测 **2 files / 60 tests 全绿**（旧 `masking.test.ts` 25 条 + 新 35 条）。报告：`docs/reports/2026-12-18-R285-A-masking-bugfix.md`。
+- **R286-A** — 按 `dead-code-analysis.json` 清理 `src/lib/middleware/api-performance.ts`、`compression.ts`、`security.ts` 死代码与未用导出（报告自述移除 95 个函数、11 个常量、30 个未用导出、14 个未用导入，仅动生产文件）。
+- **R288-A（`a0bd0a0bd9`）** — `src/lib/auth/service.ts` `expiresAt` 类型修复（Date → number），2 文件改动。
+- **R289-B** — 修复 `src/lib/middleware/with-request-size-limit.ts` 只信任 `content-length` 的绕过漏洞（客户端不发 `content-length` / chunked 传输时限制失效），同步修正测试文件。
+- **R292-A** — 修复 `/api/database/health` 生产环境跨域误封（改用仓内既有 `src/middleware/cors.ts`，并采用 fail-closed：生产未配置 `CORS_ALLOWED_ORIGINS` 即不放行），新增 `cors-health.test.ts` 16 条用例。
+- **R292-B** — `src/lib/websocket/compression/message-cache.ts`（581 行生产源码）摘除 `@ts-nocheck` 并真修复类型错误。
+- **R293-B** — 修复 `src/lib/api/utils.ts` 的 `parsePaginationParams` 产出 NaN 缺陷，统一到 `src/lib/api/pagination.ts` 的 `parseBoundedIntParam` 语义基准。
+- **R296-A** — 修复 `src/hooks/useThemeEnhanced.ts` 系统偏好（暗色）首帧判定失败（`ab8c7207c4` 摘除 `@ts-nocheck` 后暴露的真实生产缺陷，非测试问题）。
+- **R296-B** — 修复批量导出在 `preparing` 阶段进度丢失，以及 `AnalyticsChart` 柱状图多系列断言。
+- **R297-A** — 修复 Analytics Dashboard 集成测试 5 个 timeout（fake timers 泄漏 + DOM 桩破坏 RTL render + 导出按钮定位错误），**18/18 通过**，未改动任何生产代码。
+- **R298-A** — 修复 Analytics 按钮 `title` 重复的可访问性缺陷。
+- **R300** — 通知模块缺陷修复 + 鉴权去重收口：search 的 LIKE 通配符改按字面量匹配（`LIKE ? ESCAPE '\'`）、`status` 切到 `unread`/`archived` 时清空 `read_at`（仅 `read` 写 `read_at`）、三路由鉴权实现去重；新增 `R300-B-notifications-auth-semantics.test.ts` 17 例。
+- **R305-A** — `/api/admin/rate-limit/**` 鉴权实现收敛到共享 `checkAdminAuth()`，消除各路由自带的本地 `checkAuth()` 重复实现。
+- **R306-A** — Next.js 16.5.1 动态路由 `params` 由普通对象改为 `Promise` 语义，迁移 4 个路由文件（`admin/rate-limit/rules/[id]`、`export/jobs/[jobId]`、`export/jobs/[jobId]/download`、`import/[taskId]`）及 5 个相关测试文件。
+- **R307-B / R309-C** — 新增 `/api/v1/feedback` 反馈统计摘要 API（`src/app/api/v1/feedback/route.ts` 191 行 + `src/types/feedback-summary.ts` 44 行）。
+- **R309-C** — 修复 `/api/v1/feedback` 六项遗留缺陷：D1 空表分类计数 `null` 与类型声明不符（SQL 侧改 `COALESCE`、JS 侧 `?? 0`，涉 21 个计数字段 + `total`）；D2 头部 doc comment 路径与实际注册路径不符；D3 趋势窗口混用本地时区与 UTC（新增 `buildUtcDateWindow(days)`，窗口固定 7 个自然日）；D4 趋势 SQL `ORDER BY date DESC LIMIT 7` 语义偏窄（改为窗口起点 `WHERE DATE(created_at) >= ?` + `GROUP BY`）并删除 `sevenDaysAgo` 死变量；D5 `average_rating` 对 `undefined` 会算出 `NaN`（改 `Number.isFinite` 判定）；D6 路由本体无鉴权（补 `requireBearerAuth()`，鉴权失败不访问数据库，与 proxy 形成双保险）。
+- **R310-A** — 收敛 `/api/ratings/[id]/helpful`「有用」投票去重实现：删除 `src/app/api/ratings/route.ts` 中实际不会被 Next.js 绑定的死导出 `POST_HELPFUL`（该导出带 `helpful_votes` 表去重与身份验签，而生效的 `[id]/helpful` 实现两者皆无）。
+- **R310-B** — `PUT /api/workflow/[id]` 从 write-then-validate 改为 validate-first：校验失败不再写库、不再虚增 `version`、身份不再采信请求体。
+- **R311-B** — `src/app/api/a2a/registry/[id]/heartbeat/route.ts` 迁移到 Next 16 Promise `params` 语义（修复 `id` 恒为 `undefined` 导致必 404）。
+
+### ✨ 新功能
+
+- **R282-C** — 收口 `src/lib/utils/text.ts` 文本工具模块（221 行新增）并接入 `src/lib/utils/index.ts` barrel 导出，新增 `docs/UTILS_API.md`。
+- **R283-C** — `src/lib/audit-log/compliance-service.ts` 新增统一合规报告导出入口（CSV 注入防护 + 路径收敛，216 行改动），新增 `docs/AUDIT_LOG_EXPORT.md`（196 行）。
+- **R284-C** — `src/lib/backup/backup-core.ts` 新增 `verifyBackupIntegrity` 备份完整性校验（181 行）并从 `src/lib/backup/index.ts` 导出，新增 `docs/BACKUP_INTEGRITY.md`（214 行）。
+- **R285-C** — 新增 `src/lib/security/audit-redaction.ts` 审计日志敏感字段自动脱敏模块，`src/lib/security/audit.ts` 最小接入（默认关闭、零行为变更），新增 `docs/AUDIT_REDACTION.md`；配套 `audit-redaction-r285.test.ts` 35 条用例。
+- **R286-C** — 新增 `src/lib/middleware/with-request-size-limit.ts` 请求体大小限制中间件（默认 `maxBytes=2MB`，超限返回 413，支持自定义 `errorMessage` 与 `onExceed` 钩子），新增 `docs/REQUEST_SIZE_LIMIT.md`。
+- **R287-C** — 新增 `src/lib/middleware/with-idempotency-key.ts`（273 行）幂等键中间件：读 `Idempotency-Key` 头（大小写不敏感）、按 method + path 作用域缓存响应（默认 TTL 24h、`maxEntries` 1000 LRU 淘汰）、重放响应带 `Idempotent-Replay: true` 头；新增 `docs/IDEMPOTENCY_KEY.md`（182 行）。
+- **R289-A** — 新增 `src/lib/middleware/with-timeout.ts` 路由硬超时包装器（默认 30000ms，超时返回 504 + `X-Request-Timeout: true`，计时器在 finally 分支无条件清理、错误不吞）。
+- **R290-B** — 新增 `src/lib/middleware/with-csp.ts`（250 行）Content Security Policy 中间件，配套 `with-csp.test.ts`（229 行）。
+- **R291-C** — 新增 notifications API：`src/app/api/notifications/route.ts`（359 行）+ `src/lib/db/notifications.ts`（392 行）+ `src/app/api/notifications/__tests__/route.test.ts`（498 行）+ `src/lib/db/__tests__/notifications-db.test.ts`（226 行），新增 `docs/NOTIFICATIONS_API.md`。
+- **R293-A** — 补齐通知单条操作端点 `/api/notifications/[id]`（GET/PATCH/DELETE），新增 `src/app/api/notifications/[id]/__tests__/route.test.ts` 47 例 + `notifications-update-db.test.ts` 8 例（真实 better-sqlite3 内存库）。
+- **R294** — 修复 `src/lib/api/health.ts` 断裂导入并落地详细健康检查（该提交 5 文件 / +1046 −88）。
+- **R306-C / R307-C** — 限流统计 repository 收口：`src/lib/rate-limit-dashboard/database.ts` 新增 212 行 repository 方法，`src/app/api/admin/rate-limit/statistics/route.ts` 去掉绕过 TS 私有可见性的 `repositories.rateLimitEvents['db']` 裸 handle 与路由层手写 6+ 段 SQL（−156 行）。
+- **R301-A / R302-A** — 通知中心服务端模式接线 + 「全部标为已读」批量能力（`src/components/NotificationCenter/**`、`src/lib/notifications/store.ts`）。
+- **R299-B** — 新增通知批量操作 API。
+
+### 🧪 Tests
+
+- **R281-B** — `src/lib/api/` 三个零直测模块补齐：新增 `timeout-wrapper-r281.test.ts` 35 例、`retry-decorator-r281.test.ts` 25 例、`api-response-wrapper-r281.test.ts` 39 例，**合计 99 例**，仅新增测试未改生产代码。
+- **R282-B** — `src/lib/audit-log/storage` 文件存储直测 **51 例**（新增 `file-storage-r282.test.ts`，878 行）。
+- **R283-B** — 缓存层直测 **77 例**：`redis-store-r283.test.ts`（284 行）+ `redis-cluster-client-r283.test.ts`（857 行）。
+- **R284-B** — backup 分支覆盖补齐 **92 例**：`r284-encryption-compression.test.ts`（536 行）+ `r284-data-export.test.ts`（478 行）。
+- **R286-B** — 死代码守卫测试 **56 例**（28 条死符号断言 + 3 条未用导入 + 25 条存活导出断言）。
+- **R287-B** — 中间件 barrel 守卫测试**新增 167 例**（要求 ≥30），逐符号生成独立 `it()`，两个 barrel 合计 90 条。
+- **R288-B** — `with-idempotency-key` 中间件测试 **24/24 全绿**（同 key 不同路径/不同方法、TTL、`maxEntries` LRU 淘汰、注入外部 `cache` Map 等）。
+- **R291-B** — API 工具层直测（`R291-api-utilities.test.ts`，745 行）。
+- **R293-C** — `user-messages` + `api-performance-logger` 直测补齐，**新增 204 条用例全绿**。
+- **R298-C** — 导出模块边界测试补齐，**127 例**。
+- **R299-C** — 通知边界测试 **110 例**。
+- **R301-B** — notifications 路由契约测试 **34 例**（列表/创建 16、单条 9、批量 9），实测 **5 files / 131 tests 全绿**。
+- **R302-B / R302-C** — 通知批量已读新增 **12 例**（基准 79 例全绿，总 ≥91 例全绿）；R302-C 基准测试通过，结论为「当前不存在需立即修复的性能热点」。
+- **R303-C** — tools 路径安全测试 **39 例**（要求 ≥18），旧实现下 22 例为真实缺陷复现（路径前缀绕过等）。
+- **R304-A / R304-B / R304-C** — 用户资料路由加固 **26 例**（`profile-route.test.ts` 270 行）+ SSE 路由副本去重 + hooks 解析统一到 `parseSSEMessage`（`R304-C-hooks-parsing.test.ts` 287 行 + `sse-frame-contract.test.ts` 247 行），提交信息实测 **283 例绿**。
+- **R305-B** — 搜索 API 三路由契约测试 **57 例**（`/api/search/autocomplete`、`/api/search/history`、`/api/search/v2`），实测 **4 个测试文件 / 146 例全绿**，退出码 0。
+- **R308-A / R308-B** — `/api/data/export` 鉴权契约测试 **7 例**（新增 `route.test.ts` 139 行）+ 反馈摘要测试 **2 个文件**（`/api/v1/feedback/__tests__/route.test.ts` 330 行、`empty-table.integration.test.ts` 180 行）。
+- **R310-C** — 新增**文档↔路由一致性测试**（9 条断言）；写测试过程中额外发现并修复 4 处既有文档漂移（`/api/health` 缺 HEAD、`/api/csrf-token` 缺 POST、`/api/a2a/jsonrpc` 缺 OPTIONS、`/api/admin/rate-limit/rules/[id]` 缺 OPTIONS）。
+- **R311-A** — 清零 `src/app/api/workflow/**` **99 个红灯**（补 `require-bearer` mock + 新增 401 分支断言 + 修正过期 status 契约），结论为 **真实业务缺陷 0 个**、未删除任何既有用例（新增 5 条鉴权断言）。
+- **R312-A** — 清零 7 个测试文件的**鉴权类假红灯**：前 **103 failed / 84 passed** → 后 **0 failed / 216 passed**（净增 28 例），逐文件为 `t739-misc-api` 28→0 failed、28→43 passed；`analytics/api.test.ts` 13→0；`analytics/export/route.t746-coverage` 11→0；`performance/alerts/route.t746-coverage` 19→0；`admin/t742-admin-rca-coverage` 29→0、36→74 passed；`admin/admin-auth.test.ts` 1→0（断言加强）；`auth/permissions/T846-auth-permissions` 2→0、5→11 passed。
+- **R312-C** — `/api/revalidate` 响应契约收口为仓内标准 `{ success, data }` 信封（**改测试不改实现**），新增 2 例锁定 `revalidateTag` / `revalidatePath` 实际调用、原有 22 例全部保留并改写断言；`pagination-routes-contract.test.ts` 单独跑 **77 passed**，并定位跨文件污染源（`src/app/api` 全量跑时 `/api/tasks` 的 NaN 泄漏用例红）。
+- **R313-A** — 核查 `src/app/[locale]/` 下 5 个文件（`about/page.tsx`、`blog/page.tsx`、`contact/page.tsx`、`dashboard/DashboardClient.tsx`、`layout.tsx`）的未使用导入：逐文件人工核查 + `npx eslint <file>` 退出码 0、零告警，**结论为未发现未使用导入**，静态分析报告对这批文件属误报。
+
+### 📚 Docs
+
+- **R282-C** — 新增 `docs/UTILS_API.md`（55 行）。
+- **R283-C** — 新增 `docs/AUDIT_LOG_EXPORT.md`（196 行）。
+- **R284-C** — 新增 `docs/BACKUP_INTEGRITY.md`（214 行）。
+- **R285-C** — 新增 `docs/AUDIT_REDACTION.md`（264 行）。
+- **R286-C** — 新增 `docs/REQUEST_SIZE_LIMIT.md`。
+- **R287-C / R288-C** — 新增 `docs/IDEMPOTENCY_KEY.md`（182 行）；R288-C 补 R288 任务书 + 报告索引，并入库 R286/R287 旧报告（`docs/reports/README.md` 追加「轮次报告索引」区块）。
+- **R289-C** — 更新 `src/lib/middleware/README.md`（补写 3 个中间件章节 + Features + Quick Start + 响应头 + 错误响应）与中间件域文档。
+- **R290-A** — 完善中间件 barrel 导出（`src/lib/middleware/index.ts` 新增 Request Size Limit + Request ID 导出）。
+- **R291-C** — 新增 `docs/NOTIFICATIONS_API.md`（214 行）与 `docs/API_UTILITIES_CONTRACT.md`（154 行）。
+- **R292-C** — 补齐中间件域文档（含 `docs/MIDDLEWARE_WRAPPERS.md` 615 行）。
+- **R305-C** — API 文档收口：`docs/API-ENDPOINTS.md` 修正鉴权实现描述并将总方法数 **230 → 240**（GET 106 / POST 77 / DELETE 29 / PUT 13 / PATCH 7 / OPTIONS 6 / HEAD 2）；`docs/API.md` 修正 `checkAdminAuth()` 描述与 `limit` 默认值（1 → 20，对应 `DEFAULT_PAGE_SIZE`）。
+- **R308** — `/api/v1/feedback` 文档收口（`docs/API-ENDPOINTS.md` +118 行、`docs/API.md` +88 行）。
+- **R309** — API 文档收口（tenants 死 handler 迁移与 feedback 缺陷修复同步）。
+- **R310-C** — `docs/API-ENDPOINTS.md` 补齐 **27 个路由文件 / 40 个导出方法**（Workflow 15/22、Ratings 3/6、Tenants 9/12），`docs/API.md` 归档快照三组章节同口径同步。
+- **R311-C** — `docs/API-ENDPOINTS.md` 扩写至 **100% 路由覆盖（137 个路由文件 / 241 个方法 / 30 个族）**，并把一致性测试改为**源码动态推导**（新增族级 / 文件级 / 索引级 / 归属级 / 数字自洽 / 白名单纪律 6 类断言），解决 R310-C 测试「写死 3 项 `REQUIRED_ROUTE_DIRS` 造成已全覆盖错觉」的结构性弱点。
+- **R313-B** — 项目 API 文档更新：为 `src/app/api/projects/route.ts` 的 GET / POST 补齐完整 JSDoc（权限要求 `project:read`、请求头 `x-user-id`、200 成功响应、401/403 错误响应与错误码说明），并同步更新 `src/app/api/projects/__tests__/route.test.ts` 的测试说明注释。
+
+### ♻️ 重构与优化
+
+- **R295** — 摘除 `@ts-nocheck` 类型债（`undo-redo` / `plugins` / `export` / `hooks` / `components`），**22 文件 / +550 −140**，并真修复类型错误而非纯删标记。
+- **R306-C** — 限流统计 SQL 从路由层收敛到 repository 层（统计口径单一事实源，消除 `['db']` 字符串下标绕过 TS 私有可见性）。
+- **R307-C** — 限流统计 repository 收口**复核验证**（R306-C 已完成代码改动，本轮只复核）。
+- **R309-B** — `src/app/api/v1/tenants/route.ts` 死 handler 收口：5 个挂在列表路由文件上的具名导出（Next.js 永不调用）迁移到真实 `[id]/` 动态路由（Next 16 Promise `params`）。
+- **R310-A** — 删除 `/api/ratings` 的死导出 `POST_HELPFUL`，统一「有用」投票语义到生效实现。
+- **R300** — 通知三路由鉴权实现去重收口。
+- **R313-A** — 未使用导入核查（结论：5 个文件均无未使用导入）。
+
+### 🔒 安全
+
+- **R282-A / R283-C** — 审计日志导出服务的 **CSV 注入**与**路径穿越**防护。
+- **R285-A** — 数据脱敏服务四处脱敏失效修复（含 `maskIdCard` 泄露出生日期这一 P0 信息泄露）。
+- **R285-C** — 审计日志敏感字段自动脱敏模块（默认关闭、零行为变更接入）。
+- **R286-C** — 请求体大小限制中间件（2MB / 413）。
+- **R287-C** — 幂等键中间件（默认 TTL 24h / `maxEntries` 1000 LRU）。
+- **R290-B** — CSP 中间件（`withCSP`）。
+- **R289-B** — 请求体大小限制中间件的绕过漏洞修复（不信任单一 `content-length`）。
+- **R292-A** — 生产环境 CORS 误封修复，并改为 fail-closed（未配置 `CORS_ALLOWED_ORIGINS` 即不放行）。
+- **R305-A** — 限流管理路由鉴权收敛到共享 `checkAdminAuth()`，消除各路由自带 `checkAuth()` 重复实现。
+- **R309-C** — `/api/v1/feedback` 路由层显式 `requireBearerAuth()`，鉴权失败不访问数据库。
+- **R310-A** — 「有用」投票去重与身份验签收敛（生效实现此前无去重、无身份）。
+- **R310-B** — `PUT /api/workflow/[id]` 身份不再采信请求体。
+
+### 🧭 文档债与索引一致性（本轮 R314-C 实测）
+
+- **CHANGELOG 补登** — 本段补齐此前停在 R280-C 的 **33 轮（R281–R313）** 成果登记。
+- **文档索引** — `node scripts/gen-docs-index.mjs --check` 实测 **exit 0**（`✓ docs/INDEX.md 自动区块与磁盘现状一致`）；本段与本报告新增后再次 `--write` + `--check` 复核通过。
+- **版本口径五处核对** — 根 `package.json` `version` = `1.14.4`；`README.md` 徽章 `version-1.14.4`；`README.md`「版本历史」表 `| **v1.14.4** | 2026-10-19 |`；本文件 `## [1.14.4] - 2026-10-19`；`docs/INDEX.md` 头部「当前根 `package.json` 为 v1.14.4」—— **五处一致，未 bump**。
+- **`docs/INDEX.md` 正文未改** — 除脚本管理的自动区块外，未修改任何手工正文。
+
+### ⚠️ 待人工确认（本段未登记为已完成）
+
+- **R285-B** — `DEV_TASKS_20261218_0013_R285.md` 指向 `docs/reports/2026-12-18-R285-B-security-tenant-tests.md`，但该报告文件**实测不存在**（R285 目录下仅 R285-A、R285-C 两份）。
+- **R287-A** — `DEV_TASKS_20261218_1013_R287.md` 指向 `docs/reports/2026-12-18-R287-A-bugfix.md`，该文件**实测不存在**（R287 目录下仅 R287-B、R287-C 两份）。R287-B 报告多处提及「R286-A 误删 → R287-A 恢复」的符号恢复成果，但**无独立报告与独立提交可核**。
+- **R294 / R295** — 两轮均有 git 提交（`7031120da6` / `ab8c7207c4`）且改动可从 diff 核实，但 `docs/reports/` 下**无对应轮次报告**（R294=0 份、R295=0 份），本段条目仅依据提交 diff 登记。
+- **R296-A/B** — 有报告（`2026-12-20-R296-A-theme-system-preference.md`、`2026-12-20-R296-B-export-batch-and-chart.md`），但对应提交 `84dde96717` 为合并提交（6 文件），**逐路文件切分待人工确认**。
+- **R302-C** — 报告结论为「当前不存在需立即修复的性能热点」，**具体优化项与量化收益待人工确认**（报告未给出可引用的性能数字）。
+- **R312-B**（`/api/projects` 由桩实现改为真接口：接 `requireBearerAuth`、接真实数据源、GET 列表含权限过滤 / POST 创建返回 201 / DELETE / GET 单项）— 任务书在库，但**截至本轮无归档报告**；工作区 `src/app/api/projects/**` 存在未提交改动，属在制品，**待主管入库并补报告后再登记**。
+- **R313-C** — 任务书/报告目录中**未见 R313-C 报告**，本轮不登记。
+- **R306-B / R305-A** — R306-B（限流管理路由专属测试 + 迁移回归保护）在提交 `1652cbac43` 中含 `params-promise.test.ts`（225 行）与 `route.test.ts`（551 行）等测试文件，但**无独立 R306-B 报告**；R305-A 的任务书指向 `docs/reports/2026-12-22-R305-A-ratelimit-admin-auth.md`，该文件**实测不存在**（R305 目录下仅 R305-B、R305-C 两份）。
+- **R292-C / R291-C 等轮的逐例数字** — 仅登记报告或提交信息中明确出现的数字；其余未给出数字的部分一律未写。
+
+---
+
 ## [未发布] / 2026-12-16（R280-C：文档索引一致性核查、链接校验与版本口径核对）
 
 > 本段由 **R280-C 子代理**于 2026-12-16 依据实测登记（`node scripts/gen-docs-index.mjs --check`、本地相对链接遍历脚本、`git ls-files` + `find` 双口径计数），**只记录本 worker 实测到的事实**，不代填其它 worker 的成果。

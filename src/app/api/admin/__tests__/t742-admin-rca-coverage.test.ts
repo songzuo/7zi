@@ -33,15 +33,23 @@ const h = vi.hoisted(() => ({
   dbGet: vi.fn(),
   dbAll: vi.fn(),
   dbPrepare: vi.fn(),
+  getStatistics: vi.fn(),
+  requireBearerAuth: vi.fn(),
   rcaAnalyze: vi.fn(),
   rcaPropagation: vi.fn(),
   kbGetAll: vi.fn(),
   kbAdd: vi.fn(),
   kbLearn: vi.fn(),
   kbClear: vi.fn(),
+  kbRemoveById: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/jwt', () => ({ verify: h.verify }))
+
+// R312-A：rca/knowledge、rca/propagation、rca/analyze 三组路由已接入
+// requireBearerAuth()（src/app/api/rca/*/route.ts），不 mock 会被 401 拦掉，
+// 永远走不到被测分支。按仓内既有范式（R311 t743-coverage）mock 成通过态。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: h.requireBearerAuth }))
 
 vi.mock('@/lib/rate-limit-dashboard/database', () => ({
   repositories: {
@@ -56,7 +64,11 @@ vi.mock('@/lib/rate-limit-dashboard/database', () => ({
       findAll: (...a: unknown[]) => h.blacklistFindAll(...a),
       create: (...a: unknown[]) => h.blacklistCreate(...a),
     },
-    rateLimitEvents: { db: { prepare: (...a: unknown[]) => h.dbPrepare(...a) } },
+    // R312-A：R306-C 起 statistics 路由不再直接摸裸 db，统一走
+    // repositories.rateLimitEvents.getStatistics(timeRange)（见
+    // docs/reports/2026-12-22-R306-C-stats-repository-and-docs.md）。
+    // 这里 mock 的是 getStatistics 方法本身，而不是旧的 prepare()/get()/all() 形态。
+    rateLimitEvents: { getStatistics: (...a: unknown[]) => h.getStatistics(...a) },
     auditLog: { create: (...a: unknown[]) => h.auditCreate(...a) },
   },
 }))
@@ -71,6 +83,10 @@ vi.mock('@/lib/performance/root-cause-analysis', () => {
     addKnownIssue: (...a: unknown[]) => h.kbAdd(...a),
     learnFromIncident: (...a: unknown[]) => h.kbLearn(...a),
     clear: (...a: unknown[]) => h.kbClear(...a),
+    // R312-A：知识库按 ID 删除已落地真实能力（commit d8ef0bab5a
+    // 「fix(rca): 知识库按 ID 删除落地真实能力」→ src/lib/performance/root-cause-analysis/IntelligentRCA.ts:266
+    // removeById），路由 DELETE?id= 会调用它，此前 mock 缺这个方法 → 500。
+    removeById: (...a: unknown[]) => h.kbRemoveById(...a),
   }
   const instance = {
     getKnowledgeBase: () => kb,
@@ -130,12 +146,23 @@ beforeEach(() => {
   h.dbGet.mockReturnValue({ total: 0, allowed: 0, blocked: 0 })
   h.dbAll.mockReturnValue([])
   emptyStatsDb()
+  h.requireBearerAuth.mockResolvedValue({ ok: true, user: { userId: 'u-test' } })
+  h.getStatistics.mockResolvedValue({
+    totalRequests: 0,
+    allowedRequests: 0,
+    blockedRequests: 0,
+    blockRate: 0,
+    topViolators: [],
+    topPaths: [],
+    timeSeriesData: [],
+  })
   h.rcaAnalyze.mockResolvedValue({ id: 'report-1', rootCause: 'db', confidence: 0.9 })
   h.rcaPropagation.mockReturnValue({ nodes: [{ id: 'n1' }], edges: [] })
   h.kbGetAll.mockReturnValue([{ id: 'k1', title: 'DB pool', description: 'd', rootCause: 'pool', tags: ['database'], affectedServices: ['db'], symptoms: [], resolution: 'fix', occurrences: 2, lastOccurred: 1, firstOccurred: 1, fixVerified: true }])
   h.kbAdd.mockImplementation(() => {})
   h.kbLearn.mockImplementation(() => {})
   h.kbClear.mockImplementation(() => {})
+  h.kbRemoveById.mockImplementation((id: string) => id === 'k1')
 })
 
 describe('admin rules list/create', () => {
@@ -269,13 +296,19 @@ describe('admin statistics', () => {
     expect(Array.isArray(b.data.statistics.topViolators)).toBe(true)
   })
   it('GET aggregates violators/paths/timeSeries', async () => {
-    h.dbGet
-      .mockReturnValueOnce({ total: 10 })
-      .mockReturnValueOnce({ allowed: 7, blocked: 3 })
-    h.dbAll
-      .mockReturnValueOnce([{ identifier: '1.2.3.4', violations: 120, last_violation: 99 }])
-      .mockReturnValueOnce([{ path: '/api/a', requests: 10, violations: 3 }])
-      .mockReturnValueOnce([{ bucket: 0, count: 5 }])
+    // R312-A：R306-C 起统计口径收口在 repositories.rateLimitEvents.getStatistics()
+    // （src/lib/rate-limit-dashboard/database.ts:1024），路由不再自己跑裸 db SQL。
+    // 这里改为 mock getStatistics 单方法（与
+    // src/app/api/admin/rate-limit/statistics/__tests__/route.test.ts 的范式一致）。
+    h.getStatistics.mockResolvedValue({
+      totalRequests: 10,
+      allowedRequests: 7,
+      blockedRequests: 3,
+      blockRate: 0.3,
+      topViolators: [{ identifier: '1.2.3.4', violations: 120, lastViolation: 99, severity: 'high' }],
+      topPaths: [{ path: '/api/a', requests: 10, violations: 3, blockRate: 0.3 }],
+      timeSeriesData: [{ timestamp: 0, value: 5, label: '1970-01-01T00:00:00.000Z' }],
+    })
     const res = await statsGET(req(`${url}?timeRange=1h`, ADMIN))
     expect(res.status).toBe(200)
     const s = (await res.json()).data.statistics
@@ -298,14 +331,14 @@ describe('admin statistics', () => {
   it('GET no auth -> 401', async () => {
     const res = await statsGET(req(url))
     expect(res.status).toBe(401)
-    expect(h.dbPrepare).not.toHaveBeenCalled()
+    expect(h.getStatistics).not.toHaveBeenCalled()
   })
   it('GET Bearer invalid -> 401', async () => {
     const res = await statsGET(req(url, 'Bearer invalid'))
     expect(res.status).toBe(401)
   })
-  it('GET db prepare throws -> 500', async () => {
-    h.dbPrepare.mockImplementation(() => { throw new Error('sql boom') })
+  it('GET repository throws -> 500', async () => {
+    h.getStatistics.mockRejectedValue(new Error('sql boom'))
     const res = await statsGET(req(url, ADMIN))
     expect(res.status).toBe(500)
   })
@@ -404,9 +437,25 @@ describe('rca knowledge', () => {
     const res = await kbPUT(req(url, undefined, { method: 'PUT', body: JSON.stringify({ resolution: {} }) }))
     expect(res.status).toBe(400)
   })
-  it('DELETE by id -> 501 not implemented', async () => {
+  it('DELETE by id -> 200 issue deleted', async () => {
+    // R312-A：契约已变更。旧契约是「501 not implemented」，
+    // 但 commit d8ef0bab5a「fix(rca): 知识库按 ID 删除落地真实能力」把
+    // src/app/api/rca/knowledge/route.ts:234-258 改成真实删除：
+    // 命中 → 200 + { success, message, id }；未命中 → 404。
+    // 证据：src/app/api/rca/knowledge/route.ts:247-253（404 分支）、
+    // src/app/api/rca/knowledge/route.ts:254-258（200 分支）、
+    // src/lib/performance/root-cause-analysis/IntelligentRCA.ts:266（removeById 实现）。
     const res = await kbDELETE(req(`${url}?id=k1`, undefined, { method: 'DELETE' }))
-    expect(res.status).toBe(501)
+    expect(res.status).toBe(200)
+    const b = await res.json()
+    expect(b.success).toBe(true)
+    expect(b.id).toBe('k1')
+    expect(h.kbRemoveById).toHaveBeenCalledWith('k1')
+  })
+  it('DELETE by unknown id -> 404, removeById called but not removed', async () => {
+    const res = await kbDELETE(req(`${url}?id=nope`, undefined, { method: 'DELETE' }))
+    expect(res.status).toBe(404)
+    expect((await res.json()).error).toContain('nope')
   })
   it('DELETE clear all -> 200', async () => {
     const res = await kbDELETE(req(url, undefined, { method: 'DELETE' }))
@@ -492,5 +541,71 @@ describe('rca analyze', () => {
     h.rcaAnalyze.mockRejectedValue(new Error('boom'))
     const res = await analyzePOST(req(`${url}/x`, undefined, json({ id: 'i', title: 't', timestamp: 1, symptoms: [] })))
     expect(res.status).toBe(500)
+  })
+})
+
+// R312-A：鉴权拒绝分支 —— 原先不可达的 401 分支变成有机器校验的覆盖。
+describe('R312-A 鉴权拒绝分支', () => {
+  const rejectAuth = () =>
+    h.requireBearerAuth.mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+
+  it('rca knowledge GET 401：不读知识库', async () => {
+    rejectAuth()
+    const res = await kbGET(req('http://localhost/api/rca/knowledge'))
+    expect(res.status).toBe(401)
+    expect(h.kbGetAll).not.toHaveBeenCalled()
+  })
+
+  it('rca knowledge POST 401：不写入知识库', async () => {
+    rejectAuth()
+    const res = await kbPOST(req('http://localhost/api/rca/knowledge', undefined, json({ id: 'k9', title: 'T', rootCause: 'R', resolution: 'S', tags: ['x'] })))
+    expect(res.status).toBe(401)
+    expect(h.kbAdd).not.toHaveBeenCalled()
+  })
+
+  it('rca knowledge PUT 401：不学习新知识', async () => {
+    rejectAuth()
+    const res = await kbPUT(req('http://localhost/api/rca/knowledge', undefined, { method: 'PUT', body: JSON.stringify({ incident: { id: 'i1', title: 'Inc' }, resolution: { solution: 'fixed' } }) }))
+    expect(res.status).toBe(401)
+    expect(h.kbLearn).not.toHaveBeenCalled()
+  })
+
+  it('rca knowledge DELETE 401：不删除任何知识条目', async () => {
+    rejectAuth()
+    const res = await kbDELETE(req('http://localhost/api/rca/knowledge?id=k1', undefined, { method: 'DELETE' }))
+    expect(res.status).toBe(401)
+    expect(h.kbRemoveById).not.toHaveBeenCalled()
+    expect(h.kbClear).not.toHaveBeenCalled()
+  })
+
+  it('rca propagation GET 401：不调用传播引擎', async () => {
+    rejectAuth()
+    const res = await propGET(req('http://localhost/api/rca/propagation/inc-1'), ctx('inc-1'))
+    expect(res.status).toBe(401)
+    expect(h.rcaPropagation).not.toHaveBeenCalled()
+  })
+
+  it('rca propagation POST 401：不调用传播引擎', async () => {
+    rejectAuth()
+    const res = await propPOST(req('http://localhost/api/rca/propagation/inc-1', undefined, json({ symptoms: [{ name: 'cpu', value: 88, service: 'db' }] })))
+    expect(res.status).toBe(401)
+    expect(h.rcaPropagation).not.toHaveBeenCalled()
+  })
+
+  it('rca analyze GET 401：不调用分析引擎', async () => {
+    rejectAuth()
+    const res = await analyzeGET(req('http://localhost/api/rca/analyze/sample'), ctx('sample'))
+    expect(res.status).toBe(401)
+    expect(h.rcaAnalyze).not.toHaveBeenCalled()
+  })
+
+  it('rca analyze POST 401：不调用分析引擎', async () => {
+    rejectAuth()
+    const res = await analyzePOST(req('http://localhost/api/rca/analyze/x', undefined, json({ id: 'inc-9', title: 'Slow', timestamp: 123, symptoms: [{ name: 'latency', value: 5 }] })))
+    expect(res.status).toBe(401)
+    expect(h.rcaAnalyze).not.toHaveBeenCalled()
   })
 })

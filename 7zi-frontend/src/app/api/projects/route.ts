@@ -1,7 +1,42 @@
 /**
  * Project Management API Route
  *
- * 演示资源级别权限控制和速率限制
+ * Provides CRUD operations for project management with resource-level permission control,
+ * rate limiting, and CSRF protection. Supports listing, creating, updating, and deleting
+ * projects with fine-grained access control based on user roles and project ownership.
+ *
+ * **Base Path:** `/api/projects`
+ *
+ * **Authentication:** All endpoints require `x-user-id` header for user identification.
+ * **Rate Limiting:** POST endpoint limited to 100 requests/minute via `withRateLimit`.
+ * **CSRF Protection:** POST endpoint requires CSRF token validation via `withCSRF`.
+ *
+ * **Permission Model:**
+ * - `project:read` - Required for GET and GET/[id] operations
+ * - `project:create` - Required for POST operations
+ * - `project:update` - Required for PUT/PATCH operations (resource owner or admin)
+ * - `project:delete` - Required for DELETE operations (resource owner or admin)
+ *
+ * **Response Format:**
+ * All responses use a standardized format:
+ * ```json
+ * {
+ *   "success": boolean,
+ *   "data": object | array | null,
+ *   "error": {
+ *     "code": string,
+ *     "message": string,
+ *     "details": object | null
+ *   } | null
+ * }
+ * ```
+ *
+ * **Error Codes:**
+ * - `400` - Bad Request (invalid input, validation failures)
+ * - `401` - Unauthorized (user not found, authentication required)
+ * - `403` - Forbidden (insufficient permissions)
+ * - `404` - Not Found (project does not exist)
+ * - `500` - Internal Server Error (unexpected failures)
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -116,7 +151,60 @@ const projects: Record<string, Project> = {
 
 /**
  * GET /api/projects - 列出所有项目
- * 需要 project:read 权限
+ *
+ * Lists all projects accessible to the authenticated user.
+ *
+ * **Permission Required:** `project:read`
+ *
+ * **Request Headers:**
+ * - `x-user-id` (string, required) - The user's unique identifier
+ *
+ * **Query Parameters:** None
+ *
+ * **Response (200 - Success):**
+ * ```json
+ * {
+ *   "success": true,
+ *   "data": [
+ *     {
+ *       "id": "string",
+ *       "name": "string",
+ *       "description": "string",
+ *       "ownerId": "string",
+ *       "isOwner": boolean
+ *     }
+ *   ],
+ *   "error": null
+ * }
+ * ```
+ *
+ * **Response (401 - Unauthorized):**
+ * ```json
+ * {
+ *   "success": false,
+ *   "data": null,
+ *   "error": {
+ *     "code": "UNAUTHORIZED",
+ *     "message": "User not found"
+ *   }
+ * }
+ * ```
+ *
+ * **Response (403 - Forbidden):**
+ * ```json
+ * {
+ *   "success": false,
+ *   "data": null,
+ *   "error": {
+ *     "code": "PERMISSION_DENIED",
+ *     "message": "Missing required permission: project:read"
+ *   }
+ * }
+ * ```
+ *
+ * **Errors:**
+ * - 401: User not found or unauthenticated
+ * - 403: Missing `project:read` permission
  */
 export async function GET(request: NextRequest) {
   try {
@@ -145,9 +233,82 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/projects - 创建新项目
- * 需要 project:create 权限
- * 速率限制：100 请求/分钟
- * Requires CSRF protection
+ *
+ * Creates a new project with the specified details.
+ *
+ * **Permission Required:** `project:create`
+ *
+ * **Rate Limit:** 100 requests per minute (relaxed preset)
+ *
+ * **Request Headers:**
+ * - `x-user-id` (string, required) - The user's unique identifier
+ * - `Content-Type` (string, required) - Must be `application/json`
+ *
+ * **Request Body:**
+ * ```json
+ * {
+ *   "name": "string (required)",
+ *   "description": "string (optional)"
+ * }
+ * ```
+ *
+ * **Response (201 - Created):**
+ * ```json
+ * {
+ *   "success": true,
+ *   "data": {
+ *     "id": "string",
+ *     "name": "string",
+ *     "description": "string",
+ *     "ownerId": "string",
+ *     "createdAt": "ISO date string",
+ *     "updatedAt": "ISO date string"
+ *   },
+ *   "error": null
+ * }
+ * ```
+ *
+ * **Response (400 - Bad Request):**
+ * ```json
+ * {
+ *   "success": false,
+ *   "data": null,
+ *   "error": {
+ *     "code": "VALIDATION_ERROR",
+ *     "message": "Project name is required",
+ *     "details": { "field": "name", "issue": "required" }
+ *   }
+ * }
+ * ```
+ *
+ * **Response (401 - Unauthorized):**
+ * ```json
+ * {
+ *   "success": false,
+ *   "data": null,
+ *   "error": {
+ *     "code": "UNAUTHORIZED",
+ *     "message": "User not found"
+ *   }
+ * }
+ * ```
+ *
+ * **Response (403 - Forbidden):**
+ * ```json
+ * {
+ *   "success": false,
+ *   "data": null,
+ *   "error": {
+ *     "code": "PERMISSION_DENIED",
+ *     "message": "Missing required permission: project:create"
+ *   }
+ * }
+ * ```
+ *
+ * **Errors:**
+ * - 400: Invalid JSON, missing required fields, or invalid data types
+ * - 401: User not found or unauthenticated
+ * - 403: Missing `project:create` permission
  */
 export const POST = withRateLimit(
   RATE_LIMIT_PRESETS.relaxed,

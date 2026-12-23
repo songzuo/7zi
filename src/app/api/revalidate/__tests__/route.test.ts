@@ -1,11 +1,20 @@
 /**
  * @fileoverview Revalidate API route integration tests
  * @description Tests for /api/revalidate endpoint - cache revalidation
+ *
+ * 响应契约（2026-12-23 R312-C 收口）：
+ *   本路由统一走 src/lib/api/error-handler.ts 的标准封装：
+ *     - 成功：createSuccessResponse(data) => { success: true, data: {...}, timestamp }
+ *     - 失败：createErrorResponse/createUnauthorizedError => { success: false, error: { type, message, ... } }
+ *   仓内主流写法即此信封（168 处 createSuccessResponse 调用；137 处测试断言
+ *   body.error.message），因此本文件断言 body.data.* / body.error.*，
+ *   而非历史的顶层平铺 body.message。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST } from '../route'
 import { createMockNextRequest } from '@/test/utils/mock-request'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 // Mock environment variables
 vi.mock('next/cache', async () => {
@@ -49,10 +58,28 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.message).toBe('Revalidation successful')
-      expect(data.path).toBe('/dashboard')
-      expect(data.tag).toBeUndefined()
-      expect(data.timestamp).toBe('2026-03-18T08:00:00.000Z')
+      expect(data.success).toBe(true)
+      expect(data.data.message).toBe('Revalidation successful')
+      expect(data.data.path).toBe('/dashboard')
+      expect(data.data.tag).toBeUndefined()
+      expect(data.data.timestamp).toBe('2026-03-18T08:00:00.000Z')
+    })
+
+    it('should actually call revalidatePath for a valid path', async () => {
+      const request = createMockNextRequest('http://localhost:3000/api/revalidate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: { path: '/dashboard', secret: 'test-secret' },
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(revalidatePath).toHaveBeenCalledTimes(1)
+      expect(revalidatePath).toHaveBeenCalledWith('/dashboard', 'page')
+      expect(revalidateTag).not.toHaveBeenCalled()
+      expect(data.data.path).toBe('/dashboard')
     })
 
     it('should revalidate by tag with valid secret', async () => {
@@ -71,9 +98,26 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.message).toBe('Revalidation successful')
-      expect(data.tag).toBe('dashboard')
-      expect(data.path).toBeUndefined()
+      expect(data.data.message).toBe('Revalidation successful')
+      expect(data.data.tag).toBe('dashboard')
+      expect(data.data.path).toBeUndefined()
+    })
+
+    it('should actually call revalidateTag for a valid tag', async () => {
+      const request = createMockNextRequest('http://localhost:3000/api/revalidate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: { tag: 'dashboard', secret: 'test-secret' },
+      })
+
+      const response = await POST(request)
+      const data = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(revalidateTag).toHaveBeenCalledTimes(1)
+      expect(revalidateTag).toHaveBeenCalledWith('dashboard')
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(data.data.tag).toBe('dashboard')
     })
 
     it('should revalidate by both path and tag', async () => {
@@ -93,8 +137,10 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.path).toBe('/dashboard')
-      expect(data.tag).toBe('dashboard')
+      expect(data.data.path).toBe('/dashboard')
+      expect(data.data.tag).toBe('dashboard')
+      expect(revalidatePath).toHaveBeenCalledWith('/dashboard', 'page')
+      expect(revalidateTag).toHaveBeenCalledWith('dashboard')
     })
 
     it('should reject invalid secret', async () => {
@@ -113,7 +159,10 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(401)
-      expect(data.message).toBe('Invalid secret')
+      expect(data.success).toBe(false)
+      expect(data.error.message).toBe('Invalid revalidation secret')
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(revalidateTag).not.toHaveBeenCalled()
     })
 
     it('should reject missing secret', async () => {
@@ -131,7 +180,8 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(401)
-      expect(data.message).toBe('Invalid secret')
+      expect(data.success).toBe(false)
+      expect(data.error.message).toBe('Invalid revalidation secret')
     })
 
     it('should handle empty body', async () => {
@@ -145,7 +195,8 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(401)
-      expect(data.message).toBe('Invalid secret')
+      expect(data.success).toBe(false)
+      expect(data.error.message).toBe('Invalid revalidation secret')
     })
 
     it('should return JSON content type', async () => {
@@ -176,9 +227,11 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.message).toBe('Revalidation successful')
-      expect(data.path).toBe('/dashboard')
-      expect(data.tag).toBeNull()
+      expect(data.success).toBe(true)
+      expect(data.data.message).toBe('Revalidation successful')
+      expect(data.data.path).toBe('/dashboard')
+      expect(data.data.tag).toBeNull()
+      expect(revalidatePath).toHaveBeenCalledWith('/dashboard', 'page')
     })
 
     it('should revalidate by tag with valid secret', async () => {
@@ -190,9 +243,10 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.message).toBe('Revalidation successful')
-      expect(data.tag).toBe('dashboard')
-      expect(data.path).toBeNull()
+      expect(data.data.message).toBe('Revalidation successful')
+      expect(data.data.tag).toBe('dashboard')
+      expect(data.data.path).toBeNull()
+      expect(revalidateTag).toHaveBeenCalledWith('dashboard')
     })
 
     it('should revalidate by both path and tag', async () => {
@@ -204,8 +258,8 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.path).toBe('/home')
-      expect(data.tag).toBe('home')
+      expect(data.data.path).toBe('/home')
+      expect(data.data.tag).toBe('home')
     })
 
     it('should reject invalid secret', async () => {
@@ -217,7 +271,9 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(401)
-      expect(data.message).toBe('Invalid secret')
+      expect(data.success).toBe(false)
+      expect(data.error.message).toBe('Invalid revalidation secret')
+      expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     it('should reject missing secret', async () => {
@@ -227,7 +283,8 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(401)
-      expect(data.message).toBe('Invalid secret')
+      expect(data.success).toBe(false)
+      expect(data.error.message).toBe('Invalid revalidation secret')
     })
 
     it('should handle no path or tag parameters', async () => {
@@ -239,9 +296,11 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.message).toBe('Revalidation successful')
-      expect(data.path).toBeNull()
-      expect(data.tag).toBeNull()
+      expect(data.data.message).toBe('Revalidation successful')
+      expect(data.data.path).toBeNull()
+      expect(data.data.tag).toBeNull()
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(revalidateTag).not.toHaveBeenCalled()
     })
 
     it('should return JSON content type', async () => {
@@ -272,7 +331,7 @@ describe('/api/revalidate', () => {
       const data = await response.json()
 
       expect(response.status).toBe(200)
-      expect(data.path).toBe('/dashboard/with/special-chars-123')
+      expect(data.data.path).toBe('/dashboard/with/special-chars-123')
     })
 
     it('should handle empty string path', async () => {
@@ -290,6 +349,7 @@ describe('/api/revalidate', () => {
       const response = await POST(request)
 
       expect(response.status).toBe(200)
+      expect(revalidatePath).not.toHaveBeenCalled()
     })
 
     it('should handle empty string tag', async () => {
@@ -307,6 +367,7 @@ describe('/api/revalidate', () => {
       const response = await POST(request)
 
       expect(response.status).toBe(200)
+      expect(revalidateTag).not.toHaveBeenCalled()
     })
 
     it('should handle malformed JSON', async () => {
@@ -319,8 +380,13 @@ describe('/api/revalidate', () => {
       const response = await POST(request)
       const data = await response.json()
 
+      // catch 兜底走 createErrorResponse(generic Error) -> 500 + 标准错误信封
       expect(response.status).toBe(500)
-      expect(data.message).toBe('Revalidation failed')
+      expect(data.success).toBe(false)
+      expect(typeof data.error.message).toBe('string')
+      expect(data.error.message.length).toBeGreaterThan(0)
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(revalidateTag).not.toHaveBeenCalled()
     })
 
     it('should handle undefined secret in environment', async () => {
@@ -365,8 +431,8 @@ describe('/api/revalidate', () => {
       const getData = await getResponse.json()
 
       expect(postResponse.status).toBe(getResponse.status)
-      expect(postData.message).toBe(getData.message)
-      expect(postData.path).toBe(getData.path)
+      expect(postData.data.message).toBe(getData.data.message)
+      expect(postData.data.path).toBe(getData.data.path)
     })
   })
 
@@ -386,6 +452,7 @@ describe('/api/revalidate', () => {
       const response = await POST(request)
       const data = await response.json()
 
+      expect(data.data.timestamp).toBe('2026-03-18T08:00:00.000Z')
       expect(data.timestamp).toBe('2026-03-18T08:00:00.000Z')
     })
 
@@ -397,6 +464,7 @@ describe('/api/revalidate', () => {
       const response = await GET(request)
       const data = await response.json()
 
+      expect(data.data.timestamp).toBe('2026-03-18T08:00:00.000Z')
       expect(data.timestamp).toBe('2026-03-18T08:00:00.000Z')
     })
   })

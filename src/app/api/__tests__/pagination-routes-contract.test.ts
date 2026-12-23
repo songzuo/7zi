@@ -76,16 +76,26 @@ const mockDb = {
   isInTransaction: vi.fn().mockReturnValue(false),
 }
 
-vi.mock('@/lib/db/index', () => ({
-  getDatabaseAsync: vi.fn(async () => mockDb),
-}))
-vi.mock('@/lib/db', () => ({
-  getDatabase: vi.fn(() => mockDb),
-  // feedback/ratings 路由实际从 '@/lib/db' 取 getDatabaseAsync（其 T988 测试 mock 的
-  // 是 '@/lib/db/index'， Vitest alias 解析下两路径在本文件并存时需都提供，
-  // 否则路由内 import { getDatabaseAsync } from '@/lib/db/index' 落到此 mock 上缺_EXPORT）。
-  getDatabaseAsync: vi.fn(async () => mockDb),
-}))
+/**
+ * `@/lib/db` 与 `@/lib/db/index` 在 Vite 的 alias + 目录 index 解析下指向
+ * **同一个模块文件** `src/lib/db/index.ts`。两个 `vi.mock` 工厂因此注册到同一
+ * 个 resolved id 上，谁最终生效取决于解析/注册顺序 —— 表现为「同一组用例
+ * 时绿时红」的跨文件污染（tasks 路由 import 的 `getDatabase` 落到只导出
+ * `getDatabaseAsync` 的那个工厂上 → 运行期抛 "No getDatabase export is
+ * defined on the @/lib/db/index mock" → 500 → 契约断言只允许 200|400 → 红）。
+ *
+ * 修法：两个路径共用**同一个**工厂，且两个导出（getDatabase / getDatabaseAsync）
+ * 都提供，无论哪一份生效，tasks / feedback / ratings 三条路由拿到的桩都完整。
+ */
+// 注意：必须用 function 声明（会被提升），因为 vi.mock 会被提升到文件顶部。
+function dbModuleMock() {
+  return {
+    getDatabase: vi.fn(() => mockDb),
+    getDatabaseAsync: vi.fn(async () => mockDb),
+  }
+}
+vi.mock('@/lib/db/index', dbModuleMock)
+vi.mock('@/lib/db', dbModuleMock)
 vi.mock('@/lib/db/connection', () => ({
   getDatabase: () => ({
     queryRows: (...args: unknown[]) => h.mockQueryRows(...args),

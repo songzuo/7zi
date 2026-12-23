@@ -2,6 +2,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() } }))
+// R312-A：alerts 路由已接入 requireBearerAuth()（src/app/api/performance/alerts/route.ts:154,218,290,331），
+// 不 mock 会被 401 拦掉，永远走不到被测分支。按仓内既有范式
+// （src/app/api/import/__tests__/import.routes.test.ts:29）mock 成通过态。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { GET, POST, PUT, DELETE, alertRules, activeAlerts } from './route'
 
 const req = (u: string, init?: any) => new NextRequest(u, init)
@@ -149,5 +153,49 @@ describe('T746 performance/alerts POST/PUT/DELETE', () => {
     await POST(post({ action: 'acknowledge', alertId: 'flow1' }))
     const j = await (await DELETE(req('http://localhost/api/performance/alerts?clearAcknowledged=true'))).json()
     expect(j.data.deleted).toBe(1); expect(activeAlerts).toHaveLength(0)
+  })
+})
+
+// R312-A：鉴权拒绝分支（requireBearerAuth 返回 401）——原先不可达，现在有机器校验。
+describe('T746 performance/alerts 鉴权拒绝分支', () => {
+  const rejectAuth = async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+  }
+
+  it('GET 401：不返回 alerts/rules/summary', async () => {
+    await rejectAuth()
+    const res = await GET(req('http://localhost/api/performance/alerts'))
+    expect(res.status).toBe(401)
+    const j = await res.json()
+    expect(j.success).toBe(false)
+    expect(j.data).toBeUndefined()
+  })
+
+  it('POST 401：不创建任何规则、内存状态不变', async () => {
+    const before = alertRules.length
+    await rejectAuth()
+    const res = await POST(post({ action: 'create-rule', rule: { name: 'X', metric: 'LCP', condition: 'gt', threshold: 123 } }))
+    expect(res.status).toBe(401)
+    expect(alertRules).toHaveLength(before)
+  })
+
+  it('PUT 401：不更新任何规则', async () => {
+    const before = alertRules.find(r => r.id === 'lcp-poor')?.threshold
+    await rejectAuth()
+    const res = await PUT(req('http://localhost/api/performance/alerts', { method: 'PUT', body: JSON.stringify({ ruleId: 'lcp-poor', updates: { threshold: 9999 } }) } as any))
+    expect(res.status).toBe(401)
+    expect(alertRules.find(r => r.id === 'lcp-poor')?.threshold).toBe(before)
+  })
+
+  it('DELETE 401：不删除任何规则/告警', async () => {
+    const beforeRules = alertRules.length
+    await rejectAuth()
+    const res = await DELETE(req('http://localhost/api/performance/alerts?ruleId=ttfb-needs-improvement'))
+    expect(res.status).toBe(401)
+    expect(alertRules).toHaveLength(beforeRules)
   })
 })

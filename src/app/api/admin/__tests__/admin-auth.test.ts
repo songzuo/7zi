@@ -44,14 +44,11 @@ vi.mock('@/lib/rate-limit-dashboard/database', () => ({
       findAll: (...args: unknown[]) => mockBlacklistFindAll(...args),
       create: (...args: unknown[]) => mockBlacklistCreate(...args),
     },
-    // statistics 路由直接用原生 better-sqlite3 连接跑统计 SQL
+    // R312-A：R306-C 起 statistics 路由不再直接用原生 better-sqlite3 连接跑统计 SQL，
+    // 统一走 repositories.rateLimitEvents.getStatistics(timeRange)
+    // （见 docs/reports/2026-12-22-R306-C-stats-repository-and-docs.md）。
     rateLimitEvents: {
-      db: {
-        prepare: () => ({
-          get: () => ({ total: 0, allowed: 0, blocked: 0, violations: 0, last_violation: null }),
-          all: () => [],
-        }),
-      },
+      getStatistics: (...args: unknown[]) => mockGetStats(...args),
     },
     auditLog: {
       create: (...args: unknown[]) => mockAuditCreate(...args),
@@ -130,7 +127,16 @@ describe('admin routes auth (shared checkAdminAuth)', () => {
       enabled: true,
     })
     mockFindAll.mockResolvedValue([])
-    mockGetStats.mockResolvedValue({ totalRules: 0, activeRules: 0 })
+    // statistics 路由读的是 getStatistics() 的返回值，结构必须与 RateLimitStatistics 一致
+    mockGetStats.mockResolvedValue({
+      totalRequests: 0,
+      allowedRequests: 0,
+      blockedRequests: 0,
+      blockRate: 0,
+      topViolators: [],
+      topPaths: [],
+      timeSeriesData: [],
+    })
     mockBlacklistFindAll.mockResolvedValue([])
     mockBlacklistCreate.mockResolvedValue({ id: 'bl-1', type: 'ip', value: '1.2.3.4' })
     mockAuditCreate.mockResolvedValue({ id: 'audit-1' })
@@ -166,6 +172,8 @@ describe('admin routes auth (shared checkAdminAuth)', () => {
     it('statistics GET', async () => {
       const res = await statisticsGET(requestWithAuth(URL_STATS))
       expect(res.status).toBe(401)
+      // R312-A：鉴权拒绝后不得触达下游 repository
+      expect(mockGetStats).not.toHaveBeenCalled()
     })
 
     it('blacklist GET', async () => {
@@ -205,6 +213,8 @@ describe('admin routes auth (shared checkAdminAuth)', () => {
     it('blacklist GET', async () => {
       const res = await blacklistGET(requestWithAuth(URL_BLACKLIST, 'Bearer bad-token'))
       expect(res.status).toBe(401)
+      // R312-A：鉴权拒绝后不得触达下游 repository
+      expect(mockBlacklistFindAll).not.toHaveBeenCalled()
     })
   })
 
@@ -226,6 +236,8 @@ describe('admin routes auth (shared checkAdminAuth)', () => {
     it('statistics GET', async () => {
       const res = await statisticsGET(requestWithAuth(URL_STATS, 'Bearer user-token'))
       expect(res.status).toBe(403)
+      // R312-A：鉴权拒绝后不得触达下游 repository
+      expect(mockGetStats).not.toHaveBeenCalled()
     })
 
     it('blacklist GET', async () => {

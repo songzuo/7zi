@@ -10,6 +10,13 @@ import { type TimeSeriesDataPoint } from '@/lib/types/analytics'
 import { GET as metricsGET, POST as metricsPOST } from '../metrics/route'
 import { GET as exportGET, POST as exportPOST } from '../export/route'
 
+// R312-A：export 路由已接入 requireBearerAuth()（src/app/api/analytics/export/route.ts:153,252），
+// 不 mock 会被 401 拦掉，永远走不到被测分支。按仓内既有范式
+// （src/app/api/analytics/export/route.test.ts:17）mock 成通过态。
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })),
+}))
+
 // metrics 路由会查数据库。全局 mock（src/test/vi-mocks.ts）是一套基于表的
 // 通用 SQL 引擎，analytics 用的那些表没有种子数据，
 // 聚合结果全是空 → timeSeries / byProvider 都是空数组。
@@ -544,6 +551,42 @@ describe('Analytics API - Export', () => {
     const disposition = response.headers.get('Content-Disposition')
     expect(disposition).toContain('2024-01-01')
     expect(disposition).toContain('2024-01-31')
+  })
+
+  // R312-A：鉴权拒绝分支（requireBearerAuth 返回 401）——原先不可达，现在有机器校验。
+  it('鉴权拒绝 → POST 401 且不导出任何内容', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+
+    const response = await callRoute(exportPOST, baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'csv', data: [{ timestamp: '2024-01-01', agents: 1 }] }),
+    })
+
+    expect(response.status).toBe(401)
+    // 401 响应不应带导出内容头
+    expect(response.headers.get('Content-Disposition')).toBeNull()
+    const body = await response.json()
+    expect(body.success).toBe(false)
+  })
+
+  it('鉴权拒绝 → GET 401 且不返回导出选项', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+
+    const response = await callRoute(exportGET, baseUrl)
+
+    expect(response.status).toBe(401)
+    const body = await response.json()
+    expect(body.success).toBe(false)
+    expect(body.data).toBeUndefined()
   })
 })
 

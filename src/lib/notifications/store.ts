@@ -125,15 +125,20 @@ export const useNotificationStore = create<NotificationState>()(
           // Prepend, then enforce the 100 limit (keep newest)
           const list = [notification, ...current]
           const limited = list.length > 100 ? list.slice(0, 100) : list
-          // Incremental delta:
-          // - new notification added: +1 if unread
-          // - if truncation dropped the oldest element: -1 if it was unread
-          const delta = isUnread(notification) ? 1 : 0
+          // Incremental delta, split into two independent named semantics:
+          // - addedUnread:    the newly added notification contributes +1 if unread
+          // - truncatedUnread: the oldest element dropped by the 100-limit cap
+          //                    contributes -1 if it was unread
+          // Both are counted independently and then summed, so the resulting
+          // unreadCount is identical to the previous single-delta arithmetic.
+          const addedUnread = isUnread(notification) ? 1 : 0
+          let truncatedUnread = 0
           if (limited.length < list.length) {
             // something was dropped: the last element of `current` (oldest)
             const dropped = current[current.length - 1]
-            if (dropped && isUnread(dropped)) delta -= 1
+            if (dropped && isUnread(dropped)) truncatedUnread = -1
           }
+          const delta = addedUnread + truncatedUnread
           set({ notifications: limited, unreadCount: oldCount + delta })
         },
 

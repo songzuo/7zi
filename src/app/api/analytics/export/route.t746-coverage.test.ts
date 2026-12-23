@@ -7,6 +7,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() } }))
+// R312-A：export 路由已接入 requireBearerAuth()（src/app/api/analytics/export/route.ts:153,252），
+// 不 mock 会被 401 拦掉，永远走不到被测分支。按仓内既有范式
+// （src/app/api/analytics/export/route.test.ts:17）mock 成通过态。
+vi.mock('@/lib/auth/require-bearer', () => ({ requireBearerAuth: vi.fn(async () => ({ ok: true, user: { userId: 'u-test' } })) }))
 import { POST, GET } from './route'
 
 const post = (b: any) => POST(new NextRequest('http://localhost/api/analytics/export', {
@@ -66,7 +70,8 @@ describe('T746 analytics/export content branches', () => {
   })
 
   it('GET returns formats/maxRecords/options envelope', async () => {
-    const j = await (await GET()).json()
+    // R312-A：GET 需要合法的 NextRequest（此前传 undefined → requireBearerAuth 读 headers 抛错）
+    const j = await (await GET(new NextRequest('http://localhost/api/analytics/export') as any)).json()
     expect(j.success).toBe(true)
     expect(j.data.formats).toEqual(['csv', 'xlsx', 'json'])
     expect(j.data.maxRecords).toBe(10000)
@@ -83,5 +88,31 @@ describe('T746 analytics/export content branches', () => {
   it('CSV undefined values render empty', async () => {
     const t = await text(await post({ format: 'csv', data: [{ a: 1, b: 2 }, { a: 3 }] }))
     expect(t).toBe('a,b\n1,2\n3,')
+  })
+
+  // R312-A：鉴权拒绝分支（requireBearerAuth 返回 401）——原先不可达，现在有机器校验。
+  it('鉴权拒绝 → POST 401，不产出任何导出内容', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const res = await post({ format: 'csv', data: [{ a: 1 }] })
+    expect(res.status).toBe(401)
+    expect(res.headers.get('content-disposition')).toBeNull()
+    expect(res.headers.get('content-type')).toContain('application/json')
+  })
+
+  it('鉴权拒绝 → GET 401，不返回导出选项信封', async () => {
+    const { requireBearerAuth } = await import('@/lib/auth/require-bearer')
+    vi.mocked(requireBearerAuth).mockResolvedValueOnce({
+      ok: false,
+      response: Response.json({ success: false, error: 'Missing or invalid Authorization header' }, { status: 401 }),
+    })
+    const res = await GET(new NextRequest('http://localhost/api/analytics/export') as any)
+    expect(res.status).toBe(401)
+    const j = await res.json()
+    expect(j.success).toBe(false)
+    expect(j.data).toBeUndefined()
   })
 })

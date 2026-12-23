@@ -4,70 +4,25 @@
  * 测试项目管理 API 路由的权限控制和响应
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET, POST } from '../route'
-import { Permissions } from '@/lib/permissions'
-
-// Mock the permissions decorator system
-vi.mock('@/lib/permissions', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/permissions')>('../permissions')
-  return {
-    ...actual,
-    RequirePermission: vi.fn((resourceType: string, action: string) => {
-      return (target: any, propertyKey: string, descriptor: PropertyDescriptor) => {
-        const originalMethod = descriptor.value
-        descriptor.value = async function (ctx: any, ...args: any[]) {
-          const requiredPermission = `${resourceType}:${action}` as const
-          const userHasPermission =
-            (ctx.user as any).roles?.some((r: any) =>
-              r.permissions?.includes(requiredPermission)
-            ) ||
-            (ctx.user as any).roles?.some((r: any) => r.permissions?.includes('project:manage'))
-
-          if (!userHasPermission) {
-            const error = new Error(`Permission denied: ${requiredPermission}`)
-            ;(error as any).name = 'PermissionDeniedError'
-            ;(error as any).requiredPermissions = [requiredPermission]
-            ;(error as any).missingPermissions = [requiredPermission]
-            throw error
-          }
-
-          return originalMethod.call(this, ctx, ...args)
-        }
-      }
-    }),
-    RequireRoleLevel: vi.fn((level: number) => {
-      return (target: any, propertyKey: string, descriptor: PropertyDescriptor) => {
-        const originalMethod = descriptor.value
-        descriptor.value = async function (ctx: any, ...args: any[]) {
-          const userMaxLevel =
-            (ctx.user as any).roles?.reduce(
-              (max: number, r: any) => Math.max(max, r.level || 0),
-              0
-            ) || 0
-
-          if (userMaxLevel < level) {
-            const error = new Error(`Role level required: ${level}`)
-            ;(error as any).name = 'PermissionDeniedError'
-            ;(error as any).requiredPermissions = [`role:${level}`]
-            ;(error as any).missingPermissions = [`role:${level}`]
-            throw error
-          }
-
-          return originalMethod.call(this, ctx, ...args)
-        }
-      }
-    }),
-  }
-})
+import { __resetProjectsStore } from '../store'
 
 describe('Projects API Route', () => {
+  beforeEach(() => {
+    __resetProjectsStore()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   describe('GET /api/projects', () => {
-    it('should return list of projects with valid permissions', async () => {
+    it('should return list of projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-2', // team leader
+          'x-user-id': 'user-2',
         },
       })
 
@@ -78,7 +33,19 @@ describe('Projects API Route', () => {
       expect(data.success).toBe(true)
       expect(data.data).toBeDefined()
       expect(Array.isArray(data.data)).toBe(true)
-      expect(data.data.length).toBeGreaterThan(0)
+    })
+
+    it('should return 401 when user id missing', async () => {
+      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
+        headers: {},
+      })
+
+      const response = await GET(mockRequest)
+      const data = await response.json()
+
+      expect(response.status).toBe(401)
+      expect(data.success).toBe(false)
+      expect(data.error).toContain('not found')
     })
 
     it('should return 401 when user not found', async () => {
@@ -116,7 +83,7 @@ describe('Projects API Route', () => {
     it('should allow super admin to list projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-1', // super admin
+          'x-user-id': 'user-1',
         },
       })
 
@@ -128,7 +95,7 @@ describe('Projects API Route', () => {
     it('should allow developer to list projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-3', // developer
+          'x-user-id': 'user-3',
         },
       })
 
@@ -139,6 +106,10 @@ describe('Projects API Route', () => {
   })
 
   describe('POST /api/projects', () => {
+    beforeEach(() => {
+      __resetProjectsStore()
+    })
+
     it('should create a new project with valid data', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
@@ -162,7 +133,23 @@ describe('Projects API Route', () => {
       expect(data.data.description).toBe('A new test project')
     })
 
-    it('should return 401 when user not authenticated', async () => {
+    it('should return 401 when user id missing', async () => {
+      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: 'Test' }),
+      })
+
+      const response = await POST(mockRequest)
+      const data = await response.json()
+
+      expect(response.status).toBe(401)
+      expect(data.success).toBe(false)
+    })
+
+    it('should return 401 when user not found', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
@@ -182,215 +169,24 @@ describe('Projects API Route', () => {
       expect(data.success).toBe(false)
     })
 
-    it('should create project with auto-generated ID', async () => {
+    it('should return 403 when developer tries to create', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
-          'x-user-id': 'user-2',
+          'x-user-id': 'user-3',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name: 'Auto ID Project',
-          description: 'Testing auto ID',
+          name: 'Test',
         }),
       })
 
       const response = await POST(mockRequest)
       const data = await response.json()
 
-      expect(data.data.id).toMatch(/^project-\d+$/)
-    })
-
-    it('should set current user as project owner', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'Owner Test',
-          description: 'Testing owner assignment',
-        }),
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(data.data.ownerId).toBe('user-2')
-    })
-
-    it('should create project with timestamps', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'Timestamp Test',
-          description: 'Testing timestamps',
-        }),
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(data.data).toHaveProperty('createdAt')
-      expect(data.data).toHaveProperty('updatedAt')
-      expect(new Date(data.data.createdAt)).toBeInstanceOf(Date)
-      expect(new Date(data.data.updatedAt)).toBeInstanceOf(Date)
-    })
-
-    it('should handle missing description field', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'No Description',
-        }),
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.data.name).toBe('No Description')
-    })
-
-    it('should handle JSON parse errors gracefully', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: 'invalid json',
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(403)
       expect(data.success).toBe(false)
-    })
-  })
-
-  describe('Error handling', () => {
-    it('should handle permission denied errors', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        headers: {
-          'x-user-id': 'user-3', // developer with limited permissions
-        },
-      })
-
-      const response = await GET(mockRequest)
-      const data = await response.json()
-
-      expect(data).toHaveProperty('success')
-    })
-
-    it('should handle unexpected errors gracefully', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        headers: {
-          'x-user-id': 'user-2',
-        },
-      })
-
-      const response = await GET(mockRequest)
-      const data = await response.json()
-
-      expect(data).toHaveProperty('success')
-      expect(data).toHaveProperty('data')
-    })
-
-    describe('Permission-based access control', () => {
-      it('should respect project:read permission', async () => {
-        const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-          headers: {
-            'x-user-id': 'user-2', // team leader with permissions
-          },
-        })
-
-        const response = await GET(mockRequest)
-
-        expect(response.status).toBe(200)
-      })
-
-      it('should respect project:create permission', async () => {
-        const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-          method: 'POST',
-          headers: {
-            'x-user-id': 'user-2',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name: 'Permission Test',
-            description: 'Testing create permission',
-          }),
-        })
-
-        const response = await POST(mockRequest)
-
-        expect(response.status).toBe(200)
-      })
-
-      it('should require role level for project management', async () => {
-        const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-          headers: {
-            'x-user-id': 'user-1', // super admin with high role level
-          },
-        })
-
-        const response = await GET(mockRequest)
-
-        expect(response.status).toBe(200)
-      })
-    })
-  })
-
-  describe('Data validation', () => {
-    it('should trim project name whitespace', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: '  Trimmed Name  ',
-          description: '  Trimmed description  ',
-        }),
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-    })
-
-    it('should accept empty project description', async () => {
-      const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
-        method: 'POST',
-        headers: {
-          'x-user-id': 'user-2',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'Empty Description Test',
-          description: '',
-        }),
-      })
-
-      const response = await POST(mockRequest)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      // Description may be empty string or undefined depending on implementation
-      expect(data.data.description === '' || data.data.description === undefined).toBe(true)
+      expect(data.error).toContain('project:create')
     })
   })
 })

@@ -2,9 +2,24 @@
  * Projects API Route Tests
  *
  * 测试项目管理 API 端点：
- * - GET /api/projects (列表)
- * - POST /api/projects (创建)
- * - 权限验证
+ * - GET /api/projects (列表) — 权限：project:read
+ * - POST /api/projects (创建) — 权限：project:create，含 CSRF + 速率限制
+ *
+ * 测试矩阵覆盖：
+ * - 正常路径（管理员/团队负责人/开发者的授权访问）
+ * - 认证失败（未知用户 → 401）
+ * - 权限失败（无 project:create 权限 → 403）
+ * - 输入验证失败（缺 name / 非法 JSON → 400）
+ *
+ * Mock 策略：
+ * - CSRF 中间件被 mock 为直通（withCSRF → handler），避免测试依赖真实 token
+ * - 速率限制被 mock 为直通（withRateLimit → handler），单测不触发限流
+ * - 所有请求通过 `x-user-id` 头识别用户（模拟认证层）
+ *
+ * 注意：POST 测试的 vi.mock 声明会被提升（hoisted），故 CSRF/限流 mock
+ * 对同文件内所有测试生效，包括 GET 测试组。
+ *
+ * 运行：`pnpm vitest run src/app/api/projects/__tests__/route.test.ts`
  */
 
 import { GET, POST } from '../route'

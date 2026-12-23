@@ -18,11 +18,19 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/jwt', () => ({ verify: h.mockVerify }))
-vi.mock('@/lib/auth/enhanced-permissions', () => ({
-  getEntityPermissions: h.mockGetEntityPermissions,
-  getPermissionSummary: h.mockGetPermissionSummary,
-  checkPermission: h.mockCheckPermission,
-}))
+// R312-A：路由 src/app/api/auth/permissions/route.ts:83-85 会读
+// PermissionResource / PermissionAction 两个枚举做白名单校验，之前的 mock 只桩了
+// 三件套函数、漏了枚举导出 → 访问 undefined[...] 抛错 → 500。
+// 这里用 importOriginal 部分 mock：函数仍被桩掉，枚举取真实值（不瞎编）。
+vi.mock('@/lib/auth/enhanced-permissions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/auth/enhanced-permissions')>()
+  return {
+    ...actual,
+    getEntityPermissions: h.mockGetEntityPermissions,
+    getPermissionSummary: h.mockGetPermissionSummary,
+    checkPermission: h.mockCheckPermission,
+  }
+})
 vi.mock('@/lib/auth/audit-logger', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/auth/audit-logger')>()
   return { ...actual, logAuditEvent: vi.fn().mockResolvedValue(undefined) }
@@ -64,6 +72,39 @@ describe('GET /api/auth/permissions — 安全契约 (T846)', () => {
     const res = await GET(req({ authorization: 'Bearer bad-token-123456' }))
     expect(res.status).toBe(401)
     expect((await res.json()).error).toBe('Invalid token')
+  })
+
+  // R312-A：鉴权拒绝分支 —— 断言 401 之后下游权限服务完全未被触达。
+  it('401：缺少 Authorization 头 → 不触达下游权限服务', async () => {
+    const res = await GET(req())
+    expect(res.status).toBe(401)
+    expect(h.mockGetEntityPermissions).not.toHaveBeenCalled()
+    expect(h.mockGetPermissionSummary).not.toHaveBeenCalled()
+    expect(h.mockCheckPermission).not.toHaveBeenCalled()
+  })
+
+  it('401：Authorization 格式错误 → 不触达下游权限服务', async () => {
+    const res = await GET(req({ authorization: 'Token abc' }))
+    expect(res.status).toBe(401)
+    expect(h.mockGetEntityPermissions).not.toHaveBeenCalled()
+    expect(h.mockGetPermissionSummary).not.toHaveBeenCalled()
+    expect(h.mockCheckPermission).not.toHaveBeenCalled()
+  })
+
+  it('401：token 验签失败 → 不触达下游权限服务', async () => {
+    h.mockVerify.mockResolvedValue({ valid: false, payload: null, error: 'bad sig' })
+    const res = await GET(req({ authorization: 'Bearer bad-token-123456' }))
+    expect(res.status).toBe(401)
+    expect(h.mockGetEntityPermissions).not.toHaveBeenCalled()
+    expect(h.mockGetPermissionSummary).not.toHaveBeenCalled()
+    expect(h.mockCheckPermission).not.toHaveBeenCalled()
+  })
+
+  it('401：resource+action 查询模式下验签失败 → 不调用 checkPermission', async () => {
+    h.mockVerify.mockResolvedValue({ valid: false, payload: null, error: 'bad sig' })
+    const res = await GET(req({ authorization: 'Bearer bad-token-123456' }, '?resource=user&action=read'))
+    expect(res.status).toBe(401)
+    expect(h.mockCheckPermission).not.toHaveBeenCalled()
   })
 
   it('200：返回完整权限清单与汇总（password 已剥离语义：仅声明字段）', async () => {
