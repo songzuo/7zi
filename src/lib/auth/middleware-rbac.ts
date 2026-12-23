@@ -29,6 +29,34 @@ export interface RBACUserContext extends UserContext {
 }
 
 /**
+ * Load the RBAC permission context without letting a store failure break
+ * authentication.
+ *
+ * R318-B (D3): `getUserPermissionContext` is *enhancement* data. The
+ * authentication decision has already been made (token verified) before this
+ * is called, so a broken RBAC store must not turn a valid session into a 500.
+ * On failure we log and return `null`, which the callers translate into
+ * `permissionContext: undefined` — the request continues.
+ *
+ * Fail-closed note: the permission gates (`withPermissions`, `withRole`, ...)
+ * explicitly reject a missing permission context with 500, so degrading the
+ * *enhancement* never grants access that was not granted before.
+ */
+async function loadPermissionContextSafely(
+  userId: string
+): Promise<Awaited<ReturnType<typeof getUserPermissionContext>>> {
+  try {
+    return await getUserPermissionContext(userId)
+  } catch (error) {
+    logger.error('Failed to load RBAC permission context (degrading)', {
+      error,
+      userId,
+    })
+    return null
+  }
+}
+
+/**
  * User authentication middleware with RBAC support
  */
 export async function withUserAuth(
@@ -57,8 +85,15 @@ export async function withUserAuth(
       return createErrorResponse('Invalid or expired token', 'INVALID_TOKEN', 401, requestId)
     }
 
-    // Get RBAC permission context
-    const permissionContext = await getUserPermissionContext(authResult.context.userId)
+    // Get RBAC permission context.
+    // R318-B (D3): the permission context is *enhancement* information, not
+    // the authentication decision itself. A failure of the RBAC store must
+    // not turn a valid token into a 500. On failure we degrade to
+    // `permissionContext: undefined` and keep going. Genuine authentication
+    // failures (missing/invalid header, invalid token) still return 401 —
+    // they are raised above, before this point, and by the catch branch
+    // below which still maps auth errors to 401.
+    const permissionContext = await loadPermissionContextSafely(authResult.context.userId)
 
     // Build enhanced context
     const context: RBACUserContext = {
@@ -72,9 +107,7 @@ export async function withUserAuth(
             customPermissions: permissionContext.customPermissions,
           }
         : undefined,
-    }
-
-    // Execute handler
+    }    // Execute handler
     return handler(request, context)
   } catch (error) {
     logger.error('User auth error:', { error })

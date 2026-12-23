@@ -2,24 +2,55 @@
  * Projects API Route - 边界回归测试
  *
  * 覆盖既有 route.test.ts 未覆盖的边界：
- * - 缺少 x-user-id 头 → 401
+ * - 缺少 Authorization header → 401
  * - 无 project:create 权限（developer）→ 403
  * - 空 name / 非字符串 name → 400
  * - 非字符串 description → 400
  * - name 首尾空白应被 trim
  * - 空 description 应被接受
- * - 新建项目的 id 应自增且唯一
+ * - 新建项目 id 应自增且唯一
  * - createdAt / updatedAt 应为合法 ISO 时间
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET, POST } from '../route'
-import { __resetProjectsStore } from '../store'
+import { __resetProjectsStore } from '@/lib/projects'
 
-function makeRequest(method: string, body?: string, userId?: string): NextRequest {
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async (request: NextRequest) => {
+    const authHeader = request.headers.get('authorization')
+    if (!authHeader?.startsWith('Bearer ')) {
+      return {
+        ok: false,
+        response: Response.json(
+          { success: false, error: 'Missing or invalid Authorization header' },
+          { status: 401 },
+        ),
+      }
+    }
+    const token = authHeader.substring(7)
+    const users: Record<string, { userId: string; permissions: string[] }> = {
+      'user-1': { userId: 'user-1', permissions: ['project:read', 'project:create', 'project:manage'] },
+      'user-2': { userId: 'user-2', permissions: ['project:read', 'project:create', 'project:manage'] },
+      'user-3': { userId: 'user-3', permissions: ['project:read'] },
+    }
+    if (users[token]) {
+      return { ok: true, user: users[token] }
+    }
+    return {
+      ok: false,
+      response: Response.json(
+        { success: false, error: 'Invalid or expired token' },
+        { status: 401 },
+      ),
+    }
+  }),
+}))
+
+function makeRequest(method: string, body?: string, token?: string): NextRequest {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (userId) headers['x-user-id'] = userId
+  if (token) headers['authorization'] = `Bearer ${token}`
   return new NextRequest('http://localhost:3000/api/projects', {
     method,
     headers,
@@ -36,16 +67,15 @@ describe('Projects API 边界回归', () => {
     vi.restoreAllMocks()
   })
 
-  it('缺少 x-user-id 头时 GET 应返回 401', async () => {
+  it('缺少 Authorization header 时 GET 应返回 401', async () => {
     const response = await GET(makeRequest('GET'))
     const data: any = await response.json()
 
     expect(response.status).toBe(401)
     expect(data.success).toBe(false)
-    expect(data.error).toContain('not found')
   })
 
-  it('缺少 x-user-id 头时 POST 应返回 401', async () => {
+  it('缺少 Authorization header 时 POST 应返回 401', async () => {
     const response = await POST(makeRequest('POST', JSON.stringify({ name: 'x' })))
     const data: any = await response.json()
 
@@ -53,12 +83,12 @@ describe('Projects API 边界回归', () => {
     expect(data.success).toBe(false)
   })
 
-  it('未知用户 ID 应返回 401', async () => {
+  it('未知 token 应返回 401', async () => {
     const response = await GET(makeRequest('GET', undefined, 'ghost'))
     const data: any = await response.json()
 
     expect(response.status).toBe(401)
-    expect(data.error).toContain('ghost')
+    expect(data.error).toContain('Invalid or expired token')
   })
 
   it('developer（无 project:create）POST 应返回 403', async () => {
@@ -141,7 +171,7 @@ describe('Projects API 边界回归', () => {
     )
     const data: any = await response.json()
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(data.data.description).toBe('')
   })
 
@@ -151,7 +181,7 @@ describe('Projects API 边界回归', () => {
     )
     const data: any = await response.json()
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(data.data.description).toBe('')
   })
 
@@ -229,7 +259,7 @@ describe('Projects API 边界回归', () => {
     )
     const data: any = await response.json()
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(data.data.name).toHaveLength(500)
   })
 
@@ -239,7 +269,7 @@ describe('Projects API 边界回归', () => {
     )
     const data: any = await response.json()
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(201)
     expect(data.data.name).toBe('环球旅行 🌍')
   })
 

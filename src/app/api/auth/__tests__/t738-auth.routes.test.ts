@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   checkPermission: vi.fn(),
   logAuditEvent: vi.fn(),
   queryAuditLogs: vi.fn(),
+  countAuditLogs: vi.fn(),
   getAuditStats: vi.fn(),
   exportAuditLogs: vi.fn(),
   setAuthCookies: vi.fn(),
@@ -87,6 +88,7 @@ vi.mock('@/lib/auth/enhanced-permissions', () => ({
 vi.mock('@/lib/auth/audit-logger', () => ({
   logAuditEvent: (...a: unknown[]) => h.logAuditEvent(...a),
   queryAuditLogs: (...a: unknown[]) => h.queryAuditLogs(...a),
+  countAuditLogs: (...a: unknown[]) => h.countAuditLogs(...a),
   getAuditStats: (...a: unknown[]) => h.getAuditStats(...a),
   exportAuditLogs: (...a: unknown[]) => h.exportAuditLogs(...a),
   AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED', LOGIN_SUCCESS: 'login_success', LOGOUT: 'logout' },
@@ -357,17 +359,36 @@ describe('GET /api/auth/audit-logs', () => {
   it('管理员列表成功，limit/offset 透传', async () => {
     h.verify.mockResolvedValue(asUser({ role: 'admin', permissions: ['access:audit_log'] }))
     h.queryAuditLogs.mockResolvedValue([{ id: '1' }, { id: '2' }])
+    h.countAuditLogs.mockResolvedValue(2)
     const res = await auditGET(auditReq('?limit=2&offset=0', VALID))
     const data = await res.json()
     expect(res.status).toBe(200)
+    // R318-B (D1)：total 改为命中总条数（countAuditLogs），本页条数另存 returned。
     expect(data.total).toBe(2)
+    expect(data.returned).toBe(2)
     expect(data.logs).toHaveLength(2)
     expect(h.queryAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ limit: 2, offset: 0 }))
+  })
+
+  it('R318-B D1：total 为命中总条数（与本页条数解耦）', async () => {
+    h.verify.mockResolvedValue(asUser({ role: 'admin' }))
+    h.queryAuditLogs.mockResolvedValue([{ id: '1' }])
+    h.countAuditLogs.mockResolvedValue(57)
+    const res = await auditGET(auditReq('?limit=1&offset=0', VALID))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data.total).toBe(57)
+    expect(data.returned).toBe(1)
+    expect(data.hasMore).toBe(true)
+    const countArg = h.countAuditLogs.mock.calls[0][0]
+    expect(countArg.limit).toBeUndefined()
+    expect(countArg.offset).toBeUndefined()
   })
 
   it('筛选参数透传（userId/eventTypes/severity/result/日期）', async () => {
     h.verify.mockResolvedValue(asUser({ role: 'admin' }))
     h.queryAuditLogs.mockResolvedValue([])
+    h.countAuditLogs.mockResolvedValue(0)
     const res = await auditGET(auditReq('?userId=u9&eventTypes=login_success,logout&severity=warning,error&result=failure&startDate=2026-01-01T00:00:00Z', VALID))
     expect(res.status).toBe(200)
     const arg = h.queryAuditLogs.mock.calls[0][0]
@@ -376,6 +397,28 @@ describe('GET /api/auth/audit-logs', () => {
     expect(arg.severity).toEqual(['warning', 'error'])
     expect(arg.result).toBe('failure')
     expect(arg.startDate).toBeInstanceOf(Date)
+    // R318-B (D1)：count 使用同一套过滤条件（不含 limit/offset）
+    const countArg = h.countAuditLogs.mock.calls[0][0]
+    expect(countArg.userId).toBe('u9')
+    expect(countArg.eventTypes).toEqual(['login_success', 'logout'])
+    expect(countArg.severity).toEqual(['warning', 'error'])
+    expect(countArg.result).toBe('failure')
+    expect(countArg.startDate).toBeInstanceOf(Date)
+    expect(countArg.limit).toBeUndefined()
+    expect(countArg.offset).toBeUndefined()
+  })
+
+  it('R318-B D2：export 路径透传 eventTypes/severity/result 过滤条件', async () => {
+    h.verify.mockResolvedValue(asUser({ role: 'admin' }))
+    h.exportAuditLogs.mockResolvedValue('id,type\n1,LOGIN')
+    const res = await auditGET(
+      auditReq('?export=csv&eventTypes=login_success&severity=warning&result=failure', VALID),
+    )
+    expect(res.status).toBe(200)
+    const arg = h.exportAuditLogs.mock.calls[0][0]
+    expect(arg.eventTypes).toEqual(['login_success'])
+    expect(arg.severity).toEqual(['warning'])
+    expect(arg.result).toBe('failure')
   })
 
   it('T1000：非法 export/result/eventTypes/severity → 400 且不查库', async () => {
@@ -424,15 +467,17 @@ describe('GET /api/auth/audit-logs', () => {
   it('空结果 → logs=[] total=0', async () => {
     h.verify.mockResolvedValue(asUser({ permissions: ['*:*'] }))
     h.queryAuditLogs.mockResolvedValue([])
+    h.countAuditLogs.mockResolvedValue(0)
     const res = await auditGET(auditReq('', VALID))
     const data = await res.json()
     expect(res.status).toBe(200)
-    expect(data).toMatchObject({ logs: [], total: 0 })
+    expect(data).toMatchObject({ logs: [], total: 0, returned: 0, hasMore: false })
   })
 
   it('limit 超界：workspace 守卫截断 1000 / 7zi 直通（双树锁定实际行为）', async () => {
     h.verify.mockResolvedValue(asUser({ role: 'admin' }))
     h.queryAuditLogs.mockResolvedValue([])
+    h.countAuditLogs.mockResolvedValue(0)
     const res = await auditGET(auditReq('?limit=999999&offset=-5', VALID))
     expect(res.status).toBe(200)
     const arg = h.queryAuditLogs.mock.calls[0][0]
@@ -449,6 +494,7 @@ describe('GET /api/auth/audit-logs', () => {
   it('查询抛错 → 500', async () => {
     h.verify.mockResolvedValue(asUser({ role: 'admin' }))
     h.queryAuditLogs.mockRejectedValue(new Error('db down'))
+    h.countAuditLogs.mockRejectedValue(new Error('db down'))
     const res = await auditGET(auditReq('', VALID))
     const data = await res.json()
     expect(res.status).toBe(500)

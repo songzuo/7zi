@@ -197,9 +197,9 @@ export async function logAuditEvent(params: {
 }
 
 /**
- * Query audit logs
+ * Audit log query filters (shared by queryAuditLogs / countAuditLogs / exportAuditLogs)
  */
-export async function queryAuditLogs(params: {
+export interface AuditLogFilterParams {
   userId?: string
   agentId?: string
   eventTypes?: AuditEventType[]
@@ -207,12 +207,17 @@ export async function queryAuditLogs(params: {
   result?: 'success' | 'failure'
   startDate?: Date
   endDate?: Date
-  limit?: number
-  offset?: number
-}): Promise<AuditLogEntry[]> {
-  await initializeAuditLogTable()
+}
 
-  const db = await getDatabaseAsync()
+/**
+ * Build the shared WHERE clause + bound values for audit log queries.
+ * Kept in one place so `queryAuditLogs` (page rows) and `countAuditLogs`
+ * (total matching rows) can never drift apart in their filter semantics.
+ */
+function buildAuditWhereClause(params: AuditLogFilterParams): {
+  whereClause: string
+  values: (string | number)[]
+} {
   const conditions: string[] = []
   const values: (string | number)[] = []
 
@@ -251,7 +256,23 @@ export async function queryAuditLogs(params: {
     values.push(params.endDate.toISOString())
   }
 
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+  return {
+    whereClause: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    values,
+  }
+}
+
+/**
+ * Query audit logs
+ */
+export async function queryAuditLogs(params: AuditLogFilterParams & {
+  limit?: number
+  offset?: number
+}): Promise<AuditLogEntry[]> {
+  await initializeAuditLogTable()
+
+  const db = await getDatabaseAsync()
+  const { whereClause, values } = buildAuditWhereClause(params)
   const limitClause = params.limit ? `LIMIT ${params.limit}` : ''
   const offsetClause = params.offset ? `OFFSET ${params.offset}` : ''
 
@@ -281,6 +302,24 @@ export async function queryAuditLogs(params: {
     sessionId: row.session_id as string | undefined,
     requestId: row.request_id as string | undefined,
   }))
+}
+
+/**
+ * Count audit logs matching the given filters (ignores limit/offset).
+ *
+ * Used by the audit-logs API to report the real number of matching rows
+ * (`total`) instead of the size of the current page.
+ */
+export async function countAuditLogs(params: AuditLogFilterParams): Promise<number> {
+  await initializeAuditLogTable()
+
+  const db = await getDatabaseAsync()
+  const { whereClause, values } = buildAuditWhereClause(params)
+
+  const stmt = db.prepare(`SELECT COUNT(*) as count FROM auth_audit_log ${whereClause}`)
+  const row = stmt.get(...values) as { count: number }
+
+  return row.count
 }
 
 /**
@@ -494,19 +533,24 @@ export async function detectSuspiciousActivity(params: {
 
 /**
  * Export audit logs
+ *
+ * R318-B (D2): the export path used to silently drop the
+ * `eventTypes` / `severity` / `result` filters — it exported the full log
+ * set instead of the rows the caller asked for. The three filters are now
+ * accepted and forwarded to `queryAuditLogs`, so export honours exactly the
+ * same filter semantics as the paginated query path.
  */
-export async function exportAuditLogs(params: {
+export async function exportAuditLogs(params: AuditLogFilterParams & {
   format: 'json' | 'csv'
-  startDate?: Date
-  endDate?: Date
-  userId?: string
-  agentId?: string
 }): Promise<string> {
   const logs = await queryAuditLogs({
     startDate: params.startDate,
     endDate: params.endDate,
     userId: params.userId,
     agentId: params.agentId,
+    eventTypes: params.eventTypes,
+    severity: params.severity,
+    result: params.result,
     limit: 10000,
   })
 

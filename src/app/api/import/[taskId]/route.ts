@@ -19,6 +19,11 @@ export async function GET(
   if (!auth.ok) return auth.response
   try {
     const { taskId } = await params
+    // R318-B (D4): 与同族路由（/api/export/jobs/[jobId]、/api/audit/logs/[id]）口径对齐：
+    // 缺少 taskId 显式 400，而不是继续下沉到服务层变成 404 / 400 的隐式语义。
+    if (!taskId) {
+      return NextResponse.json({ error: '缺少 taskId 参数' }, { status: 400 })
+    }
     const task = dataImportService.getTask(taskId)
 
     if (!task) {
@@ -52,6 +57,10 @@ export async function DELETE(
   if (!auth.ok) return auth.response
   try {
     const { taskId } = await params
+    // R318-B (D4): 与同族路由口径对齐，缺少 taskId 显式 400。
+    if (!taskId) {
+      return NextResponse.json({ error: '缺少 taskId 参数' }, { status: 400 })
+    }
     const cancelled = dataImportService.cancelTask(taskId)
 
     if (!cancelled) {

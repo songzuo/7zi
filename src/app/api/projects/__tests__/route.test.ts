@@ -2,12 +2,47 @@
  * Projects API Route Tests
  *
  * 测试项目管理 API 路由的权限控制和响应
+ * 契约：Bearer Token 鉴权（requireBearerAuth）+ 权限点校验
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET, POST } from '../route'
-import { __resetProjectsStore } from '../store'
+import { __resetProjectsStore } from '@/lib/projects'
+
+// Mock requireBearerAuth to control authentication per test
+vi.mock('@/lib/auth/require-bearer', () => ({
+  requireBearerAuth: vi.fn(async (request: NextRequest) => {
+    const authHeader = request.headers.get('authorization')
+    if (!authHeader?.startsWith('Bearer ')) {
+      return {
+        ok: false,
+        response: Response.json(
+          { success: false, error: 'Missing or invalid Authorization header' },
+          { status: 401 },
+        ),
+      }
+    }
+    const token = authHeader.substring(7)
+    // Map known tokens to user contexts (only known users/auth tokens pass)
+    const users: Record<string, { userId: string; permissions: string[] }> = {
+      'user-1': { userId: 'user-1', permissions: ['project:read', 'project:create', 'project:manage'] },
+      'user-2': { userId: 'user-2', permissions: ['project:read', 'project:create', 'project:manage'] },
+      'user-3': { userId: 'user-3', permissions: ['project:read'] },
+    }
+    // Unknown tokens (including 'non-existent', 'ghost', etc.) fail auth
+    if (users[token]) {
+      return { ok: true, user: users[token] }
+    }
+    return {
+      ok: false,
+      response: Response.json(
+        { success: false, error: 'Invalid or expired token' },
+        { status: 401 },
+      ),
+    }
+  }),
+}))
 
 describe('Projects API Route', () => {
   beforeEach(() => {
@@ -22,7 +57,7 @@ describe('Projects API Route', () => {
     it('should return list of projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-2',
+          'authorization': 'Bearer user-2',
         },
       })
 
@@ -35,7 +70,7 @@ describe('Projects API Route', () => {
       expect(Array.isArray(data.data)).toBe(true)
     })
 
-    it('should return 401 when user id missing', async () => {
+    it('should return 401 when Authorization header missing', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {},
       })
@@ -45,13 +80,13 @@ describe('Projects API Route', () => {
 
       expect(response.status).toBe(401)
       expect(data.success).toBe(false)
-      expect(data.error).toContain('not found')
+      expect(data.error).toContain('Authorization')
     })
 
     it('should return 401 when user not found', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'non-existent',
+          'authorization': 'Bearer non-existent',
         },
       })
 
@@ -60,13 +95,13 @@ describe('Projects API Route', () => {
 
       expect(response.status).toBe(401)
       expect(data.success).toBe(false)
-      expect(data.error).toContain('not found')
+      expect(data.error).toContain('Invalid or expired token')
     })
 
     it('should include owner information in project list', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-2',
+          'authorization': 'Bearer user-2',
         },
       })
 
@@ -83,7 +118,7 @@ describe('Projects API Route', () => {
     it('should allow super admin to list projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-1',
+          'authorization': 'Bearer user-1',
         },
       })
 
@@ -95,7 +130,7 @@ describe('Projects API Route', () => {
     it('should allow developer to list projects', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         headers: {
-          'x-user-id': 'user-3',
+          'authorization': 'Bearer user-3',
         },
       })
 
@@ -114,7 +149,7 @@ describe('Projects API Route', () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
-          'x-user-id': 'user-2',
+          'authorization': 'Bearer user-2',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -126,14 +161,14 @@ describe('Projects API Route', () => {
       const response = await POST(mockRequest)
       const data = await response.json()
 
-      expect(response.status).toBe(200)
+      expect(response.status).toBe(201)
       expect(data.success).toBe(true)
       expect(data.data).toHaveProperty('id')
       expect(data.data.name).toBe('New Project')
       expect(data.data.description).toBe('A new test project')
     })
 
-    it('should return 401 when user id missing', async () => {
+    it('should return 401 when Authorization header missing', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
@@ -153,7 +188,7 @@ describe('Projects API Route', () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
-          'x-user-id': 'non-existent',
+          'authorization': 'Bearer non-existent',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -173,7 +208,7 @@ describe('Projects API Route', () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/projects', {
         method: 'POST',
         headers: {
-          'x-user-id': 'user-3',
+          'authorization': 'Bearer user-3',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({

@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { queryAuditLogs, getAuditStats, exportAuditLogs, AuditEventType, AuditSeverity, AuditLogEntry } from '@/lib/auth/audit-logger'
+import { queryAuditLogs, countAuditLogs, getAuditStats, exportAuditLogs, AuditEventType, AuditSeverity, AuditLogEntry } from '@/lib/auth/audit-logger'
 import { verify } from '@/lib/auth/jwt'
 import { parseBoundedIntParam } from '@/lib/audit/route-guards'
 
@@ -13,7 +13,17 @@ import { parseBoundedIntParam } from '@/lib/audit/route-guards'
  */
 interface AuditLogsResponse {
   logs: AuditLogEntry[]
+  /**
+   * 命中总条数（不受 limit/offset 影响）——R318-B D1 修复后语义为「总条数」。
+   */
   total: number
+  /**
+   * 本页返回条数（= logs.length）——R318-B D1 新增字段，保留旧 total 语义供兼容读取。
+   */
+  returned: number
+  limit: number
+  offset: number
+  hasMore: boolean
   stats?: AuditStats
 }
 
@@ -96,7 +106,10 @@ export async function GET(request: NextRequest) {
     const eventTypesStr = params.get('eventTypes')
     const severityStr = params.get('severity')
     const resultRaw = params.get('result')
-    const resultFilter = (resultRaw === 'success' || resultRaw === 'failure') ? resultRaw : null
+    // 显式标注字面量联合类型：条件表达式里 TS 会把 `resultRaw` 放宽成 string，
+    // 导致下游 AuditLogFilterParams.result 不匹配。
+    const resultFilter: 'success' | 'failure' | null =
+      (resultRaw === 'success' || resultRaw === 'failure') ? resultRaw : null
     if (resultRaw !== null && resultFilter === null) {
       return NextResponse.json<AuditLogsErrorResponse>(
         { error: "Invalid 'result' parameter: expected 'success' or 'failure'" },
@@ -160,12 +173,18 @@ export async function GET(request: NextRequest) {
 
     // Handle export
     if (exportFormat) {
+      // R318-B (D2): eventTypes / severity / result must reach the export
+      // query too — otherwise the download silently contains rows the
+      // caller filtered out.
       const exportedData = await exportAuditLogs({
         format: exportFormat,
         startDate,
         endDate,
         userId,
         agentId,
+        eventTypes,
+        severity,
+        result: resultFilter || undefined,
       })
 
       return new NextResponse(exportedData, {
@@ -179,7 +198,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Query logs
-    const logs = await queryAuditLogs({
+    const filters = {
       userId,
       agentId,
       eventTypes,
@@ -187,9 +206,16 @@ export async function GET(request: NextRequest) {
       result: resultFilter || undefined,
       startDate,
       endDate,
+    }
+    const logs = await queryAuditLogs({
+      ...filters,
       limit,
       offset,
     })
+
+    // R318-B (D1): `total` must be the number of matching rows, not the size
+    // of the current page — otherwise the endpoint cannot be paginated.
+    const total = await countAuditLogs(filters)
 
     // Get stats if requested
     const stats = includeStats 
@@ -198,7 +224,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json<AuditLogsResponse>({
       logs,
-      total: logs.length,
+      total,
+      returned: logs.length,
+      limit,
+      offset,
+      hasMore: offset + logs.length < total,
       stats,
     })
   } catch (error) {

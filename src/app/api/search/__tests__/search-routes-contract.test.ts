@@ -624,7 +624,7 @@ describe('POST /api/search/v2 — 契约', () => {
     expect(mocks.search.mock.calls[0][0].limit).toBe(1000)
   })
 
-  it('engine 缺省 -> fuse；显式非法值不被路由层收口（透传给引擎）', async () => {
+  it('engine 缺省 -> fuse；显式非法值被路由层收口为 fuse（R318-B D6，与 GET 同口径）', async () => {
     await v2POST(
       new NextRequest('http://localhost/api/search/v2', {
         method: 'POST',
@@ -643,7 +643,8 @@ describe('POST /api/search/v2 — 契约', () => {
         body: JSON.stringify({ query: 'x', engine: 'bogus' }),
       }),
     )
-    expect(mocks.search.mock.calls[0][0].engine).toBe('bogus')
+    // R318-B (D6)：POST 分支补齐与 GET 一致的白名单回落，非法值不再透传。
+    expect(mocks.search.mock.calls[0][0].engine).toBe('fuse')
   })
 
   it('fuzzyThreshold 越界 -> 钳制到 [0,1]；非数字 -> 0.3', async () => {

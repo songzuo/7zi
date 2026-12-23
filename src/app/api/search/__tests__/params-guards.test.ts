@@ -290,7 +290,8 @@ describe('autocomplete GET limit guard', () => {
     { name: 'decimal truncated', qs: 'q=a&limit=4.9', count: 4, hasMore: true },
     { name: 'Infinity -> default 10', qs: 'q=a&limit=Infinity', count: 10, hasMore: true },
     { name: 'over autocomplete cap 100 -> all 15, hasMore false', qs: 'q=a&limit=999999', count: 15, hasMore: false },
-    { name: 'exact fit -> hasMore false (pre-slice comparison)', qs: 'q=a&limit=15', count: 15, hasMore: false },
+    // R318-B (D5)：hasMore 口径改为「引擎原始长度 >= limit」（满页即可能还有）。
+    { name: 'exact fit -> hasMore true (pre-slice length >= limit)', qs: 'q=a&limit=15', count: 15, hasMore: true },
   ]
 
   it.each(cases)('$name', async ({ qs, count, hasMore }) => {

@@ -3,49 +3,68 @@
  * GET  /api/projects - 获取项目列表
  * POST /api/projects - 创建新项目
  *
- * 认证：使用 x-user-id 头（对应 store.ts 中的 findUser）
- * 响应格式：{ success, data?, error?, timestamp }
+ * 认证：使用 Bearer Token（通过 requireBearerAuth 鉴权）
+ * 响应格式：{ success: true, data, timestamp }（createSuccessResponse）
+ *
+ * 权限模型：
+ * - GET：需拥有 project:read 权限；可列出所有可见项目（isOwner 标记归属）
+ * - POST：需拥有 project:create 权限；体参经 Zod 校验后落库
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { findUser, hasPermission, listProjects, createProject } from '@/app/api/projects/store'
+import { z } from 'zod'
+import { createSuccessResponse } from '@/lib/api/error-handler'
+import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import {
+  listProjectsService,
+  createProjectService,
+  ProjectServiceError,
+} from '@/lib/projects'
 import { logger } from '@/lib/logger'
+
+/**
+ * POST /api/projects body schema
+ * 注意：Zod v4 的校验错误在 `error.issues`（v3 的 `error.errors` 已移除）
+ */
+const CreateProjectSchema = z.object({
+  name: z.string().transform(v => v.trim()).pipe(z.string().min(1, 'Name is required')),
+  description: z.string().optional().transform(v => v?.trim()),
+})
 
 /**
  * GET /api/projects - 获取项目列表
  *
- * 权限：任何已认证用户均可列出所有项目；
+ * 权限：任何拥有 project:read 权限的已认证用户均可列出项目；
  * 每个项目的 `isOwner` 字段标记所有权。
- * 未认证（缺少 x-user-id 头）返回 401。
+ * 未认证（缺少 Authorization: Bearer <token>）返回 401；
+ * 无权限返回 403。
  */
 export async function GET(request: NextRequest) {
-  const userId = request.headers.get('x-user-id')
-
-  if (!userId) {
-    return NextResponse.json(
-      { success: false, error: 'User not found' },
-      { status: 401 }
-    )
-  }
-
-  const user = findUser(userId)
-  if (!user) {
-    return NextResponse.json(
-      { success: false, error: `User not found: ${userId}` },
-      { status: 401 }
-    )
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) {
+    return auth.response
   }
 
   try {
-    const projectList = listProjects(user)
-    return NextResponse.json(
-      { success: true, data: projectList, timestamp: new Date().toISOString() },
-      { status: 200 }
-    )
+    const projectList = listProjectsService({
+      id: auth.user.userId,
+      permissions: auth.user.permissions,
+    })
+    return createSuccessResponse(projectList)
   } catch (error) {
     logger.error('Failed to list projects', error instanceof Error ? error : undefined)
+
+    if (error instanceof ProjectServiceError) {
+      if (error.code === 'FORBIDDEN') {
+        return NextResponse.json(
+          { success: false, error: error.message },
+          { status: 403 }
+        )
+      }
+    }
+
     return NextResponse.json(
-      { success: false, error: String(error) },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     )
   }
@@ -56,80 +75,56 @@ export async function GET(request: NextRequest) {
  *
  * 权限：拥有 `project:create` 权限的用户可创建项目。
  * 名称/描述首尾空白自动去除。
- * 返回创建的项目记录。
+ * 返回创建的项目记录（201）。
  *
  * 错误响应：
- * - 401：缺少/未知用户
+ * - 401：缺少/无效的 Authorization 头
  * - 403：缺少 project:create 权限
  * - 400：body 非法（数组、null、缺少 name 等）
  * - 500：解析 JSON 失败
  */
 export async function POST(request: NextRequest) {
-  const userId = request.headers.get('x-user-id')
-
-  if (!userId) {
-    return NextResponse.json(
-      { success: false, error: 'User not found' },
-      { status: 401 }
-    )
-  }
-
-  const user = findUser(userId)
-  if (!user) {
-    return NextResponse.json(
-      { success: false, error: `User not found: ${userId}` },
-      { status: 401 }
-    )
-  }
-
-  if (!hasPermission(user, 'project:create')) {
-    return NextResponse.json(
-      { success: false, error: 'Permission denied: project:create' },
-      { status: 403 }
-    )
+  const auth = await requireBearerAuth(request)
+  if (!auth.ok) {
+    return auth.response
   }
 
   try {
     const body = await request.json()
-    // body 非法：必须是对象，不能是数组或 null
-    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    const parsed = CreateProjectSchema.safeParse(body)
+
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid request body' },
+        {
+          success: false,
+          error: parsed.error.issues.map(e => e.message).join(', '),
+        },
         { status: 400 }
       )
     }
 
-    const { name, description } = body
+    const { name, description } = parsed.data
 
-    // name 必须是非空字符串（trim 后不能为空）
-    if (typeof name !== 'string' || name.trim() === '') {
-      return NextResponse.json(
-        { success: false, error: 'Name is required' },
-        { status: 400 }
-      )
-    }
-
-    // description 如果提供了且不是字符串，返回 400
-    if (description !== undefined && typeof description !== 'string') {
-      return NextResponse.json(
-        { success: false, error: 'Description must be a string' },
-        { status: 400 }
-      )
-    }
-
-    const record = createProject(user, {
-      name: name.trim(),
-      description: (description ?? '').trim(),
-    })
-
-    return NextResponse.json(
-      { success: true, data: record, timestamp: new Date().toISOString() },
-      { status: 200 }
+    const record = createProjectService(
+      { id: auth.user.userId, permissions: auth.user.permissions },
+      { name, description: description ?? '' }
     )
+
+    return createSuccessResponse(record, 201)
   } catch (error) {
     logger.error('Failed to create project', error instanceof Error ? error : undefined)
+
+    if (error instanceof ProjectServiceError) {
+      if (error.code === 'FORBIDDEN') {
+        return NextResponse.json(
+          { success: false, error: error.message },
+          { status: 403 }
+        )
+      }
+    }
+
     return NextResponse.json(
-      { success: false, error: String(error) },
+      { success: false, error: 'Internal server error' },
       { status: 500 }
     )
   }

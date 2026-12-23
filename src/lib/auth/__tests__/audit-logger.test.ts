@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   logAuditEvent,
   queryAuditLogs,
+  countAuditLogs,
   getAuditStats,
   detectSuspiciousActivity,
   exportAuditLogs,
@@ -295,6 +296,111 @@ describe('Audit Logger Service', () => {
       const exported = await exportAuditLogs({ format: 'csv' })
       expect(typeof exported).toBe('string')
       expect(exported).toContain('id,eventType,severity')
+    })
+
+    // R318-B (D2)：export 路径不得静默丢弃 eventTypes/severity/result 过滤条件。
+    it('R318-B D2: export honours eventTypes filter', async () => {
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+      })
+      await logAuditEvent({
+        eventType: AuditEventType.PERMISSION_DENIED,
+        userId: testUserId,
+        result: 'failure',
+      })
+
+      const exported = await exportAuditLogs({
+        format: 'json',
+        eventTypes: [AuditEventType.LOGIN_SUCCESS],
+      })
+      const parsed = JSON.parse(exported) as Array<{ eventType: string }>
+      expect(parsed.length).toBeGreaterThanOrEqual(1)
+      expect(parsed.every(l => l.eventType === AuditEventType.LOGIN_SUCCESS)).toBe(true)
+    })
+
+    it('R318-B D2: export honours severity filter', async () => {
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+        severity: AuditSeverity.INFO,
+      })
+
+      const exported = await exportAuditLogs({
+        format: 'json',
+        severity: [AuditSeverity.CRITICAL],
+      })
+      const parsed = JSON.parse(exported) as Array<{ severity: string }>
+      expect(parsed.every(l => l.severity === AuditSeverity.CRITICAL)).toBe(true)
+    })
+
+    it('R318-B D2: export honours result filter', async () => {
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+      })
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'failure',
+      })
+
+      const exported = await exportAuditLogs({ format: 'json', result: 'failure' })
+      const parsed = JSON.parse(exported) as Array<{ result: string }>
+      expect(parsed.length).toBeGreaterThanOrEqual(1)
+      expect(parsed.every(l => l.result === 'failure')).toBe(true)
+    })
+  })
+
+  describe('countAuditLogs', () => {
+    // R318-B (D1)：countAuditLogs 是 total 的来源，必须与 queryAuditLogs
+    // 使用同一套过滤条件，且忽略 limit/offset。
+    it('counts all matching rows regardless of limit/offset', async () => {
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+      })
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+      })
+
+      const total = await countAuditLogs({ userId: testUserId })
+      expect(total).toBeGreaterThanOrEqual(2)
+    })
+
+    it('applies the same filters as queryAuditLogs', async () => {
+      await logAuditEvent({
+        eventType: AuditEventType.LOGIN_SUCCESS,
+        userId: testUserId,
+        result: 'success',
+      })
+
+      const total = await countAuditLogs({
+        userId: testUserId,
+        eventTypes: [AuditEventType.LOGIN_SUCCESS],
+        severity: [AuditSeverity.INFO],
+        result: 'success',
+      })
+      expect(total).toBeGreaterThanOrEqual(1)
+
+      const mismatched = await countAuditLogs({
+        userId: testUserId,
+        eventTypes: [AuditEventType.PERMISSION_DENIED],
+      })
+      expect(mismatched).toBeLessThan(total)
+    })
+
+    it('returns 0 when nothing matches', async () => {
+      const total = await countAuditLogs({
+        userId: 'user-that-does-not-exist-12345',
+      })
+      expect(total).toBe(0)
     })
   })
 })

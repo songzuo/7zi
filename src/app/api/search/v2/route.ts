@@ -18,6 +18,28 @@ import {
 } from '../params'
 
 /**
+ * Allowed search engines (shared by GET and POST).
+ * R318-B (D6): GET validated `engine` against this whitelist (invalid values
+ * fall back to `fuse` + warn) while POST passed `body.engine` straight
+ * through. Both methods now use the same whitelist.
+ */
+const SEARCH_ENGINES: SearchEngineType[] = ['memory', 'fuse', 'sqlite-fts']
+
+/**
+ * Resolve an `engine` value against the whitelist, falling back to `fuse`.
+ */
+function resolveEngine(raw: unknown): SearchEngineType {
+  const engineRaw = typeof raw === 'string' ? raw : ''
+  if (engineRaw && SEARCH_ENGINES.includes(engineRaw as SearchEngineType)) {
+    return engineRaw as SearchEngineType
+  }
+  if (engineRaw) {
+    logger.warn('Ignored invalid search engine', { engine: engineRaw })
+  }
+  return 'fuse'
+}
+
+/**
  * GET /api/search/v2 - Perform advanced search
  */
 export async function GET(request: NextRequest) {
@@ -40,14 +62,8 @@ export async function GET(request: NextRequest) {
       max: SEARCH_LIST_MAX_OFFSET,
     })
     // T1005：engine 白名单回落 fuse（下游未知值本就回落 fuse，此处显式收口）
-    const ENGINES: SearchEngineType[] = ['memory', 'fuse', 'sqlite-fts']
     const engineRaw = searchParams.get('engine')
-    const engine: SearchEngineType = engineRaw && ENGINES.includes(engineRaw as SearchEngineType)
-      ? engineRaw as SearchEngineType
-      : 'fuse'
-    if (engineRaw && !ENGINES.includes(engineRaw as SearchEngineType)) {
-      logger.warn('Ignored invalid search engine', { engine: engineRaw })
-    }
+    const engine = resolveEngine(engineRaw)
     const sort = searchParams.get('sort') || 'relevance'
     const includeHighlights = searchParams.get('highlights') !== 'false'
     const fuzzySearch = searchParams.get('fuzzy') !== 'false'
@@ -153,7 +169,9 @@ export async function POST(request: NextRequest) {
       min: 0,
       max: SEARCH_LIST_MAX_OFFSET,
     })
-    const engine = (body.engine || 'fuse') as SearchEngineType
+    // R318-B (D6): 与 GET 同一套白名单口径 —— 非法 engine 回落 fuse（只 warn），
+    // 不再把未知值原样透传给搜索管理器。
+    const engine = resolveEngine(body.engine)
     const includeHighlights = body.includeHighlights !== false
     const fuzzySearch = body.fuzzySearch !== false
     const fuzzyThreshold = parseBoundedFloatParam(body.fuzzyThreshold, {

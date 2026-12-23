@@ -164,11 +164,27 @@ describe('withUserAuth', () => {
     expect(handler.mock.calls[0]![1]!.permissionContext).toBeUndefined()
   })
 
-  it('500 INTERNAL_ERROR when permission repository throws a non-auth error', async () => {
+  it('【修复后】degrades to 200 (permissionContext undefined) when permission repository throws', async () => {
+    // R318-B (D3): the RBAC permission context is enhancement information, not
+    // the authentication decision. A broken RBAC store must not turn a valid
+    // token into a 500 — the request degrades to permissionContext=undefined.
     mockGetUserPermissionContext.mockRejectedValue(new Error('database exploded'))
-    const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), okHandler())
-    expect(res.status).toBe(500)
-    expect((await bodyOf(res)).error.code).toBe('INTERNAL_ERROR')
+    const handler = okHandler()
+    const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
+    expect(res.status).toBe(200)
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(handler.mock.calls[0]![1]!.permissionContext).toBeUndefined()
+    expect(handler.mock.calls[0]![1]!.userId).toBe('user-1')
+  })
+
+  it('【修复后】degradation does not weaken the auth gate: invalid token still 401', async () => {
+    mockGetUserPermissionContext.mockRejectedValue(new Error('database exploded'))
+    mockAuthenticateToken.mockResolvedValue(null)
+    const handler = okHandler()
+    const res = await withUserAuth(makeRequest(`Bearer ${LONG_TOKEN}`), handler)
+    expect(res.status).toBe(401)
+    expect((await bodyOf(res)).error.code).toBe('INVALID_TOKEN')
+    expect(handler).not.toHaveBeenCalled()
   })
 
   it('401 UNAUTHORIZED when thrown error looks like an auth/token error', async () => {

@@ -54,11 +54,15 @@ export async function GET(request: NextRequest) {
       suggestions,
       query,
       count: suggestions.length,
-      // Previously `suggestions.length >= limit` after slicing to `limit`,
-      // i.e. true whenever the page was full — including when the engine
-      // returned exactly `limit` items and nothing remained. Compare
-      // against the pre-slice length instead.
-      hasMore: allSuggestions.length > suggestions.length,
+      // R318-B (D5): the old judgement compared the pre-slice length with the
+      // post-slice length (`allSuggestions.length > suggestions.length`),
+      // which is false whenever the engine returns exactly `limit` items —
+      // the client then believes there is nothing more to load.
+      // The engine caps its own result set (see AUTOCOMPOTE_MAX_SUGGESTIONS
+      // in @/lib/search/advanced-search) and exposes no "fetch one extra"
+      // knob, so the strongest signal available at the route level is:
+      // "the engine returned a full page" => there may be more.
+      hasMore: allSuggestions.length >= limit,
     });
   } catch (error) {
     console.error('Autocomplete API error:', error);

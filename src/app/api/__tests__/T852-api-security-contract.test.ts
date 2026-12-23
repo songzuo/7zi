@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   getUserById: vi.fn(), getUserPermissionContext: vi.fn(),
   getAllRoles: vi.fn(), getAllRolesWithCount: vi.fn(), getRoleById: vi.fn(), createRole: vi.fn(),
   verifyAgentToken: vi.fn(), isTokenBlacklisted: vi.fn(),
-  queryAuditLogs: vi.fn(), getAuditStats: vi.fn(), exportAuditLogs: vi.fn(), logAuditEvent: vi.fn(),
+  queryAuditLogs: vi.fn(), countAuditLogs: vi.fn(), getAuditStats: vi.fn(), exportAuditLogs: vi.fn(), logAuditEvent: vi.fn(),
   getEntityPermissions: vi.fn(), getPermissionSummary: vi.fn(), checkPermission: vi.fn(),
   blFindAll: vi.fn(), blCreate: vi.fn(), auditCreate: vi.fn(),
   rulesFindAll: vi.fn(), rulesCreate: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock('@/lib/permissions/repository', () => ({
 vi.mock('@/lib/agents/core/auth-service', () => ({ verifyAgentToken: h.verifyAgentToken }))
 vi.mock('@/lib/auth/token-blacklist', () => ({ isTokenBlacklisted: h.isTokenBlacklisted }))
 vi.mock('@/lib/auth/audit-logger', () => ({
-  queryAuditLogs: h.queryAuditLogs, getAuditStats: h.getAuditStats,
+  queryAuditLogs: h.queryAuditLogs, countAuditLogs: h.countAuditLogs, getAuditStats: h.getAuditStats,
   exportAuditLogs: h.exportAuditLogs, logAuditEvent: h.logAuditEvent,
   AuditEventType: { PERMISSION_GRANTED: 'PERMISSION_GRANTED', LOGIN_SUCCESS: 'login_success', LOGOUT: 'logout' },
   AuditSeverity: { INFO: 'info', WARNING: 'warning', ERROR: 'error', CRITICAL: 'critical' },
@@ -118,6 +118,7 @@ beforeEach(() => {
   h.rulesFindAll.mockResolvedValue({ items: [{ id: 'r1', name: 'rl' }], meta: { total: 1 } })
   h.rulesCreate.mockResolvedValue({ id: 'r2', name: 'new' })
   h.queryAuditLogs.mockResolvedValue([{ id: 'l1' }])
+  h.countAuditLogs.mockResolvedValue(1)
   h.getAuditStats.mockResolvedValue({ totalEvents: 1, byType: {}, bySeverity: {}, successRate: 100, topFailedEvents: [] })
   h.exportAuditLogs.mockResolvedValue('[]')
   h.logAuditEvent.mockResolvedValue(undefined)
