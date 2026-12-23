@@ -1,7 +1,7 @@
 # 7zi Project API Endpoints Summary
 
 **Generated**: 2026-03-21
-**最后更新**: 2026-12-23 — R311-C 扩写：本文档已从「仅覆盖 50 个路由文件 / 81 个方法（36%）」扩写为 **覆盖全部 137 个路由文件 / 241 个导出方法（100%）**；Quick Reference / By Category 逐族补齐（30 个路由族小节），并新增动态路由族一致性测试（漏记任一路由族即测试变红）。
+**最后更新**: 2026-12-23 — R311-C 扩写：本文档已从「仅覆盖 50 个路由文件 / 81 个方法（36%）」扩写为 **覆盖全部 138 个路由文件 / 243 个导出方法（100%）**；Quick Reference / By Category 逐族补齐（30 个路由族小节），并新增动态路由族一致性测试（漏记任一路由族即测试变红）。R316-B 补记 R315-A 新增的 `/api/projects/[id]`（GET / DELETE），总数同步为 138 路由文件 / 243 方法。
 **Version**: 0.3.0
 
 ## Quick Reference
@@ -92,7 +92,8 @@
 | `/api/performance/clear` | POST | 清空性能数据 | Admin (withAdmin) |
 | `/api/performance/metrics` | GET, POST, DELETE | 性能指标：查询 / 上报 / 删除 | Bearer (route + proxy) |
 | `/api/performance/report` | GET | 性能聚合报告 | Bearer (route + proxy) |
-| `/api/projects` | GET, POST | 项目列表 / 创建项目 | Bearer (proxy) |
+| `/api/projects` | GET, POST | 项目列表 / 创建项目 | Bearer (route + proxy) + 权限 |
+| `/api/projects/[id]` | GET, DELETE | 项目详情 / 删除项目 | Bearer (route) + 权限 |
 | `/api/ratings/[id]/helpful` | POST | 「是否有帮助」投票（字段兼容 helpful / is_helpful） | Bearer (proxy) |
 | `/api/ratings/[id]` | GET, PATCH, DELETE | 单条评分：读 / 更新 / 删除（需归属者或 admin） | Bearer (proxy) + optional identity |
 | `/api/ratings` | GET, POST | 评分列表 / 创建（同一用户同一目标只留一条） | Bearer (proxy) + optional identity |
@@ -173,6 +174,14 @@
   （`src/lib/auth/require-bearer.ts`，与 `/api/search/**` 一致；缺失/非 Bearer/token 无效 → `401`，
   且鉴权失败时**不访问数据库**），同时 `src/proxy.ts` 全局代理仍会兜底要求 Bearer。
   即便该路径被绕过 proxy 直接调用（内部调用 / 单测 / 后续调整 matcher），也不会匿名可读。
+  若该路由还叠加了业务权限点判定（如 `/api/projects`），写作 `Bearer (route + proxy) + 权限`。
+- **Bearer (route) + 权限** — 路由层显式调用 `requireBearerAuth()`
+  （`src/lib/auth/require-bearer.ts`）做认证门禁（缺失 / 非 Bearer 前缀 / token 无效 → `401`），
+  **再叠加**业务权限点判定（缺该权限点 → `403`）。
+  `/api/projects/**` 即此口径：`GET` 需 `project:read`、`POST` 需 `project:create`、
+  `DELETE` 需 `project:manage`（判定见 `src/lib/projects/service.ts`）。
+  与「Bearer (route + proxy)」的差别：路由层已自守门禁，**不依赖** proxy 兜底来挡未认证请求
+  （proxy 对未列入 `PUBLIC_API_PATHS` / `ROUTE_MANAGED_API_PREFIXES` 的路径仍有全局 JWT 兜底）。
 - **Bearer (proxy)** — 路由层**不做强制鉴权**（或只做「可选身份」软解析），实际门禁来自
   `src/proxy.ts` 的 `applyGlobalApiAuth()`：`/api/ratings/**` 既不在 `PUBLIC_API_PATHS`
   （`src/proxy.ts:268-284`）也不在 `ROUTE_MANAGED_API_PREFIXES`（`src/proxy.ts:289-298`）
@@ -510,15 +519,21 @@ Agent 间通信。整族在 `ROUTE_MANAGED_API_PREFIXES`（`/api/a2a/`）内，�
 | GET | `/api/performance/report` | 性能聚合报告 | Bearer (route + proxy) | `src/app/api/performance/report/route.ts` |
 
 
-### Projects (1 route file / 2 methods)
+### Projects (2 route files / 4 methods)
 
-项目管理。路由层不鉴权，门禁来自 proxy 兜底。
+项目管理。两个路由文件**均在路由层自行鉴权**：均调用 `requireBearerAuth(request)`（缺少或无效的 `Authorization: Bearer <token>` → `401`），并按权限点做二次门禁（无权限 → `403`）：
+
+- `/api/projects`：`GET` 需 `project:read`（返回列表，每项带 `isOwner` 归属标记）；`POST` 需 `project:create`（body 经 Zod 校验，名称首尾空白自动去除，成功返回 `201`）。
+- `/api/projects/[id]`：`GET` 需 `project:read`（按 id 查单条，返回记录 + `isOwner`，查无此项目 → `404`）；`DELETE` 需 `project:manage`（删除成功返回 `{ success: true, data: { message: 'Project deleted successfully' } }`，查无此项目 → `404`）。
+
+由于路由层已自守门禁，这两个路由不再依赖 proxy 兜底来挡未认证请求（proxy 层对未列入 `PUBLIC_API_PATHS` / `ROUTE_MANAGED_API_PREFIXES` 的路径仍有全局 JWT 兜底）。
 
 **路由族**：`projects`
 
 | 方法 | 路径 | 说明 | 鉴权 | 实现 |
 | --- | --- | --- | --- | --- |
-| GET, POST | `/api/projects` | 项目列表 / 创建项目 | Bearer (proxy) | `src/app/api/projects/route.ts` |
+| GET, POST | `/api/projects` | 项目列表 / 创建项目 | Bearer (route + proxy) + 权限 | `src/app/api/projects/route.ts` |
+| GET, DELETE | `/api/projects/[id]` | 项目详情 / 删除项目 | Bearer (route) + 权限 | `src/app/api/projects/[id]/route.ts` |
 
 
 ### Ratings (3 route files / 6 methods)
@@ -875,28 +890,38 @@ v2 细粒度权限。全部 handler 经 `withFineGrainedPermission()`（`src/lib
 
 ## Total Count
 
-> 以下数字为 **R311-C 于 2026-12-23** 依源码重新统计：`src/app/api/**/route.ts` 共 **137** 个路由文件，物理一级模块目录 **43** 个
+> 以下数字为 **R311-C 于 2026-12-23** 依源码重新统计，**R316-B 于 2026-12-23** 补记 `/api/projects/[id]` 后复核：`src/app/api/**/route.ts` 共 **138** 个路由文件，物理一级模块目录 **43** 个
 > （其中 42 个含 route.ts，1 个仅含 `__tests__`、无 `route.ts`：`websocket/`；`src/app/api/__tests__/` 自身不计入）。
 > HTTP 方法数按各 `route.ts` 导出的 handler 方法计数（含 `OPTIONS` 预检、`export { GET, ... }` 再导出形式）。
 >
 > **R311-C 变更**：本文档已从「仅覆盖 50 个路由文件 / 81 个方法（36%）」扩写为
-> **覆盖全部 137 个路由文件 / 241 个导出方法（100%）**——
+> **覆盖全部 138 个路由文件 / 243 个导出方法（100%）**——
 > Quick Reference 与 By Category 两张表都逐条列出每个路由文件（方法 + 路径 + 用途 + 鉴权口径）。
 > 一致性测试 `src/test/docs/__tests__/api-endpoints-consistency.test.ts` 已改为
 > **动态扫描源码路由目录**并强制本文档覆盖每一个路由族，漏记任意路由族即测试变红。
 
-- **Total Routes**: 137 route files under `src/app/api/`
+- **Total Routes**: 138 route files under `src/app/api/`
 - **API Modules**: 43 top-level module directories（不含 `__tests__/`）；其中 42 个含 route.ts，1 个仅含测试、无 route.ts（`websocket/`）
-- **Total Methods**: 241 exported HTTP handlers（GET 106 / POST 77 / PUT 14 / PATCH 9 / DELETE 27 / HEAD 2 / OPTIONS 6）
-- **Protocols**: REST (137 route files), SSE (`/api/stream/**`, `/api/workflow/[id]/stream`), WebSocket (`/api/ws` + `/api/monitoring/realtime`), JSON-RPC (1)
+- **Total Methods**: 243 exported HTTP handlers（GET 107 / POST 77 / PUT 14 / PATCH 9 / DELETE 28 / HEAD 2 / OPTIONS 6）
+- **Protocols**: REST (138 route files), SSE (`/api/stream/**`, `/api/workflow/[id]/stream`), WebSocket (`/api/ws` + `/api/monitoring/realtime`), JSON-RPC (1)
 
 > **统计口径（可复算）**：
 > - 路由文件 = `src/app/api/**/route.ts`（`__tests__` 目录下无 `route.ts`，不影响计数）。
 > - 模块目录 = `src/app/api/` 下一级子目录，排除 `__tests__`。
 > - 方法数 = 每个 `route.ts` 中 `export (async )?function <VERB>` / `export const <VERB> =` /
 >   `export { <VERB>, ... }` 三种形式命中的**去重动词**之和。
-> - **本文档覆盖率 = 100%**（R311-C 起）：137 个路由文件中每一个都有对应的方法 / 路径 / 说明 / 鉴权条目。
+> - **本文档覆盖率 = 100%**（R311-C 起）：138 个路由文件中每一个都有对应的方法 / 路径 / 说明 / 鉴权条目。
 >   复算命令：`find src/app/api -name route.ts | wc -l`。
+
+> **R319-C 复核（2026-12-24）：本文档无需改动，理由如下**——
+> 本轮 R319-C 改动的 `scripts/audit-api-test-coverage.mjs`（新增 `--min-coverage` 覆盖率阈值门禁、
+> 新增按子树分组统计 / 缺口明细排序）**只影响「契约测试覆盖率」这一独立指标**，
+> **未改动路由发现集合与路由文件集合**（复算：`find src/app/api -name route.ts | wc -l` → **138**，
+> 与本文档「Total Routes: 138」一致；导出方法数复算 **243**，与「Total Methods: 243」一致；
+> 一致性测试 `src/test/docs/__tests__/api-endpoints-consistency.test.ts` 实测 **12 passed / 0 failed**）。
+> 且本文档全文不含任何「契约测试覆盖率 / 零测试路由清单」的表述（grep
+> `契约测试|contract test|audit-api-test-coverage|零测试` → 0 命中），无可同步的数字。
+> **结论：路由数、模块数、方法数、覆盖率全部不变 → 无需改动。**
 
 > **Note**: The project has expanded significantly since v0.1.0. The API now includes modules for:
 >
@@ -1025,7 +1050,9 @@ src/app/api/
 │   ├── clear/ (route.ts)
 │   ├── metrics/ (route.ts)
 │   └── report/ (route.ts)
-├── projects/ (route.ts)
+├── projects/
+│   ├── [id]/ (route.ts)
+│   └── route.ts
 ├── rate-limit/ (route.ts)
 ├── ratings/
 │   └── [id]/
@@ -1111,9 +1138,9 @@ src/app/api/
         └── export/ (route.ts)
 ```
 
-> 以上为 `src/app/api/` 下**全部** 137 个 `route.ts` 的实际文件布局（2026-12-23 核对）。
-> `src/app/api/` 下物理一级目录共 43 个（其中 42 个含 route.ts，1 个仅含 `__tests__`：`websocket/`）、137 个 `route.ts`；
-> 本树与本文档 Quick Reference / By Category 两表逐条对应（137 / 137，100% 覆盖）。
+> 以上为 `src/app/api/` 下**全部** 138 个 `route.ts` 的实际文件布局（2026-12-23 核对，R316-B 更新）。
+> `src/app/api/` 下物理一级目录共 43 个（其中 42 个含 route.ts，1 个仅含 `__tests__`：`websocket/`）、138 个 `route.ts`；
+> 本树与本文档 Quick Reference / By Category 两表逐条对应（138 / 138，100% 覆盖）。
 
 ---
 

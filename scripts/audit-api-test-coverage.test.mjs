@@ -1,0 +1,987 @@
+/**
+ * R317-C 自测：scripts/audit-api-test-coverage.mjs
+ *
+ * 风格沿用 scripts/check-numeric-parse.test.mjs：仅 node:test + node:assert/strict，
+ * 零新增依赖，样本仓库建在系统临时目录（**不依赖真实仓库当前状态** ——
+ * 真实仓会随其它 worker 的在制品变化）。
+ *
+ * 运行：node --test scripts/audit-api-test-coverage.test.mjs
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+import {
+  audit,
+  parseArgs,
+  hasContractTest,
+  collectRouteFiles,
+  formatHuman,
+  formatJson,
+  formatMarkdown,
+  groupKey,
+  evaluateThreshold,
+  parseMinCoverage,
+  ROUTE_ROOTS,
+  SIBLING_TEST_FILE,
+  SIBLING_TEST_FILE_RE,
+  TEST_FILE_RE,
+} from './audit-api-test-coverage.mjs';
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'audit-api-test-coverage.mjs');
+
+/** 在临时目录造一个样本仓库。 */
+function makeRepo(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r317c-audit-'));
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content ?? 'export async function GET() { return Response.json({}); }\n');
+  }
+  return dir;
+}
+
+function rm(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+function runCli(args, cwd) {
+  try {
+    const out = execFileSync(process.execPath, [SCRIPT, ...args], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { code: 0, stdout: out, stderr: '' };
+  } catch (e) {
+    return { code: e.status ?? 1, stdout: e.stdout ?? '', stderr: e.stderr ?? '' };
+  }
+}
+
+// ---------- 样本仓库（后端 3 路由 + 前端 2 路由） ----------
+const SAMPLE = {
+  // 后端：a 路由有 __tests__ 目录且含 .test.ts → 覆盖
+  'src/app/api/a/route.ts': 'export async function GET() { return Response.json({ a: 1 }); }\n',
+  'src/app/api/a/__tests__/route.test.ts': 'import { test } from "vitest";\n',
+  // 后端：b 路由同级有 route.test.ts → 覆盖
+  'src/app/api/b/route.ts': 'export async function GET() { return Response.json({ b: 1 }); }\n',
+  'src/app/api/b/route.test.ts': 'import { test } from "vitest";\n',
+  // 后端：c 路由什么都没有 → 零测试
+  'src/app/api/c/route.ts': 'export async function GET() { return Response.json({ c: 1 }); }\n',
+  // 后端：d 子树零测试（分组用）
+  'src/app/api/d/e/route.ts': 'export async function GET() { return Response.json({ d: 1 }); }\n',
+  // 前端：f 路由有 __tests__ 且含 .spec.ts → 覆盖
+  '7zi-frontend/src/app/api/f/route.ts': 'export async function GET() { return Response.json({ f: 1 }); }\n',
+  '7zi-frontend/src/app/api/f/__tests__/f.spec.ts': 'import { test } from "vitest";\n',
+  // 前端：g 路由零测试
+  '7zi-frontend/src/app/api/g/route.ts': 'export async function GET() { return Response.json({ g: 1 }); }\n',
+};
+
+// ---------- 判定逻辑 ----------
+test('hasContractTest: 同级 __tests__ 且含 *.test.ts → 覆盖', () => {
+  const root = makeRepo({ 'src/app/api/a/route.ts': '', 'src/app/api/a/__tests__/route.test.ts': '' });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'tests-dir');
+  } finally { rm(root); }
+});
+
+test('hasContractTest: 同级 __tests__ 且含 *.spec.ts → 覆盖', () => {
+  const root = makeRepo({ 'src/app/api/a/route.ts': '', 'src/app/api/a/__tests__/x.spec.ts': '' });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'tests-dir');
+  } finally { rm(root); }
+});
+
+test('hasContractTest: 同级 route.test.ts → 覆盖（sibling-test-file）', () => {
+  const root = makeRepo({ 'src/app/api/b/route.ts': '', 'src/app/api/b/route.test.ts': '' });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/b'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+  } finally { rm(root); }
+});
+
+test('hasContractTest: 仅有 __tests__ 目录但无 *.test.ts/*.spec.ts → 不覆盖', () => {
+  const root = makeRepo({ 'src/app/api/a/route.ts': '', 'src/app/api/a/__tests__/helpers.ts': '' });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'));
+    assert.equal(v.covered, false);
+    assert.match(String(v.detail), /无 \*\.test\.ts/);
+  } finally { rm(root); }
+});
+
+test('hasContractTest: 无任何测试 → 不覆盖', () => {
+  const root = makeRepo({ 'src/app/api/c/route.ts': '' });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/c'));
+    assert.equal(v.covered, false);
+    assert.equal(v.detail, null);
+  } finally { rm(root); }
+});
+
+test('hasContractTest: 父级共享 __tests__ 不算覆盖（口径保守）', () => {
+  const root = makeRepo({ 'src/app/api/a/route.ts': '', 'src/app/api/__tests__/a.test.ts': '' });
+  try {
+    assert.equal(hasContractTest(path.join(root, 'src/app/api/a')).covered, false);
+  } finally { rm(root); }
+});
+
+// ---------- 扫描范围 ----------
+test('collectRouteFiles: 排除 __tests__ 内部与 node_modules，只收 route.ts', () => {
+  const root = makeRepo({
+    'src/app/api/x/route.ts': '',
+    'src/app/api/x/__tests__/route.ts': '',
+    'src/app/api/x/notroute.ts': '',
+    'src/app/api/x/route.js': '',
+    'src/app/api/node_modules/pkg/route.ts': '',
+  });
+  try {
+    const files = collectRouteFiles(path.join(root, 'src/app/api'));
+    assert.equal(files.length, 1);
+    assert.ok(files[0].endsWith(path.join('src', 'app', 'api', 'x', 'route.ts')));
+  } finally { rm(root); }
+});
+
+test('groupKey: 按子树首段分组，根级路由归 (root)', () => {
+  assert.equal(groupKey('a2a/queue/route.ts'), 'a2a');
+  assert.equal(groupKey('route.ts'), '(root)');
+});
+
+// ---------- 计数 ----------
+test('audit: 样本仓库计数正确（总数 6 / 已覆盖 3 / 零测试 3）', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 6);
+    assert.equal(r.totals.covered, 3);
+    assert.equal(r.totals.uncovered, 3);
+    assert.equal(r.ok, false);
+    assert.equal(r.roots.length, ROUTE_ROOTS.length);
+    const backend = r.roots.find((x) => x.id === 'backend');
+    const frontend = r.roots.find((x) => x.id === 'frontend');
+    assert.equal(backend.total, 4);
+    assert.equal(backend.covered, 2);
+    assert.equal(frontend.total, 2);
+    assert.equal(frontend.covered, 1);
+  } finally { rm(root); }
+});
+
+test('audit: 零测试清单按子树分组（后端 c/ 与 d/，前端 g/）', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const r = audit(root);
+    const g = r.uncoveredByGroup;
+    assert.deepEqual(Object.keys(g.backend).sort(), ['c', 'd']);
+    assert.deepEqual(g.backend.c, ['c/route.ts']);
+    assert.deepEqual(g.backend.d, ['d/e/route.ts']);
+    assert.deepEqual(Object.keys(g.frontend), ['g']);
+    assert.deepEqual(g.frontend.g, ['g/route.ts']);
+  } finally { rm(root); }
+});
+
+test('audit: 空仓库 → 总数 0、ok=true', () => {
+  const root = makeRepo({ 'README.md': 'x' });
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 0);
+    assert.equal(r.totals.covered, 0);
+    assert.equal(r.totals.uncovered, 0);
+    assert.equal(r.ok, true);
+  } finally { rm(root); }
+});
+
+// ---------- 输出格式 ----------
+test('formatJson: JSON 结构完整（totals/roots/uncovered/uncoveredByGroup）', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const j = JSON.parse(formatJson(audit(root)));
+    assert.equal(j.ok, false);
+    assert.equal(j.exitCode, 1);
+    assert.equal(j.totals.routes, 6);
+    assert.equal(j.totals.covered, 3);
+    assert.equal(j.totals.uncovered, 3);
+    assert.ok(Array.isArray(j.roots));
+    assert.equal(j.roots.length, 2);
+    assert.ok(Array.isArray(j.uncovered));
+    assert.equal(j.uncovered.length, 3);
+    assert.ok(j.uncoveredByGroup.backend);
+    assert.ok(j.uncoveredByGroup.frontend);
+    for (const u of j.uncovered) {
+      assert.deepEqual(Object.keys(u).sort(), ['covered', 'detail', 'group', 'root', 'route', 'routeRelToRoot', 'via']);
+      assert.equal(u.covered, false);
+    }
+  } finally { rm(root); }
+});
+
+test('formatHuman / formatMarkdown: 含总数与零测试清单条目', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const r = audit(root);
+    const h = formatHuman(r);
+    assert.match(h, /总计 6 个路由/);
+    assert.match(h, /已覆盖 3/);
+    assert.match(h, /零测试 3/);
+    assert.match(h, /c\/route\.ts/);
+
+    const md = formatMarkdown(r);
+    assert.match(md, /路由总数 \| 6/);
+    assert.match(md, /已覆盖 \| 3/);
+    assert.match(md, /零测试 \| 3/);
+    assert.match(md, /`c\/route\.ts`/);
+  } finally { rm(root); }
+});
+
+// ---------- CLI 退出码 ----------
+test('CLI: --check 存在零测试路由 → exit 1 并打印清单', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /c\/route\.ts/);
+    assert.match(r.stdout, /g\/route\.ts/);
+  } finally { rm(root); }
+});
+
+test('CLI: --check 全部覆盖 → exit 0', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/__tests__/route.test.ts': '',
+  });
+  try {
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+  } finally { rm(root); }
+});
+
+test('CLI: 非 --check 模式即使有零测试路由也 exit 0', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    assert.equal(runCli(['--root', root], root).code, 0);
+    assert.equal(runCli(['--json', '--root', root], root).code, 0);
+    assert.equal(runCli(['--markdown', '--root', root], root).code, 0);
+  } finally { rm(root); }
+});
+
+test('CLI: --json 输出可被 JSON.parse 解析', () => {
+  const root = makeRepo(SAMPLE);
+  try {
+    const r = runCli(['--json', '--root', root], root);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.totals.routes, 6);
+    assert.equal(j.uncovered.length, 3);
+  } finally { rm(root); }
+});
+
+test('CLI: --markdown --out 写文件', () => {
+  const root = makeRepo(SAMPLE);
+  const outFile = path.join(root, 'report.md');
+  try {
+    const r = runCli(['--markdown', '--out', outFile, '--root', root], root);
+    assert.equal(r.code, 0);
+    assert.ok(fs.existsSync(outFile));
+    const md = fs.readFileSync(outFile, 'utf8');
+    assert.match(md, /路由总数 \| 6/);
+    assert.match(md, /`c\/route\.ts`/);
+  } finally { rm(root); }
+});
+
+test('CLI: --help 输出用法且 exit 0', () => {
+  const r = runCli(['--help'], process.cwd());
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /--check/);
+  assert.match(r.stdout, /--root/);
+  assert.match(r.stdout, /退出码/);
+});
+
+test('CLI: 未知参数 → exit 2；根目录不存在 → exit 2', () => {
+  assert.equal(runCli(['--bogus'], process.cwd()).code, 2);
+  assert.equal(runCli(['--root', '/nonexistent-path-xyz-317c'], process.cwd()).code, 2);
+});
+
+// ---------- parseArgs ----------
+test('parseArgs: 各开关与 --root/--out 两种写法', () => {
+  assert.equal(parseArgs([]).json, false);
+  assert.equal(parseArgs(['--json']).json, true);
+  assert.equal(parseArgs(['--markdown']).markdown, true);
+  assert.equal(parseArgs(['--check']).check, true);
+  assert.equal(parseArgs(['--help']).help, true);
+  assert.ok(parseArgs(['--root', '/tmp/x']).root.endsWith('/tmp/x'));
+  assert.ok(parseArgs(['--root=/tmp/y']).root.endsWith('/tmp/y'));
+  assert.ok(parseArgs(['--out', '/tmp/o.md']).out.endsWith('/tmp/o.md'));
+  assert.ok(parseArgs(['--out=/tmp/o.md']).out.endsWith('/tmp/o.md'));
+  // --out 隐含 markdown
+  assert.equal(parseArgs(['--out', '/tmp/o.md']).markdown, true);
+  assert.ok(parseArgs(['--root']).error);
+  assert.ok(parseArgs(['--out']).error);
+  assert.ok(parseArgs(['--nope']).error);
+});
+
+// ================================================================
+// R318-C：同级判定放宽为 route*.test.ts 后的新增自测
+// ================================================================
+
+// ---------- 常量与模式 ----------
+test('R318-C: SIBLING_TEST_FILE_RE 接受仓内实际存在的非标准同级命名', () => {
+  // 标准命名
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.test.ts'), true);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.spec.ts'), true);
+  // 仓内实际存在的非标准命名
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.t746-coverage.test.ts'), true);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.error-paths.test.ts'), true);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.integration.test.ts'), true);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.coverage.test.ts'), true);
+  // tsx 变体
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.test.tsx'), true);
+  // 不该命中的：非 route 前缀 / 非测试后缀
+  assert.equal(SIBLING_TEST_FILE_RE.test('foo.test.ts'), false);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.ts'), false);
+  // 以 route 开头即命中（glob `route*.test.ts` 语义）
+  assert.equal(SIBLING_TEST_FILE_RE.test('routes.test.ts'), true);
+  assert.equal(SIBLING_TEST_FILE_RE.test('route.helper.ts'), false);
+  // 不以 route 开头 → 不命中
+  assert.equal(SIBLING_TEST_FILE_RE.test('my-route.test.ts'), false);
+});
+
+test('R318-C: 常量导出保持向后兼容（SIBLING_TEST_FILE 仍为 route.test.ts）', () => {
+  assert.equal(SIBLING_TEST_FILE, 'route.test.ts');
+  assert.equal(TEST_FILE_RE.test('x.test.ts'), true);
+});
+
+// ---------- 新口径：非标准同级命名应判为已覆盖 ----------
+test('R318-C: hasContractTest: 同级 route.t746-coverage.test.ts → 覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/performance/alerts/route.ts': '',
+    'src/app/api/performance/alerts/route.t746-coverage.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/performance/alerts'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+    assert.match(String(v.detail), /route\.t746-coverage\.test\.ts/);
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 同级 route.error-paths.test.ts → 覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/analytics/export/route.ts': '',
+    'src/app/api/analytics/export/route.error-paths.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/analytics/export'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+    assert.match(String(v.detail), /route\.error-paths\.test\.ts/);
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 同级 route.integration.test.ts → 覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/csrf-token/route.ts': '',
+    'src/app/api/csrf-token/route.integration.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/csrf-token'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 同级 route.coverage.test.ts → 覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/workflow/[id]/versions/settings/route.ts': '',
+    'src/app/api/workflow/[id]/versions/settings/route.coverage.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/workflow/[id]/versions/settings'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 标准 route.test.ts 与非标准命名并存时优先命中标准命名', () => {
+  const root = makeRepo({
+    'src/app/api/analytics/metrics/route.ts': '',
+    'src/app/api/analytics/metrics/route.test.ts': '',
+    'src/app/api/analytics/metrics/route.t746-coverage.test.ts': '',
+    'src/app/api/analytics/metrics/route.error-paths.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/analytics/metrics'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+    assert.equal(v.detail, 'route.test.ts');
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 多个非标准同级命名同时存在 → 全部记入 detail', () => {
+  const root = makeRepo({
+    'src/app/api/x/route.ts': '',
+    'src/app/api/x/route.t746-coverage.test.ts': '',
+    'src/app/api/x/route.error-paths.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/x'));
+    assert.equal(v.covered, true);
+    assert.equal(v.via, 'sibling-test-file');
+    assert.match(String(v.detail), /route\.error-paths\.test\.ts/);
+    assert.match(String(v.detail), /route\.t746-coverage\.test\.ts/);
+  } finally { rm(root); }
+});
+
+// ---------- 新口径：非 route* 前缀的同级文件不算覆盖（取舍：保守） ----------
+test('R318-C: hasContractTest: 同级 foo.test.ts（非 route 前缀）→ 仍不算覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/x/route.ts': '',
+    'src/app/api/x/foo.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/x'));
+    assert.equal(v.covered, false);
+    assert.equal(v.via, null);
+  } finally { rm(root); }
+});
+
+test('R318-C: hasContractTest: 同级 route.helper.ts（非测试后缀）→ 仍不算覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/x/route.ts': '',
+    'src/app/api/x/route.helper.ts': '',
+  });
+  try {
+    assert.equal(hasContractTest(path.join(root, 'src/app/api/x')).covered, false);
+  } finally { rm(root); }
+});
+
+// ---------- 口径未变项：父级共享 __tests__ 仍不计覆盖 ----------
+test('R318-C: 父级共享 __tests__ 目录口径未变 → 仍不计覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/__tests__/a.test.ts': '',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'));
+    assert.equal(v.covered, false);
+    assert.equal(v.via, null);
+  } finally { rm(root); }
+});
+
+test('R318-C: 祖父级共享 __tests__ 目录口径未变 → 仍不计覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/a/b/route.ts': '',
+    'src/app/api/__tests__/a.test.ts': '',
+    'src/app/api/a/__tests__/b.test.ts': '',
+  });
+  try {
+    // src/app/api/a/__tests__ 属于 a 的同级目录 —— 但对 a/b 而言是父级，仍不计
+    assert.equal(hasContractTest(path.join(root, 'src/app/api/a/b')).covered, false);
+  } finally { rm(root); }
+});
+
+test('R318-C: 父级共享 __tests__ 内的非标准命名同样不计覆盖', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/__tests__/route.t746-coverage.test.ts': '',
+  });
+  try {
+    assert.equal(hasContractTest(path.join(root, 'src/app/api/a')).covered, false);
+  } finally { rm(root); }
+});
+
+// ---------- audit 计数：新口径下非标准命名计入已覆盖 ----------
+test('R318-C: audit: 非标准同级命名路由计入已覆盖，计数正确', () => {
+  const root = makeRepo({
+    'src/app/api/performance/alerts/route.ts': '',
+    'src/app/api/performance/alerts/route.t746-coverage.test.ts': '',
+    'src/app/api/performance/report/route.ts': '',
+    'src/app/api/performance/report/route.t746-coverage.test.ts': '',
+    'src/app/api/reports/custom/route.ts': '',
+  });
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 3);
+    assert.equal(r.totals.covered, 2);
+    assert.equal(r.totals.uncovered, 1);
+    assert.deepEqual(r.uncovered.map((u) => u.routeRelToRoot), ['reports/custom/route.ts']);
+    assert.equal(r.ok, false);
+  } finally { rm(root); }
+});
+
+test('R318-C: audit: 全部路由具备非标准同级测试 → ok=true / 零测试 0', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.t746-coverage.test.ts': '',
+    'src/app/api/b/route.ts': '',
+    'src/app/api/b/route.error-paths.test.ts': '',
+    '7zi-frontend/src/app/api/c/route.ts': '',
+    '7zi-frontend/src/app/api/c/route.integration.test.ts': '',
+  });
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 3);
+    assert.equal(r.totals.covered, 3);
+    assert.equal(r.totals.uncovered, 0);
+    assert.equal(r.ok, true);
+    assert.equal(r.totals.coverageRate, 1);
+  } finally { rm(root); }
+});
+
+// ---------- CLI 退出码语义未回归 ----------
+test('R318-C: CLI: --check 有零测试路由 → 仍 exit 1（非标准命名不计为覆盖）', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/foo.test.ts': '',
+  });
+  try {
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /a\/route\.ts/);
+  } finally { rm(root); }
+});
+
+test('R318-C: CLI: --check 全部被非标准同级命名覆盖 → exit 0', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.t746-coverage.test.ts': '',
+  });
+  try {
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+  } finally { rm(root); }
+});
+
+test('R318-C: CLI: 退出码语义整体未回归（0/1/2 三档）', () => {
+  const covered = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.integration.test.ts': '',
+  });
+  const uncovered = makeRepo({ 'src/app/api/a/route.ts': '' });
+  try {
+    // 0：全覆盖（--check 通过）
+    assert.equal(runCli(['--check', '--root', covered], covered).code, 0);
+    // 1：有零测试（仅 --check）
+    assert.equal(runCli(['--check', '--root', uncovered], uncovered).code, 1);
+    // 0：非 --check 模式即便有零测试也 0
+    assert.equal(runCli(['--root', uncovered], uncovered).code, 0);
+    // 2：用法 / 运行错误
+    assert.equal(runCli(['--bogus'], process.cwd()).code, 2);
+    assert.equal(runCli(['--root', '/nonexistent-path-xyz-318c'], process.cwd()).code, 2);
+  } finally { rm(covered); rm(uncovered); }
+});
+
+// ---------- 各输出模式在新口径下未回归 ----------
+test('R318-C: text / json / markdown 三种输出模式在新口径下均正常且数据一致', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.t746-coverage.test.ts': '',
+    'src/app/api/b/route.ts': '',
+  });
+  try {
+    const text = runCli(['--root', root], root);
+    assert.equal(text.code, 0);
+    assert.match(text.stdout, /总计 2 个路由/);
+    assert.match(text.stdout, /已覆盖 1/);
+    assert.match(text.stdout, /零测试 1/);
+
+    const json = runCli(['--json', '--root', root], root);
+    assert.equal(json.code, 0);
+    const j = JSON.parse(json.stdout);
+    assert.equal(j.totals.routes, 2);
+    assert.equal(j.totals.covered, 1);
+    assert.equal(j.totals.uncovered, 1);
+    assert.equal(j.exitCode, 1);
+
+    const md = runCli(['--markdown', '--root', root], root);
+    assert.equal(md.code, 0);
+    assert.match(md.stdout, /路由总数 \| 2/);
+    assert.match(md.stdout, /已覆盖 \| 1/);
+    assert.match(md.stdout, /零测试 \| 1/);
+  } finally { rm(root); }
+});
+
+test('R318-C: CLI: --check --json 仍以退出码表达门禁结果', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.error-paths.test.ts': '',
+    'src/app/api/b/route.ts': '',
+  });
+  try {
+    const r = runCli(['--check', '--json', '--root', root], root);
+    assert.equal(r.code, 1);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.ok, false);
+    assert.equal(j.exitCode, 1);
+    assert.equal(j.uncovered.length, 1);
+  } finally { rm(root); }
+});
+
+// ================================================================
+// R319-C：--min-coverage 覆盖率阈值门禁 + 按子树分组统计 / 缺口明细排序
+// ================================================================
+
+// ---------- 样本：覆盖率可精确推算的仓库 ----------
+
+/** 4 路由 / 3 已覆盖 → 覆盖率 75% */
+const SAMPLE_75 = {
+  'src/app/api/a/route.ts': '',
+  'src/app/api/a/route.test.ts': '',
+  'src/app/api/b/route.ts': '',
+  'src/app/api/b/route.test.ts': '',
+  'src/app/api/c/route.ts': '',
+  'src/app/api/c/route.test.ts': '',
+  'src/app/api/d/route.ts': '',
+};
+
+/** 4 路由 / 4 已覆盖 → 覆盖率 100% */
+const SAMPLE_100 = {
+  'src/app/api/a/route.ts': '',
+  'src/app/api/a/route.test.ts': '',
+  'src/app/api/b/route.ts': '',
+  'src/app/api/b/route.test.ts': '',
+  'src/app/api/c/route.ts': '',
+  'src/app/api/c/route.test.ts': '',
+  'src/app/api/d/route.ts': '',
+  'src/app/api/d/route.test.ts': '',
+};
+
+/** 3 路由 / 2 已覆盖 → 覆盖率 2/3 → coverageRate 0.6667 → 66.67% */
+const SAMPLE_TWO_THIRDS = {
+  'src/app/api/a/route.ts': '',
+  'src/app/api/a/route.test.ts': '',
+  'src/app/api/b/route.ts': '',
+  'src/app/api/b/route.test.ts': '',
+  'src/app/api/c/route.ts': '',
+};
+
+// ---------- parseMinCoverage ----------
+test('R319-C: parseMinCoverage 接受 0–100 的数字百分比（含小数）', () => {
+  assert.deepEqual(parseMinCoverage('90'), { value: 90 });
+  assert.deepEqual(parseMinCoverage('0'), { value: 0 });
+  assert.deepEqual(parseMinCoverage('100'), { value: 100 });
+  assert.deepEqual(parseMinCoverage('90.5'), { value: 90.5 });
+  assert.deepEqual(parseMinCoverage(' 66.67 '), { value: 66.67 });
+});
+
+test('R319-C: parseMinCoverage 拒绝非法输入（空/非数字/越界/科学计数法）', () => {
+  assert.ok(parseMinCoverage('').error);
+  assert.ok(parseMinCoverage('   ').error);
+  assert.ok(parseMinCoverage(undefined).error);
+  assert.ok(parseMinCoverage(null).error);
+  assert.ok(parseMinCoverage('abc').error);
+  assert.ok(parseMinCoverage('90%').error);
+  assert.ok(parseMinCoverage('-1').error);
+  assert.ok(parseMinCoverage('101').error);
+  assert.ok(parseMinCoverage('1e2').error);
+  assert.ok(parseMinCoverage('Infinity').error);
+  assert.ok(parseMinCoverage('NaN').error);
+});
+
+test('R319-C: parseArgs 支持 --min-coverage <n> 与 --min-coverage=<n> 两种写法', () => {
+  assert.equal(parseArgs(['--min-coverage', '90']).minCoverage, 90);
+  assert.equal(parseArgs(['--min-coverage=90.5']).minCoverage, 90.5);
+  // 默认未启用
+  assert.equal(parseArgs([]).minCoverage, null);
+  assert.equal(parseArgs(['--check']).minCoverage, null);
+  // 缺值 / 非法值 → 用法错误
+  assert.ok(parseArgs(['--min-coverage']).error);
+  assert.ok(parseArgs(['--min-coverage', 'abc']).error);
+  assert.ok(parseArgs(['--min-coverage=101']).error);
+});
+
+// ---------- evaluateThreshold ----------
+test('R319-C: evaluateThreshold 恰好等于阈值 → 通过（>=）', () => {
+  const root = makeRepo(SAMPLE_100);
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.coverageRate, 1);
+    const t = evaluateThreshold(r, 100);
+    assert.equal(t.actualPercent, 100);
+    assert.equal(t.passed, true);
+    assert.equal(t.failed, false);
+    assert.equal(t.exitCode, 0);
+  } finally { rm(root); }
+});
+
+test('R319-C: evaluateThreshold 低于阈值 → 不通过', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.coverageRate, 0.75);
+    const t = evaluateThreshold(r, 80);
+    assert.equal(t.actualPercent, 75);
+    assert.equal(t.passed, false);
+    assert.equal(t.failed, true);
+    assert.equal(t.exitCode, 1);
+  } finally { rm(root); }
+});
+
+test('R319-C: evaluateThreshold 高于阈值 → 通过', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const t = evaluateThreshold(audit(root), 70);
+    assert.equal(t.actualPercent, 75);
+    assert.equal(t.passed, true);
+    assert.equal(t.failed, false);
+    assert.equal(t.exitCode, 0);
+  } finally { rm(root); }
+});
+
+test('R319-C: evaluateThreshold 未启用阈值（null）→ 不失败', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const t = evaluateThreshold(audit(root), null);
+    assert.equal(t.minCoverage, null);
+    assert.equal(t.passed, true);
+    assert.equal(t.failed, false);
+    assert.equal(t.exitCode, 0);
+  } finally { rm(root); }
+});
+
+// ---------- CLI 阈值门禁（核心边界） ----------
+test('R319-C: CLI: --min-coverage 恰好等于阈值 → exit 0', () => {
+  const root = makeRepo(SAMPLE_100);
+  try {
+    const r = runCli(['--min-coverage', '100', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /实测 100\.0%/);
+    assert.match(r.stdout, /阈值 ≥ 100% → 通过/);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --min-coverage 低于阈值 → exit 1', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = runCli(['--min-coverage', '80', '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /覆盖率 75\.0% 低于阈值 80%/);
+    assert.match(r.stdout, /阈值 ≥ 80% → 未通过/);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --min-coverage 高于阈值 → exit 0', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = runCli(['--min-coverage', '70', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /实测 75\.0%/);
+    assert.match(r.stdout, /阈值 ≥ 70% → 通过/);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --min-coverage 小数阈值恰好等于实测值 → exit 0（口径一致）', () => {
+  // 2/3 → coverageRate 0.6667 → 实测 66.67%；阈值 66.67 恰好相等 → 通过
+  const root = makeRepo(SAMPLE_TWO_THIRDS);
+  try {
+    const equal = runCli(['--min-coverage', '66.67', '--root', root], root);
+    assert.equal(equal.code, 0, `期望 exit 0，实际 ${equal.code}：${equal.stdout}${equal.stderr}`);
+    assert.match(equal.stdout, /实测 66\.7%/);
+    const below = runCli(['--min-coverage', '66.68', '--root', root], root);
+    assert.equal(below.code, 1, `期望 exit 1，实际 ${below.code}：${below.stdout}${below.stderr}`);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --min-coverage 阈值非法 → exit 2', () => {
+  assert.equal(runCli(['--min-coverage', 'abc'], process.cwd()).code, 2);
+  assert.equal(runCli(['--min-coverage', '101'], process.cwd()).code, 2);
+  assert.equal(runCli(['--min-coverage'], process.cwd()).code, 2);
+});
+
+test('R319-C: CLI: --check 与 --min-coverage 两道门禁独立生效（各自 exit 1）', () => {
+  // 样本：75% 覆盖率（阈值 80 不达标）但存在零测试路由（--check 不达标）
+  const root = makeRepo(SAMPLE_75);
+  try {
+    // 仅 --check：有零测试 → 1
+    assert.equal(runCli(['--check', '--root', root], root).code, 1);
+    // 仅 --min-coverage：覆盖率不足 → 1
+    assert.equal(runCli(['--min-coverage', '80', '--root', root], root).code, 1);
+    // 叠加：任一不达标 → 1
+    assert.equal(runCli(['--check', '--min-coverage', '80', '--root', root], root).code, 1);
+    // 阈值达标但仍有零测试 → 仍 1（--check 严格性未被阈值参数削弱）
+    assert.equal(runCli(['--check', '--min-coverage', '50', '--root', root], root).code, 1);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --check --min-coverage 两门禁均达标 → exit 0', () => {
+  const root = makeRepo(SAMPLE_100);
+  try {
+    const r = runCli(['--check', '--min-coverage', '100', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --json 输出含 threshold 字段且 exitCode 反映阈值门禁', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const pass = runCli(['--json', '--min-coverage', '70', '--root', root], root);
+    assert.equal(pass.code, 0);
+    const jPass = JSON.parse(pass.stdout);
+    assert.equal(jPass.threshold.minCoverage, 70);
+    assert.equal(jPass.threshold.actualPercent, 75);
+    assert.equal(jPass.threshold.passed, true);
+    assert.equal(jPass.threshold.failed, false);
+    // 阈值达标 → gateExitCode 0；exitCode 仍是 R318-C 语义（存在零测试 → 1）
+    assert.equal(jPass.gateExitCode, 0);
+    assert.equal(jPass.exitCode, 1);
+
+    const fail = runCli(['--json', '--min-coverage', '80', '--root', root], root);
+    assert.equal(fail.code, 1);
+    const jFail = JSON.parse(fail.stdout);
+    assert.equal(jFail.threshold.minCoverage, 80);
+    assert.equal(jFail.threshold.actualPercent, 75);
+    assert.equal(jFail.threshold.passed, false);
+    assert.equal(jFail.threshold.failed, true);
+    assert.equal(jFail.gateExitCode, 1);
+    assert.equal(jFail.exitCode, 1);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --check --json 的 exitCode / gateExitCode 均为门禁结果', () => {
+  const root = makeRepo(SAMPLE_100);
+  try {
+    const r = runCli(['--check', '--json', '--min-coverage', '100', '--root', root], root);
+    assert.equal(r.code, 0);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.ok, true);
+    assert.equal(j.exitCode, 0);
+    assert.equal(j.gateExitCode, 0);
+  } finally { rm(root); }
+});
+
+test('R319-C: CLI: --markdown 输出含覆盖率阈值门禁小节', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = runCli(['--markdown', '--min-coverage', '80', '--root', root], root);
+    assert.equal(r.code, 1);
+    assert.match(r.stdout, /## 覆盖率阈值门禁/);
+    assert.match(r.stdout, /\| 阈值 \| ≥ 80% \|/);
+    assert.match(r.stdout, /\| 实测覆盖率 \| 75\.0% \|/);
+    assert.match(r.stdout, /\| 结论 \| \*\*未通过\*\* \|/);
+  } finally { rm(root); }
+});
+
+// ---------- 按子树分组统计 ----------
+test('R319-C: audit 输出 statsByGroup（按子树的全量统计）', () => {
+  const root = makeRepo({
+    'src/app/api/alpha/one/route.ts': '',
+    'src/app/api/alpha/one/route.test.ts': '',
+    'src/app/api/alpha/two/route.ts': '',
+    'src/app/api/beta/one/route.ts': '',
+    'src/app/api/beta/one/route.test.ts': '',
+    'src/app/api/beta/two/route.ts': '',
+    'src/app/api/beta/three/route.ts': '',
+  });
+  try {
+    const r = audit(root);
+    const list = r.statsByGroup.backend;
+    assert.equal(list.length, 2);
+    // 排序：子树零测试数降序（beta 2 > alpha 1）→ 子树名升序
+    assert.deepEqual(list.map((b) => b.group), ['beta', 'alpha']);
+    const beta = list[0];
+    assert.equal(beta.total, 3);
+    assert.equal(beta.covered, 1);
+    assert.equal(beta.uncovered, 2);
+    assert.equal(beta.coverageRate, Number((1 / 3).toFixed(4)));
+    const alpha = list[1];
+    assert.equal(alpha.total, 2);
+    assert.equal(alpha.covered, 1);
+    assert.equal(alpha.uncovered, 1);
+    assert.equal(alpha.coverageRate, 0.5);
+    // 前端根无路由 → 空数组
+    assert.deepEqual(r.statsByGroup.frontend, []);
+  } finally { rm(root); }
+});
+
+test('R319-C: statsByGroup 零测试子树排前、零缺口子树按名升序', () => {
+  const root = makeRepo({
+    'src/app/api/zeta/route.ts': '',
+    'src/app/api/zeta/route.test.ts': '',
+    'src/app/api/yank/route.ts': '',
+    'src/app/api/yank/route.test.ts': '',
+    'src/app/api/xray/route.ts': '',
+    'src/app/api/xray/route.test.ts': '',
+    'src/app/api/alpha/route.ts': '',
+  });
+  try {
+    const r = audit(root);
+    const list = r.statsByGroup.backend;
+    assert.deepEqual(list.map((b) => b.group), ['alpha', 'xray', 'yank', 'zeta']);
+    assert.equal(list[0].uncovered, 1);
+    assert.equal(list[1].uncovered, 0);
+  } finally { rm(root); }
+});
+
+test('R319-C: uncoveredByGroup 缺口明细排序（子树零测试数降序 → 组内路径升序）', () => {
+  const root = makeRepo({
+    'src/app/api/alpha/z/route.ts': '',
+    'src/app/api/alpha/a/route.ts': '',
+    'src/app/api/beta/m/route.ts': '',
+    'src/app/api/beta/a/route.ts': '',
+    'src/app/api/beta/b/route.ts': '',
+  });
+  try {
+    const r = audit(root);
+    const g = r.uncoveredByGroup.backend;
+    // beta 缺口 3 > alpha 缺口 2 → beta 在前
+    assert.deepEqual(Object.keys(g), ['beta', 'alpha']);
+    // 组内按相对路径升序
+    assert.deepEqual(g.beta, ['beta/a/route.ts', 'beta/b/route.ts', 'beta/m/route.ts']);
+    assert.deepEqual(g.alpha, ['alpha/a/route.ts', 'alpha/z/route.ts']);
+  } finally { rm(root); }
+});
+
+test('R319-C: text / markdown 输出含按子树分组统计小节', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = audit(root);
+    const h = formatHuman(r);
+    assert.match(h, /按子树分组统计/);
+    // 文本模式只列有缺口的子树 + 零缺口子树汇总（完整表见 markdown）
+    assert.match(h, /- d\/ （路由 1｜已覆盖 0｜零测试 1｜覆盖率 0\.0%）/);
+    assert.match(h, /其余 3 个子树零测试 0/);
+    assert.doesNotMatch(h, /- a\/ （路由 1｜已覆盖 1｜零测试 0/);
+
+    const md = formatMarkdown(r);
+    assert.match(md, /## 按子树分组统计/);
+    assert.match(md, /\| `a\/` \| 1 \| 1 \| 0 \| 100\.0% \|/);
+    assert.match(md, /\| `d\/` \| 1 \| 0 \| 1 \| 0\.0% \|/);
+    // markdown 完整列出全部子树（含零缺口）
+    assert.match(md, /\| `b\/` \| 1 \| 1 \| 0 \| 100\.0% \|/);
+    assert.match(md, /\| `c\/` \| 1 \| 1 \| 0 \| 100\.0% \|/);
+  } finally { rm(root); }
+});
+
+test('R319-C: 统计口径未变（总路由数 / 已覆盖 / 零测试 不因分组统计而改变）', () => {
+  const root = makeRepo(SAMPLE_75);
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 4);
+    assert.equal(r.totals.covered, 3);
+    assert.equal(r.totals.uncovered, 1);
+    assert.equal(r.totals.coverageRate, 0.75);
+    // 分组统计的合计必须等于总计数
+    const sumTotal = r.statsByGroup.backend.reduce((s, b) => s + b.total, 0);
+    const sumCovered = r.statsByGroup.backend.reduce((s, b) => s + b.covered, 0);
+    const sumUncovered = r.statsByGroup.backend.reduce((s, b) => s + b.uncovered, 0);
+    assert.equal(sumTotal, r.totals.routes);
+    assert.equal(sumCovered, r.totals.covered);
+    assert.equal(sumUncovered, r.totals.uncovered);
+  } finally { rm(root); }
+});
+
+test('R319-C: 既有退出码语义在未启用阈值时未回归（0/1/2 三档）', () => {
+  const covered = makeRepo(SAMPLE_100);
+  const uncovered = makeRepo(SAMPLE_75);
+  try {
+    assert.equal(runCli(['--check', '--root', covered], covered).code, 0);
+    assert.equal(runCli(['--check', '--root', uncovered], uncovered).code, 1);
+    assert.equal(runCli(['--root', uncovered], uncovered).code, 0);
+    assert.equal(runCli(['--bogus'], process.cwd()).code, 2);
+    assert.equal(runCli(['--root', '/nonexistent-path-xyz-319c'], process.cwd()).code, 2);
+  } finally { rm(covered); rm(uncovered); }
+});

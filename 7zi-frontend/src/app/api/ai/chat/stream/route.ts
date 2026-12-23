@@ -189,9 +189,29 @@ async function fetchData(url) {
 // ============================================
 
 export async function POST(request: NextRequest) {
-  try {
-    const body = (await request.json()) as ChatRequest
+  // 【修复后】非法 JSON body 属于客户端参数错误，应返回 400 而非兜成 500。
+  // 单独 try/catch 解析 body，把 SyntaxError 转成 400；
+  // 其余运行期异常仍走外层 catch → 500。
+  let parsed: unknown
 
+  try {
+    parsed = await request.json()
+  } catch (error) {
+    logger.error(
+      '[AI Chat Stream] Invalid JSON body:',
+      error instanceof Error ? error : undefined
+    )
+    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 })
+  }
+
+  // JSON 合法但不是对象（如 null / 数组 / 字符串）同样属于 body 格式错误
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return NextResponse.json({ error: '请求体格式错误' }, { status: 400 })
+  }
+
+  const body = parsed as ChatRequest
+
+  try {
     if (!body.content?.trim()) {
       return NextResponse.json({ error: '消息内容不能为空' }, { status: 400 })
     }

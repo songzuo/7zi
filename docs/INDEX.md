@@ -181,6 +181,12 @@
 - [E2E_TESTING_STRATEGY.md](./E2E_TESTING_STRATEGY.md) - E2E 测试策略
 - [TEST_COVERAGE_REPORT.md](../tests/api-integration/TEST_COVERAGE_REPORT.md) - 测试覆盖率报告
 
+#### 🛠️ 仓库脚本（只读审计 / CI 门禁类）
+
+- **[scripts/audit-api-test-coverage.mjs](../scripts/audit-api-test-coverage.mjs)**（R317-C 新增，R318-C 口径放宽，R319-C 阈值门禁 + 分组统计） — API 路由契约测试覆盖审计器：扫描 `src/app/api/**` 与 `7zi-frontend/src/app/api/**` 的全部 `route.ts`，判定每个路由是否具备契约测试（同级 `__tests__/` 内含 `*.test.ts`/`*.spec.ts`，**或**同级 `route*.test.ts` / `route*.spec.ts` —— R318-C 起放宽，标准命名 `route.test.ts` 优先命中，仓内非标准命名如 `route.t746-coverage.test.ts` / `route.error-paths.test.ts` / `route.integration.test.ts` / `route.coverage.test.ts` 均计为覆盖；**仍不认父级共享 `__tests__` 目录**，口径保持保守），输出总数 / 已覆盖数 / **按子树分组统计**（每子树给出路由数 / 已覆盖 / 零测试 / 覆盖率）+ **零测试清单（缺口多的子树排前、组内路径升序）**。用法：`--json`（机器可读）/ `--markdown`（Markdown 报告，`--out <file>` 落盘）/ `--check`（CI 门禁，存在零测试路由则 exit 1）/ **`--min-coverage <n>`（R319-C 覆盖率阈值门禁：n 为百分比 0–100，**恰好等于阈值即通过**（`>=`），低于阈值则 exit 1；可与 `--check` 叠加，两道门禁任一不通过即 exit 1）** / `--root <dir>`；退出码 0=全部覆盖或覆盖率达标、1=有零测试路由（仅 `--check`）或覆盖率低于阈值、2=用法或运行错误。
+- **[scripts/audit-api-test-coverage.test.mjs](../scripts/audit-api-test-coverage.test.mjs)**（R317-C 新增，R318-C / R319-C 扩充） — 上述脚本自测（**64 例**，R317-C 21 例 + R318-C 新增 20 例 + R319-C 新增 23 例；`node:test` + 系统临时目录样本仓库，**不依赖真实仓库状态**）：`node --test scripts/audit-api-test-coverage.test.mjs`。R319-C 新增覆盖：`--min-coverage` 阈值边界（恰好等于阈值 → exit 0；低于阈值 → exit 1；高于阈值 → exit 0）、阈值非法值 → exit 2、`--check` 与 `--min-coverage` 两道门禁独立生效、按子树分组统计与缺口明细排序。
+- **[.github/workflows/api-test-coverage.yml](../.github/workflows/api-test-coverage.yml)**（R318-C 新增，R319-C 启用覆盖率阈值门禁） — API 契约测试覆盖 CI 门禁：push/PR（`src/app/api/**`、`7zi-frontend/src/app/api/**`、审计脚本、workflow 自身变更时触发）+ 手动触发；job 步骤 = checkout → pnpm setup → setup-node 22 → `pnpm install --frozen-lockfile` → 审计器自测（`node --test scripts/audit-api-test-coverage.test.mjs`）→ **门禁本体 1/2 `node scripts/audit-api-test-coverage.mjs --check`（存在零测试路由即 exit 1 → job 失败）** → **门禁本体 2/2 `node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"`（R319-C；阈值由 `env.MIN_COVERAGE` 控制，默认 `90`；实测覆盖率 ≥ 阈值即通过，低于阈值 → exit 1 → job 失败）**。⚠️ 现状：真实仓库仍有零测试路由（审计实测 19 条 / 覆盖率 90.3%），故本 job 在存量缺口清零前**必定为红**（预期门禁效果，见 `docs/reports/2026-12-24-R318-C-audit-tool-ci-gate.md` 与 `docs/reports/2026-12-24-R319-C-audit-threshold-gate.md`）。
+
 ### 🔒 安全与运维
 
 - **[SECURITY-AUDIT-REPORT.md](./SECURITY-AUDIT-REPORT.md)** - 安全审计报告
@@ -488,8 +494,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1184** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-23
+> 统计：**1200** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-24
 
 #### 根目录文档（docs/*.md）
 
@@ -906,8 +912,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 550 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 550 个文件）
+- **`reports/`** — 审查/审计报告归档 — 566 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 566 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -1132,6 +1138,49 @@ docs/
 - **手工计数订正** — 「📏 文档收录规则」的 `docs/` 计数（1093/1094 → **1099/1100**）与「🗂️ 根目录散落报告索引建议（R252）」的根 `*.md` 计数（556/504 → **557/507**）按实测回写；R278 及之前的历史段落数字属当时快照，未回改。
 - **口径提醒** — 根层 `git ls-files` 统计必须加 `core.quotepath=false`，否则 CJK 文件名被八进制转义，根 `*.md` 跟踪数会被显著低估。
 - **未改动项** — 根 `README.md` 本轮**未改动**（版本口径无漂移、无需回写；R280 属未发布工作，不新增「版本历史」行，避免与其它 worker 在制品撞车）；`CHANGELOG.md` 新增 `[未发布] / 2026-12-16（R280-C…）` 段落。
+
+#### R317 增量（2026-12-23，R317-C：API 路由契约测试覆盖审计工具入库）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节**只登记 R317-C 本 worker 实测到的事实**（工具交付 / 自测结果 / 审计实测值 / 索引一致性），
+> 不代填 R317-A/B 的成果；完整报告见 [`docs/reports/2026-12-23-R317-C-api-test-coverage-audit.md`](./reports/2026-12-23-R317-C-api-test-coverage-audit.md)。
+
+- **新工具入库** — 新增 `scripts/audit-api-test-coverage.mjs`（只读扫描器，无副作用）：扫描 `src/app/api/**`（后端根仓）与 `7zi-frontend/src/app/api/**`（前端子应用）的全部 `route.ts`，判定契约测试存在性（同级 `__tests__/` 内含 `*.test.ts`/`*.spec.ts`，**或**同级 `route.test.ts`），输出总数 / 已覆盖 / 零测试清单（按子树分组）。支持 `--json`（机器可读）/ `--markdown`（`--out <file>` 落盘）/ `--check`（CI 门禁，有零测试路由则 exit 1）/ `--root <dir>`；退出码 0=全覆盖、1=有零测试路由（仅 `--check`）、2=用法或运行错误。
+- **自测** — 新增 `scripts/audit-api-test-coverage.test.mjs`（**21 例**，`node:test` + `node:assert/strict`，零新增依赖）；样本仓库建在系统临时目录，**不依赖真实仓库状态**。实测 `node --test scripts/audit-api-test-coverage.test.mjs` → **21 pass / 0 fail**（覆盖判定逻辑、扫描排除、计数、子树分组、`--json` 结构、`--markdown --out` 落盘、`--check` 退出码、用法错误 exit 2）。
+- **对真实仓库的审计实测（22:23 CST 快照）** — 总路由 **196**（后端 138 / 前端 58），已覆盖 **159**（后端 106 / 前端 53），零测试 **37**（后端 32 / 前端 5），覆盖率 **81.1%**。`--check` 实测 **exit 1**。后端 32 条与任务书清单**双向差集为空**（口径一致、无误报）；任务书正文写「后端 28 个」而其清单实际列出 32 条，属任务书笔误，已在报告中记为待裁决项 D1。
+- **索引一致性** — 本文件新增上述脚本登记与本报告条目后，`node scripts/gen-docs-index.mjs --write` 回灌自动区块、再 `--check` → **exit 0**（`✓ docs/INDEX.md 自动区块与磁盘现状一致`）。
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-23（R317-C：…）` 段落，未重写、未删除既有内容。
+
+#### R318 增量（2026-12-24，R318-C：审计工具同级判定口径修复 + API 契约测试覆盖 CI 门禁）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节**只登记 R318-C 本 worker 实测到的事实**（工具口径变更 / CI 门禁 / 自测结果 / 审计实测值 / 索引一致性），
+> 不代填 R318-A/B 的成果；完整报告见 [`docs/reports/2026-12-24-R318-C-audit-tool-ci-gate.md`](./reports/2026-12-24-R318-C-audit-tool-ci-gate.md)。
+
+- **口径修复（假红消除）** — `scripts/audit-api-test-coverage.mjs` 的同级判定由「只认 `route.test.ts` 一个文件名」放宽为 **`route*.test.ts` / `route*.spec.ts`**（新增常量 `SIBLING_TEST_FILE_RE = /^route.*\.(test|spec)\.tsx?$/`；标准命名 `route.test.ts` 仍**优先命中**，`via` 仍为 `sibling-test-file`）。仓内实际存在的 `route.t746-coverage.test.ts` / `route.error-paths.test.ts` / `route.integration.test.ts` / `route.coverage.test.ts` 现均计为覆盖。**口径保守性未变：仍不认父级共享 `__tests__` 目录**（仅在路由同级目录内判定）；同级非 `route` 前缀文件（如 `foo.test.ts`）**仍不计覆盖**。
+- **审计实测前后对拍** — 变更前：总计 **196** / 已覆盖 **174** / 零测试 **22** / 覆盖率 **88.8%**；变更后：总计 **196** / 已覆盖 **177** / 零测试 **19** / 覆盖率 **90.3%**（+1.5pp）。后端 138 路由：已覆盖 116 → **119**、零测试 22 → **19**；前端 58 路由：58 / 0 **不变**。`--check` 实测仍 **exit 1**。
+- **因口径变更新纳入覆盖的 3 条路由** — `src/app/api/performance/alerts/route.ts`（`route.t746-coverage.test.ts`）、`src/app/api/performance/report/route.ts`（`route.t746-coverage.test.ts`）、`src/app/api/workflow/[id]/versions/settings/route.ts`（`route.coverage.test.ts`）。剩余 **19** 条零测试为真实缺口（`a2a/*` 3 + `issues/*` 4 + `rca/*` 3 + `reports/*` 3 + `v2/permissions/*` 6），其中 `a2a` / `issues` / `rca` 共 10 条由 R318-A 补齐。
+- **CI 门禁接入** — 新增 `.github/workflows/api-test-coverage.yml`（**独立 workflow**，未接入既有 `tests.yml`；理由：职责隔离 / 触发路径独立 / 失败语义清晰 / 避免与既有 workflow 在制品撞车）。job = `api-test-coverage`（`API Contract Test Coverage Gate`）：checkout → pnpm setup → setup-node 22 → `pnpm install --frozen-lockfile` → 审计器自测 → **门禁本体 `node scripts/audit-api-test-coverage.mjs --check`（exit 1 → job 失败）**。⚠️ **现状必红**：真实仓库仍有 19 条零测试路由，门禁在存量缺口清零前必定失败（预期效果 —— 拦住新路由零测试入场）；未加 `continue-on-error` / `|| true`，默认 `--check` 严格性未削弱。
+- **自测扩充** — `scripts/audit-api-test-coverage.test.mjs` 由 **21 例 → 41 例**（新增 20 例，原 21 例全部保留、无一条删除或改松）。实测 `node --test scripts/audit-api-test-coverage.test.mjs` → **41 pass / 0 fail**（新增覆盖：非标准同级命名判定 / 标准命名优先命中 / 非 `route` 前缀不计入 / 父级与祖父级共享 `__tests__` 仍不计 / audit 计数 / 退出码 0-1-2 三档 / text·json·markdown 三种输出模式均未回归）。
+- **后续建议（本轮未实现）** — 建议新增「基线豁免」模式 `--baseline <file>`：与已登记基线清单 diff，只对**新增**零测试路由失败；**不得因此削弱默认 `--check` 的严格性**。详见报告「后续建议」一节。
+- **索引一致性** — 本文件新增上述脚本 / workflow 登记与本报告条目后，`node scripts/gen-docs-index.mjs --check` → **exit 0**（`✓ docs/INDEX.md 自动区块与磁盘现状一致`）。
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-24（R318-C：…）` 段落，未重写、未删除既有内容。
+- **`docs/API-ENDPOINTS.md` 无需改动** — 该文档统计的是路由文件数 / 导出方法数（138 / 243），与「是否有契约测试」无关；本轮口径变更只影响「已覆盖 / 零测试」二分判定，未改变路由发现集合（总数仍 196、后端仍 138），且该文档内不含任何契约测试覆盖率表述（grep 0 命中）。
+
+#### R319 增量（2026-12-24，R319-C：审计工具覆盖率阈值门禁 `--min-coverage` + 按子树分组统计 / 缺口明细排序）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节**只登记 R319-C 本 worker 实测到的事实**（新参数 / 分组统计 / CI 门禁接入 / 自测结果 / 审计实测值 / 索引一致性），
+> 不代填 R319-A/B 的成果；完整报告见 [`docs/reports/2026-12-24-R319-C-audit-threshold-gate.md`](./reports/2026-12-24-R319-C-audit-threshold-gate.md)。
+
+- **新功能：覆盖率阈值门禁 `--min-coverage <n>`** — `scripts/audit-api-test-coverage.mjs` 新增阈值参数（n 为**百分比**，0–100，可带小数）。判定口径：实测覆盖率取 `totals.coverageRate × 100`（与报告口径同源，`coverageRate` 按 `Number((covered / total).toFixed(4))` 归一），**恰好等于阈值即通过**（`>=`），低于阈值 → **exit 1**。阈值非法（非数字 / 负数 / > 100 / 缺值）→ **exit 2**（用法错误）。该门禁与 `--check` **相互独立、可叠加**：两道门禁任一不通过即 exit 1；`--check` 的严格性未被削弱（实测「阈值达标但仍有零测试路由」→ 仍 exit 1）。
+- **新功能：按子树分组统计 + 缺口明细排序** — `audit()` 新增 `statsByGroup`（**全量**路由按子树聚合，每个子树给出 路由数 / 已覆盖 / 零测试 / 覆盖率），文本 / Markdown / JSON 三种输出模式均已输出。**子树口径**：路由相对**其所属路由根**路径的第一段（动态段 `[id]` 归入其所在段，如 `v2/permissions/audit/route.ts` → 子树 `v2`）。**排序口径**：子树**零测试数降序 → 子树名升序**；子树内部的零测试路由按**相对路径升序**。文本模式只列有缺口的子树 + 零缺口子树汇总，Markdown 输出完整子树表。
+- **审计实测前后对拍（口径未变，数值不变）** — 变更前：总计 **196** / 已覆盖 **177** / 零测试 **19** / 覆盖率 **90.3%**；变更后：总计 **196** / 已覆盖 **177** / 零测试 **19** / 覆盖率 **90.3%**（**完全不变**）。R319-C 只**新增统计维度**（分组统计）与**新增门禁维度**（阈值），**未改动任何路由发现与覆盖判定口径**，故覆盖率数值不存在虚高/虚低。`--check` 实测仍 **exit 1**；`--min-coverage 90` 实测 **exit 0**（实测 90.31% ≥ 90%）；`--min-coverage 90.32` 实测 **exit 1**（90.31% < 90.32%）。
+- **CI 门禁接入** — `.github/workflows/api-test-coverage.yml` 新增 `env.MIN_COVERAGE: '90'`（阈值集中一处，可直接改），并在原零测试门禁之后追加**门禁本体 2/2**：`node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"`。两道门禁各自独立成 step，未加 `continue-on-error` / `|| true`。⚠️ **现状**：零测试门禁在存量 19 条缺口清零前必定为红（预期效果）；阈值门禁当前 **通过**（90.3% ≥ 90%）。
+- **自测扩充** — `scripts/audit-api-test-coverage.test.mjs` 由 **41 例 → 64 例**（新增 23 例，原 41 例全部保留、无一条删除或改松）。实测 `node --test scripts/audit-api-test-coverage.test.mjs` → **64 pass / 0 fail**。新增覆盖：阈值边界（**恰好等于阈值 → exit 0** / 低于阈值 → exit 1 / 高于阈值 → exit 0）、小数阈值口径一致（2/3 → 66.67%）、阈值非法值 → exit 2、`--check` 与 `--min-coverage` 两道门禁独立生效、`parseMinCoverage` / `parseArgs` / `evaluateThreshold` 单元级、按子树分组统计与缺口明细排序、分组统计合计等于总计数（口径未漂移）。
+- **索引一致性** — 本文件新增上述脚本 / workflow 登记与本报告条目后，`node scripts/gen-docs-index.mjs --write` 回灌自动区块、再 `--check` → **exit 0**（`✓ docs/INDEX.md 自动区块与磁盘现状一致`）。
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-24（R319-C：…）` 段落，未重写、未删除既有内容。
+- **`docs/API-ENDPOINTS.md` 无需改动** — 该文档统计的是路由文件数 / 导出方法数（138 / 243），与「是否有契约测试」及「覆盖率阈值」均无关；R319-C **未改动路由发现集合与覆盖判定口径**（总数仍 196、后端仍 138、覆盖率仍 90.3%），只新增了统计维度与门禁参数，故无可同步的数字。
 
 #### 2026-12-16 代码巡检/任务生成器
 
