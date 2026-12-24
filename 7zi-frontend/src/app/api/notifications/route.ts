@@ -18,6 +18,7 @@ import {
   createErrorResponse,
   createUnauthorizedError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { withCSRF } from '@/lib/middleware/csrf'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
@@ -156,7 +157,14 @@ export const POST = withCSRF(async (request: NextRequest) => {
   }
 
   try {
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<Record<string, any>>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Validate required fields
     if (!body.title || !body.message) {

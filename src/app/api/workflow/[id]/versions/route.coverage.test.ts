@@ -194,14 +194,15 @@ describe('POST /api/workflow/[id]/versions - additional coverage', () => {
     expect(mockCreateVersion).not.toHaveBeenCalled()
   })
 
-  it('returns an error response when the body is malformed JSON', async () => {
+  it('returns a 400 error response when the body is malformed JSON (R323-B)', async () => {
     const response = await POST(createPostRequest('{broken'), {
       params: Promise.resolve({ id: 'wf_1' }),
     })
     const body = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(body.success).toBe(false)
+    expect(mockCreateVersion).not.toHaveBeenCalled()
   })
 
   it('returns an error response when the service fails', async () => {

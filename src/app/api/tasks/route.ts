@@ -522,9 +522,21 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withAuth(request, async (req, userId) => {
     try {
-      ensureTasksTable()
+      // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+      // 放在 ensureTasksTable() 之前：非法 body 不应触发建表 DDL 副作用。
+      let parsed: unknown
+      try {
+        parsed = await request.json()
+      } catch {
+        return createValidationErrorResponse('Request body must be valid JSON')
+      }
+      // null / 数组 / 标量 body → 400，避免读取 body.title 抛 TypeError
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return createValidationErrorResponse('Request body must be a JSON object')
+      }
+      const body = parsed as CreateTaskRequest
 
-      const body = (await request.json()) as CreateTaskRequest
+      ensureTasksTable()
 
       // 验证输入
       const validation = validateCreateTaskRequest(body)

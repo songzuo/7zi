@@ -132,14 +132,17 @@ describe('POST /api/v1/tenants', () => {
     expect(h.createTenant).not.toHaveBeenCalled()
   })
 
-  it('500: createTenant 抛错兜底；非法 JSON 亦兜底', async () => {
+  it('500: createTenant 抛错兜底；非法 JSON 则为 400（R323-B）', async () => {
     h.createTenant.mockRejectedValue(new Error('boom-secret'))
     let res = await POST(req('POST', valid))
     expect(res.status).toBe(500)
     expect(JSON.stringify(await res.json())).not.toContain('boom-secret')
 
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    h.createTenant.mockClear()
     res = await POST(req('POST', '{not-json'))
-    expect(res.status).toBe(500)
-    expect((await res.json()).error.code).toBe('INTERNAL_ERROR')
+    expect(res.status).toBe(400)
+    expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
+    expect(h.createTenant).not.toHaveBeenCalled()
   })
 })

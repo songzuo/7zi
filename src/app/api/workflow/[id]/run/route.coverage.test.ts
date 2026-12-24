@@ -174,13 +174,13 @@ describe('POST /api/workflow/[id]/run - additional coverage', () => {
     })
   })
 
-  it('returns an error response when the body is not valid JSON', async () => {
+  it('returns a 400 error response when the body is not valid JSON (R323-B)', async () => {
     const response = await POST(createPostRequest('{not-json'), {
       params: Promise.resolve({ id: 'wf_1' }),
     })
     const body = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(body.success).toBe(false)
     expect(mockCreateInstance).not.toHaveBeenCalled()
   })

@@ -253,7 +253,21 @@ export async function POST(request: NextRequest) {
   const metadata = logRequestStart(request)
 
   try {
-    const body = await request.json()
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      const response = await createValidationError('Request body must be valid JSON')
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.target_type 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const response = await createValidationError('Request body must be a JSON object')
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
 
     // Validate request body
     const {
@@ -264,7 +278,7 @@ export async function POST(request: NextRequest) {
       description,
       verified,
       metadata: ratingMetadata,
-    } = body as CreateRatingDto
+    } = parsed as CreateRatingDto
 
     if (!target_type || !target_id || !rating) {
       const response = await createValidationError(

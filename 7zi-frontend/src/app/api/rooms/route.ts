@@ -79,6 +79,7 @@ import {
   createUnauthorizedError,
   createBadRequestError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import type {
   CreateRoomRequest,
   CreateRoomResponse,
@@ -122,7 +123,14 @@ export const POST = withCSRF(async (request: NextRequest) => {
       return createUnauthorizedError('Authentication required')
     }
 
-    const body: CreateRoomRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<CreateRoomRequest>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body: CreateRoomRequest = parsed.data
 
     // Validate required fields
     if (!body.name || typeof body.name !== 'string') {

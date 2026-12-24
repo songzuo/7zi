@@ -249,7 +249,7 @@ describe('Users API Route', () => {
   })
 
   describe('Error handling', () => {
-    it('should handle JSON parse errors gracefully', async () => {
+    it('should handle JSON parse errors gracefully with 400 (R323-C)', async () => {
       const mockRequest = new NextRequest('http://localhost:3000/api/users', {
         method: 'POST',
         headers: {
@@ -262,7 +262,7 @@ describe('Users API Route', () => {
       const response = await POST(mockRequest)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
       expect(data.success).toBe(false)
     })
 

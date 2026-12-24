@@ -347,16 +347,15 @@ describe('Alert Rule [id] API - PUT /api/alerts/rules/[id]', () => {
     expect(data.details[0]).toContain('Name must be less than 100 characters')
   })
 
-  it('body 非法 JSON 应被兜住，不应抛出未捕获异常（当前返回 500，见报告）', async () => {
+  it('body 非法 JSON 应返回 400 而非 500（R323-C）', async () => {
     const response = await PUT(
       writeRequest('rule-1', undefined, { raw: 'not-json' }),
       params('rule-1')
     )
     const data = await response.json()
 
-    // KNOWN DEFECT: request.json() 抛 SyntaxError 未被转成 400，返回 500。
-    expect(response.status).toBe(500)
-    expect(data.error).toBe('Failed to update alert rule')
+    expect(response.status).toBe(400)
+    expect(data.error).toBe('Invalid JSON body')
   })
 })
 

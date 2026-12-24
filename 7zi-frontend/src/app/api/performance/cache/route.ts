@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { HotDataCache, CachePresets } from '@/lib/cache/hot-data-cache'
 
 // 全局实例
@@ -100,7 +101,19 @@ export async function DELETE(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const cache = getCacheInstance()
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ items?: unknown[] }>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
     const items = body.items || []
     cache.warmup(items)

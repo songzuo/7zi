@@ -277,7 +277,7 @@ describe('Room Member API - PATCH /api/rooms/[id]/members/[memberId]', () => {
     const data = await response.json()
 
     expect(response.status).toBe(400)
-    expect(data.error.message).toBe("Invalid role: expected 'admin' or 'member'")
+    expect(data.error.message).toBe('Invalid JSON body')
   })
 
   it('role 为空字符串应返回 400', async () => {

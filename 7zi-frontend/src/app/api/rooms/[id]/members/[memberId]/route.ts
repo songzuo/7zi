@@ -14,6 +14,7 @@ import {
   createBadRequestError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
 import type { RoomMemberRole } from '@/types/rooms'
 
@@ -59,7 +60,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return createBadRequestError('Use ownership transfer to change the owner role')
     }
 
-    const body = await request.json().catch(() => null)
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ role?: RoomMemberRole }>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const role = body?.role as RoomMemberRole | undefined
     if (!role || !VALID_ROLES.includes(role)) {
       return createBadRequestError("Invalid role: expected 'admin' or 'member'")

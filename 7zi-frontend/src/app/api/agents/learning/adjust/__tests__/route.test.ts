@@ -317,13 +317,13 @@ describe('Agent Learning Adjust API - POST /api/agents/learning/adjust', () => {
     expect(upper.status).toBe(200)
   })
 
-  it('空 body（非法 JSON）应被兜住，不应抛出未捕获异常', async () => {
+  it('空 body（非法 JSON）应返回 400 而非 500（R323-C）', async () => {
     const response = await postAdjust(undefined, { raw: 'not-json', userId: 'user-1' })
     const data = await response.json()
 
-    // KNOWN DEFECT: request.json() 抛 SyntaxError 未被转成 400，返回 500。
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
+    expect(data.error.message).toBe('Invalid JSON body')
   })
 
   it('超长 taskType 不应产生未捕获异常', async () => {

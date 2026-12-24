@@ -6,10 +6,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { tenantService } from '@/lib/tenant/service'
 import { auditService } from '@/lib/security/audit'
-import { 
+import {
   TenantPlan,
   TenantIsolationMode,
   CreateTenantRequest,
+  TenantSettings,
 } from '@/lib/tenant/types'
 import { requirePermission } from '@/lib/tenant/middleware'
 import { requireIdentity } from '@/lib/tenant/identity'
@@ -51,15 +52,38 @@ export async function POST(request: NextRequest) {
     if (identity instanceof NextResponse) return identity
     const userId = identity.userId
     
-    const body = await request.json()
-    
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（此前落入 catch → 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'Request body must be valid JSON' } },
+        { status: 400 }
+      )
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.name 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'Request body must be a JSON object' } },
+        { status: 400 }
+      )
+    }
+    const body = parsed as {
+      name?: string
+      slug?: string
+      plan?: TenantPlan
+      isolationMode?: TenantIsolationMode
+      settings?: Record<string, unknown>
+    }
+
     // 验证请求
     const createRequest: CreateTenantRequest = {
-      name: body.name,
-      slug: body.slug,
+      name: body.name as string,
+      slug: body.slug as string,
       plan: body.plan as TenantPlan,
       isolationMode: body.isolationMode as TenantIsolationMode,
-      settings: body.settings,
+      settings: body.settings as TenantSettings,
     }
     
     if (!createRequest.name) {

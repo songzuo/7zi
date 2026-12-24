@@ -197,12 +197,11 @@ describe('PWA API - POST /api/pwa', () => {
     expect(response.status).toBe(200)
   })
 
-  it('空 body（非法 JSON）应被兜住，不应抛出未捕获异常', async () => {
+  it('空 body（非法 JSON）应返回 400 而非 500（R323-C）', async () => {
     const response = await POST(pwaPost('subscribe', undefined, 'not-json'))
 
-    // KNOWN DEFECT: request.json() 抛 SyntaxError 未被转成 400，返回 500。
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     const data = await response.json()
-    expect(data.error.type).toBe('INTERNAL_ERROR')
+    expect(data.error.message).toBe('Invalid JSON body')
   })
 })

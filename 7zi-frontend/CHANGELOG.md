@@ -7,6 +7,31 @@
 
 ---
 
+## [Unreleased] - 2026-12-25
+
+### 🐛 修复
+
+- **API 非法 JSON body 语义修正（500 → 400）**（R323-C）
+  - 客户端发来非法 JSON（`not-json`、空 body）时，`await request.json()` 抛出的
+    `SyntaxError` 此前冒泡到路由外层 catch，被兜成 **500（服务端错误）**；现统一返回
+    **400（客户端输入错误）**，响应体含明确错误信息。
+  - `null` / 数组 / 标量 body 同样返回 **400**（原会因读字段抛 `TypeError` → 500）。
+  - 覆盖 `src/app/api/**` 下全部 43 处 `await request.json()` 调用点，涉及
+    `rooms/**`、`ai/**`、`notifications/**`、`alerts/**`、`users/**`、`projects/**`、
+    `data/import/**`、`email/**`、`pwa/**`、`performance/**`、`feedback/**`、
+    `workflows/**`、`agents/**`、`a2a/**`、`auth/**`、`mcp/**`、`reports/**` 等子树。
+  - 新增共享工具 `src/app/api/_lib/read-json-body.ts`（`readJsonBody`），统一区分
+    `invalid-json` 与 `invalid-body` 两类失败原因。
+  - **不变量**：正常 body 的成功路径语义与状态码完全不变；鉴权失败维持既有 401/403。
+
+### 🧪 测试
+
+- 新增 `src/app/api/_lib/__tests__/read-json-body.test.ts`（8 例）与
+  `src/app/api/__tests__/invalid-json-400.contract.test.ts`（24 例，跨子树抽样契约）。
+- 更新各子树既有契约测试中「非法 JSON → 500」的旧断言为新契约「非法 JSON → 400」。
+
+---
+
 ## [1.14.1] - 2026-04-26
 
 ### 🎯 版本亮点

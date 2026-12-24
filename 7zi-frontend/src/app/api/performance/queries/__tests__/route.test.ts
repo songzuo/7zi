@@ -316,7 +316,7 @@ describe('Performance Queries API - POST /api/performance/queries', () => {
   })
 
   // ---------------- 边界值 ----------------
-  it('非法 JSON 应返回 500', async () => {
+  it('非法 JSON 应返回 400 而非 500（R323-C）', async () => {
     const request = new NextRequest('http://localhost:3000/api/performance/queries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -326,7 +326,7 @@ describe('Performance Queries API - POST /api/performance/queries', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
   })
 })

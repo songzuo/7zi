@@ -231,7 +231,7 @@ describe('Room Transfer API - POST /api/rooms/[id]/transfer', () => {
     const data = await response.json()
 
     expect(response.status).toBe(400)
-    expect(data.error.message).toBe('newOwnerId is required')
+    expect(data.error.message).toBe('Invalid JSON body')
   })
 
   it('newOwnerId 为空字符串应返回 400', async () => {

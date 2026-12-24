@@ -116,7 +116,7 @@ describe('Auth API - POST /api/auth (登录)', () => {
     expect(data.errors).toBeDefined()
   })
 
-  it('应该处理无效的 JSON', async () => {
+  it('无效的 JSON 应返回 400 而非 500（R323-C）', async () => {
     const request = new NextRequest('http://localhost:3000/api/auth', {
       method: 'POST',
       body: 'invalid json',
@@ -125,7 +125,7 @@ describe('Auth API - POST /api/auth (登录)', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
   })
 })

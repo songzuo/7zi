@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { ReportDataAggregator, createTimeRange, TimeRange } from '@/lib/reporting/data-aggregator'
 import { ReportGenerator, ReportType, ReportOptions } from '@/lib/reporting/report-generator'
 import { NLGProcessor, ToneStyle, Language } from '@/lib/reporting/nlg-processor'
@@ -58,7 +59,18 @@ function getReportGenerator(): ReportGenerator {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body: GenerateReportRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<GenerateReportRequest>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const body: GenerateReportRequest = parsed.data
 
     const {
       type,

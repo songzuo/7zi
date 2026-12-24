@@ -4,6 +4,7 @@ import { createSuccessResponse, createErrorResponse, ErrorType } from '@/lib/api
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { withCSRF } from '@/lib/middleware/csrf'
 import type { AgentLearningStats, CapabilityScore } from '@/lib/agents/learning/types'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 interface WeightAdjustmentRequest {
   agentId: string
@@ -18,7 +19,22 @@ export const POST = withCSRF(async (request: NextRequest) => {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
 
   try {
-    const body: WeightAdjustmentRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<WeightAdjustmentRequest>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: ErrorType.VALIDATION,
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body: WeightAdjustmentRequest = parsed.data
     if (!body.agentId)
       return NextResponse.json(
         { success: false, error: { type: ErrorType.VALIDATION, message: 'Agent ID is required' } },

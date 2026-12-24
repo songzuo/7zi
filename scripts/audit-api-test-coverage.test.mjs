@@ -1291,3 +1291,307 @@ test('R320-C: CLI: 退出码语义整体未回归（0/1/2 三档）', () => {
     assert.equal(runCli(['--root', '/nonexistent-path-xyz-320c'], process.cwd()).code, 2);
   } finally { rm(covered); rm(uncovered); }
 });
+
+// ================================================================
+// R321-B：测试文件活性校验（liveness validation）
+// ================================================================
+
+import {
+  createLivenessChecker,
+  resolveRelativeImport,
+  extractImportSpecifiers,
+  loadTypeScript,
+  clearLivenessCache,
+  LIVENESS_REASONS,
+  RELATIVE_IMPORT_EXTENSIONS,
+  RELATIVE_IMPORT_INDEX_FILES,
+  BASELINE_GAP_REASONS,
+} from './audit-api-test-coverage.mjs';
+
+// ---------- 活性校验器直接调用 ----------
+test('R321-B: LIVENESS_REASONS / BASELINE_GAP_REASONS 原因码常量口径正确', () => {
+  assert.equal(LIVENESS_REASONS.UNLOADABLE, 'test-file-unloadable');
+  assert.equal(LIVENESS_REASONS.IMPORT_UNRESOLVED, 'import-unresolved');
+  assert.ok(BASELINE_GAP_REASONS.has('no-test-file'));
+  assert.ok(BASELINE_GAP_REASONS.has(LIVENESS_REASONS.UNLOADABLE));
+  assert.ok(BASELINE_GAP_REASONS.has(LIVENESS_REASONS.IMPORT_UNRESOLVED));
+});
+
+test('R321-B: RELATIVE_IMPORT_EXTENSIONS / INDEX_FILES 候选集口径正确', () => {
+  assert.ok(RELATIVE_IMPORT_EXTENSIONS.includes('.ts'));
+  assert.ok(RELATIVE_IMPORT_EXTENSIONS.includes('.tsx'));
+  assert.ok(RELATIVE_IMPORT_INDEX_FILES.includes('index.ts'));
+  assert.ok(RELATIVE_IMPORT_INDEX_FILES.includes('index.js'));
+});
+
+test('R321-B: loadTypeScript 在仓库内可解析到 TypeScript 编译器', () => {
+  const ts = loadTypeScript(process.cwd());
+  assert.ok(ts, '应能从仓内 node_modules 解析到 typescript');
+  assert.equal(typeof ts.createSourceFile, 'function');
+  assert.equal(typeof ts.preProcessFile, 'function');
+});
+
+test('R321-B: clearLivenessCache 清空缓存后重新校验仍得到一致结论', () => {
+  const root = makeRepo({ 'src/app/api/a/route.test.ts': 'import { test } from "vitest";\n' });
+  try {
+    const abs = path.join(root, 'src/app/api/a/route.test.ts');
+    const c1 = createLivenessChecker(root);
+    const r1 = c1.check(abs);
+    clearLivenessCache();
+    const c2 = createLivenessChecker(root);
+    const r2 = c2.check(abs);
+    assert.equal(r1.ok, true);
+    assert.equal(r2.ok, true);
+  } finally { rm(root); }
+});
+
+test('R321-B: 语法非法的测试文件 → 活性校验判定为 test-file-unloadable', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.test.ts': 'export const broken = ((( ;\nfunction (\n',
+  });
+  try {
+    const abs = path.join(root, 'src/app/api/a/route.test.ts');
+    const checker = createLivenessChecker(root);
+    const r = checker.check(abs);
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, LIVENESS_REASONS.UNLOADABLE);
+    assert.ok(r.detail);
+  } finally { rm(root); }
+});
+
+test('R321-B: 相对导入指向不存在的文件 → 活性校验判定为 import-unresolved', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.test.ts':
+      'import { x } from "./definitely-missing-module";\nimport { test } from "vitest";\n',
+  });
+  try {
+    const abs = path.join(root, 'src/app/api/a/route.test.ts');
+    const checker = createLivenessChecker(root);
+    const r = checker.check(abs);
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, LIVENESS_REASONS.IMPORT_UNRESOLVED);
+    assert.ok(String(r.detail).includes('definitely-missing-module'));
+  } finally { rm(root); }
+});
+
+test('R321-B: 语法合法且相对导入可解析 → 活性校验通过', () => {
+  const root = makeRepo({
+    'src/app/api/a/helper.ts': 'export const h = 1;\n',
+    'src/app/api/a/route.test.ts': 'import { h } from "./helper";\nimport { test } from "vitest";\n',
+  });
+  try {
+    const abs = path.join(root, 'src/app/api/a/route.test.ts');
+    const checker = createLivenessChecker(root);
+    const r = checker.check(abs);
+    assert.equal(r.ok, true);
+    assert.equal(r.reason, null);
+  } finally { rm(root); }
+});
+
+test('R321-B: 裸模块名与别名导入不参与校验（不误报 import-unresolved）', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.test.ts':
+      'import { test } from "vitest";\nimport { NextResponse } from "next/server";\nimport { x } from "@/lib/util";\n',
+  });
+  try {
+    const abs = path.join(root, 'src/app/api/a/route.test.ts');
+    const checker = createLivenessChecker(root);
+    const r = checker.check(abs);
+    assert.equal(r.ok, true);
+    assert.equal(r.reason, null);
+  } finally { rm(root); }
+});
+
+test('R321-B: resolveRelativeImport 支持裸路径 / 补扩展名 / 目录索引 / .js→.ts 映射', () => {
+  const root = makeRepo({
+    'src/app/api/a/helper.ts': 'export const h = 1;\n',
+    'src/app/api/a/helper.js.ts': 'export const j = 1;\n',
+    'src/app/api/a/sub/index.ts': 'export const s = 1;\n',
+  });
+  try {
+    const dir = path.join(root, 'src/app/api/a');
+    assert.ok(resolveRelativeImport(dir, './helper'));
+    assert.ok(resolveRelativeImport(dir, './helper.js')); // .js → .ts 映射
+    assert.ok(resolveRelativeImport(dir, './sub')); // 目录索引 index.ts
+    assert.equal(resolveRelativeImport(dir, './nope-missing'), null);
+    assert.equal(resolveRelativeImport(dir, 'vitest'), null); // 非相对说明符
+  } finally { rm(root); }
+});
+
+test('R321-B: extractImportSpecifiers 能提取静态 / 动态 / 副作用导入', () => {
+  const src = [
+    'import a from "./a";',
+    'export { b } from "./b";',
+    'const c = await import("./c");',
+    'import "./d";',
+    'import { test } from "vitest";',
+  ].join('\n');
+  const ts = loadTypeScript(process.cwd());
+  const specs = extractImportSpecifiers(src, ts);
+  assert.ok(specs.includes('./a'));
+  assert.ok(specs.includes('./b'));
+  assert.ok(specs.includes('./d'));
+  // 零依赖降级路径（ts = null）同样应能提取
+  const specsFallback = extractImportSpecifiers(src, null);
+  assert.ok(specsFallback.includes('./a'));
+});
+
+// ---------- hasContractTest 集成活性校验 ----------
+test('R321-B: hasContractTest —— 语法非法的同级测试 → 不覆盖 + 原因码', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.test.ts': 'export const broken = ((( ;\n',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'), { root });
+    assert.equal(v.covered, false);
+    assert.equal(v.reason, LIVENESS_REASONS.UNLOADABLE);
+    assert.equal(v.broken.length, 1);
+  } finally { rm(root); }
+});
+
+test('R321-B: hasContractTest —— 相对导入不可解析的 __tests__ 测试 → 不覆盖 + 原因码', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/__tests__/route.test.ts': 'import { x } from "./gone";\n',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'), { root });
+    assert.equal(v.covered, false);
+    assert.equal(v.reason, LIVENESS_REASONS.IMPORT_UNRESOLVED);
+  } finally { rm(root); }
+});
+
+test('R321-B: hasContractTest —— 多候选中至少一个有效即算覆盖，失效者记入 broken', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.test.ts': 'import { test } from "vitest";\n',
+    'src/app/api/a/route.broken.test.ts': 'export const broken = ((( ;\n',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'), { root });
+    assert.equal(v.covered, true);
+    assert.equal(v.broken.length, 1);
+    assert.equal(v.broken[0].reason, LIVENESS_REASONS.UNLOADABLE);
+  } finally { rm(root); }
+});
+
+test('R321-B: hasContractTest —— liveness=false 时退化为存在性口径（向后兼容）', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.test.ts': 'export const broken = ((( ;\n',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/a'), { liveness: false });
+    assert.equal(v.covered, true);
+    assert.equal(v.broken.length, 0);
+  } finally { rm(root); }
+});
+
+test('R321-B: audit —— 失效测试文件计入零测试并给出原因码，brokenTests 明细可读', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.test.ts': 'export const broken = ((( ;\n',
+    'src/app/api/b/route.ts': '',
+    'src/app/api/b/route.test.ts': 'import { x } from "./gone";\n',
+    'src/app/api/c/route.ts': '',
+    'src/app/api/c/route.test.ts': 'import { test } from "vitest";\n',
+  });
+  try {
+    const r = audit(root);
+    assert.equal(r.totals.routes, 3);
+    assert.equal(r.totals.covered, 1);
+    assert.equal(r.totals.uncovered, 2);
+    assert.equal(r.ok, false);
+    assert.equal(r.brokenTests.length, 2);
+    assert.equal(r.uncoveredReasons.get('backend/a/route.ts'), LIVENESS_REASONS.UNLOADABLE);
+    assert.equal(r.uncoveredReasons.get('backend/b/route.ts'), LIVENESS_REASONS.IMPORT_UNRESOLVED);
+    assert.ok(r.livenessMode);
+  } finally { rm(root); }
+});
+
+test('R321-B: CLI --check —— 存在失效测试文件 → exit 1 且输出标注原因码', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/route.test.ts': 'export const broken = ((( ;\n',
+  });
+  try {
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 1);
+    assert.ok(r.stdout.includes(LIVENESS_REASONS.UNLOADABLE));
+  } finally { rm(root); }
+});
+
+// ================================================================
+// R323-A：唯一声明自检（防止「整段代码被粘贴两次」再次损坏本脚本）
+// ================================================================
+
+const SCRIPT_SRC = fs.readFileSync(SCRIPT, 'utf8');
+
+/**
+ * 静态扫描脚本源码，抽取顶层声明名。
+ * 覆盖：export const / export function / export let / const / function / let / class。
+ */
+function collectTopLevelDeclarations(src) {
+  const names = [];
+  const re = /^(?:export\s+)?(?:const|let|var|function|class|async\s+function)\s+([A-Za-z_$][\w$]*)/gm;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    names.push({ name: m[1], index: m.index });
+  }
+  return names;
+}
+
+test('R323-A: 唯一声明自检 —— 脚本内无重名顶层声明', () => {
+  const decls = collectTopLevelDeclarations(SCRIPT_SRC);
+  assert.ok(decls.length > 20, `顶层声明过少，扫描可能失效: ${decls.length}`);
+  const seen = new Map();
+  const dups = [];
+  for (const d of decls) {
+    if (seen.has(d.name)) dups.push(`${d.name}（第 ${seen.get(d.name)} 行 / 第 ${d.index} 行附近）`);
+    else seen.set(d.name, SCRIPT_SRC.slice(0, d.index).split('\n').length);
+  }
+  assert.deepEqual(dups, [], `检测到重名顶层声明: ${dups.join(', ')}`);
+});
+
+test('R323-A: 唯一声明自检 —— 关键活性校验标识符各只声明一次', () => {
+  const decls = collectTopLevelDeclarations(SCRIPT_SRC);
+  const counts = new Map();
+  for (const d of decls) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
+  for (const key of [
+    'RELATIVE_IMPORT_INDEX_FILES',
+    'RELATIVE_IMPORT_EXTENSIONS',
+    'loadTypeScript',
+    'clearLivenessCache',
+    'resolveRelativeImport',
+    'extractImportSpecifiers',
+    'createLivenessChecker',
+    'LIVENESS_REASONS',
+    'BASELINE_GAP_REASONS',
+  ]) {
+    assert.equal(counts.get(key) ?? 0, 1, `${key} 声明次数应为 1，实际 ${counts.get(key) ?? 0}`);
+  }
+});
+
+test('R323-A: 唯一声明自检 —— 脚本源码中不存在被整段复制的活性校验实现', () => {
+  // 曾经的损坏形态：同一段代码出现两次 → 关键实现片段出现多次
+  for (const marker of [
+    'export function createLivenessChecker(root)',
+    'export function loadTypeScript(root)',
+    'export function resolveRelativeImport(fromDir, spec)',
+    'export function extractImportSpecifiers(src, ts)',
+    'export function clearLivenessCache()',
+  ]) {
+    const occurrences = SCRIPT_SRC.split(marker).length - 1;
+    assert.equal(occurrences, 1, `片段 "${marker}" 出现 ${occurrences} 次（应为 1）`);
+  }
+});
+
+test('R323-A: 唯一声明自检 —— 脚本与自测文件均通过 node --check', () => {
+  const scriptPath = path.join(path.dirname(SCRIPT), 'audit-api-test-coverage.mjs');
+  const testPath = path.join(path.dirname(SCRIPT), 'audit-api-test-coverage.test.mjs');
+  for (const p of [scriptPath, testPath]) {
+    const out = execFileSync(process.execPath, ['--check', p], { encoding: 'utf8' });
+    assert.equal(typeof out, 'string');
+  }
+});

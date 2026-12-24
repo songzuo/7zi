@@ -8,7 +8,7 @@
  *   （来自 createValidationErrorResponse，是裸 Response 不是 NextResponse.json）
  * - 认证系统未实现 → 501，body: { success:false, error:{ type:'INTERNAL_ERROR', message:'An internal error occurred' } }
  *   （createErrorResponse(error, 501)）
- * - body 非法 JSON → catch 分支 → 500，同样是 createErrorResponse 结构
+ * - body 非法 JSON → 400（客户端输入错误，R323-C），同样是 createErrorResponse 结构
  *
  * Mock 策略（复用 src/app/api/auth/__tests__/route.test.ts 的既有基建）：
  * - withRateLimit 直通、getClientIP 固定、AuditLogger 打桩
@@ -141,11 +141,11 @@ describe('Auth Login API - POST /api/auth/login', () => {
     expect(data.errors).toBeDefined()
   })
 
-  it('非法 JSON 应返回 500（catch 分支）且不泄露内部错误细节给 success=false 之外的字段', async () => {
+  it('非法 JSON 应返回 400（客户端输入错误）而非 500（R323-C）', async () => {
     const response = await POST(loginReq('not-json'))
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
     expect(data.error).toBeDefined()
   })

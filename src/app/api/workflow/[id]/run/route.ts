@@ -36,7 +36,22 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return createValidationError('Workflow ID is required')
     }
 
-    const body = await request.json()
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return createValidationError('请求体不是合法的 JSON')
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.inputs 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createValidationError('请求体必须是 JSON 对象')
+    }
+    const body = parsed as {
+      inputs?: unknown
+      userId?: string
+      triggerType?: string
+    }
 
     // 创建工作流定义（模拟 - 实际应该从数据库读取）
     const workflow = {
@@ -103,9 +118,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     workflowEngine.registerWorkflow(workflow)
 
     // 创建实例
-    const instance = workflowEngine.createInstance(id, body.inputs, {
+    const instance = workflowEngine.createInstance(id, body.inputs as Record<string, unknown> | undefined, {
       triggeredBy: body.userId || 'system',
-      triggerType: body.triggerType || 'manual',
+      triggerType: (body.triggerType as 'manual' | 'api' | 'scheduled' | 'webhook') || 'manual',
     })
 
     // 异步执行工作流（不等待完成）

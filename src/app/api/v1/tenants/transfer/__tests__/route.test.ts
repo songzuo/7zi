@@ -272,7 +272,7 @@ describe('POST /api/v1/tenants/transfer — 端点分支 (T649)', () => {
       expect(JSON.stringify(body)).not.toContain('boom-detail-xyz')
     })
 
-    it('500 INTERNAL_ERROR: 请求体非 JSON 时兜底', async () => {
+    it('400 INVALID_REQUEST: 请求体非 JSON（R323-B：客户端错误，非 500）', async () => {
       const token = await issueToken()
       const request = new NextRequest('http://localhost/api/v1/tenants/transfer', {
         method: 'POST',
@@ -280,8 +280,8 @@ describe('POST /api/v1/tenants/transfer — 端点分支 (T649)', () => {
         body: '{not-json',
       })
       const res = await POST(request)
-      expect(res.status).toBe(500)
-      expect((await res.json()).error.code).toBe('INTERNAL_ERROR')
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.code).toBe('INVALID_REQUEST')
       expect(h.mockTransferUser).not.toHaveBeenCalled()
     })
   })

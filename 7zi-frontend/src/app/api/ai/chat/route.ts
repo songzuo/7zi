@@ -13,6 +13,7 @@ import {
   createBadRequestError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 // ============================================
 // Types
@@ -171,7 +172,14 @@ async function* generateStreamResponse(
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as ChatRequest
+    // R323-C：非法 JSON / null / 数组 / 标量 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<ChatRequest>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     if (!body.content?.trim()) {
       return createBadRequestError('消息内容不能为空')

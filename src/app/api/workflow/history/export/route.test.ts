@@ -253,37 +253,33 @@ describe('POST /api/workflow/history/export', () => {
     expect(data.error.message).toBe('boom')
   })
 
-  // KNOWN DEFECT (see T134 report D1): the route does not guard `request.json()`
-  // against a malformed body, so a SyntaxError surfaces as a 500 INTERNAL_ERROR
-  // instead of a 400 VALIDATION_ERROR. This test pins the CURRENT behaviour so
-  // that a future fix to 400 will be a visible, intentional change.
-  it('should surface a malformed JSON body as a structured 500 error without invoking the exporter', async () => {
+  // R323-B：已修复 T134 报告 D1 —— 非法 JSON 属于客户端输入错误 → 400 VALIDATION_ERROR
+  // （此前 request.json() 的 SyntaxError 会冒泡成 500 INTERNAL_ERROR）。
+  it('should surface a malformed JSON body as a 400 validation error without invoking the exporter', async () => {
     const request = createRawRequest('{not-json')
 
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
-    expect(data.error.type).toBe('INTERNAL_ERROR')
+    expect(data.error.type).toBe('VALIDATION_ERROR')
     expect(typeof data.error.message).toBe('string')
     expect(mockHistoryService.exportToCSV).not.toHaveBeenCalled()
     expect(mockHistoryService.exportToJSON).not.toHaveBeenCalled()
   })
 
-  // KNOWN DEFECT (see T134 report D2): the route dereferences `body.format`
-  // without checking that the parsed body is a non-null object. A literal
-  // `null` body throws a TypeError, which is reported as a 500 INTERNAL_ERROR
-  // instead of a 400 VALIDATION_ERROR.
-  it('should surface a null JSON body as a structured 500 error without invoking the exporter', async () => {
+  // R323-B：已修复 T134 报告 D2 —— `null` body 属于客户端输入错误 → 400 VALIDATION_ERROR
+  // （此前解引用 body.format 会抛 TypeError → 500 INTERNAL_ERROR）。
+  it('should surface a null JSON body as a 400 validation error without invoking the exporter', async () => {
     const request = createRawRequest('null')
 
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
-    expect(data.error.type).toBe('INTERNAL_ERROR')
+    expect(data.error.type).toBe('VALIDATION_ERROR')
     expect(mockHistoryService.exportToCSV).not.toHaveBeenCalled()
     expect(mockHistoryService.exportToJSON).not.toHaveBeenCalled()
   })

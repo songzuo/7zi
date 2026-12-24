@@ -22,6 +22,7 @@ import {
   createBadRequestError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { withCSRF } from '@/lib/middleware/csrf'
 
 // ============================================
@@ -223,7 +224,14 @@ export async function GET(request: NextRequest) {
 
 export const POST = withCSRF(async (request: NextRequest) => {
   try {
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<Record<string, any>>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Validate the request body
     const validation = validateAlertRule(body)

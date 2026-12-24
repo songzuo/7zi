@@ -379,7 +379,7 @@ describe('Notification Preferences API - PUT /api/notifications/preferences/[use
     expect(data.error.message).toBe('Invalid pushThreshold value')
   })
 
-  it('非法 JSON body 应返回 500（createErrorResponse）', async () => {
+  it('非法 JSON body 应返回 400 而非 500（R323-C）', async () => {
     const request = new NextRequest(
       'http://localhost:3000/api/notifications/preferences/user-1',
       {
@@ -392,9 +392,9 @@ describe('Notification Preferences API - PUT /api/notifications/preferences/[use
     const response = await PUT(request, { params: { userId: 'user-1' } })
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
-    expect(data.error.type).toBe('INTERNAL_ERROR')
+    expect(data.error.message).toBe('Invalid JSON body')
   })
 
   // ---------------- 边界值 ----------------

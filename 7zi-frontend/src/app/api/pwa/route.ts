@@ -12,6 +12,7 @@ import {
   createBadRequestError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 // VAPID keys (should be in environment variables in production)
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ''
@@ -61,7 +62,14 @@ export async function POST(request: NextRequest) {
     const action = searchParams.get('action')
 
     if (action === 'subscribe') {
-      const subscription = await request.json()
+      // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+      const parsed = await readJsonBody<{ endpoint?: string } & Record<string, any>>(request)
+      if (!parsed.ok) {
+        return createBadRequestError(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        )
+      }
+      const subscription = parsed.data as any
 
       if (!subscription || !subscription.endpoint) {
         return createBadRequestError('Invalid subscription')
@@ -80,7 +88,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'unsubscribe') {
-      const subscription = await request.json()
+      // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+      const parsed = await readJsonBody<{ endpoint?: string } & Record<string, any>>(request)
+      if (!parsed.ok) {
+        return createBadRequestError(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        )
+      }
+      const subscription = parsed.data as any
 
       if (!subscription || !subscription.endpoint) {
         return createBadRequestError('Invalid subscription')
@@ -96,7 +111,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'send-notification') {
-      const { title, body, data } = await request.json()
+      // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+      const parsed = await readJsonBody<{ title?: string; body?: string; data?: any }>(request)
+      if (!parsed.ok) {
+        return createBadRequestError(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        )
+      }
+      const { title, body, data } = parsed.data
 
       if (!title) {
         return createBadRequestError('Title is required')

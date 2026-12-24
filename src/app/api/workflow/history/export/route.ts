@@ -6,6 +6,7 @@
 import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { workflowHistoryService } from '@/lib/workflow/history'
+import type { HistoryQueryFilter } from '@/lib/workflow/history'
 import {
   createErrorResponse,
   createValidationError,
@@ -20,7 +21,18 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return createValidationError('Request body must be valid JSON')
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.format 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createValidationError('Request body must be a JSON object')
+    }
+    const body = parsed as { format?: string; filter?: HistoryQueryFilter }
     const format = body.format || 'json'
     const filter = body.filter || {}
 

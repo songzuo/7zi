@@ -13,6 +13,8 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { parseIntParamStrict } from '@/lib/api/pagination'
+import { WorkflowStatus } from '@/types/workflow'
+import type { WorkflowDefinition, WorkflowEdge, WorkflowNode } from '@/types/workflow'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -61,7 +63,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   if (!auth.ok) return auth.response
   try {
     const { id: workflowId } = await params
-    const body = await request.json()
+
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return createValidationError('请求体不是合法的 JSON')
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.name 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createValidationError('请求体必须是 JSON 对象')
+    }
+    const body = parsed as {
+      name?: string
+      description?: string
+      version?: number
+      status?: WorkflowStatus
+      nodes?: WorkflowNode[]
+      edges?: WorkflowEdge[]
+      config?: WorkflowDefinition['config']
+      metadata?: { createdAt?: string; createdBy?: string }
+      changeSummary?: string
+      changeType?: 'create' | 'update' | 'rollback' | 'restore'
+      parentVersionId?: string
+      userId?: string
+    }
 
     // Validate workflow data
     if (!body.name) {
@@ -83,7 +110,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         name: body.name,
         description: body.description,
         version: body.version || 1,
-        status: body.status || 'draft',
+        status: body.status || WorkflowStatus.DRAFT,
         nodes: body.nodes,
         edges: body.edges,
         config: body.config || {},

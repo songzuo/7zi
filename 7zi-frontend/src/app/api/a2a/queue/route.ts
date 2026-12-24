@@ -9,6 +9,7 @@ import { agentScheduler } from '@/lib/agents/scheduler/scheduler'
 import type { ScheduleTaskRequest, UpdateTaskRequest } from '@/lib/agents/scheduler/types'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 // GET /api/a2a/queue - List tasks and queue stats
 export async function GET(request: NextRequest) {
@@ -70,7 +71,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body: ScheduleTaskRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<ScheduleTaskRequest>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: 'VALIDATION',
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body: ScheduleTaskRequest = parsed.data
 
     if (!body.type) {
       return NextResponse.json(
@@ -114,7 +130,22 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const body: UpdateTaskRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<UpdateTaskRequest>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: 'VALIDATION',
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body: UpdateTaskRequest = parsed.data
 
     if (!body.taskId) {
       return NextResponse.json(

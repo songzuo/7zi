@@ -10,6 +10,7 @@ import { agentScheduler } from '@/lib/agents/scheduler/scheduler'
 import type { RegisterAgentRequest } from '@/lib/agents/scheduler/types'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 // GET /api/a2a/registry - List all agents
 export async function GET(request: NextRequest) {
@@ -50,7 +51,22 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body: RegisterAgentRequest = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<RegisterAgentRequest>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: 'VALIDATION',
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body: RegisterAgentRequest = parsed.data
 
     if (!body.name || !body.type) {
       return NextResponse.json(
@@ -99,8 +115,22 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    const body = await request.json()
-    const { agentId, status } = body
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ agentId?: string; status?: string }>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: 'VALIDATION',
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const { agentId, status } = parsed.data
 
     if (!agentId || !status) {
       return NextResponse.json(

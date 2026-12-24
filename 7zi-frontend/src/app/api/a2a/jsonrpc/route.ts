@@ -12,23 +12,26 @@ import { agentScheduler } from '@/lib/agents/scheduler/scheduler'
 import type { JSONRPCRequest, JSONRPCResponse } from '@/lib/agents/scheduler/types'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 export const POST = withRateLimit(RATE_LIMIT_PRESETS.relaxed, async (request: NextRequest) => {
-  let body: JSONRPCRequest
-  try {
-    body = await request.json()
-  } catch (_parseError) {
-    // Invalid JSON - return 400 with JSON-RPC parse error
+  // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+  const parsed = await readJsonBody<JSONRPCRequest>(request)
+  if (!parsed.ok) {
     const errorResponse: JSONRPCResponse = {
       jsonrpc: '2.0',
       error: {
-        code: -32700,
-        message: 'Parse error: invalid JSON',
+        code: parsed.reason === 'invalid-json' ? -32700 : -32600,
+        message:
+          parsed.reason === 'invalid-json'
+            ? 'Parse error: invalid JSON'
+            : 'Invalid Request: body must be a JSON-RPC object',
       },
       id: undefined,
     }
     return NextResponse.json(errorResponse, { status: 400 })
   }
+  const body: JSONRPCRequest = parsed.data
 
   try {
     // Validate JSON-RPC 2.0 format

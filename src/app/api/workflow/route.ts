@@ -7,7 +7,7 @@
 import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { WorkflowEngine } from '@/lib/workflow/engine'
-import { WorkflowStatus } from '@/types/workflow'
+import { WorkflowStatus, WorkflowNode, WorkflowEdge } from '@/types/workflow'
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -31,7 +31,30 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return createValidationError('请求体不是合法的 JSON')
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.name 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createValidationError('请求体必须是 JSON 对象')
+    }
+    const body = parsed as {
+      name?: unknown
+      description?: unknown
+      nodes?: unknown
+      edges?: unknown
+      config?: {
+        timeout?: number
+        retryPolicy?: { maxRetries: number; backoff: 'exponential'; interval: number }
+        variables?: Record<string, unknown>
+      }
+      metadata?: unknown
+      userId?: string
+    }
 
     // 验证必需字段
     if (!body.name) {
@@ -41,12 +64,12 @@ export async function POST(request: NextRequest) {
     // 创建工作流定义
     const workflow = {
       id: `workflow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      name: body.name,
-      description: body.description,
+      name: body.name as string,
+      description: body.description as string | undefined,
       version: 1,
       status: WorkflowStatus.DRAFT,
-      nodes: body.nodes || [],
-      edges: body.edges || [],
+      nodes: (body.nodes as WorkflowNode[]) || [],
+      edges: (body.edges as WorkflowEdge[]) || [],
       config: {
         timeout: body.config?.timeout || 3600,
         retryPolicy: body.config?.retryPolicy || {

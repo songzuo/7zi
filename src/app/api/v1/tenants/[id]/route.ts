@@ -25,6 +25,7 @@ import { tenantService } from '@/lib/tenant/service'
 import { auditService } from '@/lib/security/audit'
 import { requirePermission } from '@/lib/tenant/middleware'
 import { requireIdentity } from '@/lib/tenant/identity'
+import type { UpdateTenantRequest } from '@/lib/tenant/types'
 
 type TenantIdParams = Promise<{ id: string }>
 
@@ -81,7 +82,25 @@ export async function PUT(
     const userId = identity.userId
 
     const { id } = await params
-    const body = await request.json()
+
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（此前落入 catch → 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'Request body must be valid JSON' } },
+        { status: 400 }
+      )
+    }
+    // null / 数组 / 标量 body → 400，避免透传给 updateTenant 时抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: 'Request body must be a JSON object' } },
+        { status: 400 }
+      )
+    }
+    const body = parsed as UpdateTenantRequest
 
     // 获取旧值
     const oldTenant = await tenantService.getTenant(id)

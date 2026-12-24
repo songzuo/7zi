@@ -208,7 +208,7 @@ describe('Performance Cache API - POST /api/performance/cache (warmup)', () => {
   })
 
   // ---------------- 非法参数路径 ----------------
-  it('非法 JSON body 应返回 500', async () => {
+  it('非法 JSON body 应返回 400 而非 500（R323-C）', async () => {
     const request = new NextRequest('http://localhost:3000/api/performance/cache', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -218,9 +218,9 @@ describe('Performance Cache API - POST /api/performance/cache (warmup)', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
-    expect(data.error).toBe('Internal server error')
+    expect(data.error).toBe('Invalid JSON body')
   })
 
   it('items 为非数组（字符串）时应返回 500（items.length undefined → warmup 抛错）', async () => {

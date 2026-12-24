@@ -70,10 +70,31 @@
  *   - 分组统计覆盖**全部**路由（不只是零测试路由），每个子树给出
  *     路由数 / 已覆盖 / 零测试 / 覆盖率；
  *   - 缺口排序：**子树零测试数降序 → 子树名升序**；子树内部按**路由相对路径升序**。
+ *
+ * ⚠️ 本文件的**唯一声明**约束（R323-A 自举检查）：
+ *   本文件曾因「一整段代码被复制粘贴两次」而损坏，导致 `node --check` 直接报
+ *     `SyntaxError: Identifier '...' has already been declared`，
+ *   整文件无法加载 → 审计器与其自测同时崩溃。
+ *
+ *   现役约束（改动本文件时必须一并守住）：
+ *     ① **顶层标识符唯一**：本文件内每个 `export const` / `export function` /
+ *        `function` / `const` 顶层声明**只能出现一次**；
+ *     ② **不得出现整段重复**：新增代码不得整块粘贴；如需扩展既有函数，
+ *        在原函数内改，不要另起同名声明；
+ *     ③ **自举检查（必做，交付前）**：
+ *          node --check scripts/audit-api-test-coverage.mjs
+ *          node --check scripts/audit-api-test-coverage.test.mjs
+ *          node --test  scripts/audit-api-test-coverage.test.mjs
+ *        三者必须全部通过（用例数 ≥ 87 全绿）；
+ *     ④ **唯一声明回归自测**：`scripts/audit-api-test-coverage.test.mjs` 中的
+ *        「R323-A：唯一声明自检」用例会静态扫描本文件的顶层声明，
+ *        一旦出现重名声明即失败 —— 防止同类损坏再次进入仓库。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import * as nodeModule from 'node:module';
 
 /** 扫描时跳过的目录名（生成物与依赖目录）。 */
 export const EXCLUDED_DIRS = new Set([
@@ -111,6 +132,40 @@ export const SIBLING_TEST_FILE_RE = /^route.*\.(test|spec)\.tsx?$/;
 /** 视为契约测试的文件名模式。 */
 export const TEST_FILE_RE = /\.(test|spec)\.tsx?$/;
 
+/**
+ * R321-B：测试文件**活性校验**（liveness validation）的原因码。
+ *
+ * 判定「已覆盖」时，除测试文件存在外，还须确认该文件**能被加载**：
+ *   - `test-file-unloadable` —— 文件存在但**语法不合法**（TS/TSX 解析失败），
+ *     运行时必然抛错，vitest 收集阶段即失败；
+ *   - `import-unresolved`     —— 文件内**相对导入无法解析**（指向不存在的本地文件），
+ *     模块加载阶段即失败。
+ * 两者任一命中 → 该路由**计为未覆盖**（不再计入「已覆盖」）。
+ */
+export const LIVENESS_REASONS = {
+  UNLOADABLE: 'test-file-unloadable',
+  IMPORT_UNRESOLVED: 'import-unresolved',
+};
+
+/** 相对导入解析时依次尝试的候选扩展名（裸路径 → 补扩展名）。 */
+export const RELATIVE_IMPORT_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json'];
+
+/** 相对导入解析时依次尝试的目录索引文件名。 */
+export const RELATIVE_IMPORT_INDEX_FILES = ['index.ts', 'index.tsx', 'index.js', 'index.jsx'];
+
+/**
+ * 基线条目可选的「缺口成因」标注（R321-B）。
+ *   - `no-test-file`        —— 该路由**根本没有**测试文件（真实存量缺口）
+ *   - `test-file-unloadable` —— 有测试文件但语法非法（跑不起来）
+ *   - `import-unresolved`   —— 有测试文件但相对导入无法解析
+ * 该字段仅为**说明性注释**，不参与门禁判定（豁免仍按路由键匹配）。
+ */
+export const BASELINE_GAP_REASONS = new Set([
+  'no-test-file',
+  LIVENESS_REASONS.UNLOADABLE,
+  LIVENESS_REASONS.IMPORT_UNRESOLVED,
+]);
+
 /** 两处路由根（相对仓库根）。 */
 export const ROUTE_ROOTS = [
   { id: 'backend', label: '后端根仓', rel: 'src/app/api' },
@@ -143,17 +198,308 @@ function listFilesRecursive(dir, base = '') {
   return out;
 }
 
+/* ================================================================
+ * R321-B：测试文件活性校验（test file liveness validation）
+ * ================================================================
+ *
+ * 背景：R320-C 之前的「已覆盖」判定**只看测试文件是否存在**，
+ * 于是完全跑不起来的测试文件（TS 语法错误 / 相对导入指向不存在的文件）
+ * 也被计为「已覆盖」，把覆盖率虚报成 100%，并在 --baseline 机制下被永久豁免
+ * —— 典型的**假绿**。
+ *
+ * 本节引入「活性校验」：判定「已覆盖」时，除文件存在外，还须确认
+ *   ① 该测试文件**能被解析**（TS/TSX 语法合法）；
+ *   ② 其**相对导入可解析**（指向确实存在的本地文件）。
+ * 任一不满足 → 该路由**计为未覆盖**，并标注原因码：
+ *   - `test-file-unloadable` —— 语法不合法（加载即抛错）；
+ *   - `import-unresolved`     —— 相对导入无法解析（模块加载阶段即失败）。
+ *
+ * 校验器实现优先级：
+ *   1. TypeScript 编译器 API（仓库 devDependency，用 createRequire 解析）——
+ *      只做 **语法解析**（createSourceFile + parseDiagnostics），
+ *      **不做类型检查**（避免把类型问题混入「可加载性」口径）。
+ *   2. 降级：Node 内置 `module.stripTypeScriptTypes`（零依赖路径，
+ *      仅覆盖 .ts；.tsx 因 JSX 无法剥离而**跳过语法校验**并记为 unverified）。
+ *
+ * ⚠️ 口径边界（刻意保守，不夸大能力）：
+ *   - 只校验**相对导入**（'./x' / '../x'）；裸模块名（'vitest' / 'next/server'）
+ *     与别名（'@/lib/...'）**不校验**（别名需 tsconfig 路径映射，跨仓不一致）。
+ *   - 只做**语法**层校验，不做类型/语义层 —— 例如「引用了未定义的标识符」
+ *     属于运行时错误，不在本校验器能力范围内（登记为已知局限）。
+ */
+
+/** 活性校验结果缓存（键：文件绝对路径 + mtime + size，避免重复解析）。 */
+const LIVENESS_CACHE = new Map();
+
+/** TypeScript 编译器解析结果缓存（按锚点路径缓存，值可为 null）。 */
+const TS_RESOLVE_CACHE = new Map();
+
+/**
+ * 解析 TypeScript 编译器（不抛错，失败返回 null）。
+ * 锚点优先级：被审计仓根 → 脚本自身所在目录（脚本在仓库 scripts/ 下，
+ * 可命中仓根 node_modules）。
+ * @param {string} [root] 被审计的仓库根绝对路径
+ * @returns {object|null}
+ */
+export function loadTypeScript(root) {
+  const anchors = [];
+  if (root) anchors.push(path.join(root, 'package.json'));
+  anchors.push(path.join(path.dirname(fileURLToPath(import.meta.url)), 'package.json'));
+  for (const anchor of anchors) {
+    if (TS_RESOLVE_CACHE.has(anchor)) {
+      const cached = TS_RESOLVE_CACHE.get(anchor);
+      if (cached) return cached;
+      continue;
+    }
+    let ts = null;
+    try {
+      const req = createRequire(anchor);
+      const mod = req('typescript');
+      if (mod && typeof mod.createSourceFile === 'function') ts = mod;
+    } catch {
+      ts = null;
+    }
+    TS_RESOLVE_CACHE.set(anchor, ts);
+    if (ts) return ts;
+  }
+  return null;
+}
+
+/** 清空活性校验缓存（自测用：同一路径多次改写内容时避免读到旧结果）。 */
+export function clearLivenessCache() {
+  LIVENESS_CACHE.clear();
+  TS_RESOLVE_CACHE.clear();
+}
+
+/**
+ * 解析一个相对导入说明符是否指向存在的本地文件。
+ * 候选顺序：原样 → 补扩展名 → 目录索引文件；另支持 .js → .ts/.tsx 的
+ * ESM 风格映射（tsc/vite 的常规做法）。
+ * @param {string} fromDir 发起导入的文件所在目录（绝对路径）
+ * @param {string} spec 相对导入说明符（以 '.' 开头）
+ * @returns {string|null} 命中的绝对路径；未命中返回 null
+ */
+export function resolveRelativeImport(fromDir, spec) {
+  const clean = String(spec).split('?')[0].split('#')[0];
+  if (!clean) return null;
+  const base = path.resolve(fromDir, clean);
+  const candidates = [base];
+  const ext = path.extname(base);
+  if (ext === '.js') {
+    candidates.push(base.slice(0, -3) + '.ts', base.slice(0, -3) + '.tsx');
+  } else if (ext === '.jsx') {
+    candidates.push(base.slice(0, -4) + '.tsx');
+  }
+  for (const e of RELATIVE_IMPORT_EXTENSIONS) candidates.push(base + e);
+  for (const f of RELATIVE_IMPORT_INDEX_FILES) candidates.push(path.join(base, f));
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+/** 零依赖降级路径：正则提取导入说明符。 */
+const FALLBACK_IMPORT_RE =
+  /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g;
+
+/**
+ * 提取文件中的全部导入说明符。
+ * @param {string} src 源码文本
+ * @param {object|null} ts TypeScript 编译器（null → 走正则降级）
+ * @returns {string[]}
+ */
+export function extractImportSpecifiers(src, ts) {
+  if (ts && typeof ts.preProcessFile === 'function') {
+    try {
+      const pre = ts.preProcessFile(src, true, true);
+      const out = [];
+      for (const f of pre.importedFiles ?? []) {
+        if (f && typeof f.fileName === 'string') out.push(f.fileName);
+      }
+      return out;
+    } catch {
+      /* fallthrough */
+    }
+  }
+  const out = [];
+  let m;
+  FALLBACK_IMPORT_RE.lastIndex = 0;
+  while ((m = FALLBACK_IMPORT_RE.exec(src)) !== null) {
+    const spec = m[1] || m[2] || m[3];
+    if (spec) out.push(spec);
+  }
+  return out;
+}
+
+/**
+ * 创建活性校验器。
+ * @param {string} [root] 被审计仓库根绝对路径（用于解析 typescript 依赖）
+ * @returns {{ mode: string, ts: object|null, check: (absFile: string) => object }}
+ */
+export function createLivenessChecker(root) {
+  const ts = loadTypeScript(root);
+  const mode = ts ? 'typescript' : 'builtin';
+  let stripFn = null;
+  if (!ts) {
+    try {
+      // Node ≥ 22.6 内置；失败则该校验器退化为「仅校验相对导入」
+      const mod = nodeModule;
+      stripFn = typeof mod.stripTypeScriptTypes === 'function' ? mod.stripTypeScriptTypes : null;
+    } catch {
+      stripFn = null;
+    }
+  }
+
+  /**
+   * 校验单个测试文件。
+   * @param {string} absFile 测试文件绝对路径
+   * @returns {{ ok: boolean, verified: boolean, reason: string|null, detail: string|null }}
+   */
+  function check(absFile) {
+    let stat = null;
+    try {
+      stat = fs.statSync(absFile);
+    } catch {
+      return { ok: false, verified: true, reason: LIVENESS_REASONS.UNLOADABLE, detail: '文件不可读' };
+    }
+    const cacheKey = `${absFile}|${stat.mtimeMs}|${stat.size}`;
+    if (LIVENESS_CACHE.has(cacheKey)) return LIVENESS_CACHE.get(cacheKey);
+
+    let src = '';
+    try {
+      src = fs.readFileSync(absFile, 'utf8');
+    } catch (e) {
+      const res = {
+        ok: false,
+        verified: true,
+        reason: LIVENESS_REASONS.UNLOADABLE,
+        detail: `文件读取失败: ${e instanceof Error ? e.message : String(e)}`,
+      };
+      LIVENESS_CACHE.set(cacheKey, res);
+      return res;
+    }
+
+    let res = { ok: true, verified: true, reason: null, detail: null };
+
+    // ① 语法合法性
+    if (ts) {
+      const kind = absFile.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+      let sf = null;
+      try {
+        sf = ts.createSourceFile(absFile, src, ts.ScriptTarget.Latest, true, kind);
+      } catch (e) {
+        res = {
+          ok: false,
+          verified: true,
+          reason: LIVENESS_REASONS.UNLOADABLE,
+          detail: `语法解析异常: ${e instanceof Error ? e.message : String(e)}`,
+        };
+      }
+      const diags = (sf && sf.parseDiagnostics) || [];
+      if (res.ok && diags.length > 0) {
+        const msg = diags
+          .slice(0, 3)
+          .map((d) => {
+            const text = ts.flattenDiagnosticMessageText
+              ? ts.flattenDiagnosticMessageText(d.messageText, ' ')
+              : String(d.messageText);
+            let loc = '';
+            try {
+              const pos = sf.getLineAndCharacterOfPosition(d.start);
+              loc = ` (第 ${pos.line + 1} 行第 ${pos.character + 1} 列)`;
+            } catch {
+              /* ignore */
+            }
+            return `${text}${loc}`;
+          })
+          .join('; ');
+        res = {
+          ok: false,
+          verified: true,
+          reason: LIVENESS_REASONS.UNLOADABLE,
+          detail: `语法错误: ${msg}`,
+        };
+      }
+    } else if (stripFn) {
+      if (absFile.endsWith('.tsx')) {
+        // 内置剥离器不支持 JSX → 无法校验语法，跳过（记为 unverified）
+        res = { ok: true, verified: false, reason: null, detail: '内置降级校验器不支持 .tsx，跳过语法校验' };
+      } else {
+        try {
+          stripFn(src, { mode: 'transform' });
+        } catch (e) {
+          res = {
+            ok: false,
+            verified: true,
+            reason: LIVENESS_REASONS.UNLOADABLE,
+            detail: `语法错误: ${e instanceof Error ? e.message : String(e)}`,
+          };
+        }
+      }
+    } else {
+      res = {
+        ok: true,
+        verified: false,
+        reason: null,
+        detail: '无可用语法校验器（typescript 与内置剥离器均不可用），跳过语法校验',
+      };
+    }
+
+    // ② 相对导入可解析
+    if (res.ok) {
+      const specs = extractImportSpecifiers(src, ts);
+      for (const spec of specs) {
+        if (!spec.startsWith('.')) continue; // 裸模块名 / 别名不校验
+        if (!resolveRelativeImport(path.dirname(absFile), spec)) {
+          res = {
+            ok: false,
+            verified: true,
+            reason: LIVENESS_REASONS.IMPORT_UNRESOLVED,
+            detail: `相对导入 "${spec}" 无法解析到本地文件`,
+          };
+          break;
+        }
+      }
+    }
+
+    LIVENESS_CACHE.set(cacheKey, res);
+    return res;
+  }
+
+  return { mode, ts, check };
+}
+
 /**
  * 判定某个路由目录（route.ts 所在目录）是否具备契约测试。
+ *
+ * R321-B 起：除「文件存在」外，还须通过**活性校验**（语法合法 + 相对导入可解析）。
+ * 活性校验失败 → 该路由**计为未覆盖**，并在 detail / reason 中标注原因码。
+ *
+ * 判定细则（避免误伤）：
+ *   - 目录内存在**多个**测试文件时，只要**至少一个**通过活性校验 → 仍算已覆盖，
+ *     但失效文件会在输出中单独列出（`broken` 字段），不掩盖问题；
+ *   - 目录内**全部**测试文件都失效 → 计为未覆盖，原因码取第一个失效文件的原因。
+ *
  * @param {string} routeDirAbs 路由目录绝对路径
- * @returns {{ covered: boolean, via: string|null, detail: string|null }}
+ * @param {{ liveness?: boolean, root?: string, checker?: object }} [options]
+ * @returns {{ covered: boolean, via: string|null, detail: string|null, reason: string|null, broken: Array<{file: string, reason: string, detail: string}> }}
  */
-export function hasContractTest(routeDirAbs) {
+export function hasContractTest(routeDirAbs, options = {}) {
+  const opts = options || {};
+  const enableLiveness = opts.liveness !== false;
+  const checker =
+    opts.checker || (enableLiveness ? createLivenessChecker(opts.root) : null);
+
+  // ---- 候选测试文件收集 ----
+  const siblingFiles = [];
   // B. 同级 route*.test.ts / route*.spec.ts（标准命名 route.test.ts 优先命中）
   const sibling = path.join(routeDirAbs, SIBLING_TEST_FILE);
-  if (fs.existsSync(sibling) && fs.statSync(sibling).isFile()) {
-    return { covered: true, via: 'sibling-test-file', detail: SIBLING_TEST_FILE };
-  }
+  const standardExists = fs.existsSync(sibling) && fs.statSync(sibling).isFile();
+  if (standardExists) siblingFiles.push({ file: SIBLING_TEST_FILE, abs: sibling });
   let entries = [];
   try {
     entries = fs.readdirSync(routeDirAbs, { withFileTypes: true });
@@ -164,28 +510,81 @@ export function hasContractTest(routeDirAbs) {
     .filter((e) => e.isFile() && SIBLING_TEST_FILE_RE.test(e.name))
     .map((e) => e.name)
     .sort();
-  if (siblingHits.length > 0) {
-    return {
-      covered: true,
-      via: 'sibling-test-file',
-      detail: siblingHits.slice(0, 3).join(', ') + (siblingHits.length > 3 ? ` 等 ${siblingHits.length} 个` : ''),
-    };
+  for (const name of siblingHits) {
+    const abs = path.join(routeDirAbs, name);
+    if (!siblingFiles.some((s) => s.abs === abs)) siblingFiles.push({ file: name, abs });
   }
+
   // A. 同级 __tests__/ 目录内含至少一个 *.test.ts / *.spec.ts
   const testDir = path.join(routeDirAbs, TEST_DIR);
-  if (fs.existsSync(testDir) && fs.statSync(testDir).isDirectory()) {
+  const testDirExists = fs.existsSync(testDir) && fs.statSync(testDir).isDirectory();
+  const dirFiles = [];
+  let dirHits = [];
+  if (testDirExists) {
     const files = listFilesRecursive(testDir);
-    const hits = files.filter((f) => TEST_FILE_RE.test(path.basename(f)));
-    if (hits.length > 0) {
+    dirHits = files.filter((f) => TEST_FILE_RE.test(path.basename(f)));
+    for (const f of dirHits) {
+      dirFiles.push({ file: `${TEST_DIR}/${f}`, abs: path.join(testDir, f) });
+    }
+  }
+
+  // ---- 原始覆盖判定（存在性口径，与 R319-C/R320-C 一致）----
+  let covered = false;
+  let via = null;
+  let detail = null;
+  if (siblingFiles.length > 0) {
+    covered = true;
+    via = 'sibling-test-file';
+    detail = standardExists
+      ? SIBLING_TEST_FILE
+      : siblingHits.slice(0, 3).join(', ') + (siblingHits.length > 3 ? ` 等 ${siblingHits.length} 个` : '');
+  } else if (dirHits.length > 0) {
+    covered = true;
+    via = 'tests-dir';
+    detail = dirHits.slice(0, 3).join(', ') + (dirHits.length > 3 ? ` 等 ${dirHits.length} 个` : '');
+  } else if (testDirExists) {
+    covered = false;
+    via = null;
+    detail = `${TEST_DIR}/ 存在但无 *.test.ts / *.spec.ts`;
+  } else {
+    covered = false;
+    via = null;
+    detail = null;
+  }
+
+  // ---- 活性校验（R321-B）----
+  const broken = [];
+  const candidates = [...siblingFiles, ...dirFiles];
+  if (enableLiveness && checker && candidates.length > 0) {
+    for (const c of candidates) {
+      const r = checker.check(c.abs);
+      if (!r.ok) {
+        broken.push({ file: c.file, reason: r.reason, detail: r.detail });
+      }
+    }
+    if (broken.length > 0 && broken.length === candidates.length) {
+      // 全部候选测试文件都失效 → 该路由计为未覆盖
+      covered = false;
+      via = null;
+      const first = broken[0];
+      detail = `[${first.reason}] ${first.file}：${first.detail}`;
       return {
-        covered: true,
-        via: 'tests-dir',
-        detail: hits.slice(0, 3).join(', ') + (hits.length > 3 ? ` 等 ${hits.length} 个` : ''),
+        covered: false,
+        via: null,
+        detail,
+        reason: first.reason,
+        broken,
       };
     }
-    return { covered: false, via: null, detail: `${TEST_DIR}/ 存在但无 *.test.ts / *.spec.ts` };
   }
-  return { covered: false, via: null, detail: null };
+
+  return {
+    covered,
+    via,
+    detail,
+    reason: covered ? null : broken.length > 0 ? broken[0].reason : null,
+    broken,
+  };
 }
 
 /**
@@ -356,6 +755,9 @@ export function applyBaseline(result, baseline) {
       baselineFile: null,
       baselineSize: 0,
       exemptCount: 0,
+      exemptNoTestFileCount: 0,
+      exemptBrokenTestCount: 0,
+      exemptBrokenTest: [],
       failureCount: result.totals.uncovered,
       exempt: [],
       failures: result.uncovered,
@@ -371,16 +773,41 @@ export function applyBaseline(result, baseline) {
     if (keys.has(baselineKey(u.root, u.routeRelToRoot))) exempt.push(u);
     else failures.push(u);
   }
+  // R321-B：豁免条目按成因拆分，让「本来就缺测试」与「测试文件存在但跑不起来」
+  // 两种存量缺口在输出中可区分（后者更值得关注，但仍按存量豁免，不削弱门禁）。
+  const reasonOf = (u) =>
+    result.uncoveredReasons?.get(`${u.root}/${u.routeRelToRoot}`) ??
+    result.uncoveredReasons?.get(u.route) ??
+    null;
+  const exemptNoTestFile = exempt.filter((u) => !reasonOf(u));
+  const exemptBrokenTest = exempt.filter((u) => !!reasonOf(u));
   const matched = new Set(exempt.map((u) => baselineKey(u.root, u.routeRelToRoot)));
+  // R321-B 增强：过期条目区分两种成因
+  //   - now-covered  ：该路由已具备**有效**测试（活性校验通过）→ 基线条目可清理
+  //   - route-missing：该路由已不存在（目录被删/改名）→ 基线条目可清理
+  const coveredKeys = new Set(
+    result.routes.filter((r) => r.covered).map((r) => baselineKey(r.root, r.routeRelToRoot)),
+  );
   const stale = baseline.entries
     .filter((e) => !matched.has(e.key))
-    .map((e) => ({ root: e.root, routeRelToRoot: e.routeRelToRoot }));
+    .map((e) => ({
+      root: e.root,
+      routeRelToRoot: e.routeRelToRoot,
+      reason: coveredKeys.has(e.key) ? 'now-covered' : 'route-missing',
+    }));
   const coveredWithExempt = result.totals.covered + exempt.length;
   return {
     applied: true,
     baselineFile: baseline.file ?? null,
     baselineSize: baseline.entries.length,
     exemptCount: exempt.length,
+    exemptNoTestFileCount: exemptNoTestFile.length,
+    exemptBrokenTestCount: exemptBrokenTest.length,
+    exemptBrokenTest: exemptBrokenTest.map((u) => ({
+      root: u.root,
+      routeRelToRoot: u.routeRelToRoot,
+      reason: reasonOf(u),
+    })),
     failureCount: failures.length,
     exempt,
     failures,
@@ -403,11 +830,15 @@ export function formatBaseline(result) {
   L.push('# root id: backend = src/app/api，frontend = 7zi-frontend/src/app/api');
   L.push('# 用途：node scripts/audit-api-test-coverage.mjs --check --baseline <本文件>');
   L.push('#        → 基线内路由豁免，只对基线之外的新增零测试路由失败');
+  L.push('#');
+  L.push('# R321-B：基线条目语义 = 「存量缺口豁免」。引入测试文件活性校验后，');
+  L.push('#       「存在但跑不起来的测试文件」（语法非法 / 相对导入无法解析）');
+  L.push('#       不再被计为已覆盖，这类路由同样进入本基线。');
   for (const rt of ROUTE_ROOTS) {
-    const items = result.uncovered.filter((u) => u.root === rt.id).map((u) => u.routeRelToRoot);
+    const items = result.uncovered.filter((u) => u.root === rt.id);
     if (items.length === 0) continue;
     L.push(`# --- ${rt.id}（${rt.rel}）---`);
-    for (const item of items) L.push(`${rt.id} ${item}`);
+    for (const u of items) L.push(`${rt.id} ${u.routeRelToRoot}`);
   }
   return L.join('\n') + '\n';
 }
@@ -420,11 +851,23 @@ export function formatBaseline(result) {
 export function audit(root) {
   const roots = [];
   const routes = [];
+  let livenessMode = 'unknown';
+  // R321-B：聚合「未覆盖原因码」与「失效测试文件」元数据。
+  //   uncoveredReasons: Map<`<root id>/<路由相对路径>`, 原因码>
+  //     值域：null / 'test-file-unloadable' / 'import-unresolved'
+  //   brokenTests:     Array<{ route, file, reason, detail }>
+  const uncoveredReasons = new Map();
+  const brokenTests = [];
   for (const r of ROUTE_ROOTS) {
     const abs = path.join(root, r.rel);
     const files = collectRouteFiles(abs);
     const verdicts = new Map();
-    for (const f of files) verdicts.set(f, hasContractTest(path.dirname(f)));
+    // R321-B：判定「已覆盖」时做测试文件活性校验（语法合法 + 相对导入可解析）
+    const checker = createLivenessChecker(root);
+    livenessMode = checker.mode;
+    for (const f of files) {
+      verdicts.set(f, hasContractTest(path.dirname(f), { liveness: true, root, checker }));
+    }
     const covered = [...verdicts.values()].filter((v) => v.covered).length;
     roots.push({
       id: r.id,
@@ -448,6 +891,20 @@ export function audit(root) {
         via: verdict.via,
         detail: verdict.detail,
       });
+      // R321-B：未覆盖原因码与失效测试文件明细单独聚合（不污染 routes 元素结构，
+      // 保持 R319-C/R320-C 既有 JSON 契约不变）。
+      const reasonKey = `${r.id}/${relToRoot}`;
+      if (!verdict.covered) {
+        uncoveredReasons.set(reasonKey, verdict.reason ?? null);
+      }
+      for (const b of verdict.broken ?? []) {
+        brokenTests.push({
+          route: rel,
+          file: b.file,
+          reason: b.reason,
+          detail: b.detail,
+        });
+      }
     }
   }
   routes.sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0));
@@ -529,6 +986,10 @@ export function audit(root) {
     uncoveredByRoot,
     uncoveredByGroup,
     statsByGroup,
+    // R321-B：测试文件活性校验元数据
+    livenessMode: livenessMode,
+    brokenTests,
+    uncoveredReasons,
     ok: uncovered.length === 0,
   };
 }
@@ -571,12 +1032,28 @@ export function formatHuman(result, threshold = null, exemption = null) {
     L.push(
       `基线豁免（R320-C）：基线 ${exemption.baselineFile}（${exemption.baselineSize} 条）｜豁免 ${exemption.exemptCount} 条存量零测试路由｜基线外新增零测试 ${exemption.failureCount} 条`,
     );
+    // R321-B：区分「本来就缺测试」与「测试文件存在但跑不起来」
+    if ((exemption.exemptBrokenTestCount ?? 0) > 0) {
+      L.push(
+        `  豁免条目构成：无测试文件 ${exemption.exemptNoTestFileCount ?? 0} 条｜测试文件失效（活性校验不通过）${exemption.exemptBrokenTestCount} 条`,
+      );
+      for (const b of exemption.exemptBrokenTest ?? []) {
+        L.push(`    · [失效测试] ${b.root} ${b.routeRelToRoot}：${b.reason}`);
+      }
+    }
     L.push(
       `  覆盖率口径：全量 ${(exemption.coverageRateAll * 100).toFixed(1)}%（阈值门禁按此判定）｜豁免后参考 ${(exemption.coverageRateExempt * 100).toFixed(1)}%（仅供参考，不参与门禁）`,
     );
     if (exemption.stale.length > 0) {
+      const nowCovered = exemption.stale.filter((s) => s.reason === 'now-covered');
       L.push(`  过期基线条目 ${exemption.stale.length} 条（对应路由已覆盖或已不存在）：`);
-      for (const s of exemption.stale) L.push(`    · ${s.root} ${s.routeRelToRoot}`);
+      if (nowCovered.length > 0) {
+        L.push(`    · 其中 ${nowCovered.length} 条已具备有效测试（now-covered，建议清理基线）：`);
+        for (const s of nowCovered) L.push(`        · ${s.root} ${s.routeRelToRoot}`);
+      }
+      for (const s of exemption.stale.filter((x) => x.reason !== 'now-covered')) {
+        L.push(`    · ${s.root} ${s.routeRelToRoot}（${s.reason}）`);
+      }
     }
     if (exemption.failures.length > 0) {
       L.push(`  基线外新增零测试路由 ${exemption.failures.length} 条（门禁失败项）：`);
@@ -595,7 +1072,20 @@ export function formatHuman(result, threshold = null, exemption = null) {
     L.push(`  [${rt.label} ${rt.relRoot}]`);
     for (const g of names) {
       L.push(`    - ${g}/ （${groups[g].length}）`);
-      for (const item of groups[g]) L.push(`        · ${item}`);
+      for (const item of groups[g]) {
+        const reason = result.uncoveredReasons?.get(`${rt.id}/${item}`) ?? null;
+        const tag = reason ? ` [${reason}]` : '';
+        L.push(`        · ${item}${tag}`);
+      }
+    }
+  }
+  // R321-B：失效测试文件明细（存在但跑不起来的测试文件）
+  const brokenAll = result.brokenTests ?? [];
+  if (brokenAll.length > 0) {
+    L.push('');
+    L.push(`失效测试文件明细（R321-B 活性校验，共 ${brokenAll.length} 个文件）：`);
+    for (const b of brokenAll) {
+      L.push(`  · ${b.route} → ${b.file}：${b.reason} — ${b.detail}`);
     }
   }
   return L.join('\n');
@@ -639,6 +1129,12 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
       uncovered: result.uncovered,
       uncoveredByGroup: result.uncoveredByGroup,
       statsByGroup: result.statsByGroup,
+      // R321-B：测试文件活性校验元数据
+      livenessMode: result.livenessMode ?? 'unknown',
+      // R321-B：失效测试文件明细（存在但语法非法 / 相对导入无法解析）
+      brokenTests: result.brokenTests ?? [],
+      // R321-B：未覆盖原因码（null = 单纯没有测试文件）
+      uncoveredReasons: Object.fromEntries(result.uncoveredReasons ?? new Map()),
       threshold: t,
       // 基线豁免信息（R320-C）
       baseline: {
@@ -646,6 +1142,9 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
         file: ex.baselineFile,
         size: ex.baselineSize,
         exemptCount: ex.exemptCount,
+        exemptNoTestFileCount: ex.exemptNoTestFileCount ?? 0,
+        exemptBrokenTestCount: ex.exemptBrokenTestCount ?? 0,
+        exemptBrokenTest: ex.exemptBrokenTest ?? [],
         failureCount: ex.failureCount,
         coverageRateAll: ex.coverageRateAll,
         coverageRateExempt: ex.coverageRateExempt,
@@ -703,14 +1202,27 @@ export function formatMarkdown(result, threshold = null, exemption = null) {
     L.push(`- 基线文件：\`${exemption.baselineFile}\``);
     L.push(`- 基线条目数：${exemption.baselineSize}`);
     L.push(`- 豁免的存量零测试路由：${exemption.exemptCount}`);
+    if ((exemption.exemptBrokenTestCount ?? 0) > 0) {
+      L.push(
+        `- 其中测试文件失效（活性校验不通过）：${exemption.exemptBrokenTestCount} 条（无测试文件：${exemption.exemptNoTestFileCount ?? 0} 条）`,
+      );
+    }
     L.push(`- **基线之外的新增零测试路由（门禁失败项）：${exemption.failureCount}**`);
     L.push(
       `- 覆盖率口径：全量 ${(exemption.coverageRateAll * 100).toFixed(1)}%（**阈值门禁按此判定，不受豁免影响**）｜豁免后参考 ${(exemption.coverageRateExempt * 100).toFixed(1)}%（仅供参考，不参与门禁）`,
     );
     if (exemption.stale.length > 0) {
+      const nowCovered = exemption.stale.filter((st) => st.reason === 'now-covered');
       L.push(`- 过期基线条目（对应路由已覆盖或已不存在）：${exemption.stale.length}`);
       L.push('');
-      for (const st of exemption.stale) L.push(`  - \`${st.root} ${st.routeRelToRoot}\``);
+      for (const st of exemption.stale) {
+        const tag = st.reason === 'now-covered' ? ' **已具备有效测试，建议清理基线**' : '';
+        L.push(`  - \`${st.root} ${st.routeRelToRoot}\`${tag}`);
+      }
+      if (nowCovered.length > 0) {
+        L.push('');
+        L.push(`  其中 ${nowCovered.length} 条属于「已具备有效测试」的过期条目（R321-B），由主管裁决是否清理。`);
+      }
     }
     if (exemption.failures.length > 0) {
       L.push('');
@@ -871,6 +1383,15 @@ const USAGE = `用法: node scripts/audit-api-test-coverage.mjs [选项]
   - 零测试门禁：基线豁免只作用于这一道门禁（豁免基线内的存量缺口）。
   - 覆盖率阈值门禁：**始终按全量覆盖率计算，不受基线豁免影响**；
     输出中额外给出豁免后的覆盖率，仅供参考，不参与门禁判定。
+
+本脚本的「唯一声明」自检约束（R323-A）:
+  - 本脚本内每个顶层声明（export const / export function / function / const）
+    **只能出现一次**，不得整段粘贴复制 —— 重复声明会让 node --check 直接失败，
+    审计器与自测同时崩溃。
+  - 改动本脚本后请执行自举检查：
+      node --check scripts/audit-api-test-coverage.mjs
+      node --check scripts/audit-api-test-coverage.test.mjs
+      node --test  scripts/audit-api-test-coverage.test.mjs
 `;
 
 function main(argv) {
@@ -935,9 +1456,18 @@ function main(argv) {
   // 基线豁免结果（R320-C）：只豁免基线内的存量零测试路由
   const exemption = applyBaseline(result, baseline);
   if (exemption.applied && exemption.stale.length > 0) {
+    const nowCovered = exemption.stale.filter((st) => st.reason === 'now-covered');
     console.error(
       `warning: 基线中有 ${exemption.stale.length} 条过期条目（对应路由已被覆盖或已不存在），建议清理`,
     );
+    if (nowCovered.length > 0) {
+      console.error(
+        `warning: 其中 ${nowCovered.length} 条已具备有效测试（now-covered），基线条目已过期，建议清理（R321-B）`,
+      );
+      for (const st of nowCovered) {
+        console.error(`  · ${st.root} ${st.routeRelToRoot}`);
+      }
+    }
   }
 
   // 零测试门禁判定：有基线时只看「基线之外」的零测试路由

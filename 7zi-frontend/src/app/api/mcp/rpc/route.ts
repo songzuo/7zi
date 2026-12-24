@@ -256,6 +256,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { mcpServer } from '@/lib/mcp/server'
 import { authenticateAPIKey, getMCPCORSHeaders } from '@/lib/auth/api-auth'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 /**
  * 处理 OPTIONS 请求（CORS 预检）
@@ -292,8 +293,26 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // 解析 JSON-RPC 请求
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 标量 body 属于客户端输入错误，返回 400 而非 500。
+    // 批量请求（数组）仍是合法 body，予以保留。
+    const parsed = await readJsonBody<any>(request, { allowArray: true })
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          jsonrpc: '2.0',
+          id: null,
+          error: {
+            code: parsed.reason === 'invalid-json' ? -32700 : -32600,
+            message:
+              parsed.reason === 'invalid-json'
+                ? 'Parse error: Invalid JSON'
+                : 'Invalid Request: body must be a JSON-RPC object or array',
+          },
+        },
+        { status: 400, headers: corsHeaders }
+      )
+    }
+    const body = parsed.data
 
     // 检查是否是批量请求
     if (Array.isArray(body)) {

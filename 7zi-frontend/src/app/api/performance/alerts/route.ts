@@ -5,6 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { generateSecureId } from '@/lib/utils'
 import { QueryOptimizer } from '@/lib/db/query-optimizer'
 
@@ -276,8 +277,19 @@ export async function POST(request: NextRequest) {
   try {
     initializeDefaultRules()
 
-    const body = await request.json()
-    const { action, rule } = body
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ action?: string; rule?: any }>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const { action, rule } = parsed.data
 
     if (action === 'create') {
       const newRule: AlertRule = {
@@ -316,7 +328,7 @@ export async function POST(request: NextRequest) {
         data: alertRules[index],
       })
     } else if (action === 'acknowledge') {
-      const { alertId } = body
+      const { alertId } = parsed.data as { alertId?: string }
       const alert = alerts.find(a => a.id === alertId)
 
       if (!alert) {

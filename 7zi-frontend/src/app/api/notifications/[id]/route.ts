@@ -13,9 +13,11 @@ import {
   createErrorResponse,
   createForbiddenError,
   createUnauthorizedError,
+  createValidationError,
 } from '../../../../lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { withCSRF } from '@/lib/middleware/csrf'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 /**
  * GET /api/notifications/[id]
@@ -85,7 +87,14 @@ export const PATCH = withCSRF(
         return createForbiddenError('You do not have permission to modify this notification')
       }
 
-      const body = await request.json()
+      // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+      const parsed = await readJsonBody<{ read?: boolean }>(request)
+      if (!parsed.ok) {
+        return createValidationError(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        )
+      }
+      const body = parsed.data
 
       if (body.read !== undefined && body.read === true) {
         notificationService.markAsRead(notificationId)

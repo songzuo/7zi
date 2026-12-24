@@ -250,7 +250,7 @@ describe('Performance Alerts API - POST /api/performance/alerts', () => {
     expect(data.error).toBe('Invalid action')
   })
 
-  it('非法 JSON body 应返回 500', async () => {
+  it('非法 JSON body 应返回 400 而非 500（R323-C）', async () => {
     const request = new NextRequest('http://localhost:3000/api/performance/alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -259,9 +259,9 @@ describe('Performance Alerts API - POST /api/performance/alerts', () => {
     const response = await POST(request)
     const data = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
-    expect(data.error).toBe('Internal server error')
+    expect(data.error).toBe('Invalid JSON body')
   })
 
   // ---------------- 边界值 ----------------

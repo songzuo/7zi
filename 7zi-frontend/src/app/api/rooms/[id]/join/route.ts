@@ -13,6 +13,7 @@ import {
   createBadRequestError,
   createUnauthorizedError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { logger } from '@/lib/logger'
 import { withCSRF } from '@/lib/middleware/csrf'
 
@@ -34,8 +35,14 @@ export const POST = withErrorHandling(
     const userId = request.headers.get('x-user-id') || 'dev-user'
     const userName = request.headers.get('x-user-name') || 'Developer'
 
-    // 解析请求体
-    const body = await request.json().catch(() => ({}))
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ inviteCode?: string; password?: string }>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // 验证邀请码（如果提供）
     if (body.inviteCode && body.inviteCode !== room.inviteCode) {

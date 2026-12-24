@@ -18,6 +18,7 @@ import { getClientIP } from '@/lib/rate-limit/limiter'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
 import { createErrorResponse, createSuccessResponse } from '@/lib/api/error-handler'
 import { withCSRF } from '@/lib/middleware/csrf'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 /**
  * POST /api/auth/login - 用户登录
@@ -31,7 +32,17 @@ export const POST = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Nex
 
   try {
     // 解析并验证请求体
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createErrorResponse(
+        new Error(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        ),
+        400
+      )
+    }
+    const body = parsed.data
 
     // 使用 nosql 清理类型（假设使用 MongoDB）
     const validationResult = await validateAndSanitizeBody(body, loginSchema, 'nosql')
@@ -86,7 +97,17 @@ export const PUT = withRateLimit(
     const ipAddress = getClientIP(request)
 
     try {
-      const body = await request.json()
+      // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+      const parsed = await readJsonBody<Record<string, unknown>>(request)
+      if (!parsed.ok) {
+        return createErrorResponse(
+          new Error(
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+          ),
+          400
+        )
+      }
+      const body = parsed.data
 
       // 使用 nosql 清理类型
       const validationResult = await validateAndSanitizeBody(body, registerSchema, 'nosql')
@@ -133,7 +154,17 @@ export const PATCH = withRateLimit(RATE_LIMIT_PRESETS.strict, async (request: Ne
   const ipAddress = getClientIP(request)
 
   try {
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createErrorResponse(
+        new Error(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        ),
+        400
+      )
+    }
+    const body = parsed.data
 
     const validationResult = await validateAndSanitizeBody(body, passwordResetSchema, 'nosql')
 

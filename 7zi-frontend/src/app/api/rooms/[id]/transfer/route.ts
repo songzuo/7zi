@@ -14,6 +14,7 @@ import {
   createBadRequestError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
 
 const roomDetailCache = createHotDataCache<unknown>(CachePresets.SHORT)
@@ -36,7 +37,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return createForbiddenError('Only the room owner can transfer ownership')
     }
 
-    const body = await request.json().catch(() => null)
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ newOwnerId?: string }>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const newOwnerId = typeof body?.newOwnerId === 'string' ? body.newOwnerId : ''
     if (!newOwnerId) {
       return createBadRequestError('newOwnerId is required')

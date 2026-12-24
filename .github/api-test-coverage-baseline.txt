@@ -3,20 +3,7 @@
 # root id: backend = src/app/api，frontend = 7zi-frontend/src/app/api
 # 用途：node scripts/audit-api-test-coverage.mjs --check --baseline <本文件>
 #        → 基线内路由豁免，只对基线之外的新增零测试路由失败
-# --- backend（src/app/api）---
-backend a2a/queue/route.ts
-backend a2a/registry/[id]/route.ts
-backend a2a/registry/route.ts
-backend issues/[number]/assignees/route.ts
-backend issues/[number]/labels/route.ts
-backend issues/[number]/route.ts
-backend issues/[number]/state/route.ts
-backend rca/analyze/[incidentId]/route.ts
-backend rca/knowledge/route.ts
-backend rca/propagation/[incidentId]/route.ts
-backend v2/permissions/[permissionId]/route.ts
-backend v2/permissions/assign-role/route.ts
-backend v2/permissions/audit/export/route.ts
-backend v2/permissions/audit/route.ts
-backend v2/permissions/remove-role/route.ts
-backend v2/permissions/user/[id]/route.ts
+#
+# R321-B：基线条目语义 = 「存量缺口豁免」。引入测试文件活性校验后，
+#       「存在但跑不起来的测试文件」（语法非法 / 相对导入无法解析）
+#       不再被计为已覆盖，这类路由同样进入本基线。

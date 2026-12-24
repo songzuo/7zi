@@ -31,6 +31,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -127,12 +128,15 @@ export async function POST(request: NextRequest) {
   // 说明：该文件位于 src/app/api/ 下，Next.js 只会在服务端执行此路由，
   // 客户端 bundle 中不会出现 nodemailer（见构建验证）。
 
-  let body: SendRequestBody
-  try {
-    body = (await request.json()) as SendRequestBody
-  } catch {
-    return errorResponse(400, 'Invalid JSON body')
+  // R323-C：非法 JSON / null / 数组 / 标量 body 属于客户端输入错误，返回 400 而非 500。
+  const parsed = await readJsonBody<SendRequestBody>(request)
+  if (!parsed.ok) {
+    return errorResponse(
+      400,
+      parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+    )
   }
+  const body: SendRequestBody = parsed.data
 
   const action = body.action === 'test' ? 'test' : 'send'
 

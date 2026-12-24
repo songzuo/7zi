@@ -15,6 +15,7 @@ import {
   createNotFoundError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 // ============================================
 // In-Memory Store (Replace with database in production)
@@ -189,8 +190,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { alertId, acknowledgedBy } = body
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ alertId?: string; acknowledgedBy?: string }>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const { alertId, acknowledgedBy } = parsed.data
 
     if (!alertId || !acknowledgedBy) {
       return createBadRequestError('alertId and acknowledgedBy are required')

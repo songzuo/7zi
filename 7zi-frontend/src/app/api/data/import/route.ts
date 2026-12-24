@@ -15,6 +15,7 @@ import { authMiddleware } from '@/middleware/auth.middleware'
 import { validateAndSanitizeBody } from '@/shared/lib/validation-schemas'
 import { z } from 'zod'
 import { createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 function createNotImplementedResponse(message: string) {
   // 7zi-frontend 子项目尚未接入真实导入存储层；在接通前明确返回 501，
@@ -63,7 +64,14 @@ export async function POST(request: NextRequest) {
   const _userRole = request.headers.get('x-user-role')
 
   try {
-    const body = await request.json()
+    // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const validationResult = await validateAndSanitizeBody(body, importDataSchema, 'nosql')
 
     if (!validationResult.success) {

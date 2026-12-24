@@ -173,9 +173,9 @@ describe('T743 workflow run POST', () => {
     }
   })
 
-  it('非法 JSON 请求体 → 500 信封 error.type/message（request.json 抛错走外层 catch）', async () => {
+  it('非法 JSON 请求体 → 400 信封 error.type/message（R323-B：客户端输入错误）', async () => {
     const res: any = await POST(mkPost('http://localhost/api/workflow/wf-1/run', undefined, '{bad'), P('wf-1'))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     const body = await res.json()
     expect(body.success).toBe(false)
     expect(body.error).toBeTruthy()

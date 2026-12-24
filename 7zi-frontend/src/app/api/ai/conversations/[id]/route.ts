@@ -17,6 +17,7 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { conversationsStore } from '@/lib/ai/conversations/store'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -40,10 +41,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return createNotFoundError(`对话不存在: ${id}`)
     }
 
-    const body = (await request.json().catch(() => null)) as { title?: unknown } | null
-    if (!body || typeof body !== 'object') {
-      return createValidationError('Invalid request body')
+    // R323-C：非法 JSON / null / 数组 / 标量 body 属于客户端输入错误，返回 400 而非 500。
+    const parsed = await readJsonBody<{ title?: unknown }>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
     }
+    const body = parsed.data
 
     if (typeof body.title === 'string') {
       const title = body.title.trim()

@@ -10,7 +10,36 @@ import { tenantAuthService } from '@/lib/auth/tenant'
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    // R323-B：非法 JSON 属于客户端输入错误 → 400（此前落入 catch → 500）
+    let parsed: unknown
+    try {
+      parsed = await request.json()
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'INVALID_REQUEST',
+            message: 'Request body must be valid JSON',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    // null / 数组 / 标量 body → 400，避免读取 body.token 抛 TypeError
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'INVALID_REQUEST',
+            message: 'Request body must be a JSON object',
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed as { token?: string }
 
     // 验证请求体
     if (!body.token) {
