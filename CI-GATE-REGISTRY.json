@@ -2,7 +2,7 @@
   "ci.yml": [
     {
       "workflow": "ci.yml",
-      "line": 218,
+      "line": 226,
       "job": "lint",
       "step": "检查代码格式",
       "command": "pnpm run format:check",
@@ -10,7 +10,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 352,
+      "line": 372,
       "job": "test-unit",
       "step": "运行单元测试",
       "command": "pnpm run test:run -- --shard=${{ matrix.shard }}/4",
@@ -18,7 +18,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 521,
+      "line": 541,
       "job": "test-e2e",
       "step": "运行 E2E 测试",
       "command": "pnpm run test:e2e -- --project=${{ matrix.browser }}",
@@ -26,7 +26,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 934,
+      "line": 959,
       "job": "test-nested-frontend",
       "step": "ESLint（7zi-frontend）",
       "command": "pnpm run lint",
@@ -34,7 +34,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 941,
+      "line": 966,
       "job": "test-nested-frontend",
       "step": "类型检查（7zi-frontend）",
       "command": "pnpm run typecheck",
@@ -42,7 +42,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 947,
+      "line": 972,
       "job": "test-nested-frontend",
       "step": "单元测试（7zi-frontend）",
       "command": "pnpm run test",
@@ -50,7 +50,7 @@
     },
     {
       "workflow": "ci.yml",
-      "line": 953,
+      "line": 978,
       "job": "test-nested-frontend",
       "step": "构建（7zi-frontend）",
       "command": "pnpm run build",
