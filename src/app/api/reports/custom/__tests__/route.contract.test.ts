@@ -188,14 +188,26 @@ describe('POST /api/reports/custom', () => {
       expect(mockGenerateCustom).not.toHaveBeenCalled()
     })
 
-    it('非法 JSON 请求体返回 500（兜底错误信封）', async () => {
+    it('非法 JSON 请求体返回 400（VALIDATION_ERROR，R320-B Q1 修复）', async () => {
       const res = await POST(makeRequest('{not-json'))
 
-      expect(res.status).toBe(500)
+      expect(res.status).toBe(400)
       expect(mockGenerateCustom).not.toHaveBeenCalled()
       const body = await res.json()
       expect(body.success).toBe(false)
-      expect(body.error).toBeDefined()
+      expect(body.error.type).toBe('VALIDATION_ERROR')
+      expect(body.error.message).toBe('Invalid JSON body')
+    })
+
+    it('body 为 null 返回 400（VALIDATION_ERROR，R320-B Q2 修复）', async () => {
+      const res = await POST(makeRequest('null'))
+
+      expect(res.status).toBe(400)
+      expect(mockGenerateCustom).not.toHaveBeenCalled()
+      const body = await res.json()
+      expect(body.success).toBe(false)
+      expect(body.error.type).toBe('VALIDATION_ERROR')
+      expect(body.error.message).toBe('Request body must be a JSON object')
     })
 
     it('生成器抛错时返回 500', async () => {

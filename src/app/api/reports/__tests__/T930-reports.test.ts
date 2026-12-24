@@ -341,18 +341,23 @@ describe('T930 reports/custom', () => {
     expect(genState.generateCustom).not.toHaveBeenCalled()
   })
 
-  it('body 为 null -> 500（读取 title 抛 TypeError）', async () => {
+  it('body 为 null -> 400（R320-B Q2 修复：不再因读取 title 抛 TypeError 而 500）', async () => {
     const mod = await loadCustomRoute()
     const res = await mod.POST(postRequest('http://localhost/api/reports/custom', null))
-    expect(res.status).toBe(500)
-    expect(((await res.json()) as SuccessEnvelope).success).toBe(false)
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as SuccessEnvelope
+    expect(body.success).toBe(false)
+    expect(body.error?.type).toBe('VALIDATION_ERROR')
+    expect(body.error?.message).toBe('Request body must be a JSON object')
   })
 
-  it('非法 JSON -> 500', async () => {
+  it('非法 JSON -> 400（R320-B Q1 修复：不再兜底成 500）', async () => {
     const mod = await loadCustomRoute()
     const res = await mod.POST(postRequest('http://localhost/api/reports/custom', undefined, '{oops'))
-    expect(res.status).toBe(500)
-    expect(((await res.json()) as SuccessEnvelope).error?.type).toBe('INTERNAL_ERROR')
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as SuccessEnvelope
+    expect(body.error?.type).toBe('VALIDATION_ERROR')
+    expect(body.error?.message).toBe('Invalid JSON body')
   })
 
   it('合法请求 -> 200 且返回 report 与 timestamp', async () => {
@@ -541,17 +546,23 @@ describe('T930 reports/generate', () => {
     expect(((await res.json()) as SuccessEnvelope).error?.message).toBe('timeRange is required')
   })
 
-  it('POST body 为 null -> 500', async () => {
+  it('POST body 为 null -> 400（R320-B Q3 修复：不再因读取 timeRange 抛 TypeError 而 500）', async () => {
     const mod = await loadGenerateRoute()
     const res = await mod.POST(postRequest('http://localhost/api/reports/generate', null))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as SuccessEnvelope
+    expect(body.error?.type).toBe('VALIDATION_ERROR')
+    expect(body.error?.message).toBe('Request body must be a JSON object')
   })
 
-  it('POST 非法 JSON -> 500', async () => {
+  it('POST 非法 JSON -> 400（R320-B Q3 修复：不再兜底成 500）', async () => {
     const mod = await loadGenerateRoute()
     const res = await mod.POST(postRequest('http://localhost/api/reports/generate', undefined, 'nope'))
-    expect(res.status).toBe(500)
-    expect(((await res.json()) as SuccessEnvelope).success).toBe(false)
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as SuccessEnvelope
+    expect(body.success).toBe(false)
+    expect(body.error?.type).toBe('VALIDATION_ERROR')
+    expect(body.error?.message).toBe('Invalid JSON body')
   })
 
   it('POST 合法请求 -> 200 返回 report', async () => {

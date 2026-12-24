@@ -147,17 +147,22 @@ describe('POST /api/reports/custom', () => {
     expect(body.error.message).toBe('sections must be a non-empty array')
   })
 
-  it('非法 JSON -> 500（request.json() 抛错被兜底）', async () => {
+  it('非法 JSON -> 400（R320-B Q1 修复：不再兜底成 500）', async () => {
     const res = await POST_CUSTOM(mkPost('{not-json'))
-    expect(res.status).toBe(500)
-    const body = (await res.json()) as { success: boolean; error: { type: string } }
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as { success: boolean; error: { type: string; message: string } }
     expect(body.success).toBe(false)
-    expect(body.error.type).toBe('INTERNAL_ERROR')
+    expect(body.error.type).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toBe('Invalid JSON body')
   })
 
-  it('body 为 null -> 500（读取 title 时抛 TypeError）', async () => {
+  it('body 为 null -> 400（R320-B Q2 修复：不再因读取 title 抛 TypeError 而 500）', async () => {
     const res = await POST_CUSTOM(mkPost(null))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as { success: boolean; error: { type: string; message: string } }
+    expect(body.success).toBe(false)
+    expect(body.error.type).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toBe('Request body must be a JSON object')
   })
 
   it('生成器抛异常 -> 500 标准错误信封', async () => {

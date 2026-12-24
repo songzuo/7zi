@@ -985,3 +985,309 @@ test('R319-C: 既有退出码语义在未启用阈值时未回归（0/1/2 三档
     assert.equal(runCli(['--root', '/nonexistent-path-xyz-319c'], process.cwd()).code, 2);
   } finally { rm(covered); rm(uncovered); }
 });
+
+// ================================================================
+// R320-C：基线豁免（--baseline）+ 基线生成（--list-baseline）
+// ================================================================
+
+import {
+  parseBaseline,
+  loadBaseline,
+  applyBaseline,
+  formatBaseline,
+  baselineKey,
+} from './audit-api-test-coverage.mjs';
+
+/** 写一个文本文件到目录，返回绝对路径。 */
+function writeText(dir, rel, content) {
+  const abs = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content, 'utf8');
+  return abs;
+}
+
+/** 3 路由 / 1 已覆盖 → b、c 为零测试 */
+const SAMPLE_BASE = {
+  'src/app/api/a/route.ts': '',
+  'src/app/api/a/route.test.ts': '',
+  'src/app/api/b/route.ts': '',
+  'src/app/api/c/route.ts': '',
+};
+
+// ---------- parseBaseline ----------
+test('R320-C: parseBaseline 解析 "<root id> <路径>" 条目，忽略注释与空行', () => {
+  const parsed = parseBaseline([
+    '# 注释行',
+    '',
+    '   ',
+    'backend b/route.ts',
+    'frontend g/route.ts',
+    '',
+  ].join('\n'));
+  assert.ok(!parsed.error, `不应报错: ${parsed.error}`);
+  assert.equal(parsed.entries.length, 2);
+  assert.deepEqual(parsed.entries[0], {
+    root: 'backend',
+    routeRelToRoot: 'b/route.ts',
+    key: baselineKey('backend', 'b/route.ts'),
+  });
+  assert.deepEqual(parsed.entries[1].root, 'frontend');
+  assert.deepEqual(parsed.entries[1].routeRelToRoot, 'g/route.ts');
+});
+
+test('R320-C: parseBaseline 接受带 root 前缀的路径写法并自动剥离', () => {
+  const parsed = parseBaseline('backend src/app/api/b/route.ts\nfrontend 7zi-frontend/src/app/api/g/route.ts\n');
+  assert.ok(!parsed.error, `不应报错: ${parsed.error}`);
+  assert.deepEqual(parsed.entries[0].routeRelToRoot, 'b/route.ts');
+  assert.deepEqual(parsed.entries[1].routeRelToRoot, 'g/route.ts');
+});
+
+test('R320-C: parseBaseline 拒绝非法格式（未知 root id / 字段数不对 / 非 route.ts / 绝对路径 / ..）', () => {
+  assert.ok(parseBaseline('bogus b/route.ts\n').error);
+  assert.ok(parseBaseline('backend b/route.ts extra\n').error);
+  assert.ok(parseBaseline('backend b/handler.ts\n').error);
+  assert.ok(parseBaseline('backend /abs/b/route.ts\n').error);
+  assert.ok(parseBaseline('backend ../b/route.ts\n').error);
+  assert.ok(parseBaseline('backend b\\route.ts\n').error);
+});
+
+test('R320-C: parseBaseline 重复条目忽略（不报错）', () => {
+  const parsed = parseBaseline('backend b/route.ts\nbackend b/route.ts\n');
+  assert.ok(!parsed.error);
+  assert.equal(parsed.entries.length, 1);
+});
+
+test('R320-C: loadBaseline 文件不存在 → error（对应 CLI exit 2）', () => {
+  const r = loadBaseline('/nonexistent-path-xyz-320c/baseline.txt');
+  assert.ok(r.error);
+  assert.match(r.error, /基线文件不存在/);
+});
+
+// ---------- applyBaseline ----------
+test('R320-C: applyBaseline 无基线时不改变判定（豁免 0、失败数 = 全量零测试）', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const r = audit(root);
+    const ex = applyBaseline(r, null);
+    assert.equal(ex.applied, false);
+    assert.equal(ex.exemptCount, 0);
+    assert.equal(ex.failureCount, r.totals.uncovered);
+    assert.equal(ex.coverageRateAll, ex.coverageRateExempt);
+  } finally { rm(root); }
+});
+
+test('R320-C: applyBaseline 豁免基线内路由，基线外仍计失败', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const r = audit(root);
+    const ex = applyBaseline(r, {
+      file: '/tmp/base.txt',
+      entries: parseBaseline('backend b/route.ts\n').entries,
+    });
+    assert.equal(ex.applied, true);
+    assert.equal(ex.exemptCount, 1);
+    assert.equal(ex.failureCount, 1);
+    assert.deepEqual(ex.exempt.map((u) => u.routeRelToRoot), ['b/route.ts']);
+    assert.deepEqual(ex.failures.map((u) => u.routeRelToRoot), ['c/route.ts']);
+    // 豁免后参考覆盖率更高，但全量覆盖率不变
+    assert.equal(ex.coverageRateAll, r.totals.coverageRate);
+    assert.ok(ex.coverageRateExempt > ex.coverageRateAll);
+  } finally { rm(root); }
+});
+
+test('R320-C: applyBaseline 基线条目过期（路由已覆盖/不存在）→ 记为 stale，不算失败', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const r = audit(root);
+    const ex = applyBaseline(r, {
+      file: '/tmp/base.txt',
+      entries: parseBaseline('backend b/route.ts\nbackend a/route.ts\nbackend gone/route.ts\n').entries,
+    });
+    assert.equal(ex.exemptCount, 1);
+    assert.equal(ex.failureCount, 1);
+    assert.equal(ex.stale.length, 2);
+    assert.deepEqual(ex.stale.map((s) => s.routeRelToRoot).sort(), ['a/route.ts', 'gone/route.ts']);
+  } finally { rm(root); }
+});
+
+// ---------- formatBaseline ----------
+test('R320-C: formatBaseline 输出全部零测试路由标识 + 注释头', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const content = formatBaseline(audit(root));
+    assert.match(content, /# API 契约测试覆盖基线/);
+    assert.match(content, /^backend b\/route\.ts$/m);
+    assert.match(content, /^backend c\/route\.ts$/m);
+    // 生成结果可被自身解析回来（幂等）
+    const parsed = parseBaseline(content);
+    assert.ok(!parsed.error, `不应报错: ${parsed.error}`);
+    assert.equal(parsed.entries.length, 2);
+  } finally { rm(root); }
+});
+
+// ---------- parseArgs ----------
+test('R320-C: parseArgs 支持 --baseline <f> / --baseline=<f> / --list-baseline', () => {
+  assert.equal(parseArgs(['--baseline', '/tmp/base.txt']).baseline, path.resolve('/tmp/base.txt'));
+  assert.equal(parseArgs(['--baseline=/tmp/base.txt']).baseline, path.resolve('/tmp/base.txt'));
+  assert.equal(parseArgs([]).baseline, null);
+  assert.equal(parseArgs([]).listBaseline, false);
+  assert.equal(parseArgs(['--list-baseline']).listBaseline, true);
+  assert.ok(parseArgs(['--baseline']).error);
+});
+
+// ---------- CLI：基线豁免门禁（核心边界） ----------
+test('R320-C: CLI: --check --baseline 基线内路由豁免 → exit 0', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', '# 基线\nbackend b/route.ts\nbackend c/route.ts\n');
+    const r = runCli(['--check', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /基线豁免/);
+    assert.match(r.stdout, /豁免 2 条存量零测试路由/);
+    assert.match(r.stdout, /基线外新增零测试 0 条/);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --check --baseline 基线外新增零测试路由 → exit 1', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend b/route.ts\n');
+    const r = runCli(['--check', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /豁免 1 条存量零测试路由/);
+    assert.match(r.stdout, /基线外新增零测试 1 条/);
+    assert.match(r.stdout, /c\/route\.ts/);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --check --baseline 基线文件缺失 → exit 2', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const r = runCli(['--check', '--baseline', path.join(root, 'nope.txt'), '--root', root], root);
+    assert.equal(r.code, 2, `期望 exit 2，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /基线文件不存在/);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --check --baseline 基线文件格式非法 → exit 2', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', 'not-a-root b/route.ts\n');
+    const r = runCli(['--check', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 2, `期望 exit 2，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /格式非法/);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --baseline 缺值 → exit 2（用法错误）', () => {
+  assert.equal(runCli(['--baseline'], process.cwd()).code, 2);
+});
+
+// ---------- 默认行为回归（无 --baseline 时与改前完全一致） ----------
+test('R320-C: CLI: 默认 --check 严格性未被削弱（无 --baseline → 行为与改前一致）', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    // 有零测试路由 → exit 1（改前亦为 1）
+    const r = runCli(['--check', '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    // 非 --check 模式 → exit 0
+    assert.equal(runCli(['--root', root], root).code, 0);
+    // JSON 输出不含基线生效信息（baseline.applied = false）
+    const j = JSON.parse(runCli(['--json', '--root', root], root).stdout);
+    assert.equal(j.baseline.applied, false);
+    assert.equal(j.exitCode, 1);
+    // 非 --check 模式下 gateExitCode 只由阈值门禁决定（改前亦如此）→ 0
+    assert.equal(j.gateExitCode, 0);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: 无 --baseline 时 --min-coverage 阈值门禁行为未回归', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    // 全量覆盖率 1/3 = 33.33% → 阈值 90 不达标 → exit 1
+    const fail = runCli(['--min-coverage', '90', '--root', root], root);
+    assert.equal(fail.code, 1, `期望 exit 1，实际 ${fail.code}：${fail.stdout}${fail.stderr}`);
+    // 阈值 30 达标 → exit 0
+    const pass = runCli(['--min-coverage', '30', '--root', root], root);
+    assert.equal(pass.code, 0, `期望 exit 0，实际 ${pass.code}：${pass.stdout}${pass.stderr}`);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --baseline 不影响 --min-coverage 阈值门禁（阈值按全量覆盖率计算）', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend b/route.ts\nbackend c/route.ts\n');
+    // 豁免后参考覆盖率 100%，但阈值按全量 33.3% 判定 → 阈值 90 不达标 → exit 1
+    const r = runCli(['--check', '--baseline', base, '--min-coverage', '90', '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /覆盖率 33\.3% 低于阈值 90%/);
+    // 阈值按全量口径（30）→ 达标，零测试门禁也因基线豁免通过 → exit 0
+    const ok = runCli(['--check', '--baseline', base, '--min-coverage', '30', '--root', root], root);
+    assert.equal(ok.code, 0, `期望 exit 0，实际 ${ok.code}：${ok.stdout}${ok.stderr}`);
+  } finally { rm(root); }
+});
+
+// ---------- --list-baseline ----------
+test('R320-C: CLI: --list-baseline 打印当前零测试路由清单（stdout）', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const r = runCli(['--list-baseline', '--root', root], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /^backend b\/route\.ts$/m);
+    assert.match(r.stdout, /^backend c\/route\.ts$/m);
+    assert.doesNotMatch(r.stdout, /^backend a\/route\.ts$/m);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --list-baseline --out 写文件，且产物可被 --baseline 复用', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const outFile = path.join(root, 'baseline.txt');
+    const gen = runCli(['--list-baseline', '--out', outFile, '--root', root], root);
+    assert.equal(gen.code, 0, `期望 exit 0，实际 ${gen.code}：${gen.stdout}${gen.stderr}`);
+    assert.ok(fs.existsSync(outFile));
+    // 生成的基线直接用于门禁 → 全部豁免 → exit 0
+    const gate = runCli(['--check', '--baseline', outFile, '--root', root], root);
+    assert.equal(gate.code, 0, `期望 exit 0，实际 ${gate.code}：${gate.stdout}${gate.stderr}`);
+  } finally { rm(root); }
+});
+
+// ---------- 输出模式在基线下未回归 ----------
+test('R320-C: CLI: --json 输出含 baseline 字段（豁免数 / 失败数 / 两种覆盖率）', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend b/route.ts\n');
+    const r = runCli(['--check', '--json', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 1);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.baseline.applied, true);
+    assert.equal(j.baseline.exemptCount, 1);
+    assert.equal(j.baseline.failureCount, 1);
+    assert.equal(j.baseline.coverageRateAll, Number((1 / 3).toFixed(4)));
+    assert.equal(j.baseline.coverageRateExempt, Number((2 / 3).toFixed(4)));
+    assert.equal(j.exitCode, 1);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: --markdown 输出含基线豁免小节', () => {
+  const root = makeRepo(SAMPLE_BASE);
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend b/route.ts\n');
+    const r = runCli(['--markdown', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /## 基线豁免（R320-C）/);
+    assert.match(r.stdout, /基线之外的新增零测试路由（门禁失败项）：1/);
+  } finally { rm(root); }
+});
+
+test('R320-C: CLI: 退出码语义整体未回归（0/1/2 三档）', () => {
+  const covered = makeRepo({ 'src/app/api/a/route.ts': '', 'src/app/api/a/route.test.ts': '' });
+  const uncovered = makeRepo(SAMPLE_BASE);
+  try {
+    assert.equal(runCli(['--check', '--root', covered], covered).code, 0);
+    assert.equal(runCli(['--check', '--root', uncovered], uncovered).code, 1);
+    assert.equal(runCli(['--root', uncovered], uncovered).code, 0);
+    assert.equal(runCli(['--bogus'], process.cwd()).code, 2);
+    assert.equal(runCli(['--root', '/nonexistent-path-xyz-320c'], process.cwd()).code, 2);
+  } finally { rm(covered); rm(uncovered); }
+});

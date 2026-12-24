@@ -223,16 +223,20 @@ describe('POST /api/reports/generate', () => {
     )
   })
 
-  it('非法 JSON -> 500', async () => {
+  it('非法 JSON -> 400（R320-B Q3 修复：不再兜底成 500）', async () => {
     const res = await POST_GENERATE(mkPost('{oops'))
-    expect(res.status).toBe(500)
-    const body = (await res.json()) as { error: { type: string } }
-    expect(body.error.type).toBe('INTERNAL_ERROR')
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as { error: { type: string; message: string } }
+    expect(body.error.type).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toBe('Invalid JSON body')
   })
 
-  it('body 为 null -> 500', async () => {
+  it('body 为 null -> 400（R320-B Q3 修复：不再因读取 timeRange 抛 TypeError 而 500）', async () => {
     const res = await POST_GENERATE(mkPost(null))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as { error: { type: string; message: string } }
+    expect(body.error.type).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toBe('Request body must be a JSON object')
   })
 
   it('生成器抛异常 -> 500 标准错误信封', async () => {

@@ -7,6 +7,44 @@
 
 ---
 
+## [未发布] / 2026-12-24（R320-C：审计工具基线豁免 `--baseline` + 基线生成 `--list-baseline`）
+
+> **本段由 R320-C 子代理于 2026-12-24 追加**，**仅追加**，未重写 / 未删除既有内容。
+> 版本口径不变：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-24-R320-C-baseline-exempt-gate.md`。
+
+### ✨ 新功能
+
+- **R320-C（`scripts/audit-api-test-coverage.mjs`）** — 新增**基线豁免**模式 `--baseline <file>`：基线文件列出的**存量**零测试路由被豁免，不再计入零测试门禁失败；**只对基线之外的新增零测试路由 exit 1**。基线文件格式：每行一个路由标识 `<root id> <路由相对路径>`（`backend` = `src/app/api`，`frontend` = `7zi-frontend/src/app/api`），以 `#` 开头的行与空行视为注释/空行；也接受带 root 前缀的路径写法（自动剥离）。**基线文件不存在 / 格式非法（未知 root id、字段数不对、路径非 `route.ts` 结尾、绝对路径、含 `..`、反斜杠分隔符）→ exit 2（用法错误）**。基线中指向「已被覆盖 / 已不存在」路由的条目记为**过期条目（stale）**，仅提示、不阻断（便于渐进清理）。
+- **R320-C（`scripts/audit-api-test-coverage.mjs`）** — 新增**基线生成** `--list-baseline`：由当前审计结果生成基线文件内容（打印到 stdout；配合 `--out <file>` 直接落盘）。产物可被自身的 `--baseline` 直接复用（生成 → 门禁全绿，幂等）。
+- **R320-C（`scripts/audit-api-test-coverage.mjs`）** — **默认 `--check` 严格性未被削弱**：不带 `--baseline` 时行为与 R319-C **完全一致**（零测试路由 → exit 1、非 `--check` 模式 → exit 0、阈值门禁口径不变）；阈值门禁 `--min-coverage` **始终按全量覆盖率**计算、**不受基线豁免影响**。输出中额外给出「豁免后参考覆盖率」（仅供参考，不参与门禁判定），并在文本 / JSON / Markdown 三种输出模式中新增基线小节（JSON 新增 `baseline` 字段）。
+- **R320-C（`scripts/audit-api-test-coverage.mjs`）** — 新增导出 `parseBaseline()` / `loadBaseline()` / `applyBaseline()` / `formatBaseline()` / `baselineKey()` 供复用与自测。
+
+### 🔧 CI 门禁
+
+- **R320-C** — `.github/workflows/api-test-coverage.yml` 接入**基线门禁**：原「零测试门禁」升级为 **门禁本体 1/3** `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt`（基线内存量缺口豁免，基线外新增缺口 → exit 1 → job 失败）；**门禁本体 2/3** 保留覆盖率阈值门禁 `--min-coverage "$MIN_COVERAGE"`（按全量覆盖率判定）；**门禁本体 3/3** `node scripts/audit-api-test-coverage.mjs --list-baseline --out "$RUNNER_TEMP/..."` 生成「当前应得基线」对照产物并上传为 artifact（**不覆盖仓库基线文件**，入库由维护者决定）；另加基线豁免明细报告（`if: always()`）。workflow 触发路径新增 `.github/api-test-coverage-baseline.txt`。未加 `continue-on-error` / `|| true`。
+
+### 🧪 Tests
+
+- **R320-C** — `scripts/audit-api-test-coverage.test.mjs` 自测由 **64 例 → 87 例**（新增 23 例；原 64 例全部保留，无一条删除或改松）。新增覆盖：基线内路由豁免 → exit 0、基线外新增零测试路由 → exit 1、基线文件缺失 → exit 2、基线文件格式非法 → exit 2、`--baseline` 缺值 → exit 2、默认 `--check` 行为回归（无 `--baseline` 时与改前一致）、`--baseline` 不影响 `--min-coverage` 全量口径、`--list-baseline` 生成与复用、JSON / Markdown 输出新增基线小节、退出码 0-1-2 三档整体未回归。实测 `node --test scripts/audit-api-test-coverage.test.mjs` → **87 pass / 0 fail**。
+
+### 📦 基线文件
+
+- **R320-C** — 新增 **`.github/api-test-coverage-baseline.txt`**（存量零测试路由豁免清单，R320-C 实测 16 条）。**理由**：真实仓库当前仍有 16 条零测试路由（覆盖率 91.8%），若 CI 只跑严格 `--check`，job 必定为红 → 基线门禁形同虚设；基线文件入库后，门禁在「补齐存量缺口 / 收缩基线」期间保持**绿**，同时仍能拦住**新增**的零测试路由。存量缺口清零后重新生成基线使其为空即可。
+
+### 📊 审计实测（R320-C）
+
+- 真实仓库审计：总计 **196** 个路由｜已覆盖 **180**｜零测试 **16**｜全量覆盖率 **91.8%**（后端根仓 138 路由 / 零测试 16；前端子应用 58 路由 / 零测试 0）。
+- 严格 `--check`（无基线）→ **exit 1**（16 条存量缺口，与 R319-C 口径一致，未被削弱）。
+- `--check --baseline .github/api-test-coverage-baseline.txt` → **exit 0**（豁免 16 条，基线外新增 0 条）。
+- `--min-coverage 90` → **exit 0**（91.8% ≥ 90%，按全量口径）。
+
+### 📚 文档
+
+- **R320-C** — `docs/INDEX.md` 登记新能力（`--baseline` / `--list-baseline` / 基线文件 / 自测 87 例 / workflow 门禁 1-2-3），并通过 `node scripts/gen-docs-index.mjs --check`（**exit 0**）。
+
+---
+
 ## [未发布] / 2026-12-24（R319-C：审计工具覆盖率阈值门禁 `--min-coverage` + 按子树分组统计 / 缺口明细排序）
 
 > **本段由 R319-C 子代理于 2026-12-24 追加**，**仅追加**，未重写 / 未删除既有内容。

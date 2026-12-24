@@ -24,13 +24,38 @@
  *   node scripts/audit-api-test-coverage.mjs --min-coverage 90   # 覆盖率阈值门禁（低于则 exit 1）
  *   node scripts/audit-api-test-coverage.mjs --check --min-coverage 90  # 两道门禁同时生效
  *   node scripts/audit-api-test-coverage.mjs --root <dir>     # 指定仓库根（自测用）
+ *   node scripts/audit-api-test-coverage.mjs --list-baseline  # 生成基线文件内容（stdout）
+ *   node scripts/audit-api-test-coverage.mjs --list-baseline --out <file>  # 生成基线文件
+ *   node scripts/audit-api-test-coverage.mjs --check --baseline <file>     # 基线豁免门禁
  *
  * 退出码：
  *   0 —— 全部路由均有契约测试（--check 模式下即门禁通过）/ 正常完成（非 --check 模式）
  *       —— 或：覆盖率达标（--min-coverage 模式下阈值门禁通过）
  *   1 —— 存在零测试路由（**仅 --check 模式**）
  *       —— 或：覆盖率低于 --min-coverage 阈值（**仅 --min-coverage 模式**）
- *   2 —— 用法错误 / 运行错误（根目录不存在、输出文件不可写、阈值非法等）
+ *   2 —— 用法错误 / 运行错误（根目录不存在、输出文件不可写、阈值非法、基线文件
+ *       缺失 / 基线文件格式非法等）
+ *
+ * 基线豁免（R320-C）：
+ *   `--baseline <file>` —— 基线文件列出的**存量**零测试路由被豁免，不再计入
+ *   零测试门禁失败；只对**基线之外的新增**零测试路由 exit 1。
+ *   语义要点：
+ *     - **默认 `--check` 严格性未被削弱**：不带 `--baseline` 时行为与 R319-C 完全一致；
+ *     - 基线文件格式：每行一个路由标识 = `<root id> <路由相对路径>`，
+ *       以 `#` 开头的行与空行视为注释/空行跳过；示例：
+ *         # backend = src/app/api，frontend = 7zi-frontend/src/app/api
+ *         backend c/route.ts
+ *         frontend g/route.ts
+ *     - 基线文件不存在 / 格式非法（root id 未知、缺路径、路径不合法等）→ **exit 2**；
+ *     - 基线中指向「已覆盖 / 已不存在」路由的条目视为**过期条目（stale）**，
+ *       仅提示、不报错（便于渐进清理）；
+ *     - `--min-coverage` 阈值门禁**始终按全量覆盖率**计算，不受基线豁免影响
+ *       （豁免只作用于「是否存在零测试路由」这一道门禁）；
+ *       输出中会**额外**给出豁免后的覆盖率（仅供参考，不参与门禁判定）。
+ *
+ * 基线生成（R320-C）：
+ *   `--list-baseline` —— 由当前审计结果生成基线文件内容（打印到 stdout，
+ *   或用 `--out <file>` 落盘），便于维护基线。
  *
  * 局限（已知、刻意收窄，避免误报绿）：
  *   - 只认 route.ts（不认 route.js / route.tsx）——本仓两处路由根均为 TS 实现；
@@ -222,6 +247,172 @@ export function evaluateThreshold(result, minCoverage) {
 }
 
 /**
+ * 解析基线文件内容（R320-C）。
+ *
+ * 基线文件格式：每行一个路由标识 = `<root id> <路由相对路径>`；
+ *   - 以 `#` 开头的行 → 注释，忽略；
+ *   - 空行 / 仅空白 → 忽略；
+ *   - 其余每行必须恰好是「两个空白分隔的字段」，否则格式非法；
+ *   - 第 1 个字段必须是已知 root id（backend / frontend），否则格式非法；
+ *   - 第 2 个字段是路由相对路径（相对该 root 的路由根，如 `c/route.ts`）；
+ *     也接受带 root 前缀的写法（如 `src/app/api/c/route.ts`），会自动剥离前缀；
+ *     必须是以 `route.ts` 结尾的相对 POSIX 路径，不含 `..`、非绝对路径。
+ *
+ * @param {string} content 基线文件原始文本
+ * @returns {{ entries?: Array<{root: string, routeRelToRoot: string, key: string}>, error?: string }}
+ */
+export function parseBaseline(content) {
+  const rootIds = new Set(ROUTE_ROOTS.map((r) => r.id));
+  const rootRel = new Map(ROUTE_ROOTS.map((r) => [r.id, r.rel]));
+  const entries = [];
+  const seen = new Set();
+  const lines = String(content).split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (line === '' || line.startsWith('#')) continue;
+    const fields = line.split(/\s+/);
+    if (fields.length !== 2) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: ${line}（应为 "<root id> <路由相对路径>"）` };
+    }
+    const [rootId, rawPath] = fields;
+    if (!rootIds.has(rootId)) {
+      return {
+        error: `基线文件第 ${i + 1} 行格式非法: 未知 root id "${rootId}"（可选：${[...rootIds].join(' / ')}）`,
+      };
+    }
+    if (rawPath.includes('\\')) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: 路径须使用 POSIX 分隔符: ${rawPath}` };
+    }
+    if (rawPath.startsWith('/')) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: 路径须为相对路径: ${rawPath}` };
+    }
+    if (rawPath.split('/').some((seg) => seg === '..')) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: 路径不得包含 "..": ${rawPath}` };
+    }
+    const prefix = rootRel.get(rootId);
+    let rel = rawPath;
+    if (rel === prefix) rel = 'route.ts';
+    else if (rel.startsWith(`${prefix}/`)) rel = rel.slice(prefix.length + 1);
+    if (!rel.endsWith(ROUTE_FILE)) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: 路径须以 ${ROUTE_FILE} 结尾: ${rawPath}` };
+    }
+    if (rel.split('/').some((seg) => seg === '')) {
+      return { error: `基线文件第 ${i + 1} 行格式非法: 路径存在空段: ${rawPath}` };
+    }
+    const key = baselineKey(rootId, rel);
+    if (seen.has(key)) continue; // 重复条目忽略（不报错）
+    seen.add(key);
+    entries.push({ root: rootId, routeRelToRoot: rel, key });
+  }
+  return { entries };
+}
+
+/**
+ * 基线条目的唯一键：`<root id>::<路由相对路径>`。
+ * @param {string} root root id
+ * @param {string} routeRelToRoot 路由相对路径
+ * @returns {string}
+ */
+export function baselineKey(root, routeRelToRoot) {
+  return `${root}::${routeRelToRoot}`;
+}
+
+/**
+ * 读取基线文件（R320-C）。文件不存在 / 读取失败 → 格式非法错误（exit 2）。
+ * @param {string} file 基线文件绝对路径
+ * @returns {{ file: string, entries: Array<{root: string, routeRelToRoot: string, key: string}> }|{ error: string }}
+ */
+export function loadBaseline(file) {
+  if (!fs.existsSync(file)) {
+    return { error: `基线文件不存在: ${file}` };
+  }
+  let content;
+  try {
+    content = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    return { error: `基线文件读取失败: ${file}（${e instanceof Error ? e.message : String(e)}）` };
+  }
+  const parsed = parseBaseline(content);
+  if (parsed.error) return { error: parsed.error };
+  return { file, entries: parsed.entries };
+}
+
+/**
+ * 应用基线豁免（R320-C）。
+ *
+ * 语义：**只豁免基线内列出的存量零测试路由**；基线之外的新增零测试路由
+ * 仍然计入失败（→ exit 1）。
+ * 豁免**不影响** `--min-coverage` 阈值门禁（阈值按全量覆盖率计算）。
+ *
+ * @param {object} result audit() 结果
+ * @param {{ file?: string, entries: Array<{root: string, routeRelToRoot: string, key: string}> }|null} baseline
+ * @returns {object} 豁免结果
+ */
+export function applyBaseline(result, baseline) {
+  const total = result.totals.routes;
+  if (!baseline) {
+    return {
+      applied: false,
+      baselineFile: null,
+      baselineSize: 0,
+      exemptCount: 0,
+      failureCount: result.totals.uncovered,
+      exempt: [],
+      failures: result.uncovered,
+      stale: [],
+      coverageRateAll: result.totals.coverageRate,
+      coverageRateExempt: result.totals.coverageRate,
+    };
+  }
+  const keys = new Set(baseline.entries.map((e) => e.key));
+  const exempt = [];
+  const failures = [];
+  for (const u of result.uncovered) {
+    if (keys.has(baselineKey(u.root, u.routeRelToRoot))) exempt.push(u);
+    else failures.push(u);
+  }
+  const matched = new Set(exempt.map((u) => baselineKey(u.root, u.routeRelToRoot)));
+  const stale = baseline.entries
+    .filter((e) => !matched.has(e.key))
+    .map((e) => ({ root: e.root, routeRelToRoot: e.routeRelToRoot }));
+  const coveredWithExempt = result.totals.covered + exempt.length;
+  return {
+    applied: true,
+    baselineFile: baseline.file ?? null,
+    baselineSize: baseline.entries.length,
+    exemptCount: exempt.length,
+    failureCount: failures.length,
+    exempt,
+    failures,
+    stale,
+    coverageRateAll: result.totals.coverageRate,
+    coverageRateExempt: total === 0 ? 1 : Number((coveredWithExempt / total).toFixed(4)),
+  };
+}
+
+/**
+ * 生成基线文件内容（R320-C）。
+ * 内容 = 当前全部零测试路由的 `<root id> <路由相对路径>` 清单（含注释头）。
+ * @param {object} result audit() 结果
+ * @returns {string}
+ */
+export function formatBaseline(result) {
+  const L = [];
+  L.push('# API 契约测试覆盖基线（R320-C 自动生成）');
+  L.push('# 每行一个零测试路由标识：<root id> <路由相对路径>');
+  L.push('# root id: backend = src/app/api，frontend = 7zi-frontend/src/app/api');
+  L.push('# 用途：node scripts/audit-api-test-coverage.mjs --check --baseline <本文件>');
+  L.push('#        → 基线内路由豁免，只对基线之外的新增零测试路由失败');
+  for (const rt of ROUTE_ROOTS) {
+    const items = result.uncovered.filter((u) => u.root === rt.id).map((u) => u.routeRelToRoot);
+    if (items.length === 0) continue;
+    L.push(`# --- ${rt.id}（${rt.rel}）---`);
+    for (const item of items) L.push(`${rt.id} ${item}`);
+  }
+  return L.join('\n') + '\n';
+}
+
+/**
  * 执行审计。
  * @param {string} root 仓库根绝对路径
  * @returns 审计结果对象
@@ -343,7 +534,7 @@ export function audit(root) {
 }
 
 /** 人类可读文本输出。 */
-export function formatHuman(result, threshold = null) {
+export function formatHuman(result, threshold = null, exemption = null) {
   const L = [];
   L.push(`API 路由契约测试覆盖审计：${result.root}`);
   L.push(
@@ -376,6 +567,22 @@ export function formatHuman(result, threshold = null) {
       `覆盖率阈值门禁：实测 ${threshold.actualPercent.toFixed(1)}%｜阈值 ≥ ${threshold.minCoverage}% → ${verdict}`,
     );
   }
+  if (exemption && exemption.applied) {
+    L.push(
+      `基线豁免（R320-C）：基线 ${exemption.baselineFile}（${exemption.baselineSize} 条）｜豁免 ${exemption.exemptCount} 条存量零测试路由｜基线外新增零测试 ${exemption.failureCount} 条`,
+    );
+    L.push(
+      `  覆盖率口径：全量 ${(exemption.coverageRateAll * 100).toFixed(1)}%（阈值门禁按此判定）｜豁免后参考 ${(exemption.coverageRateExempt * 100).toFixed(1)}%（仅供参考，不参与门禁）`,
+    );
+    if (exemption.stale.length > 0) {
+      L.push(`  过期基线条目 ${exemption.stale.length} 条（对应路由已覆盖或已不存在）：`);
+      for (const s of exemption.stale) L.push(`    · ${s.root} ${s.routeRelToRoot}`);
+    }
+    if (exemption.failures.length > 0) {
+      L.push(`  基线外新增零测试路由 ${exemption.failures.length} 条（门禁失败项）：`);
+      for (const f of exemption.failures) L.push(`    · ${f.root} ${f.routeRelToRoot}`);
+    }
+  }
   if (result.uncovered.length === 0) {
     L.push('OK：所有 API 路由均具备契约测试。');
     return L.join('\n');
@@ -401,15 +608,28 @@ export function formatHuman(result, threshold = null) {
  * @param {number|null} gateExitCode 本次进程的实际退出码（门禁口径）；
  *        不传时退化为 R318-C 语义（是否存在零测试路由 ? 1 : 0）。
  */
-export function formatJson(result, threshold = null, gateExitCode = null) {
+export function formatJson(result, threshold = null, gateExitCode = null, exemption = null) {
   const t = threshold ?? { minCoverage: null, actualPercent: Number((result.totals.coverageRate * 100).toFixed(4)), passed: true, failed: false, exitCode: 0 };
   const legacyExitCode = result.ok && !t.failed ? 0 : 1;
+  const ex = exemption ?? {
+    applied: false,
+    baselineFile: null,
+    baselineSize: 0,
+    exemptCount: 0,
+    failureCount: result.totals.uncovered,
+    exempt: [],
+    failures: result.uncovered,
+    stale: [],
+    coverageRateAll: result.totals.coverageRate,
+    coverageRateExempt: result.totals.coverageRate,
+  };
   return JSON.stringify(
     {
       ok: result.ok,
       // exitCode = 门禁判定（零测试门禁 AND 覆盖率阈值门禁）；
-      // 与 R318-C 语义兼容：未启用阈值时等于「是否存在零测试路由 ? 1 : 0」。
-      exitCode: legacyExitCode,
+      // 与 R318-C 语义兼容：未启用阈值时等于「是否存在零测试路由 ? 1 : 0」；
+      // 启用基线豁免（R320-C）时，零测试门禁只看「基线之外」的新增缺口。
+      exitCode: ex.applied ? (ex.failureCount === 0 && !t.failed ? 0 : 1) : legacyExitCode,
       // gateExitCode = 本次进程的实际退出码（未启用 --check 时仅由阈值门禁决定）
       gateExitCode: gateExitCode === null ? legacyExitCode : gateExitCode,
       root: result.root,
@@ -420,6 +640,19 @@ export function formatJson(result, threshold = null, gateExitCode = null) {
       uncoveredByGroup: result.uncoveredByGroup,
       statsByGroup: result.statsByGroup,
       threshold: t,
+      // 基线豁免信息（R320-C）
+      baseline: {
+        applied: ex.applied,
+        file: ex.baselineFile,
+        size: ex.baselineSize,
+        exemptCount: ex.exemptCount,
+        failureCount: ex.failureCount,
+        coverageRateAll: ex.coverageRateAll,
+        coverageRateExempt: ex.coverageRateExempt,
+        exempt: ex.exempt.map((u) => ({ root: u.root, routeRelToRoot: u.routeRelToRoot })),
+        failures: ex.failures.map((u) => ({ root: u.root, routeRelToRoot: u.routeRelToRoot })),
+        stale: ex.stale,
+      },
     },
     null,
     2,
@@ -427,7 +660,7 @@ export function formatJson(result, threshold = null, gateExitCode = null) {
 }
 
 /** Markdown 报告。 */
-export function formatMarkdown(result, threshold = null) {
+export function formatMarkdown(result, threshold = null, exemption = null) {
   const L = [];
   L.push('# API 路由契约测试覆盖审计报告');
   L.push('');
@@ -462,6 +695,29 @@ export function formatMarkdown(result, threshold = null) {
     L.push(`| 阈值 | ≥ ${threshold.minCoverage}% |`);
     L.push(`| 实测覆盖率 | ${threshold.actualPercent.toFixed(1)}% |`);
     L.push(`| 结论 | **${threshold.passed ? '通过' : '未通过'}** |`);
+    L.push('');
+  }
+  if (exemption && exemption.applied) {
+    L.push('## 基线豁免（R320-C）');
+    L.push('');
+    L.push(`- 基线文件：\`${exemption.baselineFile}\``);
+    L.push(`- 基线条目数：${exemption.baselineSize}`);
+    L.push(`- 豁免的存量零测试路由：${exemption.exemptCount}`);
+    L.push(`- **基线之外的新增零测试路由（门禁失败项）：${exemption.failureCount}**`);
+    L.push(
+      `- 覆盖率口径：全量 ${(exemption.coverageRateAll * 100).toFixed(1)}%（**阈值门禁按此判定，不受豁免影响**）｜豁免后参考 ${(exemption.coverageRateExempt * 100).toFixed(1)}%（仅供参考，不参与门禁）`,
+    );
+    if (exemption.stale.length > 0) {
+      L.push(`- 过期基线条目（对应路由已覆盖或已不存在）：${exemption.stale.length}`);
+      L.push('');
+      for (const st of exemption.stale) L.push(`  - \`${st.root} ${st.routeRelToRoot}\``);
+    }
+    if (exemption.failures.length > 0) {
+      L.push('');
+      L.push('基线外新增零测试路由明细：');
+      L.push('');
+      for (const f of exemption.failures) L.push(`- \`${f.root} ${f.routeRelToRoot}\``);
+    }
     L.push('');
   }
   L.push('## 按子树分组统计');
@@ -538,6 +794,8 @@ export function parseArgs(argv) {
     root: process.cwd(),
     out: null,
     minCoverage: null,
+    baseline: null,
+    listBaseline: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -563,6 +821,11 @@ export function parseArgs(argv) {
       if (i + 1 >= argv.length) return { error: '--out 缺少路径参数' };
       out.out = path.resolve(argv[++i]);
     } else if (a.startsWith('--out=')) out.out = path.resolve(a.slice('--out='.length));
+    else if (a === '--baseline') {
+      if (i + 1 >= argv.length) return { error: '--baseline 缺少基线文件路径参数' };
+      out.baseline = path.resolve(argv[++i]);
+    } else if (a.startsWith('--baseline=')) out.baseline = path.resolve(a.slice('--baseline='.length));
+    else if (a === '--list-baseline') out.listBaseline = true;
     else return { error: `未知参数: ${a}` };
   }
   // --out 隐含 Markdown 输出
@@ -582,6 +845,17 @@ const USAGE = `用法: node scripts/audit-api-test-coverage.mjs [选项]
               覆盖率阈值门禁：n 为百分比（0–100，可带小数）。
               实测覆盖率 **恰好等于阈值即通过**（>=）；低于阈值 → exit 1。
               可与 --check 同时使用，两道门禁任一不通过即 exit 1。
+  --baseline <f>
+              基线豁免（R320-C）：基线文件列出的**存量**零测试路由被豁免，
+              只对**基线之外的新增**零测试路由 exit 1。
+              基线文件每行一个路由标识 "<root id> <路由相对路径>"，
+              以 # 开头的行与空行视为注释/空行。
+              root id: backend = src/app/api，frontend = 7zi-frontend/src/app/api。
+              基线文件不存在 / 格式非法 → exit 2。
+              注：不带 --baseline 时 --check 严格性与之前完全一致。
+  --list-baseline
+              由当前审计结果生成基线文件内容（stdout）；
+              配合 --out <f> 可直接落盘为基线文件。
   --root <d>  指定仓库根目录（默认：当前工作目录）
   -h, --help  显示本帮助
 
@@ -590,7 +864,13 @@ const USAGE = `用法: node scripts/audit-api-test-coverage.mjs [选项]
      覆盖率达标（--min-coverage 阈值门禁通过）
   1  存在零测试路由（仅 --check 模式）
      覆盖率低于 --min-coverage 阈值（仅 --min-coverage 模式）
-  2  用法错误 / 运行错误（含 --min-coverage 阈值非法）
+  2  用法错误 / 运行错误（含 --min-coverage 阈值非法、
+     基线文件不存在 / 格式非法）
+
+基线与阈值门禁的关系:
+  - 零测试门禁：基线豁免只作用于这一道门禁（豁免基线内的存量缺口）。
+  - 覆盖率阈值门禁：**始终按全量覆盖率计算，不受基线豁免影响**；
+    输出中额外给出豁免后的覆盖率，仅供参考，不参与门禁判定。
 `;
 
 function main(argv) {
@@ -616,6 +896,34 @@ function main(argv) {
     return 2;
   }
 
+  // 基线生成模式（R320-C）：由当前审计结果生成基线文件内容
+  if (parsed.listBaseline) {
+    const content = formatBaseline(result);
+    if (parsed.out) {
+      try {
+        fs.writeFileSync(parsed.out, content, 'utf8');
+        console.error(`✓ 已写入 ${parsed.out}`);
+      } catch (e) {
+        console.error(`error: 写入失败: ${e instanceof Error ? e.message : String(e)}`);
+        return 2;
+      }
+    } else {
+      process.stdout.write(content);
+    }
+    return 0;
+  }
+
+  // 基线豁免（R320-C）：基线文件缺失 / 格式非法 → exit 2（用法错误）
+  let baseline = null;
+  if (parsed.baseline) {
+    const loaded = loadBaseline(parsed.baseline);
+    if (loaded.error) {
+      console.error(`error: ${loaded.error}`);
+      return 2;
+    }
+    baseline = { file: loaded.file, entries: loaded.entries };
+  }
+
   // 覆盖率阈值门禁（R319-C）：与 --check 相互独立，两道门禁可叠加
   const threshold = evaluateThreshold(result, parsed.minCoverage);
   if (threshold.failed) {
@@ -624,13 +932,24 @@ function main(argv) {
     );
   }
 
+  // 基线豁免结果（R320-C）：只豁免基线内的存量零测试路由
+  const exemption = applyBaseline(result, baseline);
+  if (exemption.applied && exemption.stale.length > 0) {
+    console.error(
+      `warning: 基线中有 ${exemption.stale.length} 条过期条目（对应路由已被覆盖或已不存在），建议清理`,
+    );
+  }
+
+  // 零测试门禁判定：有基线时只看「基线之外」的零测试路由
+  const zeroTestFailed = exemption.failureCount > 0;
+
   if (parsed.check) {
     // 门禁模式：始终打印清单（便于 CI 日志定位）
-    const gateExitCode = result.ok && !threshold.failed ? 0 : 1;
+    const gateExitCode = !zeroTestFailed && !threshold.failed ? 0 : 1;
     if (parsed.json) {
-      console.log(formatJson(result, threshold, gateExitCode));
+      console.log(formatJson(result, threshold, gateExitCode, exemption));
     } else if (parsed.markdown) {
-      const md = formatMarkdown(result, threshold);
+      const md = formatMarkdown(result, threshold, exemption);
       if (parsed.out) {
         try {
           fs.writeFileSync(parsed.out, md, 'utf8');
@@ -643,17 +962,17 @@ function main(argv) {
         console.log(md);
       }
     } else {
-      console.log(formatHuman(result, threshold));
+      console.log(formatHuman(result, threshold, exemption));
     }
     return gateExitCode;
   }
 
   if (parsed.json) {
-    console.log(formatJson(result, threshold, threshold.failed ? 1 : 0));
+    console.log(formatJson(result, threshold, threshold.failed ? 1 : 0, exemption));
     return threshold.failed ? 1 : 0;
   }
   if (parsed.markdown) {
-    const md = formatMarkdown(result, threshold);
+    const md = formatMarkdown(result, threshold, exemption);
     if (parsed.out) {
       try {
         fs.writeFileSync(parsed.out, md, 'utf8');
@@ -667,7 +986,7 @@ function main(argv) {
     }
     return threshold.failed ? 1 : 0;
   }
-  console.log(formatHuman(result, threshold));
+  console.log(formatHuman(result, threshold, exemption));
   return threshold.failed ? 1 : 0;
 }
 

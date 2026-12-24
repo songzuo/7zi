@@ -15,6 +15,7 @@ import {
   ReportLanguage,
   ReportTone,
   TimeRange,
+  CustomTimeRange,
 } from '@/lib/ai/reports/types'
 import {
   createErrorResponse,
@@ -30,28 +31,54 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    // R320-B（Q3，同类缺陷）：非法 JSON 属于客户端输入错误 → 400，不再兜底成 500
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return createValidationError('Invalid JSON body')
+    }
+
+    // R320-B（Q3，同类缺陷）：body 为 null / 非对象 → 400，避免读取 body.timeRange 抛 TypeError
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+      return createValidationError('Request body must be a JSON object')
+    }
+
+    const payload = body as {
+      templateId?: unknown
+      templateType?: unknown
+      timeRange?: unknown
+      customRange?: unknown
+      language?: unknown
+      tone?: unknown
+      variables?: unknown
+      filters?: unknown
+      includeCharts?: unknown
+      includeRawData?: unknown
+      includeInsights?: unknown
+      maxSections?: unknown
+    }
 
     // 验证必需字段
-    if (!body.timeRange) {
+    if (!payload.timeRange) {
       return createValidationError('timeRange is required')
     }
 
     // 构建请求
     const reportRequest: ReportGenerateRequest = {
-      templateId: body.templateId,
-      templateType: body.templateType as ReportTemplateType,
-      timeRange: body.timeRange as TimeRange,
-      customRange: body.customRange,
-      language: body.language as ReportLanguage,
-      tone: body.tone as ReportTone,
-      variables: body.variables,
-      filters: body.filters,
+      templateId: payload.templateId as string | undefined,
+      templateType: payload.templateType as ReportTemplateType,
+      timeRange: payload.timeRange as TimeRange,
+      customRange: payload.customRange as CustomTimeRange | undefined,
+      language: payload.language as ReportLanguage,
+      tone: payload.tone as ReportTone,
+      variables: payload.variables as Record<string, unknown> | undefined,
+      filters: payload.filters as Record<string, unknown> | undefined,
       options: {
-        includeCharts: body.includeCharts,
-        includeRawData: body.includeRawData,
-        includeInsights: body.includeInsights,
-        maxSections: body.maxSections,
+        includeCharts: payload.includeCharts as boolean | undefined,
+        includeRawData: payload.includeRawData as boolean | undefined,
+        includeInsights: payload.includeInsights as boolean | undefined,
+        maxSections: payload.maxSections as number | undefined,
       },
     }
 

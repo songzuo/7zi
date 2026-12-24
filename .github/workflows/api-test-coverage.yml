@@ -26,13 +26,21 @@
 #      该门禁独立于零测试门禁：即使某轮新增路由暂时没写测试，
 #      只要整体覆盖率仍达标，阈值门禁本身不会误伤。
 #
-# ⚠️ 现状说明：真实仓库当前仍有零测试路由（审计实测 19 条，覆盖率 90.3%，
-#    见 docs/reports/2026-12-24-R318-C-audit-tool-ci-gate.md 与
-#    docs/reports/2026-12-24-R319-C-audit-threshold-gate.md），
-#    因此本门禁 job 在补齐存量缺口前 **必定为红** —— 这是预期效果：
-#    它要拦住「新路由零测试入场」。存量缺口清零后本 job 自动转绿。
-#    后续建议：增加「基线豁免」模式（--baseline <file>），只对**新增**
-#    零测试路由失败，见 R318-C 报告「后续建议」一节。
+# 基线豁免门禁（R320-C 起）：
+#   3) 基线零测试门禁 —— `node scripts/audit-api-test-coverage.mjs --check --baseline <file>`
+#      基线文件（.github/api-test-coverage-baseline.txt）里列出的**存量**零测试路由被豁免，
+#      只对**基线之外的新增**零测试路由 → exit 1 → job 失败。
+#      基线文件由 `node scripts/audit-api-test-coverage.mjs --list-baseline --out <file>`
+#      生成（格式：每行 "<root id> <路由相对路径>"，# 开头为注释）。
+#      ⚠️ 阈值门禁（2）**始终按全量覆盖率**计算，不受基线豁免影响。
+#      ⚠️ 基线文件入库（提交）由维护者负责；CI 只读取它做门禁，
+#         并把「当前审计应得的基线」重新生成一份到 $RUNNER_TEMP 作为对照产物。
+#
+# ⚠️ 现状说明：真实仓库当前仍有 16 条零测试路由（覆盖率 91.8%，R320-C 实测），
+#    这 16 条已写入基线文件 .github/api-test-coverage-baseline.txt，
+#    因此本 job 在「补齐存量缺口 / 收缩基线」期间保持**绿**，
+#    同时仍能拦住**新增**的零测试路由（R320-C 新增能力）。
+#    存量缺口清零后应重新生成基线（--list-baseline）使其为空，本 job 继续为绿。
 # ==========================================
 
 name: API Test Coverage
@@ -46,6 +54,7 @@ on:
       - 'scripts/audit-api-test-coverage.mjs'
       - 'scripts/audit-api-test-coverage.test.mjs'
       - '.github/workflows/api-test-coverage.yml'
+      - '.github/api-test-coverage-baseline.txt'
   pull_request:
     branches: [main, develop]
     paths:
@@ -54,6 +63,7 @@ on:
       - 'scripts/audit-api-test-coverage.mjs'
       - 'scripts/audit-api-test-coverage.test.mjs'
       - '.github/workflows/api-test-coverage.yml'
+      - '.github/api-test-coverage-baseline.txt'
   workflow_dispatch:
 
 permissions:
@@ -97,14 +107,30 @@ jobs:
       - name: 审计工具自测
         run: node --test scripts/audit-api-test-coverage.test.mjs
 
-      # 门禁本体 1/2：零测试门禁 —— 有零测试路由 → exit 1 → job 失败
-      - name: API 契约测试覆盖门禁（零测试）
-        run: node scripts/audit-api-test-coverage.mjs --check
+      # 门禁本体 1/3：基线零测试门禁（R320-C）—— 只对「基线之外的新增」零测试路由失败
+      # 基线文件已入库；基线内的存量缺口被豁免，新增缺口 → exit 1 → job 失败
+      - name: API 契约测试覆盖门禁（基线豁免，零测试）
+        run: node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt
 
-      # 门禁本体 2/2：覆盖率阈值门禁（R319-C）—— 覆盖率低于阈值 → exit 1 → job 失败
+      # 门禁本体 2/3：覆盖率阈值门禁（R319-C）—— 覆盖率低于阈值 → exit 1 → job 失败
       # 独立于零测试门禁；阈值可由本文件 env.MIN_COVERAGE 调整
+      # ⚠️ 阈值按**全量**覆盖率计算，不受基线豁免影响
       - name: API 契约测试覆盖率阈值门禁
         run: node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"
+
+      # 门禁本体 3/3：基线文件维护（R320-C）
+      # 由当前审计结果重新生成一份「应有基线」到 $RUNNER_TEMP，作为对照产物上传；
+      # ⚠️ 不覆盖仓库里的基线文件（入库由维护者决定），本步骤本身不阻断 job。
+      - name: 生成当前基线（对照产物）
+        run: |
+          node scripts/audit-api-test-coverage.mjs --list-baseline --out "$RUNNER_TEMP/api-test-coverage-baseline.generated.txt"
+          echo "--- 当前审计应得的基线（对照用，未覆盖仓库基线文件）---"
+          cat "$RUNNER_TEMP/api-test-coverage-baseline.generated.txt"
+
+      # 基线报告（非阻断）：展示豁免/失败/过期条目，便于维护基线
+      - name: 基线豁免明细报告
+        if: always()
+        run: node scripts/audit-api-test-coverage.mjs --baseline .github/api-test-coverage-baseline.txt
 
       - name: 汇总覆盖审计结果
         if: always()
@@ -114,7 +140,16 @@ jobs:
             echo ""
             echo "- 仓库根：\`$GITHUB_WORKSPACE\`"
             echo "- 判定口径：同级 \`__tests__/\` 或同级 \`route*.test.ts\` / \`route*.spec.ts\`"
-            echo "- 零测试门禁：\`--check\`（存在零测试路由即失败）"
-            echo "- 覆盖率阈值门禁：\`--min-coverage $MIN_COVERAGE\`（实测覆盖率 ≥ 阈值即通过）"
+            echo "- 基线零测试门禁：\`--check --baseline .github/api-test-coverage-baseline.txt\`（基线内存量缺口豁免，基线外新增缺口即失败）"
+            echo "- 覆盖率阈值门禁：\`--min-coverage $MIN_COVERAGE\`（实测覆盖率 ≥ 阈值即通过，**按全量覆盖率计算，不受基线豁免影响**）"
             echo "- 零测试路由清单见上方门禁步骤输出"
+            echo "- 基线文件维护：\`node scripts/audit-api-test-coverage.mjs --list-baseline --out .github/api-test-coverage-baseline.txt\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传当前基线对照产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-coverage-baseline-generated
+          path: ${{ runner.temp }}/api-test-coverage-baseline.generated.txt
+          if-no-files-found: ignore
