@@ -257,7 +257,7 @@ export async function GET(request: NextRequest) {
         rules: alertRules,
       },
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -356,7 +356,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 400 }
     )
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -437,7 +437,7 @@ export async function DELETE(request: NextRequest) {
       },
       { status: 400 }
     )
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,

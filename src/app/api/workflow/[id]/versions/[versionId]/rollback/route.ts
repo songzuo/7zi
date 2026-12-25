@@ -12,6 +12,7 @@ import {
   createNotFoundError,
   createValidationError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface RouteParams {
   params: Promise<{ id: string; versionId: string }>
@@ -27,22 +28,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
     const { id: workflowId, versionId } = await params
 
-    // R323-B：非法 JSON 属于客户端输入错误 → 400（此前被 .catch(() => ({})) 静默吞掉，
-    // 非对象 body 也会在读 body.userId 时抛 TypeError → 500）。
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）。
     // 向后兼容：完全没有 body（Content-Length 为 0 / 无 body）仍按空对象处理 → 走成功路径。
-    let parsed: unknown = {}
-    const rawBody = await request.text()
-    if (rawBody.trim() !== '') {
-      try {
-        parsed = JSON.parse(rawBody)
-      } catch {
-        return createValidationError('请求体不是合法的 JSON')
-      }
-      // null / 数组 / 标量 body → 400，避免读取 body.userId 抛 TypeError
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return createValidationError('请求体必须是 JSON 对象')
-      }
+    const parsedResult = await readJsonBody(request, { allowEmpty: true })
+    if (!parsedResult.ok) {
+      return createValidationError(
+        parsedResult.reason === 'invalid-json' ? '请求体不是合法的 JSON' : '请求体必须是 JSON 对象'
+      )
     }
+    const parsed = parsedResult.data as unknown
     const body = parsed as { userId?: string }
 
     const version = await workflowVersionService.getVersion(versionId)

@@ -35,7 +35,7 @@ export async function GET(_request: NextRequest) {
       success: true,
       data: stats,
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -82,7 +82,7 @@ export async function DELETE(request: NextRequest) {
         message: deletedCount === -1 ? 'All cache cleared' : `${deletedCount} entries deleted`,
       },
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
         warmedUpCount: items.length,
       },
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,

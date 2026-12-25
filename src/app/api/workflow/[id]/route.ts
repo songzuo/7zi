@@ -17,6 +17,7 @@ import {
   createNotFoundError,
 } from '@/lib/api/error-handler'
 import { LRUCache } from '@/lib/cache/lru-cache'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // Cache instance for workflows - 5 minute TTL
 const workflowCache = new LRUCache<unknown>(500)
@@ -170,17 +171,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params
 
-    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
-    let parsed: unknown
-    try {
-      parsed = await request.json()
-    } catch {
-      return createValidationError('请求体不是合法的 JSON')
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
+    const parsedResult = await readJsonBody(request)
+    if (!parsedResult.ok) {
+      return createValidationError(
+        parsedResult.reason === 'invalid-json' ? '请求体不是合法的 JSON' : '请求体必须是 JSON 对象'
+      )
     }
-    // null / 数组 / 标量 body → 400，避免读取 body.name 抛 TypeError
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return createValidationError('请求体必须是 JSON 对象')
-    }
+    const parsed = parsedResult.data as unknown
     const body = parsed as {
       name?: unknown
       description?: unknown

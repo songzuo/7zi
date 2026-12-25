@@ -11,7 +11,7 @@
 
 import { NextRequest } from 'next/server'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
-import { conversationsStore, type AIConversation } from '@/lib/ai/conversations/store'
+import { conversationsStore } from '@/lib/ai/conversations/store'
 
 // ============================================
 // GET /api/ai/conversations

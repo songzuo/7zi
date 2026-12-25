@@ -19,6 +19,7 @@ import {
   createUnifiedSuccessResponse,
   createValidationErrorResponse,
 } from '@/lib/errors'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // Re-export for backward compatibility
 const _createValidationError = createValidationErrorResponse
@@ -522,18 +523,17 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withAuth(request, async (req, userId) => {
     try {
-      // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
+      // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
       // 放在 ensureTasksTable() 之前：非法 body 不应触发建表 DDL 副作用。
-      let parsed: unknown
-      try {
-        parsed = await request.json()
-      } catch {
-        return createValidationErrorResponse('Request body must be valid JSON')
+      const parsedResult = await readJsonBody(request)
+      if (!parsedResult.ok) {
+        return createValidationErrorResponse(
+          parsedResult.reason === 'invalid-json'
+            ? 'Request body must be valid JSON'
+            : 'Request body must be a JSON object'
+        )
       }
-      // null / 数组 / 标量 body → 400，避免读取 body.title 抛 TypeError
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return createValidationErrorResponse('Request body must be a JSON object')
-      }
+      const parsed = parsedResult.data as unknown
       const body = parsed as CreateTaskRequest
 
       ensureTasksTable()

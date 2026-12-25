@@ -36,6 +36,10 @@ const eslintConfig = [
       '**/*.spec.tsx',
       '__tests__/**',
       '__mocks__/**',
+      // R324-A：公共 helper 的单测文件需要真正被 lint（任务书要求 --max-warnings=0 门禁）。
+      // 只放开这一个文件，其余 __tests__ 仍按上面的规则忽略，
+      // 避免把同目录存量测试文件的 warning 引入门禁。
+      '!src/lib/api/__tests__/read-json-body.test.ts',
       // Config files
       '*.config.js',
       '*.config.ts',

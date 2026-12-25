@@ -7,38 +7,28 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { tenantAuthService } from '@/lib/auth/tenant'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 export async function POST(request: NextRequest) {
   try {
-    // R323-B：非法 JSON 属于客户端输入错误 → 400（此前落入 catch → 500）
-    let parsed: unknown
-    try {
-      parsed = await request.json()
-    } catch {
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
+    const parsedResult = await readJsonBody(request)
+    if (!parsedResult.ok) {
       return NextResponse.json(
         {
           success: false,
           error: {
             code: 'INVALID_REQUEST',
-            message: 'Request body must be valid JSON',
+            message:
+              parsedResult.reason === 'invalid-json'
+                ? 'Request body must be valid JSON'
+                : 'Request body must be a JSON object',
           },
         },
         { status: 400 }
       )
     }
-    // null / 数组 / 标量 body → 400，避免读取 body.token 抛 TypeError
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: {
-            code: 'INVALID_REQUEST',
-            message: 'Request body must be a JSON object',
-          },
-        },
-        { status: 400 }
-      )
-    }
+    const parsed = parsedResult.data as unknown
     const body = parsed as { token?: string }
 
     // 验证请求体

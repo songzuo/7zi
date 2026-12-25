@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
         stats,
       },
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -107,7 +107,7 @@ export async function DELETE(request: NextRequest) {
       success: true,
       message: `Cleared ${target}`,
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: result,
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         success: false,

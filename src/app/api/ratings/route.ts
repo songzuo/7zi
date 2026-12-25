@@ -26,6 +26,7 @@ import { getOptimizedRatingStats } from '@/lib/db/query-optimizations'
 import { LRUCache } from '@/lib/cache/lru-cache'
 import { resolveOptionalAuth, canAccessOwnedRecord } from '@/lib/api/optional-auth'
 import { parseBoundedIntParam } from '@/lib/api/pagination'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // Cache for ratings list - 2 minute TTL
 const ratingsCache = new LRUCache<unknown>(200)
@@ -253,21 +254,18 @@ export async function POST(request: NextRequest) {
   const metadata = logRequestStart(request)
 
   try {
-    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
-    let parsed: unknown
-    try {
-      parsed = await request.json()
-    } catch {
-      const response = await createValidationError('Request body must be valid JSON')
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
+    const parsedResult = await readJsonBody(request)
+    if (!parsedResult.ok) {
+      const response = await createValidationError(
+        parsedResult.reason === 'invalid-json'
+          ? 'Request body must be valid JSON'
+          : 'Request body must be a JSON object'
+      )
       logRequestComplete(metadata, response, startTime)
       return response
     }
-    // null / 数组 / 标量 body → 400，避免读取 body.target_type 抛 TypeError
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      const response = await createValidationError('Request body must be a JSON object')
-      logRequestComplete(metadata, response, startTime)
-      return response
-    }
+    const parsed = parsedResult.data as unknown
 
     // Validate request body
     const {

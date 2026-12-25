@@ -11,6 +11,7 @@ import {
   createErrorResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /**
  * POST /api/workflow/history/export
@@ -21,17 +22,16 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    // R323-B：非法 JSON 属于客户端输入错误 → 400（不再兜底成 500）
-    let parsed: unknown
-    try {
-      parsed = await request.json()
-    } catch {
-      return createValidationError('Request body must be valid JSON')
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
+    const parsedResult = await readJsonBody(request)
+    if (!parsedResult.ok) {
+      return createValidationError(
+        parsedResult.reason === 'invalid-json'
+          ? 'Request body must be valid JSON'
+          : 'Request body must be a JSON object'
+      )
     }
-    // null / 数组 / 标量 body → 400，避免读取 body.format 抛 TypeError
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return createValidationError('Request body must be a JSON object')
-    }
+    const parsed = parsedResult.data as unknown
     const body = parsed as { format?: string; filter?: HistoryQueryFilter }
     const format = body.format || 'json'
     const filter = body.filter || {}

@@ -20,6 +20,7 @@ import {
 } from '@/lib/api/error-handler'
 import { logRequestStart, logRequestComplete, logRequestError } from '@/lib/api/api-logger'
 import { resolveOptionalAuth } from '@/lib/api/optional-auth'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /** 匿名投票归属桶：与 ratings POST / DELETE 的匿名语义保持一致 */
 const ANONYMOUS_USER_ID = 'anonymous'
@@ -58,23 +59,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const { id } = await params
 
-    // 解析请求体；非法 JSON 直接按校验错误处理（而不是掉进 500）。
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
-      const response = await createValidationError('Request body must be valid JSON')
-      logRequestComplete(metadata, response, startTime)
-      return response
-    }
-
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    // R324-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）。
+    const parsedResult = await readJsonBody(request)
+    if (!parsedResult.ok) {
       const response = await createValidationError(
-        'helpful (or is_helpful) must be a boolean'
+        parsedResult.reason === 'invalid-json'
+          ? 'Request body must be valid JSON'
+          : 'helpful (or is_helpful) must be a boolean'
       )
       logRequestComplete(metadata, response, startTime)
       return response
     }
+
+    const body = parsedResult.data
 
     const payload = body as Record<string, unknown>
     const hasHelpful = 'helpful' in payload
