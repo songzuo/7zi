@@ -9,6 +9,7 @@ import { ExportService, ExportRequest } from '@/lib/export/service/export-servic
 import { FilterOperator, FilterCondition, SortOptions } from '@/lib/export/utils/filter-parser'
 import { authMiddleware } from '@/middleware/auth.middleware'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   TASK_FIELDS,
   TASK_FIELD_NAMES,
@@ -137,15 +138,23 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    let body: AsyncExportRequestBody
-    try {
-      body = (await request.json()) as AsyncExportRequestBody
-    } catch {
+    const json = await readJsonBody<AsyncExportRequestBody>(request)
+    if (!json.ok) {
+      // R326-A（export 族）：invalid-json（语法错误 / 空 body）沿用既有中文文案
+      // 「请求体不是合法 JSON」；invalid-body（null / 数组 / 标量）不是「JSON 语法」
+      // 问题，交由下方 T857 必填字段校验统一给出「缺少必填字段」。
+      if (json.reason === 'invalid-json') {
+        return NextResponse.json(
+          { error: '请求体不是合法 JSON' },
+          { status: 400 }
+        )
+      }
       return NextResponse.json(
-        { error: '请求体不是合法 JSON' },
+        { error: '缺少必填字段: format, filename' },
         { status: 400 }
       )
     }
+    const body = json.data
 
     // 验证必填字段（T857：JSON null 体时 body.format 会抛 TypeError 落 500，应为 400）
     if (!body || typeof body !== 'object' || !body.format || !body.filename) {

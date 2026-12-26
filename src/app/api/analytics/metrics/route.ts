@@ -26,6 +26,7 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { parseIntParamStrict, API_MAX_LIMIT } from '@/lib/api/pagination'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // ============================================================================
 // Cache Manager Instance
@@ -561,7 +562,7 @@ export async function POST(request: NextRequest) {
   try {
     // 请求体解析失败是**客户端错误**（400），不是服务端错误（500）。
     // 原来直接让 SyntaxError 落到外层 catch → 返回 500，语义错误。
-    let body: {
+    type MetricsPostBody = {
       page?: number
       limit?: number
       timeRange?: TimeRange
@@ -574,20 +575,16 @@ export async function POST(request: NextRequest) {
       metrics?: string[]
       compareWith?: TimeRange
     }
-    try {
-      body = await request.json()
-    } catch (parseError) {
-      logger.error('Analytics POST invalid JSON body', parseError, { category: 'analytics' })
-      return await createErrorResponse(
-        parseError instanceof Error ? parseError : new Error('Invalid request body'),
-        400
-      )
-    }
-    // JSON 合法但不是对象（null / 数组 / 数字）→ 同样是客户端错误，
-    // 否则下面的 body.page 解引用会抛 TypeError → 500。
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    // R326-A：统一走 readJsonBody —— 非法 JSON → 400；JSON 合法但不是对象 → 400。
+    const parsed = await readJsonBody<MetricsPostBody>(request)
+    if (!parsed.ok) {
+      logger.error('Analytics POST invalid JSON body', new Error(parsed.reason), {
+        category: 'analytics',
+      })
+      // 契约保持不变：非对象 body 的错误文案仍是 'Invalid request body'。
       return await createValidationError('Invalid request body')
     }
+    const body = parsed.data
     // 用 ?? 而不是 ||：|| 会把合法的 0 吞成默认值（0 || 1 === 1），
     // 导致下面 page < 1 的校验永远不触发（page=0 被静默改成 1）。
     const page = body.page ?? 1

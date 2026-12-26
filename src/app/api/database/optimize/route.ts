@@ -69,6 +69,7 @@ import { logger } from '@/lib/logger'
 import { createValidationError, createErrorResponse } from '@/lib/api/error-handler'
 import { z } from 'zod'
 import { withAdmin, RBACUserContext } from '@/lib/auth/middleware-rbac'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /**
  * Database operation schema
@@ -137,10 +138,15 @@ export async function GET(request: NextRequest) {
  */
 async function POSTHandler(_request: NextRequest, context: RBACUserContext) {
   try {
-    const body = await _request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(_request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
 
     // Validate request body
-    const validation = dbOperationsSchema.safeParse(body)
+    const validation = dbOperationsSchema.safeParse(parsed.data)
 
     if (!validation.success) {
       const errors: Record<string, string> = {}
@@ -291,7 +297,13 @@ export async function POST(request: NextRequest) {
  */
 async function PUTHandler(request: NextRequest, context: RBACUserContext) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     if (!body || typeof body !== 'object' || !body.config) {
       return createValidationError('Missing config parameter in request body')

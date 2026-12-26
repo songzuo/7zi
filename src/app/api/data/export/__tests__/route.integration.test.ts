@@ -485,11 +485,12 @@ describe('/api/data/export', () => {
         body: 'invalid json',
       })
 
-      // 路由把 body 解析异常兜在 try/catch 里 → 500（不是 reject）
+      // 契约依据：docs/API-ENDPOINTS.md 附录 B「通用请求体语义」——
+      // 非法 JSON 属于客户端输入错误 → 400（不是 500）。
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
       expect(data.success).toBe(false)
       expect(data.error).toBeDefined()
     })

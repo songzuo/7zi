@@ -61,6 +61,7 @@ import {
 } from '@/lib/api/error-handler'
 import { withRateLimit, RATE_LIMIT_PRESETS } from '@/lib/api-rate-limit'
 import { withCSRF } from '@/lib/middleware/csrf'
+import { readJsonBody } from '@/app/api/_lib/read-json-body'
 
 /**
  * API 上下文
@@ -324,19 +325,25 @@ export const POST = withRateLimit(
       const ctx: ApiContext = { user, request }
       const projectController = new ProjectController()
 
-      let body: unknown
-      try {
-        body = await request.json()
-      } catch (_error) {
-        return createErrorResponse(new Error('Invalid JSON'), 400, {})
+      // 用公共 helper readJsonBody 统一读取 body，区分两类客户端输入错误：
+      // - `invalid-json`：请求体不是合法 JSON → 400 'Invalid JSON'（与现状文案一致）
+      // - `invalid-body`：JSON 合法但不是对象（null / 数组 / 标量）→ 400 'Invalid request body'
+      // 鉴权顺序不变：401（未知用户）判断仍在 body 解析之前；
+      // 403（权限）由控制器装饰器在 body 解析之后检查，顺序与改造前一致。
+      const parsedBody = await readJsonBody<Record<string, unknown>>(request)
+
+      if (!parsedBody.ok) {
+        return createErrorResponse(
+          new Error(
+            parsedBody.reason === 'invalid-json' ? 'Invalid JSON' : 'Invalid request body'
+          ),
+          400,
+          {}
+        )
       }
 
       // Validate required fields
-      if (!body || typeof body !== 'object') {
-        return createErrorResponse(new Error('Invalid request body'), 400, {})
-      }
-
-      const data = body as ProjectCreateData
+      const data = parsedBody.data as unknown as ProjectCreateData
 
       if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
         return createErrorResponse(new Error('Project name is required'), 400, {})

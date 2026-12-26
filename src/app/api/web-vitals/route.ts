@@ -20,6 +20,7 @@ import { logger } from '@/lib/logger'
 import { parseBoundedIntParam, API_MIN_TREND_DAYS, API_MAX_TREND_DAYS } from '@/lib/api/pagination'
 import { getWebVitalsDB } from '@/lib/web-vitals-db'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // ============================================
 // 类型定义
@@ -184,7 +185,13 @@ function calculatePerformanceScore(metrics: WebVitalMetric[]): number {
 export async function POST(request: NextRequest) {
   try {
     // 解析请求体
-    const body: WebVitalsReport = await request.json()
+    const parsed = await readJsonBody<WebVitalsReport>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // 验证数据
     if (!body.metrics || !Array.isArray(body.metrics)) {

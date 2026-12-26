@@ -244,14 +244,16 @@ describe('POST /api/search/history —— 写入', () => {
     expect(body.data.entry.target).toBeUndefined()
   })
 
-  it('body 非法 JSON → 500', async () => {
+  // 契约依据：docs/API-ENDPOINTS.md 附录 B「通用请求体语义」——
+  // 非法 JSON 属于客户端输入错误 → 400（不是 500）。
+  it('body 非法 JSON → 400（客户端错误，非 500）', async () => {
     const req = new NextRequest('http://localhost:3000/api/search/history', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', authorization: `Bearer ${VALID_TOKEN}` },
       body: 'not-json',
     })
     const res = await POST(req)
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     const body = await res.json()
     expect(body.success).toBe(false)
   })

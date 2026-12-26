@@ -1,7 +1,7 @@
 # 7zi Project API Endpoints Summary
 
 **Generated**: 2026-03-21
-**最后更新**: 2026-12-23 — R311-C 扩写：本文档已从「仅覆盖 50 个路由文件 / 81 个方法（36%）」扩写为 **覆盖全部 138 个路由文件 / 243 个导出方法（100%）**；Quick Reference / By Category 逐族补齐（30 个路由族小节），并新增动态路由族一致性测试（漏记任一路由族即测试变红）。R316-B 补记 R315-A 新增的 `/api/projects/[id]`（GET / DELETE），总数同步为 138 路由文件 / 243 方法。
+**最后更新**: 2026-12-26 — R330-C 复核实测状态（本轮采样 06:25–06:40 CST）：后端收敛 **71** / 共 **138** 个 `route.ts`，前端收敛 **35** / 共 **58** 个；契约测试 **196** 路由 **100.0%**（后端 138 + 前端 58，零测试 0，基线豁免 0 条）；裸 JSON 门禁命中 **0 条**（exit 0）；`tsc --noEmit` **0** 错误；`src/app/api` 测试套件 **14 个文件失败 / 24 个用例失败**（R330-A 修复中，详见 `docs/reports/2026-12-26-R330-C-docs-sync.md`）｜ 2026-12-26 — R328-C 校正 Appendix B 的「待校正」占位标记为实测定稿值（后端收敛 71 / 共 138 个 `route.ts`，前端收敛 35 / 共 58 个；裸 JSON 门禁命中 0 条；契约测试 196 路由 100.0%）｜ 2026-12-25 — R326-C 追加 Appendix B「通用请求体语义：非法 JSON → 400」（R323–R326 全仓收敛；路由数 138 / 方法数 243 不变）｜ 2026-12-23 — R311-C 扩写：本文档已从「仅覆盖 50 个路由文件 / 81 个方法（36%）」扩写为 **覆盖全部 138 个路由文件 / 243 个导出方法（100%）**；Quick Reference / By Category 逐族补齐（30 个路由族小节），并新增动态路由族一致性测试（漏记任一路由族即测试变红）。R316-B 补记 R315-A 新增的 `/api/projects/[id]`（GET / DELETE），总数同步为 138 路由文件 / 243 方法。
 **Version**: 0.3.0
 
 ## Quick Reference
@@ -1144,10 +1144,72 @@ src/app/api/
 
 ---
 
+## Appendix B — 通用请求体语义：非法 JSON → 400（R323–R326）
+
+> 本附录记录 R323–R326 这条线对**所有**带 JSON 请求体的端点统一后的请求体解析语义。
+> 它是**跨端点的通用约定**，不改变任何端点的方法数、路由文件数与成功路径语义。
+
+### B.1 语义
+
+| 请求体形态 | 旧语义 | 现语义 | 说明 |
+| --- | --- | --- | --- |
+| **非法 JSON**（语法错误，如 `not-json`、截断的 JSON） | `500 INTERNAL_ERROR` | **`400`** | 客户端输入错误，不应是服务端错误 |
+| **空 body**（空串 / 纯空白） | `500` 或被静默吞掉 | **`400`** | 除非端点显式声明「允许空 body」 |
+| **合法 JSON 但顶层是 `null` / 标量**（数字 / 字符串 / 布尔） | `500`（解引用 `body.xxx` 抛 `TypeError`） | **`400`** | 形状不符合「JSON 对象」契约 |
+| **合法 JSON 但顶层是数组** | `500` | **`400`** | 除非端点显式声明「允许数组」 |
+| 合法 JSON 对象 | 正常 | **不变** | 字段校验、鉴权顺序、状态码、响应体结构一律不变 |
+
+### B.2 实现方式
+
+统一走公共工具函数 `readJsonBody`：
+
+| 端 | 工具路径 | 导入别名 |
+| --- | --- | --- |
+| 后端主仓 `src/app/api/**` | `src/lib/api/read-json-body.ts` | `@/lib/api/read-json-body` |
+| 前端子应用 `7zi-frontend/src/app/api/**` | `7zi-frontend/src/app/api/_lib/read-json-body.ts` | `@/app/api/_lib/read-json-body` |
+
+两份实现**逐行等价**（仅注释里的任务编号不同），返回结构统一为：
+
+- 成功 → `{ ok: true, data }`
+- 失败 → `{ ok: false, reason }`，其中
+  - `reason: 'invalid-json'` — 空 body 或 JSON 语法非法
+  - `reason: 'invalid-body'` — JSON 合法但顶层是 `null` / 标量 / 数组
+
+选项：`allowEmpty`（允许空 body）、`emptyValue`（空 body 的默认值）、`allowArray`（允许顶层数组）。
+
+**完整契约见 [`docs/API_UTILITIES_CONTRACT.md` §9](./API_UTILITIES_CONTRACT.md)**（含签名、语义表、典型接入姿势与前后端一致性说明）。
+
+### B.3 不变式
+
+1. **鉴权 / 限流检查仍在 body 解析之前** —— `401` / `403` 的触发顺序与语义不变。
+2. **成功路径语义一律不变** —— 字段校验规则、状态码、响应体结构均不变。
+3. 端点若本就允许空 body / 允许数组，用 `allowEmpty` / `allowArray` / `emptyValue` **显式表达**，而非放任默认值。
+
+### B.4 回归防护
+
+裸 `await request.json()` / `await req.json()` 的回归由静态门禁阻断：
+
+```bash
+node scripts/audit-api-test-coverage.mjs --check-json-guard
+```
+
+命中 → exit 1（CI 独立 step，未加 `continue-on-error` / `|| true`）。详见 `CHANGELOG.md` 的 `[未发布] / 2026-12-25` 段落。
+
+> ✅ **数字已定稿（R328-C，2026-12-26）**：
+> - 后端 `src/app/api/**` 共 **138** 个 `route.ts`，其中 **71** 个已收敛到 `readJsonBody`；
+> - 前端 `7zi-frontend/src/app/api/**` 共 **58** 个 `route.ts`，其中 **35** 个已收敛；
+> - 静态门禁实测：**扫描 203 个文件（跳过测试文件 348 个）｜裸 json 解析命中 0 条 → 通过**（exit 0）；
+> - 契约测试覆盖：**196 个路由 100.0%**（后端 138 + 前端 58，零测试 0），基线条目 **0 条**。
+>
+> 实测命令与完整报告见 [`docs/reports/2026-12-26-R328-C-docs-finalize.md`](./reports/2026-12-26-R328-C-docs-finalize.md)
+> 与 [`docs/reports/2026-12-25-R326-A-backend-json-convergence.md`](./reports/2026-12-25-R326-A-backend-json-convergence.md)。
+
+---
+
 ## Documentation
 
 - Full API documentation: [`docs/api/API-DOCUMENTATION.md`](./api/API-DOCUMENTATION.md)
 - Authoritative reference: root [`API.md`](../API.md)
 - Archived snapshot (2026-04-30): [`docs/API.md`](./API.md) — 以根 `API.md` 为准
 
-**Last updated**: 2026-12-23 (R310-C · 补齐 Workflow / Ratings / Tenants 三组端点 + 机器可校验的一致性测试)
+**Last updated**: 2026-12-25 (R326-C · 新增 Appendix B「通用请求体语义：非法 JSON → 400」（R323–R326）；路由数 / 方法数 / 成功路径语义均不变)

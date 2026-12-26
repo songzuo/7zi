@@ -204,9 +204,9 @@ describe('T747 rate-limit POST', () => {
     expect(res.status).toBe(404)
   })
 
-  it('非法 JSON body → 500（request.json() 抛错落外层 catch）', async () => {
+  it('非法 JSON body → 400（R329-A 新契约）', async () => {
     const res = await POST(postReq('/api/rate-limit/adjust', '{not-json'))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
   })
 
   it('POST 裸路径 → 404', async () => {

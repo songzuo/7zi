@@ -317,7 +317,8 @@ describe('POST /api/vitals', () => {
 
       const response = await POST(request)
 
-      expect(response.status).toBe(500)
+      // R329-A 新契约：非法 JSON → 400（不再是 500）
+      expect(response.status).toBe(400)
     })
 
     it('空请求体应该返回验证错误', async () => {

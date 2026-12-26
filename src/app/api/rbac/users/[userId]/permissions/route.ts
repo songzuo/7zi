@@ -9,6 +9,7 @@ import { Permission, Role } from '@/lib/permissions/types'
 import { getUserRoles } from '@/lib/permissions/repository'
 import { hasAnyPermission, hasAllPermissions, hasAnyRole, hasAllRoles, getPermissionsForRoles } from '@/lib/permissions/rbac'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface RouteContext {
   params: Promise<{ userId: string }>
@@ -72,7 +73,21 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   return withUserAuth(request, async (req, context) => {
     try {
       const { userId } = await params
-      const body = await req.json()
+      const parsed = await readJsonBody<Record<string, unknown>>(req)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsed.data
       const { permissions, checkType = 'all', roles: roleChecks } = body
 
       // 用户只能检查自己的权限，除非是管理员

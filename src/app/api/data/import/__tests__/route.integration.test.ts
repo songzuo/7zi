@@ -876,12 +876,16 @@ describe('/api/data/import', () => {
         body: 'invalid json{{{',
       })
 
+      // 契约依据：docs/API-ENDPOINTS.md 附录 B「通用请求体语义」——
+      // 请求体本身非法 JSON → 400 + 'Invalid JSON body'（请求体层解析失败）；
+      // 「Failed to parse data」是 body 合法但 data 字段内层 JSON 解析失败的分支
+      // （见下方 T1010 用例）。
       const response = await POST(request)
       const data = await response.json()
 
       expect(response.status).toBe(400)
       expect(data.success).toBe(false)
-      expect(data.error).toBe('Failed to parse data')
+      expect(data.error).toBe('Invalid JSON body')
     })
 
     it('should handle import errors', async () => {

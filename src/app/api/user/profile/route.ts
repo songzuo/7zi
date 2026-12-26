@@ -23,6 +23,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getUserById, updateUser } from '@/lib/auth/repository'
 import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface ProfileResponse {
   id: string
@@ -164,14 +165,14 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: queryIdor.message }, { status: 403 })
     }
 
-    let body: Record<string, unknown>
-    try {
-      const parsed = await request.json()
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 })
-      }
-      body = parsed as Record<string, unknown>
-    } catch {
+    // R326-A：统一走 readJsonBody —— 非法 JSON / 空 body → 400；JSON 合法但不是对象 → 400。
+    // 两种失败在原实现里返回的文案完全相同（'Invalid JSON body'），此处保持不变。
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 })
+    }
+    const body = parsed.data
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 })
     }
 

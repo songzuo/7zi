@@ -623,6 +623,276 @@ export function groupKey(relToRoot) {
   return segs.length > 1 ? segs[0] : '(root)';
 }
 
+/* ================================================================
+ * R325-B：裸 JSON 解析静态门禁（json guard）
+ * ================================================================
+ *
+ * 背景：R323/R324/R325 这条线的目标是「API 路由收到非法 JSON 时返回 400
+ * 而不是 500」，公共 helper `readJsonBody`（后端 `src/lib/api/read-json-body.ts`、
+ * 前端 `7zi-frontend/src/app/api/_lib/read-json-body.ts`）就是为此而生。
+ * 但 helper 收敛是**人工**完成的 —— 没有机制阻止后来者再写回裸解析。
+ *
+ * 本节提供一道**静态门禁**：扫描两处路由根下��� API 实现文件，
+ * 检出「文件内存在裸 `await request.json()` / `await req.json()` 调用
+ * 且文件内没有 `readJsonBody`」的残留实现。
+ *
+ * 判定口径（刻意保守，避免误报红）：
+ *   - 命中：文件内（去掉注释后）出现 `await request.json()` / `await req.json()`
+ *     （允许换行 / 多空格变体）**且** 同文件内**没有** `readJsonBody` 标识符；
+ *   - 不命中：同文件内已出现 `readJsonBody`（导入 / 调用 / 定义任意一种）；
+ *   - 不命中：文件仅在**注释**里提到 `request.json()`（注释在匹配前被剥离）；
+ *   - 不命中：测试文件（`__tests__/**` 目录内、`*.test.ts` / `*.spec.ts`）—— 一律跳过；
+ *   - 扫描范围与既有审计器一致：`src/app/api`（backend）与
+ *     `7zi-frontend/src/app/api`（frontend）两处路由根下的 **API 实现文件**
+ *     （.ts / .tsx，含非 route.ts 的实现文件如 `rate-limit-example.ts`）。
+ *
+ * ⚠️ 已知局限（登记在报告里，不夸大能力）：
+ *   - 只做**文本级**匹配，不做 AST / 类型分析（`await request.json()` 写在
+ *     模板字符串 / 正则字面量里属于理论误报，仓内不存在）；
+ *   - 不判断该裸解析是否**已被 try/catch 兜住** —— 门禁口径是
+ *     「是否走 readJsonBody」，语义兜底与 helper 收敛是两件事；
+ *   - `readJsonBody` 例外按**标识符出现**判定（含注释），比「调用出现」更保守
+ *     （宁可少报红，不可误伤）。
+ */
+
+/** 裸 JSON 解析调用形态：`await request.json()` / `await req.json()`。 */
+export const BARE_JSON_CALL_RE = /\bawait\s+(?:request|req)\s*\.\s*json\s*\(/g;
+
+/** 公共 helper 标识符（R324-A 后端 / R323-C 前端同名工具）。 */
+export const JSON_GUARD_HELPER = 'readJsonBody';
+
+/** helper 例外判定：文件内出现该标识符即视为已走兜底。 */
+export const JSON_GUARD_HELPER_RE = new RegExp(`\\b${JSON_GUARD_HELPER}\\b`);
+
+/**
+ * 判定某路径是否为测试文件（一律跳过）。
+ * 口径：路径任一段为 `__tests__`，或文件名形如 `*.test.ts` / `*.spec.ts`。
+ * @param {string} relPath 相对仓库根的 POSIX 路径
+ * @returns {boolean}
+ */
+export function isJsonGuardTestFile(relPath) {
+  const p = String(relPath || '');
+  const segs = p.split('/');
+  if (segs.includes(TEST_DIR)) return true;
+  const base = segs[segs.length - 1] ?? '';
+  return TEST_FILE_RE.test(base);
+}
+
+/**
+ * 剥离源码中的注释（**保留换行**，以便行号仍与原文对齐）。
+ *
+ * 处理：行注释 `//`、块注释 `/* ... *\/`；字符串字面量（单引号 / 双引号 /
+ * 模板字符串）内容**原样保留**（模板字符串内可能存在真实代码）。
+ * 不处理正则字面量（仓内不存在含目标模式的正则）。
+ *
+ * @param {string} src 源码文本
+ * @returns {string} 剥离注释后的文本
+ */
+export function stripComments(src) {
+  const s = String(src ?? '');
+  const n = s.length;
+  let out = '';
+  let i = 0;
+  let state = 'code';
+  while (i < n) {
+    const c = s[i];
+    const c2 = i + 1 < n ? s[i + 1] : '';
+    if (state === 'code') {
+      if (c === '/' && c2 === '/') {
+        state = 'line';
+        out += '  ';
+        i += 2;
+        continue;
+      }
+      if (c === '/' && c2 === '*') {
+        state = 'block';
+        out += '  ';
+        i += 2;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        state = c === "'" ? 'sq' : c === '"' ? 'dq' : 'tpl';
+        out += c;
+        i += 1;
+        continue;
+      }
+      out += c;
+      i += 1;
+      continue;
+    }
+    if (state === 'line') {
+      if (c === '\n') {
+        state = 'code';
+        out += c;
+      } else {
+        out += ' ';
+      }
+      i += 1;
+      continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && c2 === '/') {
+        state = 'code';
+        out += '  ';
+        i += 2;
+        continue;
+      }
+      out += c === '\n' ? '\n' : ' ';
+      i += 1;
+      continue;
+    }
+    // 字符串 / 模板字符串：内容原样保留（含换行）
+    if (c === '\\') {
+      out += c + (c2 ?? '');
+      i += 2;
+      continue;
+    }
+    if (
+      (state === 'sq' && c === "'") ||
+      (state === 'dq' && c === '"') ||
+      (state === 'tpl' && c === '`')
+    ) {
+      state = 'code';
+      out += c;
+      i += 1;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * 在单份源码中检出裸 JSON 解析调用（R325-B）。
+ *
+ * @param {string} source 源码文本
+ * @param {string} file 文件标识（相对路径，仅用于回填命中项）
+ * @returns {Array<{ file: string, line: number, text: string }>}
+ */
+export function parseJsonGuardHits(source, file) {
+  const src = String(source ?? '');
+  const stripped = stripComments(src);
+  const srcLines = src.split('\n');
+  const out = [];
+  const re = new RegExp(BARE_JSON_CALL_RE.source, 'g');
+  let m;
+  while ((m = re.exec(stripped)) !== null) {
+    const line = stripped.slice(0, m.index).split('\n').length;
+    out.push({
+      file,
+      line,
+      text: (srcLines[line - 1] ?? '').trim().slice(0, 240),
+    });
+  }
+  return out;
+}
+
+/**
+ * 收集两处路由根下的 API 实现文件（R325-B 扫描候选）。
+ *
+ * 排除：`node_modules` / `.git` / `.next` / `dist` 等生成物目录、`__tests__` 目录
+ * 内部的测试文件（测试文件仍会被计入 skipped 统计）、`*.d.ts`。
+ *
+ * @param {string} root 仓库根绝对路径
+ * @param {string} [rootFilter] 'all'（默认）/ 'backend' / 'frontend'
+ * @returns {{ files: Array<{ root: string, rel: string, abs: string }>, roots: Array<object>, error?: string }}
+ */
+export function collectJsonGuardFiles(root, rootFilter = 'all') {
+  const filter = String(rootFilter || 'all');
+  const known = new Set(ROUTE_ROOTS.map((r) => r.id));
+  if (filter !== 'all' && !known.has(filter)) {
+    return {
+      files: [],
+      roots: [],
+      error: `未知 root id "${filter}"（可选：${[...known].join(' / ')} / all）`,
+    };
+  }
+  const selected = ROUTE_ROOTS.filter((r) => filter === 'all' || r.id === filter);
+  const files = [];
+  const roots = [];
+  let existingRoots = 0;
+  for (const r of selected) {
+    const absRoot = path.join(root, r.rel);
+    const exists = fs.existsSync(absRoot) && fs.statSync(absRoot).isDirectory();
+    if (exists) existingRoots += 1;
+    roots.push({ id: r.id, label: r.label, relRoot: r.rel, exists });
+    if (!exists) continue;
+    const stack = [absRoot];
+    while (stack.length > 0) {
+      const cur = stack.pop();
+      let entries = [];
+      try {
+        entries = fs.readdirSync(cur, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries) {
+        const abs = path.join(cur, e.name);
+        if (e.isDirectory()) {
+          if (EXCLUDED_DIRS.has(e.name)) continue;
+          stack.push(abs);
+          continue;
+        }
+        if (!e.isFile()) continue;
+        if (!/\.tsx?$/.test(e.name)) continue;
+        if (e.name.endsWith('.d.ts')) continue;
+        const rel = toPosix(path.relative(root, abs));
+        files.push({ root: r.id, rel, abs });
+      }
+    }
+  }
+  if (existingRoots === 0) {
+    return {
+      files: [],
+      roots,
+      error: `找不到任何路由根（已选：${selected.map((r) => r.rel).join(' / ')}）`,
+    };
+  }
+  files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  return { files, roots };
+}
+
+/**
+ * 扫描候选文件，检出裸 JSON 解析残留（R325-B）。
+ *
+ * @param {Array<{ root: string, rel: string, abs: string }|string>} files 候选文件
+ * @returns {{ scanned: number, skipped: number, hits: Array<object>, count: number, passed: boolean }}
+ */
+export function scanJsonGuard(files) {
+  const hits = [];
+  let scanned = 0;
+  let skipped = 0;
+  for (const entry of Array.isArray(files) ? files : []) {
+    const abs = typeof entry === 'string' ? entry : entry.abs;
+    const rel = typeof entry === 'string' ? entry : entry.rel;
+    const rootId = typeof entry === 'string' ? '' : entry.root ?? '';
+    if (!abs) continue;
+    if (isJsonGuardTestFile(rel)) {
+      skipped += 1;
+      continue;
+    }
+    let src = '';
+    try {
+      src = fs.readFileSync(abs, 'utf8');
+    } catch {
+      continue;
+    }
+    scanned += 1;
+    // 例外：文件内已出现 readJsonBody（导入 / 调用 / 定义任意一种）→ 不命中
+    if (JSON_GUARD_HELPER_RE.test(src)) continue;
+    for (const h of parseJsonGuardHits(src, rel)) {
+      hits.push({ root: rootId, file: h.file, line: h.line, text: h.text });
+    }
+  }
+  hits.sort((a, b) => {
+    if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+    return a.line - b.line;
+  });
+  return { scanned, skipped, hits, count: hits.length, passed: hits.length === 0 };
+}
+
+
 /**
  * 覆盖率阈值判定（R319-C）。
  *
@@ -995,7 +1265,7 @@ export function audit(root) {
 }
 
 /** 人类可读文本输出。 */
-export function formatHuman(result, threshold = null, exemption = null) {
+export function formatHuman(result, threshold = null, exemption = null, jsonGuard = null) {
   const L = [];
   L.push(`API 路由契约测试覆盖审计：${result.root}`);
   L.push(
@@ -1027,6 +1297,17 @@ export function formatHuman(result, threshold = null, exemption = null) {
     L.push(
       `覆盖率阈值门禁：实测 ${threshold.actualPercent.toFixed(1)}%｜阈值 ≥ ${threshold.minCoverage}% → ${verdict}`,
     );
+  }
+  if (jsonGuard) {
+    L.push(
+      `JSON 解析门禁（R325-B）：扫描 ${jsonGuard.scanned} 个文件（跳过测试文件 ${jsonGuard.skipped} 个）｜裸 json 解析命中 ${jsonGuard.count} 条 → ${jsonGuard.passed ? '通过' : '未通过'}`,
+    );
+    if (!jsonGuard.passed) {
+      L.push(`裸 JSON 解析命中清单（应改用 readJsonBody，共 ${jsonGuard.count} 条）：`);
+      for (const h of jsonGuard.hits) {
+        L.push(`  · ${h.file}:${h.line}：${h.text}`);
+      }
+    }
   }
   if (exemption && exemption.applied) {
     L.push(
@@ -1098,7 +1379,7 @@ export function formatHuman(result, threshold = null, exemption = null) {
  * @param {number|null} gateExitCode 本次进程的实际退出码（门禁口径）；
  *        不传时退化为 R318-C 语义（是否存在零测试路由 ? 1 : 0）。
  */
-export function formatJson(result, threshold = null, gateExitCode = null, exemption = null) {
+export function formatJson(result, threshold = null, gateExitCode = null, exemption = null, jsonGuard = null) {
   const t = threshold ?? { minCoverage: null, actualPercent: Number((result.totals.coverageRate * 100).toFixed(4)), passed: true, failed: false, exitCode: 0 };
   const legacyExitCode = result.ok && !t.failed ? 0 : 1;
   const ex = exemption ?? {
@@ -1113,15 +1394,34 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
     coverageRateAll: result.totals.coverageRate,
     coverageRateExempt: result.totals.coverageRate,
   };
+  const jg = jsonGuard ?? {
+    applied: false,
+    rootFilter: 'all',
+    scanned: 0,
+    skipped: 0,
+    count: 0,
+    passed: true,
+    exitCode: 0,
+    hits: [],
+  };
+  // R325-B：裸 JSON 门禁参与总门禁判定（未开启 --check-json-guard 时 passed 恒为 true → 不影响）
+  const guardFailed = jg.applied && jg.passed === false;
+  const baseExitCode = ex.applied
+    ? (ex.failureCount === 0 && !t.failed ? 0 : 1)
+    : legacyExitCode;
+  const totalExitCode = guardFailed ? 1 : baseExitCode;
+  // gateExitCode === null 时的退化口径严格保持改前语义（R318-C：legacyExitCode），
+  // 仅在其上叠加裸 JSON 门禁（guardFailed → 1）。
+  const fallbackGateExitCode = guardFailed ? 1 : legacyExitCode;
   return JSON.stringify(
     {
       ok: result.ok,
-      // exitCode = 门禁判定（零测试门禁 AND 覆盖率阈值门禁）；
+      // exitCode = 门禁判定（零测试门禁 AND 覆盖率阈值门禁 AND 裸 JSON 门禁）；
       // 与 R318-C 语义兼容：未启用阈值时等于「是否存在零测试路由 ? 1 : 0」；
       // 启用基线豁免（R320-C）时，零测试门禁只看「基线之外」的新增缺口。
-      exitCode: ex.applied ? (ex.failureCount === 0 && !t.failed ? 0 : 1) : legacyExitCode,
+      exitCode: totalExitCode,
       // gateExitCode = 本次进程的实际退出码（未启用 --check 时仅由阈值门禁决定）
-      gateExitCode: gateExitCode === null ? legacyExitCode : gateExitCode,
+      gateExitCode: gateExitCode === null ? fallbackGateExitCode : gateExitCode,
       root: result.root,
       generatedAt: result.generatedAt,
       totals: result.totals,
@@ -1136,6 +1436,22 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
       // R321-B：未覆盖原因码（null = 单纯没有测试文件）
       uncoveredReasons: Object.fromEntries(result.uncoveredReasons ?? new Map()),
       threshold: t,
+      // R325-B：裸 JSON 解析静态门禁信息（未启用 --check-json-guard 时 applied=false）
+      jsonGuard: {
+        applied: jg.applied,
+        rootFilter: jg.rootFilter ?? 'all',
+        scanned: jg.scanned ?? 0,
+        skipped: jg.skipped ?? 0,
+        count: jg.count ?? 0,
+        passed: jg.applied ? (jg.passed ?? true) : true,
+        exitCode: jg.exitCode ?? 0,
+        hits: (jg.hits ?? []).map((h) => ({
+          root: h.root ?? '',
+          file: h.file,
+          line: h.line,
+          text: h.text,
+        })),
+      },
       // 基线豁免信息（R320-C）
       baseline: {
         applied: ex.applied,
@@ -1159,7 +1475,7 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
 }
 
 /** Markdown 报告。 */
-export function formatMarkdown(result, threshold = null, exemption = null) {
+export function formatMarkdown(result, threshold = null, exemption = null, jsonGuard = null) {
   const L = [];
   L.push('# API 路由契约测试覆盖审计报告');
   L.push('');
@@ -1195,6 +1511,28 @@ export function formatMarkdown(result, threshold = null, exemption = null) {
     L.push(`| 实测覆盖率 | ${threshold.actualPercent.toFixed(1)}% |`);
     L.push(`| 结论 | **${threshold.passed ? '通过' : '未通过'}** |`);
     L.push('');
+  }
+  if (jsonGuard) {
+    L.push('## JSON 解析门禁（R325-B）');
+    L.push('');
+    L.push('| 指标 | 数值 |');
+    L.push('| --- | --- |');
+    L.push(`| 扫描范围 | ${jsonGuard.rootFilter ?? 'all'} |`);
+    L.push(`| 扫描文件数 | ${jsonGuard.scanned} |`);
+    L.push(`| 跳过测试文件数 | ${jsonGuard.skipped} |`);
+    L.push(`| 裸 JSON 解析命中数 | ${jsonGuard.count} |`);
+    L.push(`| 结论 | **${jsonGuard.passed ? '通过' : '未通过'}** |`);
+    L.push('');
+    if (!jsonGuard.passed) {
+      L.push('裸 JSON 解析命中明细（应改用 `readJsonBody`）：');
+      L.push('');
+      L.push('| 路由根 | 文件 | 行号 | 代码 |');
+      L.push('| --- | --- | --- | --- |');
+      for (const h of jsonGuard.hits) {
+        L.push(`| ${h.root ?? ''} | \`${h.file}\` | ${h.line} | \`${h.text}\` |`);
+      }
+      L.push('');
+    }
   }
   if (exemption && exemption.applied) {
     L.push('## 基线豁免（R320-C）');
@@ -1308,6 +1646,8 @@ export function parseArgs(argv) {
     minCoverage: null,
     baseline: null,
     listBaseline: false,
+    checkJsonGuard: false,
+    jsonGuardRoot: 'all',
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -1338,7 +1678,23 @@ export function parseArgs(argv) {
       out.baseline = path.resolve(argv[++i]);
     } else if (a.startsWith('--baseline=')) out.baseline = path.resolve(a.slice('--baseline='.length));
     else if (a === '--list-baseline') out.listBaseline = true;
-    else return { error: `未知参数: ${a}` };
+    else if (a === '--check-json-guard') out.checkJsonGuard = true;
+    else if (a === '--json-guard-root') {
+      if (i + 1 >= argv.length) return { error: '--json-guard-root 缺少 root id 参数' };
+      const raw = String(argv[++i]);
+      const known = new Set(ROUTE_ROOTS.map((r) => r.id));
+      if (raw !== 'all' && !known.has(raw)) {
+        return { error: `--json-guard-root 未知 root id "${raw}"（可选：${[...known].join(' / ')} / all）` };
+      }
+      out.jsonGuardRoot = raw;
+    } else if (a.startsWith('--json-guard-root=')) {
+      const raw = a.slice('--json-guard-root='.length);
+      const known = new Set(ROUTE_ROOTS.map((r) => r.id));
+      if (raw !== 'all' && !known.has(raw)) {
+        return { error: `--json-guard-root 未知 root id "${raw}"（可选：${[...known].join(' / ')} / all）` };
+      }
+      out.jsonGuardRoot = raw;
+    } else return { error: `未知参数: ${a}` };
   }
   // --out 隐含 Markdown 输出
   if (out.out) out.markdown = true;
@@ -1368,16 +1724,27 @@ const USAGE = `用法: node scripts/audit-api-test-coverage.mjs [选项]
   --list-baseline
               由当前审计结果生成基线文件内容（stdout）；
               配合 --out <f> 可直接落盘为基线文件。
+  --check-json-guard
+              裸 JSON 解析静态门禁（R325-B）：扫描两处路由根下的 API 实现文件，
+              检出裸 await request.json() / await req.json()（未走 readJsonBody）。
+              命中 → exit 1；无命中 → exit 0。
+              可与 --check / --min-coverage / --baseline 组合，任一门禁不通过即 exit 1。
+              口径：注释中出现不算命中；测试文件（__tests__/**、*.test.ts、*.spec.ts）跳过；
+              文件内出现 readJsonBody 标识符即视为已走 helper，不命中。
+  --json-guard-root <id>
+              限定裸 JSON 门禁的扫描范围：backend / frontend / all（默认 all）。
   --root <d>  指定仓库根目录（默认：当前工作目录）
   -h, --help  显示本帮助
 
 退出码:
   0  全部路由均具备契约测试（--check 门禁通过）/ 非 --check 模式正常完成
      覆盖率达标（--min-coverage 阈值门禁通过）
+     裸 JSON 门禁无命中（--check-json-guard 模式）
   1  存在零测试路由（仅 --check 模式）
      覆盖率低于 --min-coverage 阈值（仅 --min-coverage 模式）
+     存在裸 JSON 解析命中（--check-json-guard 模式）
   2  用法错误 / 运行错误（含 --min-coverage 阈值非法、
-     基线文件不存在 / 格式非法）
+     基线文件不存在 / 格式非法、--json-guard-root 非法）
 
 基线与阈值门禁的关系:
   - 零测试门禁：基线豁免只作用于这一道门禁（豁免基线内的存量缺口）。
@@ -1473,13 +1840,41 @@ function main(argv) {
   // 零测试门禁判定：有基线时只看「基线之外」的零测试路由
   const zeroTestFailed = exemption.failureCount > 0;
 
+  // R325-B：裸 JSON 解析静态门禁（--check-json-guard）
+  // 未开启该开关时完全不扫描、不输出、不影响退出码（默认行为零削弱）。
+  let jsonGuard = null;
+  if (parsed.checkJsonGuard) {
+    const collected = collectJsonGuardFiles(parsed.root, parsed.jsonGuardRoot);
+    if (collected.error) {
+      console.error(`error: ${collected.error}`);
+      return 2;
+    }
+    const scan = scanJsonGuard(collected.files);
+    jsonGuard = {
+      applied: true,
+      rootFilter: parsed.jsonGuardRoot,
+      scanned: scan.scanned,
+      skipped: scan.skipped,
+      count: scan.count,
+      passed: scan.passed,
+      exitCode: scan.passed ? 0 : 1,
+      hits: scan.hits,
+    };
+    if (!jsonGuard.passed) {
+      console.error(
+        `error: 检出 ${jsonGuard.count} 处裸 JSON 解析（应改用 ${JSON_GUARD_HELPER}）`,
+      );
+    }
+  }
+
   if (parsed.check) {
     // 门禁模式：始终打印清单（便于 CI 日志定位）
-    const gateExitCode = !zeroTestFailed && !threshold.failed ? 0 : 1;
+    const gateExitCode =
+      !zeroTestFailed && !threshold.failed && (jsonGuard ? jsonGuard.passed : true) ? 0 : 1;
     if (parsed.json) {
-      console.log(formatJson(result, threshold, gateExitCode, exemption));
+      console.log(formatJson(result, threshold, gateExitCode, exemption, jsonGuard));
     } else if (parsed.markdown) {
-      const md = formatMarkdown(result, threshold, exemption);
+      const md = formatMarkdown(result, threshold, exemption, jsonGuard);
       if (parsed.out) {
         try {
           fs.writeFileSync(parsed.out, md, 'utf8');
@@ -1492,17 +1887,21 @@ function main(argv) {
         console.log(md);
       }
     } else {
-      console.log(formatHuman(result, threshold, exemption));
+      console.log(formatHuman(result, threshold, exemption, jsonGuard));
     }
     return gateExitCode;
   }
 
+  // 非 --check 模式：仅在开启 --check-json-guard 时叠加该门禁的退出码
+  const guardExitCode = jsonGuard ? (jsonGuard.passed ? 0 : 1) : 0;
+  const finalExitCode = threshold.failed ? 1 : guardExitCode;
+
   if (parsed.json) {
-    console.log(formatJson(result, threshold, threshold.failed ? 1 : 0, exemption));
-    return threshold.failed ? 1 : 0;
+    console.log(formatJson(result, threshold, finalExitCode, exemption, jsonGuard));
+    return finalExitCode;
   }
   if (parsed.markdown) {
-    const md = formatMarkdown(result, threshold, exemption);
+    const md = formatMarkdown(result, threshold, exemption, jsonGuard);
     if (parsed.out) {
       try {
         fs.writeFileSync(parsed.out, md, 'utf8');
@@ -1514,10 +1913,10 @@ function main(argv) {
     } else {
       console.log(md);
     }
-    return threshold.failed ? 1 : 0;
+    return finalExitCode;
   }
-  console.log(formatHuman(result, threshold, exemption));
-  return threshold.failed ? 1 : 0;
+  console.log(formatHuman(result, threshold, exemption, jsonGuard));
+  return finalExitCode;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

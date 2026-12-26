@@ -8,12 +8,36 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { broadcastTaskStatusUpdate, broadcastTaskStatusToUser } from '@/lib/websocket/server'
+import { readJsonBody } from '@/lib/api/read-json-body'
+import type { TaskStatusUpdate } from '@/lib/websocket/task-status'
+
+/**
+ * R329-B: POST /api/demo/task-status 的 body 形状。
+ */
+interface TaskStatusPostBody {
+  taskId?: string
+  status?: string
+  state?: TaskStatusUpdate['state']
+  userId?: string
+  projectId?: string
+  metadata?: Record<string, unknown>
+}
 
 export async function POST(req: NextRequest) {
   const auth = await requireBearerAuth(req)
   if (!auth.ok) return auth.response
   try {
-    const body = await req.json()
+    const parsed = await readJsonBody<TaskStatusPostBody>(req)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
     const { taskId, status, state, userId, projectId, metadata } = body
 
     // Validate required fields

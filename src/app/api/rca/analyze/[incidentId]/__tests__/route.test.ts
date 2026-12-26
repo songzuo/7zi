@@ -147,7 +147,7 @@ describe('POST /api/rca/analyze/[incidentId]', () => {
     expect(boundary.analyze).not.toHaveBeenCalled()
   })
 
-  it('参数非法：body 不是 JSON → 500', async () => {
+  it('参数非法：body 不是 JSON → 400（R329-A 新契约）', async () => {
     const res = await POST(
       new NextRequest('http://localhost/api/rca/analyze/sample', {
         method: 'POST',
@@ -155,7 +155,7 @@ describe('POST /api/rca/analyze/[incidentId]', () => {
         body: 'not-json',
       })
     )
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     expect(boundary.analyze).not.toHaveBeenCalled()
   })
 })

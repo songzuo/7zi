@@ -6,6 +6,7 @@
 import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -32,6 +33,28 @@ export interface PerformanceMetric {
   route: string
   deviceType: string
   connectionType: string
+}
+
+/**
+ * R329-B: POST /api/performance/metrics 的 body 形状。
+ */
+interface PerformanceMetricInput {
+  id?: string
+  name: string
+  value: number
+  rating: PerformanceMetric['rating']
+  timestamp?: number
+}
+
+interface PerformanceMetricMetadata {
+  route?: string
+  deviceType?: string
+  connectionType?: string
+}
+
+interface PerformanceMetricsPostBody {
+  metrics?: PerformanceMetricInput[]
+  metadata?: PerformanceMetricMetadata
 }
 
 export interface AlertRule {
@@ -367,7 +390,13 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<PerformanceMetricsPostBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const { metrics, metadata } = body
 
     if (!Array.isArray(metrics) || metrics.length === 0) {

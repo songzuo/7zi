@@ -12,12 +12,19 @@ import {
   createErrorResponse,
   createUnauthorizedError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { setAuthCookies, clearAuthCookies, createSuccessResponse } from '@/lib/api/utils'
 import { verifyJwtToken } from '@/lib/auth/service'
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<RefreshTokenRequest>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Validate request body
     const { refreshToken: refreshTokenValue }: RefreshTokenRequest = body

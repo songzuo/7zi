@@ -8,14 +8,32 @@ import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { getGlobalUnifiedSearchManager } from '@/lib/search/unified-search'
 import type { UnifiedSearchOptions, SearchEngineType } from '@/lib/search/unified-search'
 import type { SearchFilters, UnifiedEntity } from '@/lib/search/types'
-import { createErrorResponse, createSuccessResponse } from '@/lib/api/error-handler'
+import { createErrorResponse, createSuccessResponse, createValidationError } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   parseBoundedFloatParam,
   parseBoundedIntParam,
   SEARCH_LIST_MAX_LIMIT,
   SEARCH_LIST_MAX_OFFSET,
 } from '../params'
+import type { SortConfig } from '@/lib/search/sort-filter'
+
+/**
+ * R329-B: POST /api/search/v2 的 body 形状。
+ */
+interface SearchV2PostBody {
+  query?: string
+  targets?: UnifiedEntity['type'][]
+  filters?: SearchFilters
+  sort?: string | SortConfig
+  limit?: string | number
+  offset?: string | number
+  engine?: string
+  includeHighlights?: boolean
+  fuzzySearch?: boolean
+  fuzzyThreshold?: string | number
+}
 
 /**
  * Allowed search engines (shared by GET and POST).
@@ -150,12 +168,18 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<SearchV2PostBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Parse request body
     const query = body.query || ''
-    const targets = body.targets as UnifiedEntity['type'][] | undefined
-    const filters = body.filters as SearchFilters | undefined
+    const targets = body.targets
+    const filters = body.filters
     const sort = body.sort || 'relevance'
     // Note: explicit 0 must hit the floor (limit->1, offset->0), not the
     // default — `body.limit || 50` previously turned limit=0 into 50.

@@ -473,7 +473,7 @@ describe('Auth Login API Route', () => {
       expect(data.success).toBe(false)
     })
 
-    it('should handle invalid JSON body', async () => {
+    it('R324-B：should handle invalid JSON body as 400 (not 500)', async () => {
       const request = new NextRequest('http://localhost:3000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -483,7 +483,7 @@ describe('Auth Login API Route', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
       expect(data.success).toBe(false)
     })
 

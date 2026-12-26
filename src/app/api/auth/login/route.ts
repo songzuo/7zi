@@ -137,6 +137,7 @@ import {
   createUnauthorizedError,
   createErrorResponse,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   validateEmail,
   setAuthCookies,
@@ -164,7 +165,15 @@ async function handler(request: NextRequest) {
   const _sanitizedUrl = sanitizeUrlForLogging(request.url)
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<LoginRequest>(request)
+    if (!parsed.ok) {
+      const response = await createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+    const body = parsed.data
 
     // Validate request body
     // 邮箱/密码先 trim：用户从输入法或复制粘贴常带首尾空白，

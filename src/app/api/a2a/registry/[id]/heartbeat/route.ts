@@ -6,6 +6,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withA2AAuth } from '@/lib/agents/a2a/auth'
 import { getAgentRegistry } from '@/lib/agents/a2a/agent-registry'
+import { readJsonBody } from '@/lib/api/read-json-body'
+import type { AgentRegistration } from '@/lib/agents/a2a/types'
+
+/**
+ * R329-B: POST /api/a2a/registry/[id]/heartbeat 的 body 形状。
+ */
+interface HeartbeatPostBody {
+  status?: AgentRegistration['status']
+  load?: number
+}
 
 interface RouteContext {
   // Next.js 15+ / 16：动态路由段的 params 是 Promise，必须 await。
@@ -26,7 +36,20 @@ export async function POST(request: NextRequest, context: RouteContext) {
 async function POSTHandler(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params
-    const body = await request.json()
+    const parsed = await readJsonBody<HeartbeatPostBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error: 'Invalid request body',
+          message:
+            parsed.reason === 'invalid-json'
+              ? 'Request body is not valid JSON'
+              : 'Request body must be a JSON object',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
     const registry = getAgentRegistry()
 

@@ -13,6 +13,7 @@ import {
   removePermissionsFromRole,
 } from '@/lib/permissions/repository'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface RouteContext {
   params: Promise<{ roleId: string }>
@@ -74,7 +75,21 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   return withAdmin(request, async (req, context) => {
     try {
       const { roleId } = await params
-      const body = await req.json()
+      const parsed = await readJsonBody<Record<string, unknown>>(req)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsed.data
       const { permissions } = body
 
       // 验证权限数组
@@ -179,7 +194,21 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   return withAdmin(request, async (req, context) => {
     try {
       const { roleId } = await params
-      const body = await req.json()
+      const parsed = await readJsonBody<Record<string, unknown>>(req)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsed.data
       const { permissions } = body
 
       // 验证权限数组

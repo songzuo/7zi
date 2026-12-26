@@ -177,7 +177,7 @@ describe('POST /api/a2a/registry', () => {
     expect(boundary.registry.register).not.toHaveBeenCalled()
   })
 
-  it('参数非法：body 不是 JSON → 500', async () => {
+  it('R324-B：body 不是 JSON → 400（客户端错误，非 500）', async () => {
     const res = await POST(
       new NextRequest('http://localhost/api/a2a/registry', {
         method: 'POST',
@@ -185,6 +185,8 @@ describe('POST /api/a2a/registry', () => {
         body: 'not-json',
       })
     )
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
+    const data = await res.json()
+    expect(data.success).toBe(false)
   })
 })

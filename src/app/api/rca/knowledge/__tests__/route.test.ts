@@ -173,7 +173,7 @@ describe('POST /api/rca/knowledge', () => {
     expect(boundary.kb.addKnownIssue).not.toHaveBeenCalled()
   })
 
-  it('参数非法：body 不是 JSON → 500', async () => {
+  it('参数非法：body 不是 JSON → 400（R329-A 新契约）', async () => {
     const res = await POST(
       new NextRequest('http://localhost/api/rca/knowledge', {
         method: 'POST',
@@ -181,7 +181,7 @@ describe('POST /api/rca/knowledge', () => {
         body: 'not-json',
       })
     )
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     expect(boundary.kb.addKnownIssue).not.toHaveBeenCalled()
   })
 })

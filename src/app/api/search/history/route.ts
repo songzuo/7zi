@@ -9,7 +9,17 @@ import { getGlobalHistoryManager } from '@/lib/search/history-manager';
 import type { SearchHistoryEntry } from '@/lib/search/types';
 import { createSuccessResponse, createErrorResponse, createValidationError } from '@/lib/api/error-handler';
 import { logger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { parseBoundedIntParam, SEARCH_LIST_MAX_LIMIT } from '../params';
+
+/**
+ * R329-B: POST /api/search/history 的 body 形状。
+ */
+interface SearchHistoryPostBody {
+  query?: string
+  resultCount?: number
+  target?: SearchHistoryEntry['target']
+}
 
 /**
  * GET /api/search/history - Get search history
@@ -95,7 +105,13 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json();
+    const parsed = await readJsonBody<SearchHistoryPostBody>(request);
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      );
+    }
+    const body = parsed.data;
     const { query, resultCount, target } = body;
 
     if (!query || typeof query !== 'string') {

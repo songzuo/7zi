@@ -12,6 +12,7 @@ import { repositories } from '@/lib/rate-limit-dashboard/database'
 import type   { CreateRateLimitRuleDTO, RuleFilters } from '@/lib/rate-limit-dashboard/types'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, createValidationError } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { checkAdminAuth } from '@/lib/api/admin-auth'
 
 // ============================================================================
@@ -146,10 +147,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse request body
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
 
     // Validate request body
-    const validation = createRuleSchema.safeParse(body)
+    const validation = createRuleSchema.safeParse(parsed.data)
     if (!validation.success) {
       return createValidationError('Invalid request body', validation.error.flatten().fieldErrors)
     }

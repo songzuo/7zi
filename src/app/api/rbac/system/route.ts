@@ -12,6 +12,7 @@ import {
   resetToDefaults,
 } from '@/lib/permissions/seed'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /**
  * GET /api/rbac/system - 获取 RBAC 系统状态
@@ -53,7 +54,21 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withAdmin(request, async (req, context) => {
     try {
-      const body = await req.json()
+      const parsed = await readJsonBody<Record<string, unknown>>(req)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsed.data
       const { force = false } = body
 
       // 检查是否需要初始化

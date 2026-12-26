@@ -7,6 +7,145 @@
 
 ---
 
+## [未发布] / 2026-12-25（R323–R326：API 非法 JSON → 400 全量收敛 + `readJsonBody` 统一工具 + 审计器 `--check-json-guard` 静态门禁）
+
+> **本段由 R326-C 子代理于 2026-12-25 追加**，**仅追加**，未重写 / 未删除既有内容。
+> 版本口径不变：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-25-R326-C-docs-sync.md`。
+> ✅ **数字已定稿（R328-C，2026-12-26）** —— 本段中「收敛路由数 / 门禁命中数 / 自测用例总数」
+> 已按实测结果回填，**以 R328-C 实测为准**；定稿报告见
+> [`docs/reports/2026-12-26-R328-C-docs-finalize.md`](./docs/reports/2026-12-26-R328-C-docs-finalize.md)。
+
+### 🐛 Bug 修复
+
+- **R323-B / R323-C / R324-A / R325-A / R326-A（后端 + 前端 API）** — 全仓 API 路由的**非法 JSON 请求体语义由 500 修正为 400**。此前路由直接 `await request.json()`，客户端发送非法 JSON（如 `not-json`）时内部 `JSON.parse` 抛 `SyntaxError`，异常冒泡到路由外层 `catch` 后被兜成 **500 INTERNAL_ERROR** —— 但非法 JSON 属于**客户端输入错误**，正确语义是 **400**。同类问题还包括 body 为 `null` / 数组 / 标量时读取 `body.xxx` 抛 `TypeError` 同样落到 500，以及 `request.json().catch(() => null)` 这类**静默吞掉异常**的实现（把非法输入当成空 body 处理、掩盖客户端错误）。
+- **R323-C（前端 `7zi-frontend/src/app/api/**`）** — 前端 API 路由的 `await request.json()` 调用点**全量收敛**（43 处调用点 / 36 个路由文件，覆盖 a2a / agents / ai / alerts / auth / projects 等子树）；原本已是 400 的端点（如 `ai/chat/stream`）保持不变，JSON-RPC 端点按协议语义保持 `-32700` / `-32600`。
+- **R323-B（后端 `src/app/api/**`）** — 后端 workflow / ratings / tasks / v1-tenants 四棵子树的 16 处 `await request.json()` 调用点逐个排查并修正；原本已有 400 兜底的端点（`ratings/[id]/helpful`）判定为「本就合规，未改」。
+- **R324-A（代码优化：抽公共 helper）** — 把 R323 内联的样板代码收敛为**单一公共工具函数 `readJsonBody`**：
+  - 后端：`src/lib/api/read-json-body.ts`（新增）
+  - 前端：`7zi-frontend/src/app/api/_lib/read-json-body.ts`（新增）
+  两份实现**逐行等价**（仅注释里的任务编号不同），语义契约见 [`docs/API_UTILITIES_CONTRACT.md`](./docs/API_UTILITIES_CONTRACT.md) §9。
+- **R325-A / R326-A（后端全量收敛续做）** — 把主仓 `src/app/api/**` 中剩余的裸 `await request.json()` 路由**全部收敛**到公共 helper `readJsonBody`（`@/lib/api/read-json-body`，helper 本身只读不改）。**成功路径语义一律不变**（字段校验、鉴权顺序、状态码、响应体结构均不变）；**鉴权 / 限流检查仍在 body 解析之前**（401 / 403 语义不变）。本来就允许空 body / 允许数组的端点，用 `allowEmpty` / `allowArray` / `emptyValue` 显式表达，而非放任默认值。
+  - ✅ **数字已定稿（R328-C，2026-12-26）**：后端 `src/app/api/**` 共 **138** 个 `route.ts`，其中 **71** 个已收敛到 `readJsonBody`（实测 `grep -rl "readJsonBody" src/app/api --include="route.ts" | wc -l` → `71`）；前端 `7zi-frontend/src/app/api/**` 共 **58** 个 `route.ts`，其中 **35** 个已收敛（实测 → `35`）。另有 2 个后端**非路由**文件（`src/app/api/projects/rate-limit-example.ts`、`src/app/api/tasks/rate-limit-example.ts`）亦已收敛，不计入上述路由文件数。**逐任务（R325-A / R326-A）的分工归属未实测**——R326-A 的原始任务报告在本轮之前缺失（已由 R328-C 补记为 `docs/reports/2026-12-25-R326-A-backend-json-convergence.md`），故此处只给**总量口径**。
+
+### ✨ 新功能
+
+- **R326-B（`scripts/audit-api-test-coverage.mjs`）** — 新增**裸 JSON 解析静态门禁** `--check-json-guard`：扫描 `src/app/api/**` 与 `7zi-frontend/src/app/api/**` 下全部 `route.ts`，检出「文件内（**剥离注释后**）出现裸 `await request.json()` / `await req.json()`」的路由文件并列为命中。**不做 AST / 类型分析**（文本级匹配），**测试文件跳过**（`__tests__/**`、`*.test.ts`、`*.spec.ts`），命中 → **exit 1**、无命中 → **exit 0**、用法错误 → **exit 2**。
+- **R326-B** — **默认行为零削弱**：不带 `--check-json-guard` 时，脚本的退出码与输出与改前**完全一致**（既有 `--check` / `--min-coverage` / `--baseline` 语义一律不动）；该开关可与 `--check` / `--min-coverage` / `--baseline` **自由组合**。
+- **R326-B** — 文本 / JSON / Markdown **三种输出模式均新增 json guard 小节**（与既有 baseline / threshold 小节风格一致），JSON 模式字段命名与既有风格一致。
+- **R326-B** — 新增（复用 / 补齐）可复用导出：`scanJsonGuard(files)` / `parseJsonGuardHits(source, file)` / `collectJsonGuardFiles(root, rootFilter)` / `stripComments` / `isJsonGuardTestFile(relPath)` / `BARE_JSON_CALL_RE`，供自测与外部工具消费。
+
+### 🔧 CI 门禁
+
+- **R326-B** — `.github/workflows/api-test-coverage.yml` 增加**独立 step** 跑 `node scripts/audit-api-test-coverage.mjs --check-json-guard`，**不加 `continue-on-error` / `|| true`**，也**不与覆盖率门禁混判**（独立的门禁本体）。CI 因此可自动阻断「新增裸 `request.json()` 解析」的回归。
+- ✅ **数字已定稿（R328-C，2026-12-26）**：门禁在当前工作区的**真实命中数 = 0 条**。实测 `node scripts/audit-api-test-coverage.mjs --check-json-guard` → `扫描 203 个文件（跳过测试文件 348 个）｜裸 json 解析命中 0 条 → 通过`，**exit 0**；`--check --baseline .github/api-test-coverage-baseline.txt` 亦 **exit 0**，**基线条目 0 条**（存量缺口已清零），契约测试覆盖 **196 个路由 100.0%**（后端 138 / 前端 58，零测试路由 0）。
+
+### 🧪 Tests
+
+- **R326-A** — 新增契约测试 `src/app/api/__tests__/R326-A-invalid-json-400.test.ts`（文件名带 `R326` 前缀）：逐路由覆盖「非法 JSON → 400」「`null` body → 400」「成功路径不回归（鉴权 401 / 403 若适用）」。**既有测试用例一条未删**；既有断言与新行为冲突时**改实现不改断言**。
+  - ⚠️ **R328-C 实测补记（2026-12-26）**：该文件在当前工作区**不存在**（`find src -name "*R326*"` 无结果；`src/app/api/__tests__/` 下只有 `R325-A-invalid-json-400.test.ts` 与 `R327-A-invalid-json-400.test.ts`）。R326-A 的**收口报告**本轮已由 R328-C 补记为 `docs/reports/2026-12-25-R326-A-backend-json-convergence.md`；**上述测试文件是否曾创建、是否被后续合并覆盖，本轮未实测**，以该补记报告与主管合并结论为准。
+- **R326-B** — `scripts/audit-api-test-coverage.test.mjs` 自测由 **107 例 → ≥120 例**（新增 ≥13 例，原 107 例全部保留、无一条删除或改松）。新增覆盖：命中（裸 json 且无 helper）/ 不命中（已用 helper）/ **注释中出现不算** / 测试文件跳过 / backend 与 frontend 两个 root / **三种输出模式均含新小节** / 退出码 0-1-2 / **不带开关时行为零回归**。
+  - ✅ **数字已定稿（R328-C，2026-12-26）**：审计器自测用例总数 = **133 例，133 pass / 0 fail**（实测 `node --test scripts/audit-api-test-coverage.test.mjs` → `# tests 133` / `# pass 133` / `# fail 0`）。
+
+### 📚 文档
+
+- **R326-C** — [`docs/API_UTILITIES_CONTRACT.md`](./docs/API_UTILITIES_CONTRACT.md) 新增 **§9 `readJsonBody` 契约**（签名、`{ ok: true, data }` / `{ ok: false, reason }` 返回结构、`reason` 语义 `invalid-json` / `invalid-body`、选项 `allowEmpty` / `emptyValue` / `allowArray`、与前端同名工具的一致性）。
+- **R326-C** — [`docs/API-ENDPOINTS.md`](./docs/API-ENDPOINTS.md) 补记「非法 JSON → 400」通用请求体语义（只改与本轮相关的段落）。
+- **R326-C** — [`docs/INDEX.md`](./docs/INDEX.md) 登记本轮新增文档 / 报告 / 工具入口，并刷新索引自动区块（`node scripts/gen-docs-index.mjs --write`）。
+- **R326-C** — 本段 CHANGELOG 追加（**未 bump 版本号**）。
+
+---
+
+## [未发布] / 2026-12-26（R328：ESLint 红灯修复 + `readJsonBody` 测试补齐与跨栈一致性 + 文档数字定稿）
+
+> **本段由 R328-C 子代理于 2026-12-26 追加**，**仅追加**，未重写 / 未删除既有内容。
+> 版本口径不变：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-26-R328-C-docs-finalize.md`。
+> 本段覆盖 **R327（后端 / 前端 JSON 收敛收口）** 与 **R328-A / R328-B / R328-C** 三条线的成果与定稿数字。
+
+### 🔧 代码质量 / ESLint
+
+- **R328-A（并行子代理产出）** — 清理主仓 `src/**` 中由「裸 JSON 收敛」引入的 `prefer-const` 红灯：`let body` / `let parsed` 等**重新赋值后不再被赋值**的变量改为 `const`。**报告**：[`docs/reports/2026-12-26-R328-A-eslint-prefer-const-fix.md`](./docs/reports/2026-12-26-R328-A-eslint-prefer-const-fix.md)。
+  - ✅ **R328-C 实测**：`npx eslint src --ext .ts,.tsx` → **exit 0**；叠加 `--rule '{"prefer-const":"error"}'` 复查 `src/**` → **仅剩 1 处** `src/fix-i18n.js:13`（**非本条线改动**、不在 `src/app/api/**` 内，属既有存量）。
+
+### 🐛 Bug 修复
+
+- **R327-A（后端收口）** — 后端**最后 4 处**裸 JSON 解析残留（`contact` / `user/settings` / `projects/rate-limit-example` / `tasks/rate-limit-example`）全部收敛到 `readJsonBody`，**后端侧门禁归零**。**鉴权 / 限流顺序未变**（限流 → 鉴权 401/403 → body 解析），**成功路径语义未变**。**报告**：[`docs/reports/2026-12-25-R327-A-backend-json-guard-cleanup.md`](./docs/reports/2026-12-25-R327-A-backend-json-guard-cleanup.md)。
+- **R327-B（前端收口）** — 前端子应用 `7zi-frontend/src/app/api/**` 最后 **2 处**裸 JSON 解析（`ai/chat/stream`、`projects`）收敛到前端同款 helper `7zi-frontend/src/app/api/_lib/read-json-body.ts`；**SSE 成功路径零改动**。**报告**：[`docs/reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md`](./docs/reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md)。
+- **R328-C（文档侧数字定稿）** — 消除 `CHANGELOG.md` 与 `docs/INDEX.md` 中全部 **4 处**「⚠️ 数字待校正」占位标记，改为实测定稿值（详见下方「📊 数字定稿」一节）。
+
+### 🧪 Tests
+
+- **R328-B（并行子代理产出）** — `readJsonBody` 双栈测试补齐 + **跨栈一致性测试**：
+  - 后端 helper 测试 `src/lib/api/__tests__/read-json-body.test.ts` → **30 例**（R324-A 起，未删一例）；
+  - 前端 helper 测试 `7zi-frontend/src/app/api/_lib/__tests__/read-json-body.test.ts` → **8 例 → 38 例**（既有 8 例逐字保留，新增 30 例）；
+  - 新增跨栈一致性测试 `src/lib/api/__tests__/read-json-body-parity.test.ts` → **33 例**（行为等价 + 源码文本等价两组断言）。
+  - ✅ **R328-C 实测**：`npx vitest run src/lib/api/__tests__/read-json-body.test.ts src/lib/api/__tests__/read-json-body-parity.test.ts` → **2 files / 63 tests passed（30 + 33）**；前端 `cd 7zi-frontend && npx vitest run src/app/api/_lib` → **1 file / 38 tests passed**。
+  - **报告**：[`docs/reports/2026-12-26-R328-B-readjsonbody-test-parity.md`](./docs/reports/2026-12-26-R328-B-readjsonbody-test-parity.md)。
+
+### 📊 数字定稿（R328-C 实测，2026-12-26）
+
+> 以下每一个数字都有对应实测命令，**无推断值、无编造**。
+
+| 项 | 实测命令 | 定稿值 |
+| --- | --- | --- |
+| 后端收敛路由文件数 | `grep -rl "readJsonBody" src/app/api --include="route.ts" \| wc -l` | **71** |
+| 后端 `route.ts` 总数 | `find src/app/api -name route.ts \| wc -l` | **138** |
+| 前端收敛路由文件数 | `grep -rl "readJsonBody" 7zi-frontend/src/app/api --include="route.ts" \| wc -l` | **35** |
+| 前端 `route.ts` 总数 | `find 7zi-frontend/src/app/api -name route.ts \| wc -l` | **58** |
+| 裸 JSON 门禁命中数 | `node scripts/audit-api-test-coverage.mjs --check-json-guard` | **0 条**（exit 0，扫描 203 个文件 / 跳过 348 个测试文件） |
+| 审计器自测用例总数 | `node --test scripts/audit-api-test-coverage.test.mjs` | **133 pass / 0 fail** |
+| 契约测试覆盖率 | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | **196 路由全覆盖 / 100.0%**（后端 138 + 前端 58，零测试 0） |
+| 基线条目数 | 同上 | **0 条**（存量缺口已清零） |
+| 版本号 | `python3 -c "import json;print(json.load(open('package.json'))['version'])"` | **1.14.4**（未 bump） |
+
+### 📚 文档
+
+- **R328-C** — **补记 R326-A 收口报告**（本轮之前缺失）：[`docs/reports/2026-12-25-R326-A-backend-json-convergence.md`](./docs/reports/2026-12-25-R326-A-backend-json-convergence.md)。
+- **R328-C** — [`docs/API_UTILITIES_CONTRACT.md`](./docs/API_UTILITIES_CONTRACT.md) §9 `readJsonBody` 契约**按实际实现复核校正**（`allowEmpty` 在 `json()` fallback 分支不生效、`emptyValue` 实际未被任何调用点使用、双栈测试数更新）。
+- **R328-C** — [`docs/API-ENDPOINTS.md`](./docs/API-ENDPOINTS.md) Appendix B 的「⚠️ 数字待校正」占位标记改为实测定稿值（**仅改本轮相关段落**，路由数 138 / 方法数 243 未动）。
+- **R328-C** — [`docs/INDEX.md`](./docs/INDEX.md) 数字定稿 + 登记 R327 / R328 系列报告；自动区块经 `node scripts/gen-docs-index.mjs --write` 刷新、再 `--check` → **exit 0**。
+- **R328-C** — 本段 CHANGELOG 追加（**未 bump 版本号**）。
+
+## [未发布] / 2026-12-26（R330：API 测试失败修复 + 契约测试补齐 + 文档实测回灌）
+
+> **本段由 R330-C 子代理于 2026-12-26 追加**，**仅追加**，未重写 / 未删除既有内容。
+> 版本口径不变：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-26-R330-C-docs-sync.md`。
+> **采样时刻：2026-12-26 06:25:35 – 06:40 CST**。本段覆盖 **R330-A（修 `src/app/api` 失败用例）** 与 **R330-B（补 3 个路由契约测试）** 两条并行线的**文档侧登记与实测数字**。
+
+### 🧪 Tests
+
+- **R330-A（并行子代理产出）** — 修复 `src/app/api` 下 **24 个失败用例**（非法 JSON → 400 语义收敛后，既有断言仍期望 500）。**索引页**：[`docs/reports/2026-12-26-R330-A-index-summary.md`](./docs/reports/2026-12-26-R330-A-index-summary.md)；**详细报告由 R330-A 子代理产出**。
+  - ⚠️ **R330-C 实测（采样时刻 06:25:49 起，563.61s）**：`npx vitest run src/app/api --reporter=dot` → **Test Files 14 failed / 263 passed（277）**；**Tests 24 failed / 4634 passed（4658）**。失败集中于 `src/app/api/user/preferences/__tests__/route.test.ts` 等处，断言仍期望 **500** 而实现已收敛为 **400 / 401**。**最终数字以 R330-A 收口报告为准。**
+- **R330-B（并行子代理产出）** — 为 **3 个路由**补充 API 契约测试（新增测试文件，可能微调 `.github/api-test-coverage-baseline.txt`）。**索引页**：[`docs/reports/2026-12-26-R330-B-index-summary.md`](./docs/reports/2026-12-26-R330-B-index-summary.md)；**详细报告由 R330-B 子代理产出**。
+
+### 📊 数字实测（R330-C 于 2026-12-26 06:25–06:40 CST 实测，**唯一事实源**）
+
+> 以下每一个数字都有对应实测命令，**无推断值、无编造、无沿用旧值**。
+
+| 项 | 实测命令 | 值 |
+| --- | --- | --- |
+| 后端 `route.ts` 总数 | `find src/app/api -name route.ts \| wc -l` | **138** |
+| 后端收敛路由数（`readJsonBody`） | `grep -rl "readJsonBody" src/app/api --include="route.ts" \| wc -l` | **71** |
+| 前端 `route.ts` 总数 | `find 7zi-frontend/src/app/api -name route.ts \| wc -l` | **58** |
+| 前端收敛路由数（`readJsonBody`） | `grep -rl "readJsonBody" 7zi-frontend/src/app/api --include="route.ts" \| wc -l` | **35** |
+| 契约测试覆盖率 | `node scripts/audit-api-test-coverage.mjs --baseline .github/api-test-coverage-baseline.txt` | **196 路由全覆盖 / 100.0%**（后端 138 + 前端 58，零测试 0） |
+| 基线豁免条目 | 同上 | **0 条**（存量缺口已清零，基线外新增 0） |
+| 裸 JSON 门禁命中数 | `node scripts/audit-api-test-coverage.mjs --check-json-guard` | **0 条**（exit 0；扫描 203 个文件 / 跳过 348 个测试文件） |
+| 类型检查错误数 | `npx tsc --noEmit 2>&1 \| grep -c "error TS"` | **0**（R328-C 记录的 2 处 `readJsonBody` import 缺陷本轮已不复现） |
+| ESLint | `npx eslint src --ext .ts,.tsx` | **exit 0**（0 error） |
+| i18n 审计 | `node scripts/check-i18n-keys.mjs` | **exit 0**（没有新增缺失 key） |
+| API 端点一致性测试 | `npx vitest run src/test/docs/__tests__/api-endpoints-consistency.test.ts` | **1 file / 12 tests passed** |
+| 版本号 | 根 `package.json` | **1.14.4**（未 bump） |
+
+### 📚 文档
+
+- **R330-C** — [`docs/API-ENDPOINTS.md`](./docs/API-ENDPOINTS.md) **仅追加顶部「最后更新」状态行一段**（写入本轮实测值），置于既有 R328-C 段落之前；**Appendix B 语义表格未改写**（已定稿），路由数 138 / 方法数 243 未动；文件既有未提交改动（R326-C / R328-C 的 Appendix B）完整保留。
+- **R330-C** — [`docs/INDEX.md`](./docs/INDEX.md) 新增「R330 增量」小节，登记本轮 3 个报告文件 + 实测数字表 + 校正说明。
+- **R330-C** — 新增报告：[`docs/reports/2026-12-26-R330-C-docs-sync.md`](./docs/reports/2026-12-26-R330-C-docs-sync.md)、[`docs/reports/2026-12-26-R330-A-index-summary.md`](./docs/reports/2026-12-26-R330-A-index-summary.md)、[`docs/reports/2026-12-26-R330-B-index-summary.md`](./docs/reports/2026-12-26-R330-B-index-summary.md)。
+- **R330-C** — 本段 CHANGELOG 追加（**未 bump 版本号**；未执行任何 `git commit` / `push` / `checkout` / `reset` / `clean`）。
+
 ## [未发布] / 2026-12-24（R320-C：审计工具基线豁免 `--baseline` + 基线生成 `--list-baseline`）
 
 > **本段由 R320-C 子代理于 2026-12-24 追加**，**仅追加**，未重写 / 未删除既有内容。

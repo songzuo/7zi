@@ -5,6 +5,7 @@
 
 import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { logger } from '@/lib/logger'
 import type { AlertRule, PerformanceAlert } from '../metrics/route'
 import {
@@ -18,6 +19,33 @@ import {
   API_MAX_LIMIT,
   API_MIN_LIMIT,
 } from '@/lib/api/pagination'
+
+/**
+ * R329-B: 端点真实接受的 body 形状（POST /api/performance/alerts）。
+ * 之前用 `readJsonBody<Record<string, unknown>>` 导致字段退化成 unknown/{}
+ * 从而产生 12 条 TS 错误。
+ */
+interface AlertRuleInput {
+  name: string
+  metric: string
+  condition: AlertRule['condition']
+  threshold: number
+  enabled?: boolean
+  severity?: AlertRule['severity']
+  notificationChannels?: string[]
+}
+
+interface AlertsPostBody {
+  action?: string
+  rule?: AlertRuleInput
+  alertId?: string
+}
+
+/** PUT /api/performance/alerts 的 body 形状。 */
+interface AlertsPutBody {
+  ruleId?: string
+  updates?: Partial<AlertRule>
+}
 
 // ========================================
 // In-memory Storage (Production: use Database)
@@ -218,7 +246,13 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<AlertsPostBody>(request)
+    if (!parsed.ok) {
+      return await createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const { action, rule, alertId } = body
 
     // Create new alert rule
@@ -290,7 +324,13 @@ export async function PUT(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<AlertsPutBody>(request)
+    if (!parsed.ok) {
+      return await createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const { ruleId, updates } = body
 
     if (!ruleId || !updates) {

@@ -6,15 +6,32 @@
 
 import { NextRequest } from 'next/server'
 import { revalidatePath, revalidateTag } from 'next/cache'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   createSuccessResponse,
   createErrorResponse,
   createUnauthorizedError,
+  createValidationError,
 } from '@/lib/api/error-handler'
+
+/**
+ * R329-B: POST /api/revalidate 的 body 形状。
+ */
+interface RevalidatePostBody {
+  path?: string
+  tag?: string
+  secret?: string
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<RevalidatePostBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const { path, tag, secret } = body
 
     // 验证密钥（防止未授权的缓存刷新）

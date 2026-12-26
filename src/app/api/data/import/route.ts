@@ -17,6 +17,7 @@ import {
   type ExportResult,
 } from '@/lib/data-import-export'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // ========================================
 // Types
@@ -205,10 +206,19 @@ export async function POST(request: NextRequest) {
   let backupName: string | undefined
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
 
     // Validate request structure
-    const validated = importRequestSchema.parse(body)
+    const validated = importRequestSchema.parse(parsed.data)
 
     // Parse data based on format
     let parsedData: ExportResult

@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { 
   IntelligentRCA,
   Symptom,
@@ -70,7 +71,14 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        { error: parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body' },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
     
     if (!body.symptoms || !Array.isArray(body.symptoms)) {
       return NextResponse.json(

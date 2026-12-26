@@ -8,11 +8,22 @@ import { withAdmin } from '@/lib/auth/middleware-rbac'
 import { Role, Permission } from '@/lib/permissions/types'
 import { getAllRoles, getAllRolesWithCount, getRoleById, createRole } from '@/lib/permissions/repository'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   createSuccessResponse,
   createErrorResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+
+/**
+ * R329-B: POST /api/rbac/roles 的 body 形状。
+ */
+interface RoleCreateBody {
+  id?: string
+  name?: string
+  description?: string
+  permissions?: Permission[]
+}
 
 /**
  * GET /api/rbac/roles - 获取所有角色
@@ -46,7 +57,13 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withAdmin(request, async (req, context) => {
     try {
-      const body = await req.json()
+      const parsed = await readJsonBody<RoleCreateBody>(req)
+      if (!parsed.ok) {
+        return createValidationError(
+          parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+        )
+      }
+      const body = parsed.data
       const { id, name, description, permissions } = body
 
       // 验证必填字段

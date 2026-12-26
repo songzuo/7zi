@@ -8,6 +8,7 @@
 import { NextRequest } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { reportGenerator } from '@/lib/ai/reports'
 import {
   ReportGenerateRequest,
@@ -32,12 +33,19 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return auth.response
   try {
     // R320-B（Q3，同类缺陷）：非法 JSON 属于客户端输入错误 → 400，不再兜底成 500
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
-      return createValidationError('Invalid JSON body')
+    const json = await readJsonBody<unknown>(request)
+    if (!json.ok) {
+      // R320-B（Q1/Q3）：按 helper 的 reason 分流两条既有文案 ——
+      //   invalid-json（语法错误 / 空 body） → 'Invalid JSON body'
+      //   invalid-body（null / 数组 / 标量） → 'Request body must be a JSON object'
+      // 依据：docs/reports/2026-12-24-R320-B-reports-json-validation-fix.md §3 契约表。
+      return createValidationError(
+        json.reason === 'invalid-json'
+          ? 'Invalid JSON body'
+          : 'Request body must be a JSON object'
+      )
     }
+    const body = json.data
 
     // R320-B（Q3，同类缺陷）：body 为 null / 非对象 → 400，避免读取 body.timeRange 抛 TypeError
     if (body === null || typeof body !== 'object' || Array.isArray(body)) {

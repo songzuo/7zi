@@ -11,6 +11,9 @@ import { NextRequest, NextResponse } from 'next/server'
  * （与 /api/user/settings、/api/user/avatar 及 notifications 其余路由同一份口径）。
  */
 
+import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
+import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   initializeNotificationsTable,
   findOwnedNotificationIds,
@@ -18,8 +21,6 @@ import {
   bulkDeleteNotifications,
   BULK_NOTIFICATION_LIMIT,
 } from '@/lib/db/notifications'
-import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
-import { logger } from '@/lib/logger'
 import { BulkNotificationAction, NotificationStatus } from '@/types/notifications'
 
 // ============================================================================
@@ -141,15 +142,14 @@ export async function POST(request: NextRequest) {
     }
     const userId = auth.userId
 
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
+    const json = await readJsonBody<unknown>(request)
+    if (!json.ok) {
       return NextResponse.json(
         { error: 'Invalid request body: body must be valid JSON' },
         { status: 400 }
       )
     }
+    const body = json.data
 
     const validated = validateBulkBody(body)
     if (!validated.ok) {

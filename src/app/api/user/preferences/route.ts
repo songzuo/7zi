@@ -16,6 +16,7 @@ import {
 } from '@/lib/db/user-preferences'
 import { verify } from '@/lib/auth/jwt'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 // Initialize database table on first request
 let dbInitialized = false
@@ -97,6 +98,22 @@ const PREFERENCE_FIELDS = [
   'email_notifications',
   'sound_enabled',
 ] as const
+
+/**
+ * R329-B: POST/PUT /api/user/preferences 的 body 形状。
+ *
+ * 用 `type` 而非 `interface`：type 别名会获得隐式索引签名，
+ * 从而仍可直接传给 validatePreferenceUpdates(input: Record<string, unknown>)。
+ */
+type PreferencesPostBody = {
+  user_id?: string
+  locale?: string
+  theme?: string
+  timezone?: string
+  notifications_enabled?: boolean
+  email_notifications?: boolean
+  sound_enabled?: boolean
+}
 
 interface PreferenceUpdates {
   locale?: string
@@ -209,18 +226,29 @@ export async function POST(request: NextRequest) {
   try {
     await ensureDatabaseInitialized()
 
-    const body = await request.json()
-    const { user_id } = body
-
-    if (!user_id) {
-      return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
-    }
-
+    // R324-B：鉴权先于 body 解析（401/403 语义优先）
     const auth = await resolveAuthenticatedUserId(request)
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
     const userId = auth.userId
+
+    const parsed = await readJsonBody<PreferencesPostBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
+    const { user_id } = body
+
+    if (!user_id) {
+      return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
+    }
 
     if (!isSameUser(user_id, userId)) {
       return NextResponse.json(
@@ -266,18 +294,29 @@ export async function PUT(request: NextRequest) {
   try {
     await ensureDatabaseInitialized()
 
-    const body = await request.json()
-    const { user_id } = body
-
-    if (!user_id) {
-      return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
-    }
-
+    // R324-B：鉴权先于 body 解析（401/403 语义优先）
     const auth = await resolveAuthenticatedUserId(request)
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status })
     }
     const userId = auth.userId
+
+    const parsed = await readJsonBody<PreferencesPostBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
+    const { user_id } = body
+
+    if (!user_id) {
+      return NextResponse.json({ error: 'user_id is required' }, { status: 400 })
+    }
 
     if (!isSameUser(user_id, userId)) {
       return NextResponse.json(

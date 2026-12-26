@@ -13,6 +13,7 @@ import { randomBytes } from 'crypto'
 import { createErrorResponse, ErrorType } from '@/lib/api/error-handler'
 import { csrfTokenSchema, validateBody } from '@/lib/api/validation'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface CsrfTokenResponse {
   success: true
@@ -98,7 +99,22 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // Get request body
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            type: ErrorType.VALIDATION,
+            message:
+              parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            timestamp: new Date().toISOString(),
+          },
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
     // Validate CSRF token format
     const validation = validateBody(body, csrfTokenSchema)

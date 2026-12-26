@@ -9,6 +9,7 @@
 import { NextRequest } from 'next/server'
 import { createRateLimitingGateway } from '@/lib/rate-limiting-gateway'
 import { parseBoundedIntParam } from '@/lib/api/pagination'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   createSuccessResponse,
   createErrorResponse,
@@ -175,7 +176,13 @@ export async function POST(request: NextRequest) {
   const path = request.nextUrl.pathname
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createBadRequestError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Adjust rate limit
     if (path.endsWith('/adjust')) {

@@ -11,6 +11,7 @@ import {
   createValidationError,
 } from '@/lib/api/error-handler'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   parseBoundedIntParam,
   API_MAX_LIMIT,
@@ -62,7 +63,13 @@ setInterval(
 
 export async function POST(request: NextRequest) {
   try {
-    const body: VitalsRequestBody = await request.json()
+    const parsed = await readJsonBody<VitalsRequestBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
     const { metrics, metadata } = body
 
     // 验证数据

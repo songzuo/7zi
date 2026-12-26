@@ -107,9 +107,9 @@ describe('T746 performance/alerts POST/PUT/DELETE', () => {
     expect((await POST(post({}))).status).toBe(400)
   })
 
-  it('POST malformed JSON -> 500 (outer catch)', async () => {
+  it('POST malformed JSON -> 400 (R329-A 新契约)', async () => {
     const res = await POST(req('http://localhost/api/performance/alerts', { method: 'POST', body: '{bad' } as any))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
   })
 
   it('PUT updates fields but cannot change id; returns updated rule', async () => {
@@ -125,9 +125,9 @@ describe('T746 performance/alerts POST/PUT/DELETE', () => {
     expect((await PUT(req('http://x', { method: 'PUT', body: JSON.stringify({ ruleId: 'nope', updates: { threshold: 1 } }) } as any))).status).toBe(404)
   })
 
-  it('PUT malformed JSON -> 500', async () => {
+  it('PUT malformed JSON -> 400 (R329-A 新契约)', async () => {
     const res = await PUT(req('http://x', { method: 'PUT', body: 'xx' } as any))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
   })
 
   it('DELETE ruleId deletes seed rule; subsequent DELETE same id -> 404', async () => {

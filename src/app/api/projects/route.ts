@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createSuccessResponse } from '@/lib/api/error-handler'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   listProjectsService,
   createProjectService,
@@ -90,8 +91,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json()
-    const parsed = CreateProjectSchema.safeParse(body)
+    const parsedBody = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            parsedBody.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
+    const parsed = CreateProjectSchema.safeParse(parsedBody.data)
 
     if (!parsed.success) {
       return NextResponse.json(

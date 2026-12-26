@@ -8,12 +8,63 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { requireBearerAuth } from '@/lib/auth/require-bearer'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { 
   IntelligentRCA,
   KnownIssue,
   Incident,
   createIntelligentRCA 
 } from '@/lib/performance/root-cause-analysis'
+import type {
+  Metric,
+  SeverityLevel,
+  Symptom,
+} from '@/lib/performance/root-cause-analysis'
+
+/**
+ * POST /api/rca/knowledge 请求体形状。
+ * 字段全部可选 —— 服务端只强制要求 title / rootCause / resolution 三项。
+ */
+interface AddKnowledgeBody {
+  id?: string
+  title?: string
+  description?: string
+  rootCause?: string
+  symptoms?: string[]
+  resolution?: string
+  occurrences?: number
+  lastOccurred?: number
+  firstOccurred?: number
+  tags?: string[]
+  affectedServices?: string[]
+  fixVerified?: boolean
+}
+
+/**
+ * PUT /api/rca/knowledge 请求体形状：incident + resolution 两段。
+ */
+interface IncidentBody {
+  id?: string
+  title?: string
+  description?: string
+  severity?: SeverityLevel
+  timestamp?: number
+  affectedServices?: string[]
+  symptoms?: Symptom[]
+  metrics?: Metric[]
+}
+
+interface ResolutionBody {
+  solution?: string
+  resolvedBy?: string
+  verificationSteps?: string[]
+  outcome?: 'success' | 'partial' | 'failed'
+}
+
+interface LearnFromIncidentBody {
+  incident?: IncidentBody
+  resolution?: ResolutionBody
+}
 
 // Singleton RCA instance with persistent knowledge base
 let rcaInstance: IntelligentRCA | null = null
@@ -136,7 +187,14 @@ export async function POST(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<AddKnowledgeBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        { error: parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body' },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
     
     // Validate required fields
     if (!body.title || !body.rootCause || !body.resolution) {
@@ -184,7 +242,14 @@ export async function PUT(request: NextRequest) {
   const auth = await requireBearerAuth(request)
   if (!auth.ok) return auth.response
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<LearnFromIncidentBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        { error: parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body' },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
     
     if (!body.incident || !body.resolution) {
       return NextResponse.json(

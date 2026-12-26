@@ -139,6 +139,7 @@ import {
   createErrorResponse,
   createConflictError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import {
   validateEmail,
   validatePasswordStrength,
@@ -153,7 +154,15 @@ async function handler(request: NextRequest) {
   const metadata = logRequestStart(request)
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<RegisterRequest>(request)
+    if (!parsed.ok) {
+      const response = await createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+    const body = parsed.data
 
     // Validate request body
     const { email, password, name }: RegisterRequest = body

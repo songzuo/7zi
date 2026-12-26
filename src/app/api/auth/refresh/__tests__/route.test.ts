@@ -127,17 +127,17 @@ describe('POST /api/auth/refresh —— 参数非法', () => {
     expect(h.refreshToken).not.toHaveBeenCalled()
   })
 
-  it('body 非合法 JSON → 500（catch 分支）', async () => {
+  it('R324-B：body 非合法 JSON → 400（客户端错误，非 500）', async () => {
     const req = new NextRequest('http://localhost:3000/api/auth/refresh', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: 'not-json',
     })
     const res = await POST(req)
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     const body = await res.json()
     expect(body.success).toBe(false)
-    expect(body.error.type).toBe('INTERNAL_ERROR')
+    expect(body.error.type).toBe('VALIDATION_ERROR')
   })
 })
 

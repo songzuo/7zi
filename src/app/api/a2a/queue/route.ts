@@ -11,6 +11,23 @@ import { QueueMessage } from '@/lib/agents/a2a/types'
 import type { TaskPriority } from '@/lib/agents/a2a/types'
 import { logger } from '@/lib/logger'
 import { withA2AAuth } from '@/lib/agents/a2a/auth'
+import { readJsonBody } from '@/lib/api/read-json-body'
+import { v4 as uuidv4 } from 'uuid'
+
+/**
+ * R329-B: POST /api/a2a/queue 的 body 形状。
+ */
+interface QueuePostBody {
+  id?: string
+  taskId?: string
+  agentId?: string
+  priority?: TaskPriority
+  payload?: Record<string, unknown>
+  createdAt?: string
+  attempts?: number
+  maxAttempts?: number
+  nextRetryAt?: string
+}
 
 /**
  * GET /api/a2a/queue
@@ -70,7 +87,20 @@ export async function POST(request: NextRequest) {
  */
 async function POSTHandler(request: NextRequest) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<QueuePostBody>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          error: 'Invalid request body',
+          message:
+            parsed.reason === 'invalid-json'
+              ? 'Request body is not valid JSON'
+              : 'Request body must be a JSON object',
+        },
+        { status: 400 }
+      )
+    }
+    const body = parsed.data
 
     // Basic validation
     if (!body.taskId || !body.agentId) {
@@ -84,7 +114,9 @@ async function POSTHandler(request: NextRequest) {
     }
 
     const message: QueueMessage = {
-      id: body.id,
+      // QueueMessage.id 是必填 string；调用方未给 id 时服务端生成 uuid
+      // （与 message-queue 内部的兜底逻辑一致，保证响应里 id 非 undefined）。
+      id: body.id || uuidv4(),
       taskId: body.taskId,
       agentId: body.agentId,
       priority: body.priority || 'normal',

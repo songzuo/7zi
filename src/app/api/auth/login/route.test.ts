@@ -298,21 +298,22 @@ describe('POST /api/auth/login', () => {
   })
 
   describe('error handling', () => {
-    it('should handle JSON parsing errors', async () => {
+    it('R324-B：should handle JSON parsing errors as 400 (not 500)', async () => {
       ;(mockRequest.json as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('Invalid JSON'))
-      ;(createErrorResponse as ReturnType<typeof vi.fn>).mockReturnValue(
+      ;(createValidationError as ReturnType<typeof vi.fn>).mockReturnValue(
         NextResponse.json({
           success: false,
           error: {
-            code: 'INTERNAL_ERROR',
-            message: 'An error occurred during login',
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid JSON body',
           },
         })
       )
 
       const response = await POST(mockRequest)
 
-      expect(createErrorResponse).toHaveBeenCalledWith(expect.any(Error))
+      expect(createValidationError).toHaveBeenCalledWith('Invalid JSON body')
+      expect(createErrorResponse).not.toHaveBeenCalled()
       expect(loginUser).not.toHaveBeenCalled()
     })
 

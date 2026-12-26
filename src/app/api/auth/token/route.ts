@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { loginUser } from '@/lib/auth/service'
 import { authenticateAgent } from '@/lib/agents/core/auth-service'
 import { logAuditEvent, AuditEventType, AuditSeverity } from '@/lib/auth/audit-logger'
@@ -43,10 +44,20 @@ interface TokenErrorResponse {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json<TokenErrorResponse>(
+        {
+          error: 'invalid_request',
+          error_description:
+            parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
 
     // Validate request
-    const validation = tokenRequestSchema.safeParse(body)
+    const validation = tokenRequestSchema.safeParse(parsed.data)
     if (!validation.success) {
       return NextResponse.json<TokenErrorResponse>(
         {

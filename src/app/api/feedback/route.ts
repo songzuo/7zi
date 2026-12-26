@@ -5,7 +5,6 @@ import { NextRequest } from 'next/server'
 
 import { detectSpam } from '@/lib/feedback/anti-spam'
 import {
-  CreateFeedbackDto,
   Feedback,
   FeedbackFilters,
   FeedbackListResponse,
@@ -30,6 +29,31 @@ import { verify } from '@/lib/auth/jwt'
 import { resolveOptionalAuth } from '@/lib/api/optional-auth'
 import { withRateLimit } from '@/lib/middleware/rate-limit'
 import { parseBoundedIntParam } from '@/lib/api/pagination'
+import { readJsonBody } from '@/lib/api/read-json-body'
+
+/**
+ * R329-B: POST /api/feedback 的 body 形状。
+ *
+ * 与 CreateFeedbackDto 对齐，但全部字段可选 —— 校验在路由里做（缺字段返回 400）。
+ * 用 type 而非 interface，使 body 仍可隐式赋给 Record<string, unknown> 参数。
+ */
+type FeedbackCreateBody = {
+  type?: FeedbackType
+  rating?: number
+  title?: string
+  description?: string
+  email?: string
+  images?: File[]
+  metadata?: Record<string, unknown>
+}
+
+/** R329-B: PATCH /api/feedback/[id]（管理员）的 body 形状，与 UpdateFeedbackDto 对齐。 */
+type FeedbackUpdateBody = {
+  status?: FeedbackStatus
+  priority?: FeedbackPriority
+  admin_notes?: string
+  metadata?: Record<string, unknown>
+}
 
 /**
  * GET /api/feedback
@@ -215,7 +239,15 @@ async function handleCreateFeedback(request: NextRequest) {
   const metadata = logRequestStart(request)
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<FeedbackCreateBody>(request)
+    if (!parsed.ok) {
+      const response = await createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+    const body = parsed.data
 
     // Validate request body
     const {
@@ -226,7 +258,7 @@ async function handleCreateFeedback(request: NextRequest) {
       email,
       images,
       metadata: feedbackMetadata,
-    } = body as CreateFeedbackDto
+    } = body
 
     if (!type || !rating || !title || !description) {
       const response = await createValidationError(
@@ -406,7 +438,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const resolvedParams = await params
     const { id } = resolvedParams
-    const body = await request.json()
 
     // Verify JWT token
     const authHeader = request.headers.get('authorization')
@@ -434,6 +465,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       logRequestComplete(metadata, response, startTime)
       return response
     }
+
+    // 鉴权通过后再解析 body（401/403 语义优先于 body 格式错误）
+    const parsed = await readJsonBody<FeedbackUpdateBody>(request)
+    if (!parsed.ok) {
+      const response = await createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+      logRequestComplete(metadata, response, startTime)
+      return response
+    }
+    const body = parsed.data
 
     const updates: UpdateFeedbackDto = {
       status: body.status,

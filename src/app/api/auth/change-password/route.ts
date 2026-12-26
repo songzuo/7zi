@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verify } from '@/lib/auth/jwt'
 import { changePassword } from '@/lib/auth/service'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 async function resolveAuthenticatedUserId(request: NextRequest): Promise<
   | { ok: true; userId: string }
@@ -37,15 +38,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
     }
 
-    let body: Record<string, unknown>
-    try {
-      body = (await request.json()) as Record<string, unknown>
-    } catch {
+    // R326-A：统一走 readJsonBody —— 非法 JSON → 400；JSON 合法但不是对象 → 400。
+    // 鉴权仍在 body 解析之前（auth 校验在上），成功路径语义不变。
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON body' },
         { status: 400 }
       )
     }
+    const body = parsed.data
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json(
         { success: false, error: 'Invalid request data', details: { body: 'must be an object' } },

@@ -41,6 +41,17 @@
 #    因此本 job 在「补齐存量缺口 / 收缩基线」期间保持**绿**，
 #    同时仍能拦住**新增**的零测试路由（R320-C 新增能力）。
 #    存量缺口清零后应重新生成基线（--list-baseline）使其为空，本 job 继续为绿。
+#
+# 裸 JSON 解析门禁（R325-B 起）：
+#   4) 裸 JSON 解析门禁 —— `node scripts/audit-api-test-coverage.mjs --check-json-guard`
+#      扫描两处路由根下的 API 实现文件，检出裸 `await request.json()` /
+#      `await req.json()`（未走 readJsonBody 公共 helper）。
+#      命中 → exit 1 → job 失败；无命中 → exit 0。
+#      ⚠️ 独立 step，与覆盖率门禁互不混判（各自单独判定退出码）。
+#      ⚠️ 不加 continue-on-error / || true —— 命中即红灯。
+#      ⚠️ 现状说明：真实仓库当前仍有 16 处裸 JSON 解析残留（R326-B 实测），
+#         本 step 因此**当前为红**；需等 R326-A 收敛存量命中后转绿。
+#         这是预期状态 —— 门禁如实反映现状，不做豁免、不做降级。
 # ==========================================
 
 name: API Test Coverage
@@ -118,7 +129,14 @@ jobs:
       - name: API 契约测试覆盖率阈值门禁
         run: node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"
 
-      # 门禁本体 3/3：基线文件维护（R320-C）
+      # 门禁本体 3/4：裸 JSON 解析静态门禁（R325-B）
+      # 检出未走 readJsonBody 公共 helper 的裸 `await request.json()` / `await req.json()`。
+      # ⚠️ 独立 step：与覆盖率门禁互不混判，各自单独判定退出码。
+      # ⚠️ 不加 continue-on-error / || true —— 命中即 job 失败。
+      - name: API 裸 JSON 解析门禁（R325-B）
+        run: node scripts/audit-api-test-coverage.mjs --check-json-guard
+
+      # 门禁本体 4/4：基线文件维护（R320-C）
       # 由当前审计结果重新生成一份「应有基线」到 $RUNNER_TEMP，作为对照产物上传；
       # ⚠️ 不覆盖仓库里的基线文件（入库由维护者决定），本步骤本身不阻断 job。
       - name: 生成当前基线（对照产物）
@@ -142,6 +160,7 @@ jobs:
             echo "- 判定口径：同级 \`__tests__/\` 或同级 \`route*.test.ts\` / \`route*.spec.ts\`"
             echo "- 基线零测试门禁：\`--check --baseline .github/api-test-coverage-baseline.txt\`（基线内存量缺口豁免，基线外新增缺口即失败）"
             echo "- 覆盖率阈值门禁：\`--min-coverage $MIN_COVERAGE\`（实测覆盖率 ≥ 阈值即通过，**按全量覆盖率计算，不受基线豁免影响**）"
+            echo "- 裸 JSON 解析门禁：\`--check-json-guard\`（检出未走 \`readJsonBody\` 的裸 \`await request.json()\`，命中即失败，**独立 step，不与覆盖率门禁混判**）"
             echo "- 零测试路由清单见上方门禁步骤输出"
             echo "- 基线文件维护：\`node scripts/audit-api-test-coverage.mjs --list-baseline --out .github/api-test-coverage-baseline.txt\`"
           } >> "$GITHUB_STEP_SUMMARY"

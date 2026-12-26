@@ -8,9 +8,19 @@ import { withAdmin } from '@/lib/auth/middleware-rbac'
 import { Role, Permission } from '@/lib/permissions/types'
 import { getRoleById, updateRole, deleteRole, assignPermissionsToRole, getPermissionsByRole } from '@/lib/permissions/repository'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface RouteContext {
   params: Promise<{ roleId: string }>
+}
+
+/**
+ * R329-B: PUT /api/rbac/roles/[roleId] 的 body 形状。
+ */
+interface RoleUpdateBody {
+  name?: string
+  description?: string
+  permissions?: Permission[]
 }
 
 /**
@@ -71,7 +81,21 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   return withAdmin(request, async (req, context) => {
     try {
       const { roleId } = await params
-      const body = await req.json()
+      const parsed = await readJsonBody<RoleUpdateBody>(req)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsed.data
       const { name, description, permissions } = body
 
       // 检查角色是否存在

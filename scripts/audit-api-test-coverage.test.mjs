@@ -1595,3 +1595,305 @@ test('R323-A: 唯一声明自检 —— 脚本与自测文件均通过 node --ch
     assert.equal(typeof out, 'string');
   }
 });
+
+// ================================================================
+// R325-B：裸 JSON 解析静态门禁（--check-json-guard）
+// ================================================================
+
+import {
+  scanJsonGuard,
+  parseJsonGuardHits,
+  stripComments,
+  isJsonGuardTestFile,
+  collectJsonGuardFiles,
+  BARE_JSON_CALL_RE,
+  JSON_GUARD_HELPER,
+} from './audit-api-test-coverage.mjs';
+
+/** 构造一份 JSON guard 样本仓库（backend / frontend 两 root）。 */
+function makeJsonGuardRepo(files) {
+  return makeRepo(files);
+}
+
+const JG_REPO = {
+  // backend：裸 json → 命中
+  'src/app/api/hit/route.ts':
+    'export async function POST(request: Request) {\n  const body = await request.json();\n  return Response.json(body);\n}\n',
+  // backend：已用 helper → 不命中
+  'src/app/api/guarded/route.ts':
+    'import { readJsonBody } from "@/lib/api/read-json-body";\nexport async function POST(request: Request) {\n  const r = await readJsonBody(request);\n  return Response.json(r);\n}\n',
+  // backend：注释里出现 → 不命中
+  'src/app/api/commented/route.ts':
+    '// 历史实现曾使用 await request.json()，现已收敛\n/* 旧代码：const body = await request.json(); */\nexport async function GET() { return Response.json({}); }\n',
+  // backend：测试文件里的裸 json → 跳过
+  'src/app/api/hit/__tests__/route.test.ts':
+    'export async function POST(request: Request) {\n  const body = await request.json();\n  return body;\n}\n',
+  // frontend：裸 json → 命中
+  '7zi-frontend/src/app/api/fe/route.ts':
+    'export async function POST(request: Request) {\n  const parsed = await request.json();\n  return Response.json(parsed);\n}\n',
+  // frontend：已用 helper → 不命中
+  '7zi-frontend/src/app/api/fe-ok/route.ts':
+    'import { readJsonBody } from "@/app/api/_lib/read-json-body";\nexport async function POST(request: Request) {\n  const r = await readJsonBody(request);\n  return Response.json(r);\n}\n',
+};
+
+// ---------- parseJsonGuardHits ----------
+test('R325-B: parseJsonGuardHits —— 裸 json 命中（返回 file/line/text）', () => {
+  const src = 'const a = 1;\nconst body = await request.json();\n';
+  const hits = parseJsonGuardHits(src, 'x/route.ts');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].file, 'x/route.ts');
+  assert.equal(hits[0].line, 2);
+  assert.ok(hits[0].text.includes('await request.json()'));
+});
+
+test('R325-B: parseJsonGuardHits —— req.json() 变体同样命中', () => {
+  const src = 'const body = await req.json();\n';
+  assert.equal(parseJsonGuardHits(src, 'a.ts').length, 1);
+});
+
+test('R325-B: parseJsonGuardHits —— 行注释中出现不算命中', () => {
+  const src = '// const body = await request.json();\nconst ok = 1;\n';
+  assert.deepEqual(parseJsonGuardHits(src, 'a.ts'), []);
+});
+
+test('R325-B: parseJsonGuardHits —— 块注释中出现不算命中', () => {
+  const src = '/*\nconst body = await request.json();\n*/\n';
+  assert.deepEqual(parseJsonGuardHits(src, 'a.ts'), []);
+});
+
+test('R325-B: parseJsonGuardHits —— 无裸调用则无命中', () => {
+  assert.deepEqual(parseJsonGuardHits('const a = 1;\n', 'a.ts'), []);
+});
+
+// ---------- stripComments ----------
+test('R325-B: stripComments —— 剥离注释但保留行号对齐（换行数不变）', () => {
+  const src = 'a\n// c\nb\n/* d\n e */\nf\n';
+  const out = stripComments(src);
+  assert.equal(out.split('\n').length, src.split('\n').length);
+  assert.ok(!out.includes('// c'));
+  assert.ok(!out.includes('d'));
+  assert.ok(out.includes('a'));
+});
+
+test('R325-B: stripComments —— 字符串字面量内容原样保留', () => {
+  const src = 'const s = "await request.json()";\n';
+  assert.ok(stripComments(src).includes('await request.json()'));
+});
+
+// ---------- isJsonGuardTestFile ----------
+test('R325-B: isJsonGuardTestFile —— __tests__ 目录 / *.test.ts / *.spec.ts 判定为测试文件', () => {
+  assert.equal(isJsonGuardTestFile('src/app/api/a/__tests__/route.test.ts'), true);
+  assert.equal(isJsonGuardTestFile('src/app/api/a/route.test.ts'), true);
+  assert.equal(isJsonGuardTestFile('src/app/api/a/route.spec.ts'), true);
+  assert.equal(isJsonGuardTestFile('src/app/api/a/route.ts'), false);
+  assert.equal(isJsonGuardTestFile('src/app/api/a/helper.ts'), false);
+});
+
+// ---------- scanJsonGuard ----------
+test('R325-B: scanJsonGuard —— 命中裸 json、不命中已用 helper / 注释中 / 测试文件', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const { files } = collectJsonGuardFiles(root, 'all');
+    const res = scanJsonGuard(files);
+    const hitFiles = res.hits.map((h) => h.file);
+    assert.equal(res.count, 2, `期望 2 条命中，实际 ${res.count}: ${hitFiles.join(', ')}`);
+    assert.ok(hitFiles.some((f) => f.includes('src/app/api/hit/route.ts')));
+    assert.ok(hitFiles.some((f) => f.includes('7zi-frontend/src/app/api/fe/route.ts')));
+    assert.ok(!hitFiles.some((f) => f.includes('guarded')));
+    assert.ok(!hitFiles.some((f) => f.includes('commented')));
+    assert.ok(!hitFiles.some((f) => f.includes('__tests__')));
+    assert.equal(res.passed, false);
+    assert.ok(res.skipped >= 1, '测试文件应计入 skipped');
+  } finally { rm(root); }
+});
+
+test('R325-B: scanJsonGuard —— 全部走 helper 时 passed=true / count=0', () => {
+  const root = makeJsonGuardRepo({
+    'src/app/api/ok/route.ts':
+      'import { readJsonBody } from "@/lib/api/read-json-body";\nconst r = await readJsonBody(request);\n',
+  });
+  try {
+    const { files } = collectJsonGuardFiles(root, 'all');
+    const res = scanJsonGuard(files);
+    assert.equal(res.count, 0);
+    assert.equal(res.passed, true);
+  } finally { rm(root); }
+});
+
+test('R325-B: collectJsonGuardFiles —— backend 与 frontend 两个 root 均可扫描', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const all = collectJsonGuardFiles(root, 'all');
+    assert.equal(all.error, undefined);
+    assert.equal(all.roots.length, 2);
+    const be = collectJsonGuardFiles(root, 'backend');
+    assert.ok(be.files.every((f) => f.root === 'backend'));
+    assert.ok(be.files.some((f) => f.rel.includes('src/app/api/hit/route.ts')));
+    const fe = collectJsonGuardFiles(root, 'frontend');
+    assert.ok(fe.files.every((f) => f.root === 'frontend'));
+    assert.ok(fe.files.some((f) => f.rel.includes('7zi-frontend/src/app/api/fe/route.ts')));
+  } finally { rm(root); }
+});
+
+// ---------- parseArgs ----------
+test('R325-B: parseArgs 支持 --check-json-guard（可与 --check / --min-coverage / --baseline 组合）', () => {
+  const p = parseArgs(['--check-json-guard']);
+  assert.equal(p.error, undefined);
+  assert.equal(p.checkJsonGuard, true);
+  const combo = parseArgs(['--check', '--min-coverage', '90', '--baseline', '/tmp/b.txt', '--check-json-guard']);
+  assert.equal(combo.error, undefined);
+  assert.equal(combo.check, true);
+  assert.equal(combo.minCoverage, 90);
+  assert.equal(combo.checkJsonGuard, true);
+});
+
+test('R325-B: parseArgs 不带 --check-json-guard 时该开关为 false（默认行为零削弱）', () => {
+  assert.equal(parseArgs([]).checkJsonGuard, false);
+  assert.equal(parseArgs(['--check']).checkJsonGuard, false);
+});
+
+test('R325-B: parseArgs --json-guard-root 非法 root id → error（对应 exit 2）', () => {
+  assert.ok(parseArgs(['--check-json-guard', '--json-guard-root', 'nope']).error);
+  assert.ok(parseArgs(['--json-guard-root=nope']).error);
+  assert.equal(parseArgs(['--json-guard-root', 'backend']).error, undefined);
+});
+
+// ---------- CLI 退出码 ----------
+test('R325-B: CLI --check-json-guard 存在裸 json 命中 → exit 1 并打印命中清单', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--check-json-guard'], root);
+    assert.equal(r.code, 1);
+    assert.ok(r.stdout.includes('JSON 解析门禁'), '文本输出应含 json guard 小节');
+    assert.ok(r.stdout.includes('src/app/api/hit/route.ts'), '应列出真实命中文件');
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard 无命中 → exit 0', () => {
+  const root = makeJsonGuardRepo({
+    'src/app/api/ok/route.ts':
+      'import { readJsonBody } from "@/lib/api/read-json-body";\nconst r = await readJsonBody(request);\n',
+  });
+  try {
+    const r = runCli(['--check-json-guard'], root);
+    assert.equal(r.code, 0);
+    assert.ok(r.stdout.includes('JSON 解析门禁'));
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard 用法错误（未知 root id）→ exit 2', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--check-json-guard', '--json-guard-root', 'nope'], root);
+    assert.equal(r.code, 2);
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard 与 --check 组合：两道门禁同时生效', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    // 有裸 json 命中 + 有零测试路由 → 两道门禁都失败 → exit 1
+    const r = runCli(['--check', '--check-json-guard'], root);
+    assert.equal(r.code, 1);
+    assert.ok(r.stdout.includes('JSON 解析门禁'));
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard 与 --min-coverage 组合：json 命中单独即可 exit 1', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--min-coverage', '0', '--check-json-guard'], root);
+    assert.equal(r.code, 1, 'json guard 命中应独立导致 exit 1');
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI 不带 --check-json-guard 时行为零回归（退出码与输出均不受影响）', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const plain = runCli([], root);
+    const withGuard = runCli(['--check-json-guard'], root);
+    assert.equal(plain.code, 0, '非门禁模式不应因裸 json 而失败');
+    assert.ok(!plain.stdout.includes('JSON 解析门禁'), '未开启开关时不应输出 json guard 小节');
+    assert.ok(withGuard.stdout.includes('JSON 解析门禁'));
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard --json 输出含 jsonGuard 字段且可被解析', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--check-json-guard', '--json'], root);
+    assert.equal(r.code, 1);
+    const j = JSON.parse(r.stdout);
+    assert.ok(j.jsonGuard, 'JSON 输出应含 jsonGuard 字段');
+    assert.equal(j.jsonGuard.applied, true);
+    assert.equal(j.jsonGuard.count, 2);
+    assert.equal(j.jsonGuard.passed, false);
+    assert.equal(j.jsonGuard.exitCode, 1);
+    assert.equal(j.jsonGuard.hits.length, 2);
+    assert.ok(j.jsonGuard.hits.every((h) => typeof h.file === 'string' && typeof h.line === 'number'));
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard --markdown 输出含 JSON 解析门禁小节', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--check-json-guard', '--markdown'], root);
+    assert.equal(r.code, 1);
+    assert.ok(r.stdout.includes('## JSON 解析门禁'), 'Markdown 应含 json guard 小节');
+    assert.ok(r.stdout.includes('src/app/api/hit/route.ts'));
+  } finally { rm(root); }
+});
+
+test('R325-B: 三种输出模式（text / json / markdown）均含 json guard 小节', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const t = runCli(['--check-json-guard'], root);
+    assert.ok(t.stdout.includes('JSON 解析门禁'));
+    const j = runCli(['--check-json-guard', '--json'], root);
+    assert.ok(JSON.parse(j.stdout).jsonGuard);
+    const m = runCli(['--check-json-guard', '--markdown'], root);
+    assert.ok(m.stdout.includes('## JSON 解析门禁'));
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI --check-json-guard --json 的 exitCode / gateExitCode 均反映 json guard 门禁', () => {
+  const root = makeJsonGuardRepo(JG_REPO);
+  try {
+    const r = runCli(['--check-json-guard', '--json'], root);
+    assert.equal(r.code, 1);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.exitCode, 1);
+    assert.equal(j.gateExitCode, 1);
+  } finally { rm(root); }
+});
+
+test('R325-B: CLI 不带 --check-json-guard --json 时 exitCode / gateExitCode 未回归', () => {
+  // 仓库内所有路由都有契约测试 → 零测试门禁通过 → exitCode / gateExitCode 均为 0
+  const root = makeJsonGuardRepo({
+    'src/app/api/hit/route.ts':
+      'export async function POST(request: Request) {\n  const body = await request.json();\n  return Response.json(body);\n}\n',
+    'src/app/api/hit/route.test.ts': 'import { test } from "vitest";\n',
+  });
+  try {
+    const r = runCli(['--json'], root);
+    assert.equal(r.code, 0);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.exitCode, 0);
+    assert.equal(j.gateExitCode, 0);
+    assert.equal(j.jsonGuard.applied, false);
+    assert.equal(j.jsonGuard.count, 0);
+    assert.equal(j.jsonGuard.passed, true);
+  } finally { rm(root); }
+});
+
+test('R325-B: 常量导出 —— BARE_JSON_CALL_RE 与 JSON_GUARD_HELPER 口径正确', () => {
+  assert.ok(BARE_JSON_CALL_RE instanceof RegExp);
+  assert.equal(JSON_GUARD_HELPER, 'readJsonBody');
+  // 注意：BARE_JSON_CALL_RE 带 /g 标志，.test() 会推进 lastIndex（stateful），
+  // 故此处用独立副本断言，避免相互干扰。
+  const re = () => new RegExp(BARE_JSON_CALL_RE.source, 'g');
+  assert.ok(re().test('await request.json()'));
+  assert.ok(re().test('await req.json()'));
+  assert.ok(re().test('const b = await request . json ()'));
+  assert.ok(!re().test('const b = request.json()'));
+});

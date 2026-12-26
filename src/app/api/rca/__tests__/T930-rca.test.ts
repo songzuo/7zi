@@ -333,12 +333,12 @@ describe('T930 RCA analyze/[incidentId]', () => {
     expect(rcaState.analyze).not.toHaveBeenCalled()
   })
 
-  it('POST 非法 JSON -> 500（json() 抛错被 catch）', async () => {
+  it('POST 非法 JSON -> 400（R329-A 新契约）', async () => {
     const mod = await loadAnalyzeRoute()
     const res = await mod.POST(postRequest('http://localhost/api/rca/analyze/sample', undefined, '{not-json'))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     const body = (await res.json()) as JsonBody
-    expect(body.error).toBe('Failed to analyze incident')
+    expect(body.error).toBe('Invalid JSON body')
   })
 
   it('POST 引擎抛异常 -> 500', async () => {
@@ -522,11 +522,11 @@ describe('T930 RCA knowledge', () => {
     expect(((await after.json()) as JsonBody).count).toBe(4)
   })
 
-  it('POST 非法 JSON -> 500', async () => {
+  it('POST 非法 JSON -> 400（R329-A 新契约）', async () => {
     const mod = await loadKnowledgeRoute()
     const res = await mod.POST(postRequest('http://localhost/api/rca/knowledge', undefined, 'not-json'))
-    expect(res.status).toBe(500)
-    expect(((await res.json()) as JsonBody).error).toBe('Failed to add knowledge')
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as JsonBody).error).toBe('Invalid JSON body')
   })
 
   it('POST 写入异常 -> 500', async () => {
@@ -729,11 +729,11 @@ describe('T930 RCA propagation/[incidentId]', () => {
     expect(body.incidentId).toBeUndefined()
   })
 
-  it('POST 非法 JSON -> 500', async () => {
+  it('POST 非法 JSON -> 400（R329-A 新契约）', async () => {
     const mod = await loadPropagationRoute()
     const res = await mod.POST(postRequest('http://localhost/api/rca/propagation/inc-1', undefined, '{{{'))
-    expect(res.status).toBe(500)
-    expect(((await res.json()) as JsonBody).error).toBe('Failed to analyze propagation chain')
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as JsonBody).error).toBe('Invalid JSON body')
   })
 
   it('POST 引擎抛异常 -> 500', async () => {

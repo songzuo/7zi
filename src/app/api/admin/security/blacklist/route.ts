@@ -12,6 +12,7 @@ import { repositories } from '@/lib/rate-limit-dashboard/database'
 import type { CreateBlacklistEntryDTO } from '@/lib/rate-limit-dashboard/types'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, createValidationError } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { checkAdminAuth } from '@/lib/api/admin-auth'
 
 // ============================================================================
@@ -116,9 +117,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
 
-    const validation = createBlacklistSchema.safeParse(body)
+    const validation = createBlacklistSchema.safeParse(parsed.data)
     if (!validation.success) {
       return createValidationError('Invalid request body', validation.error.flatten().fieldErrors)
     }

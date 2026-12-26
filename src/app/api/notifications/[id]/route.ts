@@ -21,6 +21,7 @@ import {
 } from '@/lib/db/notifications'
 import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { NotificationStatus } from '@/types/notifications'
 
 // ============================================================================
@@ -194,15 +195,14 @@ export async function PATCH(
       return NextResponse.json({ error: 'Notification not found' }, { status: 404 })
     }
 
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
+    const json = await readJsonBody<unknown>(request)
+    if (!json.ok) {
       return NextResponse.json(
         { error: 'Invalid request body: body must be valid JSON' },
         { status: 400 }
       )
     }
+    const body = json.data
 
     const validated = validateUpdateBody(body)
     if (!validated.ok) {

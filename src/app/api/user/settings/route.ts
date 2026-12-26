@@ -32,6 +32,7 @@ import {
 } from '@/lib/db/user-preferences'
 import { getUserById, updateUser } from '@/lib/auth/repository'
 import { resolveAuthenticatedUserId } from '@/lib/auth/resolve-authenticated-user'
+import { readJsonBody } from '@/lib/api/read-json-body'
 import { locales } from '@/i18n/config'
 import { logger } from '@/lib/logger'
 
@@ -291,13 +292,18 @@ async function handleUpdate(request: NextRequest) {
     const auth = await resolveAuthenticatedUserId(request)
     if (!auth.ok) return NextResponse.json({ success: false, error: auth.error }, { status: auth.status })
 
-    let body: Record<string, unknown>
-    try { body = await request.json() } catch {
-      return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 })
-    }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    // R327-A：统一走公共 helper 读取请求体。
+    // 文案逐条对齐原实现：非法 JSON（含空 body）→ 400 'Invalid JSON body'；
+    // JSON 合法但非对象（null / 数组 / 标量）→ 400 'Invalid settings data'
+    // + details.body='must be an object'。
+    const parsedBody = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsedBody.ok) {
+      if (parsedBody.reason === 'invalid-json') {
+        return NextResponse.json({ success: false, error: 'Invalid JSON body' }, { status: 400 })
+      }
       return NextResponse.json({ success: false, error: 'Invalid settings data', details: { body: 'must be an object' } }, { status: 400 })
     }
+    const body = parsedBody.data
     if (body.user_id !== undefined && body.user_id !== auth.userId) {
       return NextResponse.json({ success: false, error: "Forbidden: cannot update another user's settings" }, { status: 403 })
     }

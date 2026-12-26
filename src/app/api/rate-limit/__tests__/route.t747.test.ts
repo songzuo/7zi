@@ -208,10 +208,10 @@ describe('T747 rate-limit POST', () => {
     expect((await res.json()).error.message).toContain('Endpoint not found')
   })
 
-  it('POST invalid JSON body → 500 (request.json() throws handled by catch)', async () => {
+  it('POST invalid JSON body → 400 (R329-A 新契约)', async () => {
     const { POST } = await import('../route')
     const res = await POST(rawPost('/api/rate-limit/adjust', '{not json'))
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     expect((await res.json()).success).toBe(false)
   })
 

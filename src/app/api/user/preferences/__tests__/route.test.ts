@@ -266,13 +266,15 @@ describe('POST /api/user/preferences', () => {
     it('缺少 user_id 应该返回 400', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           locale: 'en',
           theme: 'light',
         }),
       })
 
+      // 契约依据：R324-B（鉴权先于 body 解析，401/403 语义优先）——
+      // 带合法令牌后，body 缺少 user_id 属于校验失败 → 400。
       const response = await POST(request)
       const data = await response.json()
 
@@ -298,27 +300,33 @@ describe('POST /api/user/preferences', () => {
     it('空请求体应该返回错误', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       })
 
+      // 契约依据：R324-B（鉴权先于 body 解析）——带合法令牌后，
+      // 合法 JSON 对象但缺 user_id → 400。
       const response = await POST(request)
       const data = await response.json()
 
       expect(response.status).toBe(400)
+      expect(data.error).toContain('user_id is required')
     })
 
     it('无效的 JSON 应该返回错误', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: 'invalid json',
       })
 
+      // 契约依据：docs/API-ENDPOINTS.md 附录 B「通用请求体语义」——
+      // 非法 JSON → 400（不是 500）；R324-B 鉴权先于 body 解析，故带合法令牌。
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
+      expect(data.error).toBe('Invalid JSON body')
     })
   })
 
@@ -576,12 +584,14 @@ describe('PUT /api/user/preferences', () => {
     it('缺少 user_id 应该返回 400', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           theme: 'light',
         }),
       })
 
+      // 契约依据：R324-B（鉴权先于 body 解析，401/403 语义优先）——
+      // 带合法令牌后，body 缺少 user_id 属于校验失败 → 400。
       const response = await PUT(request)
       const data = await response.json()
 
@@ -607,27 +617,33 @@ describe('PUT /api/user/preferences', () => {
     it('空请求体应该返回错误', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       })
 
+      // 契约依据：R324-B（鉴权先于 body 解析）——带合法令牌后，
+      // 合法 JSON 对象但缺 user_id → 400。
       const response = await PUT(request)
       const data = await response.json()
 
       expect(response.status).toBe(400)
+      expect(data.error).toContain('user_id is required')
     })
 
     it('无效的 JSON 应该返回错误', async () => {
       const request = new NextRequest('http://localhost/api/user/preferences', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { authorization: `Bearer test-user`, 'Content-Type': 'application/json' },
         body: 'invalid json',
       })
 
+      // 契约依据：docs/API-ENDPOINTS.md 附录 B「通用请求体语义」——
+      // 非法 JSON → 400（不是 500）；R324-B 鉴权先于 body 解析，故带合法令牌。
       const response = await PUT(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      expect(response.status).toBe(400)
+      expect(data.error).toBe('Invalid JSON body')
     })
   })
 

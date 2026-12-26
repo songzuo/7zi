@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { emailService } from '@/lib/services/email'
 import { logger } from '@/lib/logger'
 import { withRateLimit } from '@/lib/middleware/rate-limit'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface ContactBody {
   name?: unknown
@@ -27,11 +28,14 @@ const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 
 async function handleContact(request: NextRequest) {
   try {
-    const body = (await request.json().catch(() => null)) as ContactBody | null
-
-    if (!body || typeof body !== 'object') {
+    // R327-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）。
+    // 对外响应结构与文案保持不变：两种失败原因均返回
+    // { success: false, error: 'Invalid request body' }。
+    const parsedBody = await readJsonBody<ContactBody>(request)
+    if (!parsedBody.ok) {
       return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 })
     }
+    const body = parsedBody.data
 
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     const email = typeof body.email === 'string' ? body.email.trim() : ''

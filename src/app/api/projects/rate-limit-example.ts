@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
  */
 
 import { withRateLimit, getRateLimitStatus } from '@/lib/rate-limit'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 interface Project {
   id: number
@@ -54,7 +55,21 @@ export const GET = withRateLimit(async (_req: NextRequest) => {
 export const POST = withRateLimit(
   async (req: NextRequest) => {
     try {
-      const body = await req.json()
+      // R327-A：统一走公共 helper 读取请求体（非法 JSON / 非对象 body → 400）
+      const parsedBody = await readJsonBody<CreateProjectData>(req)
+      if (!parsedBody.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              type: 'VALIDATION_ERROR',
+              message: 'Invalid request body',
+            },
+          },
+          { status: 400 }
+        )
+      }
+      const body = parsedBody.data
 
       // Your existing logic here
       const project = await createProject(body as CreateProjectData)

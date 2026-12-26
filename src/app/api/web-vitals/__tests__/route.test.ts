@@ -328,7 +328,8 @@ describe('/api/web-vitals', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      expect(response.status).toBe(500)
+      // R329-A 新契约：非法 JSON → 400（不再是 500）
+      expect(response.status).toBe(400)
       expect(data.error).toBeDefined()
     })
   })

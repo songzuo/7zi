@@ -380,8 +380,8 @@ describe('/api/revalidate', () => {
       const response = await POST(request)
       const data = await response.json()
 
-      // catch 兜底走 createErrorResponse(generic Error) -> 500 + 标准错误信封
-      expect(response.status).toBe(500)
+      // R329-A 新契约：非法 JSON → 400（不再是 500）
+      expect(response.status).toBe(400)
       expect(data.success).toBe(false)
       expect(typeof data.error.message).toBe('string')
       expect(data.error.message.length).toBeGreaterThan(0)

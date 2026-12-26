@@ -29,6 +29,6 @@ describe('demo/task-status',()=>{
  it('POST empty body ->400', async()=>{ const r=await POST(req({})); expect(r.status).toBe(400) })
  it('POST invalid state ->400 lists valid', async()=>{ const r=await POST(req({taskId:'t',status:'s',state:'bogus'})); const d=await r.json(); expect(r.status).toBe(400); expect(d.error).toContain('submitted'); expect(d.error).toContain('cancelled'); expect(mockUpdate).not.toHaveBeenCalled() })
  it('POST broadcast rejects ->500', async()=>{ mockUpdate.mockRejectedValueOnce(new Error('ws down')); const r=await POST(req({taskId:'t',status:'s',state:'running'})); expect(r.status).toBe(500); const d=await r.json(); expect(d.error).toMatch(/Failed/) })
- it('POST invalid JSON ->500', async()=>{ const bad=new NextRequest('http://localhost/api/demo/task-status',{method:'POST',body:'{bad'}); const r=await POST(bad); expect(r.status).toBe(500) })
+ it('POST invalid JSON ->400（契约依据：docs/API-ENDPOINTS.md 附录 B 非法 JSON → 400）', async()=>{ const bad=new NextRequest('http://localhost/api/demo/task-status',{method:'POST',body:'{bad'}); const r=await POST(bad); expect(r.status).toBe(400) })
  it('POST targeted broadcast rejects ->500', async()=>{ mockUser.mockRejectedValueOnce(new Error('user down')); const r=await POST(req({taskId:'t',status:'s',state:'running',userId:'u1'})); expect(r.status).toBe(500) })
 })

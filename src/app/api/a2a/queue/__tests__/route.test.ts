@@ -180,7 +180,7 @@ describe('POST /api/a2a/queue', () => {
     expect(queue.enqueue).not.toHaveBeenCalled()
   })
 
-  it('参数非法：body 不是 JSON → 500', async () => {
+  it('R324-B：body 不是 JSON → 400（客户端错误，非 500）', async () => {
     stubQueue()
     const res = await POST(
       new NextRequest('http://localhost/api/a2a/queue', {
@@ -189,9 +189,9 @@ describe('POST /api/a2a/queue', () => {
         body: 'not-json',
       })
     )
-    expect(res.status).toBe(500)
+    expect(res.status).toBe(400)
     const data = await res.json()
-    expect(data.error).toBe('Failed to enqueue message')
+    expect(data.error).toBe('Invalid request body')
   })
 })
 

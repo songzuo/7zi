@@ -17,12 +17,27 @@ import {
   createNotFoundError,
   createForbiddenError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /** AgentRegistration.status 的合法取值 */
 const VALID_STATUSES = ['online', 'offline', 'busy'] as const
 
 interface RouteContext {
   params: Promise<{ id: string }>
+}
+
+/**
+ * R329-B: PUT /api/a2a/registry/[id] 的 body 形状。
+ */
+interface RegistryPutBody {
+  name?: string
+  url?: string
+  capabilities?: string[]
+  skills?: string[]
+  status?: AgentRegistration['status']
+  load?: number
+  metadata?: Record<string, unknown>
+  lastHeartbeat?: string
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
@@ -74,7 +89,13 @@ async function PUTHandler(request: NextRequest, context: RouteContext, auth: A2A
       return createForbiddenError(`Access denied for agent: ${id}`)
     }
 
-    const body = await request.json()
+    const parsed = await readJsonBody<RegistryPutBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     const registry = getAgentRegistry()
     const existingAgent = registry.get(id)

@@ -130,6 +130,7 @@
 - **[API 文档总览](./api/API-DOCUMENTATION.md)** - API 参考手册（原 API-REFERENCE.md 已合并至此）
 - **[REST-API.md](./REST-API.md)** - REST API 规范
 - **[API-ENDPOINTS.md](./API-ENDPOINTS.md)** - API 端点列表
+- **[API_UTILITIES_CONTRACT.md](./API_UTILITIES_CONTRACT.md)** - API 工具层契约（`src/lib/api/`）：分页/范围解析、校验、timeout 包装、用户友好错误文案、性能采样，**§9 `readJsonBody` 统一请求体 JSON 读取契约**（R323–R326：非法 JSON → 400；**R328-C 于 2026-12-26 按实现复核校正**：补选项实际调用点分布、`json()` fallback 分支行为、双栈测试条数）⭐
 - **[API 文档](./api/API-DOCUMENTATION.md)** - API 文档
 
 ### 🧩 组件文档
@@ -183,9 +184,9 @@
 
 #### 🛠️ 仓库脚本（只读审计 / CI 门禁类）
 
-- **[scripts/audit-api-test-coverage.mjs](../scripts/audit-api-test-coverage.mjs)**（R317-C 新增，R318-C 口径放宽，R319-C 阈值门禁 + 分组统计，R320-C 基线豁免 + 基线生成） — API 路由契约测试覆盖审计器：扫描 `src/app/api/**` 与 `7zi-frontend/src/app/api/**` 的全部 `route.ts`，判定每个路由是否具备契约测试（同级 `__tests__/` 内含 `*.test.ts`/`*.spec.ts`，**或**同级 `route*.test.ts` / `route*.spec.ts` —— R318-C 起放宽，标准命名 `route.test.ts` 优先命中，仓内非标准命名如 `route.t746-coverage.test.ts` / `route.error-paths.test.ts` / `route.integration.test.ts` / `route.coverage.test.ts` 均计为覆盖；**仍不认父级共享 `__tests__` 目录**，口径保持保守），输出总数 / 已覆盖数 / **按子树分组统计**（每子树给出路由数 / 已覆盖 / 零测试 / 覆盖率）+ **零测试清单（缺口多的子树排前、组内路径升序）**。用法：`--json`（机器可读）/ `--markdown`（Markdown 报告，`--out <file>` 落盘）/ `--check`（CI 门禁，存在零测试路由则 exit 1）/ **`--min-coverage <n>`（R319-C 覆盖率阈值门禁：n 为百分比 0–100，**恰好等于阈值即通过**（`>=`），低于阈值则 exit 1；可与 `--check` 叠加，两道门禁任一不通过即 exit 1）** / **`--baseline <file>`（R320-C 基线豁免：基线文件列出的**存量**零测试路由被豁免，只对**基线之外的新增**零测试路由 exit 1；基线文件每行一个路由标识 `<root id> <路由相对路径>`（`backend` = `src/app/api`，`frontend` = `7zi-frontend/src/app/api`），`#` 开头为注释、空行忽略；基线文件不存在 / 格式非法 → exit 2；**不带 `--baseline` 时 `--check` 严格性与之前完全一致，未被削弱**）** / **`--list-baseline`（R320-C 由当前审计结果生成基线文件内容，打印到 stdout，配合 `--out <file>` 直接落盘）** / `--root <dir>`；退出码 0=全部覆盖或覆盖率达标、1=有零测试路由（仅 `--check`，启用基线时只算基线外新增）或覆盖率低于阈值、2=用法或运行错误（含基线文件缺失 / 格式非法）。**基线与阈值门禁的关系**：阈值门禁**始终按全量覆盖率**计算、不受基线豁免影响；输出中额外给出「豁免后参考覆盖率」（仅供参考，不参与门禁判定）。
-- **[scripts/audit-api-test-coverage.test.mjs](../scripts/audit-api-test-coverage.test.mjs)**（R317-C 新增，R318-C / R319-C / R320-C 扩充） — 上述脚本自测（**87 例**，R317-C 21 例 + R318-C 新增 20 例 + R319-C 新增 23 例 + R320-C 新增 23 例；`node:test` + 系统临时目录样本仓库，**不依赖真实仓库状态**）：`node --test scripts/audit-api-test-coverage.test.mjs`。R319-C 新增覆盖：`--min-coverage` 阈值边界（恰好等于阈值 → exit 0；低于阈值 → exit 1；高于阈值 → exit 0）、阈值非法值 → exit 2、`--check` 与 `--min-coverage` 两道门禁独立生效、按子树分组统计与缺口明细排序。R320-C 新增覆盖：基线内路由豁免 → exit 0、基线外新增零测试路由 → exit 1、基线文件缺失 → exit 2、基线文件格式非法 → exit 2、`--baseline` 缺值 → exit 2、默认 `--check` 行为回归（无 `--baseline` 时与改前一致）、`--baseline` 不影响 `--min-coverage` 全量口径、`--list-baseline` 生成与复用、JSON / Markdown 输出新增基线小节。
-- **[.github/workflows/api-test-coverage.yml](../.github/workflows/api-test-coverage.yml)**（R318-C 新增，R319-C 启用覆盖率阈值门禁，R320-C 接入基线豁免门禁） — API 契约测试覆盖 CI 门禁：push/PR（`src/app/api/**`、`7zi-frontend/src/app/api/**`、审计脚本、workflow 自身、基线文件 `.github/api-test-coverage-baseline.txt` 变更时触发）+ 手动触发；job 步骤 = checkout → pnpm setup → setup-node 22 → `pnpm install --frozen-lockfile` → 审计器自测（`node --test scripts/audit-api-test-coverage.test.mjs`）→ **门禁本体 1/3 `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt`（R320-C 基线豁免：基线内存量零测试路由豁免，基线外新增零测试路由即 exit 1 → job 失败）** → **门禁本体 2/3 `node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"`（R319-C；阈值由 `env.MIN_COVERAGE` 控制，默认 `90`；实测覆盖率 ≥ 阈值即通过，低于阈值 → exit 1 → job 失败；**按全量覆盖率计算，不受基线豁免影响**）** → **门禁本体 3/3 `node scripts/audit-api-test-coverage.mjs --list-baseline --out "$RUNNER_TEMP/..."`（R320-C 生成「当前应得基线」对照产物并上传为 artifact，不覆盖仓库基线文件）** + 基线豁免明细报告（`if: always()`）。未加 `continue-on-error` / `|| true`。⚠️ 现状：真实仓库当前 16 条零测试路由已写入基线文件，故本 job 保持**绿**的同时仍能拦住新增缺口（见 `docs/reports/2026-12-24-R318-C-audit-tool-ci-gate.md`、`docs/reports/2026-12-24-R319-C-audit-threshold-gate.md` 与 `docs/reports/2026-12-24-R320-C-baseline-exempt-gate.md`）。
+- **[scripts/audit-api-test-coverage.mjs](../scripts/audit-api-test-coverage.mjs)**（R317-C 新增，R318-C 口径放宽，R319-C 阈值门禁 + 分组统计，R320-C 基线豁免 + 基线生成，R326-B 新增 `--check-json-guard` 裸 JSON 解析静态门禁） — API 路由契约测试覆盖审计器：扫描 `src/app/api/**` 与 `7zi-frontend/src/app/api/**` 的全部 `route.ts`，判定每个路由是否具备契约测试（同级 `__tests__/` 内含 `*.test.ts`/`*.spec.ts`，**或**同级 `route*.test.ts` / `route*.spec.ts` —— R318-C 起放宽，标准命名 `route.test.ts` 优先命中，仓内非标准命名如 `route.t746-coverage.test.ts` / `route.error-paths.test.ts` / `route.integration.test.ts` / `route.coverage.test.ts` 均计为覆盖；**仍不认父级共享 `__tests__` 目录**，口径保持保守），输出总数 / 已覆盖数 / **按子树分组统计**（每子树给出路由数 / 已覆盖 / 零测试 / 覆盖率）+ **零测试清单（缺口多的子树排前、组内路径升序）**。用法：`--json`（机器可读）/ `--markdown`（Markdown 报告，`--out <file>` 落盘）/ `--check`（CI 门禁，存在零测试路由则 exit 1）/ **`--min-coverage <n>`（R319-C 覆盖率阈值门禁：n 为百分比 0–100，**恰好等于阈值即通过**（`>=`），低于阈值则 exit 1；可与 `--check` 叠加，两道门禁任一不通过即 exit 1）** / **`--baseline <file>`（R320-C 基线豁免：基线文件列出的**存量**零测试路由被豁免，只对**基线之外的新增**零测试路由 exit 1；基线文件每行一个路由标识 `<root id> <路由相对路径>`（`backend` = `src/app/api`，`frontend` = `7zi-frontend/src/app/api`），`#` 开头为注释、空行忽略；基线文件不存在 / 格式非法 → exit 2；**不带 `--baseline` 时 `--check` 严格性与之前完全一致，未被削弱**）** / **`--list-baseline`（R320-C 由当前审计结果生成基线文件内容，打印到 stdout，配合 `--out <file>` 直接落盘）** / **`--check-json-guard`（R326-B 裸 JSON 解析静态门禁：扫描两个 root 下全部 `route.ts`，检出「剥离注释后仍存在裸 `await request.json()` / `await req.json()`」的路由文件；文本级匹配、不做 AST 分析；测试文件 `__tests__/**`、`*.test.ts`、`*.spec.ts` 跳过；命中 → exit 1、无命中 → exit 0、用法错误 → exit 2；可与 `--check` / `--min-coverage` / `--baseline` 组合；**不带该开关时行为与改前完全一致，默认严格性零削弱**；文本 / JSON / Markdown 三种输出模式均新增 json guard 小节）** / `--root <dir>`；退出码 0=全部覆盖或覆盖率达标、1=有零测试路由（仅 `--check`，启用基线时只算基线外新增）或覆盖率低于阈值或 json guard 有命中、2=用法或运行错误（含基线文件缺失 / 格式非法）。**基线与阈值门禁的关系**：阈值门禁**始终按全量覆盖率**计算、不受基线豁免影响；输出中额外给出「豁免后参考覆盖率」（仅供参考，不参与门禁判定）。
+- **[scripts/audit-api-test-coverage.test.mjs](../scripts/audit-api-test-coverage.test.mjs)**（R317-C 新增，R318-C / R319-C / R320-C 扩充，R326-B 补齐 json guard 自测） — 上述脚本自测（**实测 133 例 / 133 pass / 0 fail**，R328-C 于 2026-12-26 实测 `node --test scripts/audit-api-test-coverage.test.mjs`；分段出处：R317-C 21 例 + R318-C 新增 20 例 + R319-C 新增 23 例 + R320-C 新增 23 例 = 87 例，R326-B 补齐 json guard 后累计至 133 例；`node:test` + 系统临时目录样本仓库，**不依赖真实仓库状态**）：`node --test scripts/audit-api-test-coverage.test.mjs`。R319-C 新增覆盖：`--min-coverage` 阈值边界（恰好等于阈值 → exit 0；低于阈值 → exit 1；高于阈值 → exit 0）、阈值非法值 → exit 2、`--check` 与 `--min-coverage` 两道门禁独立生效、按子树分组统计与缺口明细排序。R320-C 新增覆盖：基线内路由豁免 → exit 0、基线外新增零测试路由 → exit 1、基线文件缺失 → exit 2、基线文件格式非法 → exit 2、`--baseline` 缺值 → exit 2、默认 `--check` 行为回归（无 `--baseline` 时与改前一致）、`--baseline` 不影响 `--min-coverage` 全量口径、`--list-baseline` 生成与复用、JSON / Markdown 输出新增基线小节。
+- **[.github/workflows/api-test-coverage.yml](../.github/workflows/api-test-coverage.yml)**（R318-C 新增，R319-C 启用覆盖率阈值门禁，R320-C 接入基线豁免门禁，R326-B 接入 `--check-json-guard` 独立 step） — API 契约测试覆盖 CI 门禁：push/PR（`src/app/api/**`、`7zi-frontend/src/app/api/**`、审计脚本、workflow 自身、基线文件 `.github/api-test-coverage-baseline.txt` 变更时触发）+ 手动触发；job 步骤 = checkout → pnpm setup → setup-node 22 → `pnpm install --frozen-lockfile` → 审计器自测（`node --test scripts/audit-api-test-coverage.test.mjs`）→ **门禁本体 1/3 `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt`（R320-C 基线豁免：基线内存量零测试路由豁免，基线外新增零测试路由即 exit 1 → job 失败）** → **门禁本体 2/3 `node scripts/audit-api-test-coverage.mjs --min-coverage "$MIN_COVERAGE"`（R319-C；阈值由 `env.MIN_COVERAGE` 控制，默认 `90`；实测覆盖率 ≥ 阈值即通过，低于阈值 → exit 1 → job 失败；**按全量覆盖率计算，不受基线豁免影响**）** → **门禁本体 3/3 `node scripts/audit-api-test-coverage.mjs --list-baseline --out "$RUNNER_TEMP/..."`（R320-C 生成「当前应得基线」对照产物并上传为 artifact，不覆盖仓库基线文件）** + 基线豁免明细报告（`if: always()`）。未加 `continue-on-error` / `|| true`。**R326-B 追加独立 step `node scripts/audit-api-test-coverage.mjs --check-json-guard`**（裸 JSON 解析静态门禁，独立成 step、不与覆盖率门禁混判，未加 `continue-on-error` / `|| true`）。⚠️ 现状：真实仓库当前 16 条零测试路由已写入基线文件，故本 job 保持**绿**的同时仍能拦住新增缺口（见 `docs/reports/2026-12-24-R318-C-audit-tool-ci-gate.md`、`docs/reports/2026-12-24-R319-C-audit-threshold-gate.md` 与 `docs/reports/2026-12-24-R320-C-baseline-exempt-gate.md`）。
 - **[.github/api-test-coverage-baseline.txt](../.github/api-test-coverage-baseline.txt)**（R320-C 新增） — API 契约测试覆盖**基线文件**（存量零测试路由豁免清单）：每行一个路由标识 `<root id> <路由相对路径>`（`backend` = `src/app/api`，`frontend` = `7zi-frontend/src/app/api`），`#` 开头为注释、空行忽略。由 `node scripts/audit-api-test-coverage.mjs --list-baseline --out .github/api-test-coverage-baseline.txt` 生成并入库；R320-C 实测存量缺口 16 条。基线条目指向的路由被补测后会成为**过期条目（stale）**，需重新生成基线收缩。
 
 ### 🔒 安全与运维
@@ -495,8 +496,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1206** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-25
+> 统计：**1213** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-26
 
 #### 根目录文档（docs/*.md）
 
@@ -585,6 +586,7 @@ docs/
 - `FINAL-DEPLOYMENT-GUIDE.md`
 - `GITHUB-INTEGRATION.md`
 - `GMAIL-INTEGRATION.md`
+- `HEARTBEAT-ARCHIVE.md`
 - `HOOKS.md`
 - `I18N.md`
 - `I18N_ARCHITECTURE.md`
@@ -913,8 +915,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 572 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 572 个文件）
+- **`reports/`** — 审查/审计报告归档 — 578 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 578 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -1182,6 +1184,104 @@ docs/
 - **索引一致性** — 本文件新增上述脚本 / workflow 登记与本报告条目后，`node scripts/gen-docs-index.mjs --write` 回灌自动区块、再 `--check` → **exit 0**（`✓ docs/INDEX.md 自动区块与磁盘现状一致`）。
 - **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-24（R319-C：…）` 段落，未重写、未删除既有内容。
 - **`docs/API-ENDPOINTS.md` 无需改动** — 该文档统计的是路由文件数 / 导出方法数（138 / 243），与「是否有契约测试」及「覆盖率阈值」均无关；R319-C **未改动路由发现集合与覆盖判定口径**（总数仍 196、后端仍 138、覆盖率仍 90.3%），只新增了统计维度与门禁参数，故无可同步的数字。
+
+#### R323–R326 增量（2026-12-25，R326-C：文档回灌 —— 非法 JSON → 400 收敛 + `readJsonBody` 统一工具 + `--check-json-guard` 静态门禁）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节只登记**文档侧**事实（CHANGELOG 追加 / API 工具契约 / API 端点文档 / 索引登记），
+> 代码侧成果（R323–R326-A 的路由收敛、R326-B 的门禁接线）以各自任务报告为准。
+> 完整报告见 [`docs/reports/2026-12-25-R326-C-docs-sync.md`](./reports/2026-12-25-R326-C-docs-sync.md)。
+
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-25（R323–R326：API 非法 JSON → 400 全量收敛 + `readJsonBody` 统一工具 + 审计器 `--check-json-guard` 静态门禁）` 段落（Bug 修复 / 新功能 / CI 门禁 / Tests / 文档五节），未重写、未删除既有内容；**未 bump 版本号**。
+- **API 工具层契约新增 §9** — [`docs/API_UTILITIES_CONTRACT.md`](./API_UTILITIES_CONTRACT.md) 补写 `readJsonBody` 完整契约：签名 `readJsonBody<T>(request, options?) => Promise<ReadJsonBodyResult<T>>`、返回结构 `{ ok: true, data }` / `{ ok: false, reason }`、`reason` 语义（`invalid-json` = 空 body 或语法非法；`invalid-body` = `null` / 标量 / 数组）、选项 `allowEmpty` / `emptyValue` / `allowArray`、典型接入姿势（鉴权/限流仍在 body 解析之前）、与前端同名工具 `7zi-frontend/src/app/api/_lib/read-json-body.ts` 的**逐行等价一致性**说明。
+- **API 端点文档新增 Appendix B** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 补写「通用请求体语义：非法 JSON → 400」：非法 JSON / 空 body / `null`·标量 / 数组 四类形态的旧语义（500）与现语义（400）对照、实现方式（统一 `readJsonBody`）、不变式（鉴权顺序与成功路径语义不变）、回归防护（`--check-json-guard` 静态门禁）。**路由数（138）与方法数（243）未变**；一致性测试 `src/test/docs/__tests__/api-endpoints-consistency.test.ts` 实测 **12 passed / 0 failed**。
+- **索引登记** — 本节 + 「🔌 API 文档」节的 `readJsonBody` 工具条目 + 「🧪 测试与开发 / 🛠️ 仓库脚本」节的 `--check-json-guard` 门禁条目；索引自动区块经 `node scripts/gen-docs-index.mjs --write` 回灌、再 `--check` → **exit 0**。
+- ✅ **数字已定稿（R328-C，2026-12-26）** — 「收敛路由数 / 门禁命中数 / 自测用例总数」已按实测回填：**后端收敛 71 / 共 138 个 `route.ts`**、**前端收敛 35 / 共 58 个 `route.ts`**、**裸 JSON 门禁命中 0 条**（exit 0）、**审计器自测 133 pass / 0 fail**、**契约测试 196 路由 100.0% 覆盖 / 基线条目 0 条**。定稿报告见 [`docs/reports/2026-12-26-R328-C-docs-finalize.md`](./reports/2026-12-26-R328-C-docs-finalize.md)。
+
+#### R327–R328 增量（2026-12-26，R328-C：文档数字定稿 + R326-A 报告补记 + R327/R328 成果登记）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节只登记**文档侧**事实（CHANGELOG 追加 / API 工具契约校正 / API 端点文档校正 / 索引登记）与**已实测的代码侧事实**；
+> 代码侧一手细节以各自任务报告为准。
+> 完整报告见 [`docs/reports/2026-12-26-R328-C-docs-finalize.md`](./reports/2026-12-26-R328-C-docs-finalize.md)。
+
+##### 📄 本轮新增 / 登记的文档
+
+- **[reports/2026-12-25-R326-A-backend-json-convergence.md](./reports/2026-12-25-R326-A-backend-json-convergence.md)** — **R326-A 收口报告（补记）**：R326-A 的原始报告在本轮之前缺失，本报告依据「R326 任务书清单 + 当前工作区代码 + git diff」**事后还原**其成果 —— 12 个目标路由的 `readJsonBody` 导入 / 调用点行号、**鉴权与 body 解析的行号先后对照**（401/403 顺序不变）、成功路径不变式、`allowEmpty` / `allowArray` / `emptyValue` 的实际语义与全仓调用点分布；并如实登记 5 项缺口（G-1 `user/profile/route.ts` 缺 import、`G-2` `notifications/bulk/route.ts` 重复 import、`G-3` R326-A 契约测试文件当前不存在、`G-4` 一手报告缺失、`G-5` 任务书分工数 67 与实测 71 差 4）。
+- **[reports/2026-12-25-R327-A-backend-json-guard-cleanup.md](./reports/2026-12-25-R327-A-backend-json-guard-cleanup.md)** — R327-A：后端最后 4 处裸 JSON 解析残留（`contact` / `user/settings` / `projects/rate-limit-example` / `tasks/rate-limit-example`）收敛到 `readJsonBody`，后端侧门禁归零。
+- **[reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md](./reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md)** — R327-B：前端 `7zi-frontend/src/app/api/**` 最后 2 处裸 JSON 解析（`ai/chat/stream` / `projects`）收敛到前端同款 helper，SSE 成功路径零改动。
+- **[reports/2026-12-26-R328-A-eslint-prefer-const-fix.md](./reports/2026-12-26-R328-A-eslint-prefer-const-fix.md)** — R328-A：主仓 `src/**` 的 `prefer-const` 红灯清理。
+  - ⚠️ **链接状态**：该文件由**并行子代理**产出，本轮（2026-12-26 00:xx）实测 `ls` 显示**尚不存在**；若此刻点击链接 404 属**预期**，待并行任务落盘后即生效。
+- **[reports/2026-12-26-R328-B-readjsonbody-test-parity.md](./reports/2026-12-26-R328-B-readjsonbody-test-parity.md)** — R328-B：`readJsonBody` 双栈测试补齐 + 跨栈一致性测试（后端 helper 30 例、前端 helper 38 例、新增 parity 33 例）。
+- **[reports/2026-12-26-R328-C-docs-finalize.md](./reports/2026-12-26-R328-C-docs-finalize.md)** — R328-C（本轮）：4 处占位定稿、R326-A 报告补记、契约与端点文档按实现校正、索引登记。
+
+##### 📊 实测定稿数字（R328-C 于 2026-12-26 实测，**唯一事实源**）
+
+| 项 | 实测命令 | 值 |
+| --- | --- | --- |
+| 后端收敛路由文件数 | `grep -rl "readJsonBody" src/app/api --include="route.ts" \| wc -l` | **71** |
+| 后端 `route.ts` 总数 | `find src/app/api -name route.ts \| wc -l` | **138** |
+| 前端收敛路由文件数 | `grep -rl "readJsonBody" 7zi-frontend/src/app/api --include="route.ts" \| wc -l` | **35** |
+| 前端 `route.ts` 总数 | `find 7zi-frontend/src/app/api -name route.ts \| wc -l` | **58** |
+| 裸 JSON 门禁命中 | `node scripts/audit-api-test-coverage.mjs --check-json-guard` | **0 条**（exit 0；扫描 203 文件 / 跳过 348 测试文件） |
+| 审计器自测 | `node --test scripts/audit-api-test-coverage.test.mjs` | **133 pass / 0 fail** |
+| 契约测试覆盖率 | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | **196 路由 / 100.0%**（后端 138 + 前端 58，零测试 0） |
+| 基线条目 | 同上 | **0 条**（存量缺口已清零） |
+| 版本号 | `python3 -c "import json;print(json.load(open('package.json'))['version'])"` | **1.14.4**（未 bump） |
+
+##### 🛠️ 本轮对既有文档的校正
+
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-26（R328：ESLint 红灯修复 + readJsonBody 测试补齐与跨栈一致性 + 文档数字定稿）` 段落（代码质量 / Bug 修复 / Tests / 数字定稿 / 文档五节）；并把 2026-12-25 段落的 **4 处「⚠️ 数字待校正」占位标记**全部替换为实测定稿值。**未 bump 版本号**。
+- **API 工具层契约 §9 校正** — [`docs/API_UTILITIES_CONTRACT.md`](./API_UTILITIES_CONTRACT.md) 按**实际实现**复核：补 `allowEmpty` / `allowArray` / `emptyValue` 的**全仓实际调用点分布**（1 / 1 / 0）、明确 `json()` fallback 分支下 **`allowArray` 仍生效而 `allowEmpty` / `emptyValue` 不生效**、更新双栈测试条数（后端 30 + parity 33 / 前端 38）、附 R328-C 的 `diff` 等价性核对输出（`CODE_IDENTICAL`）。
+- **API 端点文档 Appendix B 校正** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 把「⚠️ 数字待校正」占位标记替换为实测定稿值；**路由数（138）与方法数（243）未动**，仅改本轮相关段落。
+
+##### 🧪 本轮实测的代码侧事实（只读复核，非本轮改动）
+
+- `npx eslint src --ext .ts,.tsx` → **exit 0**；叠加 `--rule '{"prefer-const":"error"}'` 复查 `src/**` → **仅剩 1 处** `src/fix-i18n.js:13`（**不在 `src/app/api/**` 内**，属既有存量、非本条线引入）。
+- `npx vitest run src/lib/api/__tests__/read-json-body.test.ts src/lib/api/__tests__/read-json-body-parity.test.ts` → **2 files / 63 tests passed**（30 + 33）。
+- `cd 7zi-frontend && npx vitest run src/app/api/_lib` → **1 file / 38 tests passed**。
+- `npx vitest run src/app/api/__tests__/R325-A-invalid-json-400.test.ts src/app/api/__tests__/R327-A-invalid-json-400.test.ts` → **2 files / 39 tests passed**（14 + 25）。
+- ⚠️ **两处 `tsc` 报错（代码侧缺陷，本轮只读未修）**：`src/app/api/user/profile/route.ts(169,26): TS2304 Cannot find name 'readJsonBody'`（缺 import）、`src/app/api/notifications/bulk/route.ts` 4 条 `TS2300 Duplicate identifier`（重复 import）。
+
+#### R330 增量（2026-12-26，R330-C：文档实测回灌 —— API 测试失败修复 + 契约测试补齐的文档同步）
+
+> 版本口径不变：根 `package.json` = **v1.14.4**（唯一事实源），仍未 bump 版本号。
+> 本节只登记**文档侧**事实（CHANGELOG 追加 / API 端点文档状态行 / 索引登记）与**本轮实测数字**；
+> 代码侧成果（R330-A 修失败用例、R330-B 补契约测试）以各自任务报告为准。
+> 完整报告见 [`docs/reports/2026-12-26-R330-C-docs-sync.md`](./reports/2026-12-26-R330-C-docs-sync.md)。
+> **采样时刻**：2026-12-26 **06:25:35 – 06:40 CST**。
+
+##### 📄 本轮新增 / 登记的文档
+
+- **[reports/2026-12-26-R330-A-index-summary.md](./reports/2026-12-26-R330-A-index-summary.md)** — **R330-A 索引 / 摘要页**（由 R330-C 建立，≤30 行）：修复 `src/app/api` 下 **24 个失败用例**的范围说明 + R330-C 的只读实测快照。**详细报告由 R330-A 子代理产出**，落盘后请在该页追加链接。
+- **[reports/2026-12-26-R330-B-index-summary.md](./reports/2026-12-26-R330-B-index-summary.md)** — **R330-B 索引 / 摘要页**（由 R330-C 建立，≤30 行）：为 **3 个路由**补 API 契约测试的范围说明 + R330-C 的只读实测快照。**详细报告由 R330-B 子代理产出**，落盘后请在该页追加链接。
+- **[reports/2026-12-26-R330-C-docs-sync.md](./reports/2026-12-26-R330-C-docs-sync.md)** — R330-C（本轮）：实测数字表、6 个改动文档文件的逐一摘要、交付门禁实测、备注与风险。
+
+##### 📊 R330-C 实测数字（2026-12-26 06:25–06:40 CST，**唯一事实源**）
+
+| 项 | 实测命令 | 值 |
+| --- | --- | --- |
+| 后端 `route.ts` 总数 | `find src/app/api -name route.ts \| wc -l` | **138** |
+| 后端收敛路由数 | `grep -rl "readJsonBody" src/app/api --include="route.ts" \| wc -l` | **71** |
+| 前端 `route.ts` 总数 | `find 7zi-frontend/src/app/api -name route.ts \| wc -l` | **58** |
+| 前端收敛路由数 | `grep -rl "readJsonBody" 7zi-frontend/src/app/api --include="route.ts" \| wc -l` | **35** |
+| 契约测试覆盖率 | `node scripts/audit-api-test-coverage.mjs --baseline .github/api-test-coverage-baseline.txt` | **196 路由 / 100.0%**（后端 138 + 前端 58，零测试 0，基线豁免 0 条） |
+| 裸 JSON 门禁命中 | `node scripts/audit-api-test-coverage.mjs --check-json-guard` | **0 条**（exit 0；扫描 203 文件 / 跳过 348 测试文件） |
+| 类型检查错误数 | `npx tsc --noEmit 2>&1 \| grep -c "error TS"` | **0** |
+| ESLint | `npx eslint src --ext .ts,.tsx` | **exit 0**（0 error） |
+| i18n 审计 | `node scripts/check-i18n-keys.mjs` | **exit 0**（没有新增缺失 key） |
+| 后端 API 测试套件 | `npx vitest run src/app/api --reporter=dot` | **14 failed / 263 passed（277 文件）**；**24 failed / 4634 passed（4658 用例）**（R330-A 修复中的瞬时快照） |
+
+##### 🛠️ 本轮对既有文档的校正
+
+- **API 端点文档状态行** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) **仅追加顶部「最后更新」一段**（R330-C 实测值），置于既有 R328-C 段落之前；**Appendix B 语义表格未动**（已定稿），路由数 138 / 方法数 243 未动；文件既有未提交改动（R326-C / R328-C 的 Appendix B）完整保留。
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-26（R330：API 测试失败修复 + 契约测试补齐 + 文档实测回灌）` 段落（Tests / 数字实测 / 文档三节）；未重写、未删除既有内容；**未 bump 版本号**。
+
+##### ⚠️ 备注
+
+- R330-A / R330-B 在本轮采样时**仍在并行执行中**，vitest 失败数与覆盖明细可能继续变化；**待 A/B 收口后以各自报告为准并回填**。
+- `docs/INDEX.md` 自动清单区块由 `node scripts/gen-docs-index.mjs --write` 生成；新增本轮 3 个报告文件后需重跑 `--write` 再 `--check`（改动前实测 `--check` → exit 0）。
+- 本轮**未执行任何 `git commit` / `push` / `checkout` / `reset` / `clean`**。
 
 #### 2026-12-16 代码巡检/任务生成器
 

@@ -16,6 +16,7 @@ import {
   type ExportOptions,
 } from '@/lib/data-import-export'
 import { logger } from '@/lib/logger'
+import { readJsonBody } from '@/lib/api/read-json-body'
 
 /**
  * Validation schema for export request
@@ -83,10 +84,19 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return auth.response
 
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<Record<string, unknown>>(request)
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body',
+        },
+        { status: 400 }
+      )
+    }
 
     // Validate request
-    const validated = exportRequestSchema.parse(body)
+    const validated = exportRequestSchema.parse(parsed.data)
     const options: ExportOptions = {
       format: validated.format as ExportFormat,
       tables: validated.tables,

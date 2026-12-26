@@ -143,11 +143,12 @@ describe('Projects API 边界回归', () => {
     expect(response.status).toBe(400)
   })
 
-  it('非法 JSON 应返回 500 且 success 为 false', async () => {
+  // R327-A：非法 JSON 属客户端输入错误 → 400（不再兜成 500）。
+  it('非法 JSON 应返回 400 且 success 为 false', async () => {
     const response = await POST(makeRequest('POST', 'not-json', 'user-2'))
     const data: any = await response.json()
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(400)
     expect(data.success).toBe(false)
   })
 

@@ -16,6 +16,11 @@ import {
   createSuccessResponse,
   createValidationError,
 } from '@/lib/api/error-handler'
+import {
+  readJsonBody,
+  INVALID_JSON_MESSAGE,
+  INVALID_BODY_MESSAGE,
+} from '@/lib/api/read-json-body'
 
 // ExcelJS will be dynamically imported to reduce initial bundle size
 
@@ -155,21 +160,17 @@ export async function POST(request: NextRequest) {
   try {
     // 请求体解析失败是**客户端错误**（400），不是服务端错误（500）。
     // 与 metrics 端点同源问题，一并显式捕获。
-    let body: Partial<ExportOptions>
-    try {
-      body = await request.json()
-    } catch (parseError) {
-      logger.error('Analytics export invalid JSON body', parseError, { category: 'analytics' })
-      return createErrorResponse(
-        parseError instanceof Error ? parseError : new Error('Invalid request body'),
-        400
+    // 统一走 readJsonBody：非法 JSON → 400；JSON 合法但不是对象 → 400。
+    const parsed = await readJsonBody<Partial<ExportOptions>>(request)
+    if (!parsed.ok) {
+      logger.error('Analytics export invalid JSON body', new Error(parsed.reason), {
+        category: 'analytics',
+      })
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? INVALID_JSON_MESSAGE : INVALID_BODY_MESSAGE
       )
     }
-    // JSON 合法但不是对象（null / 数组 / 数字）→ 客户端错误，
-    // 否则下面的解构会抛 TypeError → 500。
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return createValidationError('Invalid request body')
-    }
+    const body = parsed.data
     const {
       format = 'csv',
       data,

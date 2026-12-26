@@ -15,6 +15,21 @@ import {
   createValidationError,
   createForbiddenError,
 } from '@/lib/api/error-handler'
+import { readJsonBody } from '@/lib/api/read-json-body'
+
+/**
+ * R329-B: POST /api/a2a/registry 的 body 形状。
+ */
+interface RegistryPostBody {
+  id?: string
+  name?: string
+  url?: string
+  capabilities?: string[]
+  skills?: string[]
+  status?: AgentRegistration['status']
+  load?: number
+  metadata?: Record<string, unknown>
+}
 
 export async function GET(request: NextRequest) {
   return withA2AAuth(request, GETHandler)
@@ -93,7 +108,13 @@ export async function POST(request: NextRequest) {
  */
 async function POSTHandler(request: NextRequest, auth: A2AAuthContext) {
   try {
-    const body = await request.json()
+    const parsed = await readJsonBody<RegistryPostBody>(request)
+    if (!parsed.ok) {
+      return createValidationError(
+        parsed.reason === 'invalid-json' ? 'Invalid JSON body' : 'Invalid request body'
+      )
+    }
+    const body = parsed.data
 
     // Basic validation
     if (!body.name || !body.url) {
