@@ -34,12 +34,12 @@
 | 10 | OpenAPI 路径生成器自洽 | `node scripts/generate-openapi-paths.mjs --check` | 「✅ --check 通过：4 项严格校验全部无违规」，丢弃人工条目 0 条 |
 | 11 | CI 门禁注册表零漂移 | `node scripts/ci/gate-registry-check.cjs` | `Registered: 36 / Unregistered: 0`、总 continue-on-error 36 |
 | 12 | 文档索引一致性 | `node scripts/gen-docs-index.mjs --check` | 「✓ docs/INDEX.md 自动区块与磁盘现状一致」（退出码 0） |
-| 13 | API 路由契约测试覆盖 | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | 零测试路由 **0**、覆盖率 **100.0%**（196/196：根仓 138 + 前端 58） |
+| 13 | API 路由**契约**测试覆盖（**只管路由级，不含函数级分支覆盖**，详见 7.5） | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | 零测试路由 **0**、覆盖率 **100.0%**（196/196：根仓 138 + 前端 58） |
 | 14 | 脚本单测层 | **两套执行器**：node:test 层 `node scripts/ci/run-script-tests.cjs`（或 `node --test <显式清单>`）；Vitest 层 `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`（**详见 7.6**） | node:test 层**全绿、0 失败** + Vitest 层全绿（用例总数随用例增删漂移，**以当次实测为准**；详见 7.6） |
 | 15 | 环境变量总表同步 | `node scripts/gen-env-doc-table.mjs --check`（+ `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`） | exit 0 / **22-22 全绿**（详见 7.7） |
 | 16 | 环境变量示例生成物同步 | `node scripts/generate-env-examples.mjs --check` | exit 0、无「示例文件与 env-catalog 漂移」提示（详见 7.1「三门禁联动流程」） |
 | 17 | 脚本单测层 · Vitest 子集 | `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` | 全绿（**绝不用** `node --test scripts/*.test.mjs` 通配符；详见 7.6） |
-| 18 | 裸数值解析守卫 | `node scripts/check-numeric-parse.mjs --json` | exit 0、`violations: []`；扫描 141 文件、3 条白名单豁免（详见 7.9） |
+| 18 | 裸数值解析守卫（**R347-A 扩根后：扫描 199 文件 / 5 条豁免 / 0 违规**，详见 7.9） | `node scripts/check-numeric-parse.mjs --json` | exit 0、`violations: []`；扫描 199 文件（根树 + 前端树）、5 条豁免（详见 7.9） |
 | 19 | i18n key 静态审计 | `node scripts/check-i18n-keys.mjs` | exit 0、「没有新增缺失 key」；基线 147 条（详见 7.10） |
 | 20 | next/image 加载属性守卫 | `node scripts/check-image-loading.mjs` | exit 0、`checked=33 failures=0`（详见 7.11） |
 | 21 | PWA 资产校验 | `node scripts/validate-pwa.js` | exit 0、`TOTAL: 19/19 checks passed`（详见 7.12） |
@@ -312,8 +312,49 @@ npm run build && node scripts/check-bundle-size.mjs   # 等价脚本：pnpm buil
 node scripts/check-env-example.mjs
 ```
 
-- **期望结果**：退出码 **0**；输出**无**「✖ `.env.example` 缺少 N 个变量」「✖ `.env.production.example` 缺少 N 个变量」「⚠ 有 N 个源码变量尚未登记到 env-catalog」。允许出现的只有 ℹ️ 级别的「未被源码直接引用（保留项）」清单与「本地存在真实值文件」提示。
+- **期望结果**：退出码 **0**；输出**无**「✖ `.env.example` 缺少 N 个变量」「✖ `.env.production.example` 缺少 N 个变量」「⚠ 有 N 个源码变量尚未登记到 env-catalog」「✖ ENV-DEPLOY-REF-MISSING: N 个变量在示例文件中未声明」。允许出现的只有 ℹ️ 级别的「未被源码直接引用（保留项）」清单与「本地存在真实值文件」提示。
 - **CI 位置**：`.github/workflows/ci.yml` Job `contract-check`（Job 5.5 契约一致性卡口）。
+
+#### 判定口径（R344-A + R346-A 落地后的真实实现，2026-12-28 R347-C 实测校准）
+
+- **「已使用」= 源码引用 ∪ 编排引用**：`scanEnvUsage(ROOT)` 扫全仓源码（`.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts`，排除测试文件与
+  `node_modules` / `.next` / `dist` / `build` / `coverage` / `botmem` / `bot6` 等目录，实测 **3632** 个源文件）里的
+  `process.env.X` 与 `process.env['X']` 两种写法（实得 **293** 个变量名）；
+  `collectDeploymentEnvRefs(ROOT)` 扫部署编排文件（**扫描目录共 3 个**：`deploy/`、`monitoring/`、`deploy-scripts/`，
+  另加仓库根 `docker-compose*.yml`、`k8s-auth-deployment.yaml`）里的 `${VAR}` 插值、
+  compose `environment:` 空值列表项 `- NAME=`、k8s 模板 `.Env.VAR`。
+  两者取**并集**后作为「需在示例文件中声明」的集合 —— 即**编排里要用、示例里没登记 → 一律报红**。
+  > 📌 **R346-A 落地变更**：`DEPLOY_SCAN_DIRS` 由 `['deploy','monitoring']` 扩为
+  > `['deploy','monitoring','deploy-scripts']`（**3 个**）。`deploy-scripts/docker/docker-compose.v170.yml`、
+  > `deploy-scripts/cluster/docker-compose.cluster.yml` 两份真实生产/集群编排由此进入守卫视野。
+- **编排层变量**没有白名单：判定「已登记 → 不放行」**只**依赖 `scripts/env-catalog.mjs`，
+  **不存在任何豁免名单**。`DEPLOY_INJECT_ONLY_WHITELIST` 常量**已在 R344-A 被彻底删除**
+  （`scripts/check-env-example.test.mjs` 第 309 行有一条**反向断言**，要求被测脚本源码中**不含**该字符串 ——
+  即「白名单不得复活」已被测试固化）。
+  确属「纯 CI 注入、用户无需配置」的变量（如 `BUILD_DATE` / `GIT_COMMIT` / `VERSION`）也**必须逐条登记进 catalog**并写明消费方，
+  **禁止**靠白名单绕过。
+- **绝不读取真实值文件**：`.env` / `.env.production` / `.env.secrets` / `.env.test` 等**根本不进入扫描集合**
+  （`FORBIDDEN_FILES` 只用于「存在性提示」，脚本明确不读其内容）；本地存在时只打印 ℹ️ 提醒。
+- **编排层引用同样不读任何真实值文件**：`collectDeploymentEnvRefs()` 只解析**编排 YAML 文本**里的
+  `${VAR}` / `- NAME=` / `.Env.VAR` 字面量，**不解析**、**不打开**任何 `.env*` 真实值文件；
+  `collectDeploymentFiles()` 内部还有一道防御 `REAL_VALUE_FILE_RE`（`/^\.env(?:\.(?!example$)[^.]+)?$/i`），
+  即使编排目录里混进了 `.env*` 文件也**拒绝收集**。
+- **⚠️ 有意保留的盲区：`env_file` 隐式注入**：compose 的 `env_file:` 段（如
+  `deploy-scripts/docker/docker-compose.v170.yml:60`、`deploy-scripts/cluster/docker-compose.cluster.yml:36/93/150`，
+  均指向 `../../.env.production`）**不写变量名**，因此**无法被 `${VAR}` 形态的扫描发现**，
+  其注入的变量**不参与 `ENV-DEPLOY-REF-MISSING` 判定**。
+  这是**有意保留的盲区**（不是待修缺陷）：`env_file` 指向的是**真实值文件**，脚本设计上**绝不读取真实值内容**，
+  一旦为了覆盖这类注入而打开真实值文件，就破坏了「守卫不读密钥」这条硬约束。
+  因此**这类变量的登记责任落在运维侧**：凡由 `env_file` 注入的变量，**必须**同样登记进
+  `scripts/env-catalog.mjs`（可用 `generate-env-examples.mjs` 反查），否则示例文件里不会有它。
+  > ⚠️ 已知未覆盖（**实测**，见 §7.13）：`.github/workflows/**`、`7zi-frontend/docker-compose.prod.yml`、
+  > `config/rate-limit.yaml`、`docs/ALERT_RULES.yaml` 等**不在** `DEPLOY_SCAN_DIRS` 内。
+- **2026-12-28 R347-C 实测（R344-A + R346-A 落地后）**：`node scripts/check-env-example.mjs` → **exit 0**，
+  输出「扫描源码中的环境变量: **293**」「`.env.example` 声明: **346**，缺失: **0**」
+  「`.env.production.example` 声明: **315**，缺失: **0**」，
+  以及「ℹ .env.example 中有 **53** 个变量未被源码直接引用（其中 **36** 个被部署编排消费，属预期保留项）」——
+  **N=53 / M=36 分开统计已生效**（R342-C 的「22 / 未分开统计」、R344-A 的「N=41 / M=24」均为**旧口径，已过时**；
+  N/M 变化的原因是 R346-A 扩容了编排扫描目录与 catalog 登记项）。
 
 #### 报「缺少变量」时的**正确**修法（不要手工编辑示例文件）
 
@@ -371,10 +412,32 @@ node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-cov
 ```
 
 - **期望结果**：退出码 0；「零测试路由 **0**」；覆盖率 **100.0%**（总计 **196** 个路由 = 根仓 `src/app/api` **138** + 前端子应用 `7zi-frontend/src/app/api` **58**，全部已覆盖）；基线豁免 **0** 条、基线外新增零测试 **0** 条。
+  2026-12-28 R347-C 实测输出：「总计 196 个路由｜已覆盖 196｜零测试 0（覆盖率 100.0%）」「后端根仓（src/app/api）：138 个路由，已覆盖 138」「前端子应用（7zi-frontend/src/app/api）：58 个路由，已覆盖 58」。
 - **基线文件**：`.github/api-test-coverage-baseline.txt`（当前 0 条）。存量零测试路由走基线豁免；**基线外新增零测试 = 门禁红灯**。
 - **CI 位置**：`.github/workflows/api-test-coverage.yml`。
 - **相关单测**：`node --test scripts/audit-api-test-coverage.test.mjs`。
   > 📌 脚本单测层**已整体接入 CI**（R338 起）：本文件所在的 node:test 层由 `.github/workflows/ci.yml` 的 `script-tests` job 执行，不再依赖 `api-test-coverage.yml` 单独跑那一个文件。详见 §7.6。
+
+> #### ⚠️ 本门禁的口径边界（**R347-C 补充，务必读**）
+>
+> **本门禁只管「路由契约覆盖」，不管「函数级分支覆盖」。** 二者是**两件事**，不可互相推导：
+>
+> | 维度 | 本门禁（`audit-api-test-coverage`）覆盖 | 本门禁**不**覆盖 |
+> | ---- | --------------------------------- | -------------------- |
+> | 粒度 | **一个路由文件是否至少有 1 条契约测试** | 该路由内部**函数**的分支/边界/异常路径 |
+> | 判定 | 「这个路由有没有被测过」（存在性） | 「这条路由的每个 if/else/try/catch/边界值是否都测了」（充分性） |
+> | 当前数字 | **196/196 = 100.0%** | **未知**（本门禁不产出此指标） |
+>
+> - **❌ 禁止的误读**：「API 测试覆盖 100%」**≠**「API 质量达标」。
+>   一个只断言「HTTP 200 且返回 JSON」的空壳契约测试，同样能让本门禁**计入覆盖**，
+>   但对该路由内部的错误分支**零覆盖**。
+> - **函数级分支覆盖由另一条线负责**：`7zi-backend` 的 Jest 用例数与 `--coverage` 报告
+>   （见 `docs/reports/2026-12-28-R347-B-backend-branch-tests.md`）。
+>   R347-B 的硬指标是**用例数 > 380**（历史基线 380，已连续四轮未达标）——
+>   这恰好说明：**契约覆盖早已 100%，但后端用例数长期停滞**，
+>   即两条线是**脱钩**的，「契约 100%」完全掩盖了「分支覆盖不足」。
+> - **本门禁的正确读法**：它回答的是「**有没有忘记给某个路由写测试**」（防漏），
+>   **不回答**「**写了的测试够不够扎实**」（防浅）。
 
 ### 7.6 脚本单测层
 
@@ -498,19 +561,24 @@ node scripts/gen-env-doc-table.mjs --check
 
 #### 7.8.1 `LEGACY_ONLY` 的准确语义
 
-- **不是「无用项」，而是「不被 `src/` 直接读取、但被 `deploy/`、`monitoring/` 的 compose / k8s 编排消费」的变量；**禁止删除**。
+- **不是「无用项」，而是「不被 `src/` 直接读取、但被 `deploy/`、`monitoring/`、**`deploy-scripts/`** 的 compose / k8s 编排消费」的变量；**禁止删除**。
 - 在 `scripts/env-catalog.mjs` 中它是一个独立导出（`export const LEGACY_ONLY = [...]`），条目注「保留项：被 deploy/ 与 monitoring/ 的 compose 编排消费，非 src/ 直接读取」。`GROUPS`（本仓源码直接读取的变量）与 `LEGACY_ONLY`（编排层消费）**不可混为一谈**，否则 `generate-env-examples` 会把它们错标成源码变量。
 
 #### 7.8.2 为什么早期 `check-env-example` 只扫 `src/` 会漏判
 
 - 早期实现只遍历 `src/` 下的源码文件，`check-env-example` 看不到 `deploy/docker/docker-compose.prod.yml`、`monitoring/docker-compose.yml`、`docker-compose*.yml`、`k8s-auth-deployment.yaml` 中的 `${VAR}` 引用，因此「变量被部署编排消费」这一事实对门禁不可见。
 - 根治口径：`check-env-example` 改为以「已使用」集合为 `usedBySource ∪ usedByDeployment`，即计算「未被源码直接引用的保留项」时，把编排层引用也计入「已使用」；输出时分开统计「ℹ .env.example 中有 N 个变量未被源码直接引用（其中 M 个被部署编排消费，属预期保留项）」。
+- **R346-A 续修**：编排扫描目录由 2 个扩为 **3 个**（新增 `deploy-scripts/`）——
+  即便集合语义已修好，扫描目录漏一个就等于「该目录整体失明」，
+  `deploy-scripts/docker/docker-compose.v170.yml` 与 `deploy-scripts/cluster/docker-compose.cluster.yml`
+  两份真实生产/集群编排此前完全不在门禁视野内。详见 §7.13。
 
 #### 7.8.3 `ENV-DEPLOY-REF-MISSING` 错误码
 
-- **含义**：某变量在编排层（`deploy/`、`monitoring/`、`docker-compose*`、`k8s-auth-deployment.yaml`）出现 `${VAR}` 形式引用，但该变量**不在** `.env.example` 中时，判为 `ENV-DEPLOY-REF-MISSING` 并**以非 0 退出码报红**（与 `ENV-UNDECLARED` 区分开）。
+- **含义**：某变量在编排层（`deploy/`、`monitoring/`、**`deploy-scripts/`**、`docker-compose*`、`k8s-auth-deployment.yaml`）出现 `${VAR}` 形式引用，但该变量**不在** `.env.example` 中时，判为 `ENV-DEPLOY-REF-MISSING` 并**以非 0 退出码报红**（与 `ENV-UNDECLARED` 区分开）。
 - **触发条件**：运行 `node scripts/check-env-example.mjs` 时发现「编排引用但示例缺失」。
-- **修法**：补进 `.env.example`（通过 `node scripts/generate-env-examples.mjs --write` 重生成），**不是**删编排引用。该守卫对当前仓库真实存在的所有编排变量必须为绿（如 `SESSION_SECRET`、`ALERTMANAGER_SMTP_HOST` 等）；若某变量是纯注入而非用户需配置，请在代码中以显式白名单标注并写明理由，禁止为让门禁变绿而删断言。
+- **修法**：补进 `.env.example`（通过 `node scripts/generate-env-examples.mjs --write` 重生成），**不是**删编排引用。该守卫对当前仓库真实存在的所有编排变量必须为绿（如 `SESSION_SECRET`、`ALERTMANAGER_SMTP_HOST` 等）；若某变量是纯注入而非用户需配置，**同样逐条登记进 `scripts/env-catalog.mjs`** 并写明注入方与场景 —— 实现里**没有**白名单出口，**禁止**为让门禁变绿而删断言或加隐式豁免。
+- **2026-12-28 R347-C 实测（R344-A + R346-A 落地后）**：`node scripts/check-env-example.mjs` → **exit 0**，`ENV-DEPLOY-REF-MISSING` 条目 **0 条**；编排扫描目录 **3 个**（`deploy` / `monitoring` / `deploy-scripts`）。完整口径见 §7.13。
 
 ### 7.9 裸数值解析守卫（`numeric-parse-guard`）
 
@@ -526,16 +594,45 @@ node scripts/check-numeric-parse.mjs --json
 #### 期望结果
 
 - **退出码 0**，stdout 为纯 JSON，核心字段：
-  `ok: true` / `exitCode: 0` / `scannedFiles: 141` / `violations: []`。
-- `exempt[]` 列出**白名单豁免**条目（每条含 `file` / `line` / `column` / `kind` / `excerpt` / `exemptReason`）—— 豁免项**不计失败**，2026-12-28 实测为 **3 条**。
+  `ok: true` / `exitCode: 0` / `violations: []`；
+  `scannedFiles` 与 `exempt` 条数随扫描根与豁免清单变动，**以当次实测为准**。
+  **2026-12-28 R347-C 实测（R347-A 落地后）**：`scannedFiles: **199**` / `violations: **[]**` / `exempt: **5**`。
+- `exempt[]` 列出**豁免**条目（每条含 `file` / `line` / `column` / `kind` / `excerpt` / `exemptReason`）—— 豁免项**不计失败**。
+  2026-12-28 R347-C 实测 **5 条**，分布在 **5 个文件**：
+  根树 3 条 —— `src/app/api/github/commits/route.ts`、`src/app/api/github/issues/route.ts`（解析上游 GitHub API 响应头 `x-ratelimit-reset`，非客户端入参）、
+  `src/app/api/health/route.ts`（解析运维环境变量 `HEALTH_MEMORY_LIMIT_MB`）；
+  前端树 2 条 —— `7zi-frontend/src/app/api/email/route.ts`、
+  `7zi-frontend/src/app/api/workflows/[workflowId]/rollback/route.ts`（**R347-A 新增的逐项锚点豁免**）。
 - 失败语义：**exit 1** = 命中未豁免的裸 `parseInt`/`parseFloat`（未走 `src/lib/api/pagination.ts` helper）→ 门禁红；**exit 2** = 参数错误 / 根目录不存在 → 门禁红；**exit 0** = 无未豁免命中。
+
+> #### 口径状态（R347-C 实测，2026-12-28 21:0x）——**R347-A 已落地，本节已按落地结果校准**
+>
+> - **R347-A 把扫描根扩为两棵树**：`SCAN_TREES = [{ prefix: '', dirs: ['src/app/api','src/lib'] },
+>   { prefix: '7zi-frontend/', dirs: ['src/app/api','src/lib'] }]`（`scripts/check-numeric-parse.mjs` 第 49–52 行）。
+>   路径天然可区分（`src/...` vs `7zi-frontend/src/...`），豁免清单按整条路径精确匹配，**不会跨树同名文件误豁免**。
+> - **R347-C 观测到的完整落地轨迹**（同一份脚本，20:24 → 21:0x 实测）：
+>   `scannedFiles 141 / violations 0`（扩根前）→ `199 / 26`（扩根后、迁移未完）→ `199 / 19` → `199 / 12` → `199 / 2` → **`199 / 0`（绿）**。
+>   → **扩根与迁移是同一次变更的两半**：只看首帧会误判为「R347-A 把门禁改红了」。
+> - **前端 26 处裸解析已全部迁移**：`grep -rn "parseInt(\|parseFloat(" 7zi-frontend/src/app/api` → **3 处**（全部落在 2 条 `ALLOWLIST` 豁免项内）；
+>   前端 helper `7zi-frontend/src/lib/api/pagination.ts` 已从死代码变为**实际在用**，并加入 `PAGINATION_LIBS`（helper 本体自动豁免，两棵树各一份）。
+> - **⚠️ 行为变更提示**：helper 语义是 `Number()` 语义（`'10abc'` → **默认值**），
+>   而原生 `parseInt('10abc')` → **10**。迁移会改变非法输入下的响应行为，属**有意的契约收紧**（非法输入不再静默变成 `10`）。
+> - **⚠️ 本节数字以主管收口时的当次实测为准**：脚本仍在迭代（豁免清单会随迁移增删），本文记录的是 **2026-12-28 21:0x** 的实测值。
 
 #### 常见假阳性与口径
 
-- **扫描范围是「路由文件」不是全仓**：`src/app/api/**/route.ts` 与 `src/lib/**/route*.ts`，排除 `__tests__` / `*.test.*` / `*.spec.*`。业务组件里的 `parseInt` **不在本门禁范围**，别拿组件里的命中来判定这条门禁红了。
-- **白名单命中不是违规**：2026-12-28 实测 3 条豁免分别是 `src/app/api/github/commits/route.ts`、`src/app/api/github/issues/route.ts`（解析上游 GitHub API 响应头 `x-ratelimit-reset`，非客户端入参）、`src/app/api/health/route.ts`（解析运维环境变量 `HEALTH_MEMORY_LIMIT_MB`）。它们**只出现在 `exempt[]` 里**，`violations` 仍为空、退出码仍为 0。
+- **扫描范围是「路由文件」不是全仓**：根树与前端子应用各自的 `src/app/api/**/route.ts` 与 `src/lib/**/route*.ts`，
+  排除 `__tests__` / `*.test.*` / `*.spec.*`。业务组件里的 `parseInt` **不在本门禁范围**，别拿组件里的命中来判定这条门禁红了。
+- **⚠️ 门禁绿 ≠ 数值解析已收敛**：本门禁只覆盖**路由文件**，
+  组件 / hook / 工具函数里的裸解析**完全不在视野**；且扫描器是词法过滤（见下）。
+- **白名单命中不是违规**：豁免项**只出现在 `exempt[]` 里**，`violations` 仍为空、退出码仍为 0。
+  根树 3 条是 T997 逐项锚点豁免；前端树 2 条是 R347-A 新增的逐项锚点豁免。
 - **扫描器是词法过滤、不是完整 AST**（脚本自述的已知局限）：模板字符串 `${…}` 插值代码会保留扫描；正则字面量含 `//` / `/*` 时可能误判；动态别名（`const p = parseInt; p(x)`）**不在检测范围**。因此「门禁绿」不等于「全仓没有裸解析」，只代表**当前规则集覆盖范围内**没有。
-- **自动豁免文件清单会漂移**：`AUTO_EXEMPT_FILES`（T988/T993 已迁移路由）只作「仍扫描但不计失败」处理，迁移完应从清单里移除，避免新写的裸解析被旧豁免吞掉。
+- **自动豁免文件清单会漂移**：`AUTO_EXEMPT_FILES`（T988/T993 已迁移路由）**当前 11 条**，只作「仍扫描但不计失败」处理。
+  R347-C 实测：这 11 个文件里**只有 2 个仍含 `parseInt(`/`parseFloat(` 字面量**
+  （`src/app/api/vitals/route.ts:130`、`src/app/api/web-vitals/route.ts:285`），且**两处都在注释里**（说明性文字，非真实调用）；
+  其余 9 个文件**已无任何裸解析字面量** —— 即这 11 条豁免里已有 **9 条形同虚设**，属于 R345 审计指出的「清单漂移」。
+  **R347-C 未删**（本路只读脚本）；建议在脚本稳定后清理，避免新写的裸解析被旧豁免吞掉。
 
 #### 出问题时怎么查
 
@@ -592,10 +689,19 @@ node scripts/check-image-loading.mjs
   - 守卫调用 `discoverImageFiles(root)` 遍历 `src/**` 与 `7zi-frontend/src/**`（`.tsx`/`.jsx`），
     命中「真正 `import` 了 `next/image`」或「出现 `<Image>` 标签」的文件；
     跳过 `node_modules` / `.next` / `dist` / `build` / `coverage` 等目录。
-  - 2026-12-28 实测：全仓 `next/image` 导入文件 **26 个**、`<Image>` 标签 **33 个**；
+  - 2026-12-28 R347-C 实测：全仓 `next/image` 导入文件 **26 个**、`<Image>` 标签 **33 个**；
     旧口径只查 10 个文件 / 10 个标签 —— **覆盖面从约 1/3 提升到全量**。
-  - `FILES` 常量保留，但**降级为「附加清单」**（与自动发现结果合并去重），
-    保留历史检查点以便回归对照；**不再需要**手工往 `FILES` 里加新文件。
+  - **扫描根常量**：`SCAN_ROOTS = ['src', '7zi-frontend/src']`（`scripts/check-image-loading.mjs` 第 32 行）。
+  - **`FILES` 常量（9 条）= 附加清单，不是覆盖面**（`scripts/check-image-loading.mjs` 第 29 行）：
+    R345 审计曾指出「`FILES` 9 条 vs 自动发现 26 → 覆盖率仅 34.6%」，该结论**已过时** ——
+    `FILES` **早已降级为「附加清单」**，运行时与自动发现结果**合并去重**：
+    `files = [...new Set([...discovered, ...FILES])].sort()`（脚本第 342–344 行）。
+    R347-C 实测：`discovered = 26` / `FILES = 9` / **合并去重后 = 26**，
+    且 `FILES` 的 9 条**全部**已包含在自动发现结果里（`FILES` 中不在 discovered 的 = **0 条**）——
+    即 `FILES` 目前**不额外增加任何覆盖面**，只作历史检查点对照。
+    **结论**：本门禁的真实覆盖面 = **自动发现的 26 个文件 / 33 个标签**；
+    R345 建议的「把 `FILES` 更新成 26 条」**本轮不落地**（会退化成手工维护清单，与自动发现重复），
+    但「`FILES` 是附加清单」这一事实**已在本节写明**。
   - 显式覆盖入口：`node scripts/check-image-loading.mjs --files=a.tsx,b.tsx`（只跑指定文件，不做自动发现）。
 - 失败语义：**exit 1** = 命中文件里的 `<Image>` 标签缺 `alt` / `width`+`height` / `loading="lazy"` / `decoding="async"` / `sizes` → 门禁红；**exit 0** = `checked>0` 且 `failures=0`。
 - 规则豁免项（**不是**放松规则，是「这条规则本就不适用」）：
@@ -660,8 +766,12 @@ node scripts/validate-pwa.js
 ### 7.13 部署编排层环境变量引用守卫（`ENV-DEPLOY-REF-MISSING`）
 
 > 一览表第 **7** 行的**加强子语义**（同一道门禁 `env-example-consistency`，错误码独立）。
-> ⚠️ **本节口径状态：按 §7.8 已对外承诺的口径成文，R342-A 正在实现 `collectDeploymentEnvRefs` 并接入门禁，落地后需按实现实测校准**（R342-C 报告已标注「待 R342-A 实现实测校准」）。
-> 当前仓库实测状态（2026-12-28）：`node scripts/check-env-example.mjs` → **exit 0**，但输出仍是**旧的单一口径**「ℹ .env.example 中有 **22** 个变量当前未被源码直接引用（保留项）」，**尚未**出现「其中 M 个被部署编排消费」的分开统计，也**尚未**出现 `ENV-DEPLOY-REF-MISSING` 错误码 —— 即该守卫**代码层面尚未落地**，本节为承诺口径。
+> ⚠️ **本节口径状态：R344-A + R346-A 已落地，按实现实测校准**（2026-12-28，R347-C 实测复核）。
+> 当前仓库实测状态（2026-12-28）：`node scripts/check-env-example.mjs` → **exit 0**，
+> 输出已是**分开统计**口径「ℹ .env.example 中有 **53** 个变量未被源码直接引用（其中 **36** 个被部署编排消费，属预期保留项）」，
+> `ENV-DEPLOY-REF-MISSING` 错误码**已实装**（`scripts/check-env-example.mjs` 第 120 行定义常量、第 194 行输出条目）。
+> R342-C 报告里记录的「尚未出现分开统计 / 尚未出现错误码 / 守卫代码层面尚未落地」**已过时**，
+> R344-C 报告里记录的「`deploy-scripts/**` 不在扫描目录」**亦已过时（R346-A 已修复）**，本节以实现为准。
 
 #### 错误码语义
 
@@ -672,18 +782,50 @@ node scripts/validate-pwa.js
 
 - **判定集合口径**：`usedBySource ∪ usedByDeployment` —— 「已使用」= **源码直接引用** ∪ **部署编排引用**。
   计算「未被源码直接引用的保留项」时，**编排层引用也计入「已使用」**（这是 §7.8.2 的根治口径）。
-- **输出分开统计**（R342-A 落地后的期望形态）：
+- **输出分开统计**（R344-A 落地后的实测形态）：
   `ℹ .env.example 中有 N 个变量未被源码直接引用（其中 M 个被部署编排消费，属预期保留项）`
   —— N 与 M 必须**分别**给出，不能合成一个数。
+  2026-12-28 R347-C 实测：**N=53、M=36**（R342-C 的「N=22、无 M」、R344-A 的「N=41、M=24」均为旧口径，已过时；
+  N/M 增长源于 R346-A 扩容编排扫描目录后新增的编排消费变量）。
+- **编排层变量无白名单**：`scripts/check-env-example.mjs` 顶部已写明「编排层变量**没有**白名单」——
+  「已登记 → 不放行」只依赖 `scripts/env-catalog.mjs`，**缺失即红**，不存在任何豁免名单。
+  > 📌 **`DEPLOY_INJECT_ONLY_WHITELIST` 已在 R344-A 删除**：该常量与引用它的分支被整段移除，
+  > 取而代之的是「纯注入变量也必须逐条登记进 catalog」的强制口径。
+  > `scripts/check-env-example.test.mjs` 第 309 行有一条**反向断言**（断言被测脚本源码**不含** `DEPLOY_INJECT_ONLY_WHITELIST` 字符串），
+  > 从测试层把「白名单不得复活」固化下来。
 
 #### 扫描范围
 
-编排层扫描目标（YAML / compose 文件）：
+编排层扫描目标（YAML / compose 文件），由 `collectDeploymentFiles(root)` 决定：
 
 - `deploy/**/*.yml`、`deploy/**/*.yaml`
 - `monitoring/**/*.yml`、`monitoring/**/*.yaml`
-- 仓库根 + `deploy/` + `monitoring/` 下的 `docker-compose*.yml`
+- **`deploy-scripts/**/*.yml`、`deploy-scripts/**/*.yaml`**（**R346-A 新增**）
+- 仓库根 + `deploy/` + `monitoring/` + **`deploy-scripts/`** 下的 `docker-compose*.yml`
 - `k8s-auth-deployment.yaml`（仓库根）
+
+> 📌 **扫描目录共 3 个**：`DEPLOY_SCAN_DIRS = ['deploy', 'monitoring', 'deploy-scripts']`
+> （`scripts/env-scan.mjs` 第 65 行，R346-A 落地）。递归只收 `.yml` / `.yaml` ——
+> `deploy-scripts/Dockerfile.templates/**`、`deploy-scripts/scripts/*.sh` **不收**
+> （Dockerfile / shell 里的 `${VAR:-default}` 是脚本局部变量，不是用户需配置的环境变量，纳入会制造误报）。
+
+> 2026-12-28 R347-C 实测：命中编排文件 **33 个**、编排引用 **102 处**、去重变量名 **49 个**
+> （R344-A 口径的「30 个 / 64 处 / 33 个」为旧数字，已过时；增量来自 `deploy-scripts/**`）。
+> ⚠️ **仍然存在的覆盖缺口（实测，未修）**：`7zi-frontend/docker-compose.prod.yml`、
+> `config/rate-limit.yaml`、`docs/ALERT_RULES.yaml`、`.github/workflows/**`（含 `7zi-frontend/.github/workflows*/**`）
+> 等**不在** `DEPLOY_SCAN_DIRS` 内，因此其中的 `${VAR}` 引用**不参与**门禁判定。
+> R347-C 实测：仓库内带变量引用的 YAML **18 个**，其中被扫 **6 个**、未扫 **12 个**（覆盖率 **33.3%**）。
+> 详见 `docs/reports/2026-12-28-R344-C-guard-coverage-audit.md` 的「编排层扫描覆盖面缺口」一节
+> （该文记录的「21 个带变量引用的 YAML 中仅 8 个被扫 = 38.1%」是 R344-A 时的旧数字）。
+>
+> **⚠️ 有意保留的盲区 —— `env_file` 隐式注入**：compose 的 `env_file:` 段**不写变量名**，
+> 例如 `deploy-scripts/docker/docker-compose.v170.yml:60`、`deploy-scripts/cluster/docker-compose.cluster.yml:36 / 93 / 150`
+> （均指向 `../../.env.production`）。这类注入**无法**被 `${VAR}` 形态的扫描发现，
+> 因此其变量**不参与** `ENV-DEPLOY-REF-MISSING` 判定。
+> **这是有意保留的盲区，不是待修缺陷**：脚本设计上**绝不读取真实值文件**，
+> 要覆盖 `env_file` 就必须打开 `.env.production` 的真实内容，那会破坏「守卫不碰密钥」这条硬约束。
+> **责任归属**：凡由 `env_file` 注入的变量，须由运维侧**同样登记进 `scripts/env-catalog.mjs`**，
+> 否则示例文件里不会有它 —— 这类缺口**门禁不会报红**，需要人工把关。
 
 **解析两种引用形态**：
 
@@ -702,16 +844,24 @@ node scripts/validate-pwa.js
 - **注释里的 `${VAR}` 不算引用**：compose / k8s YAML 里大量被注释掉的旧配置，只要在 `#` 之后就不应触发 `ENV-DEPLOY-REF-MISSING`；反过来，**行尾注释之前的真实引用**仍要计入 —— 判定的是「行首 `#`」与「行内 ` #` 之后」两处。
 - **默认值不是变量名**：`${VAR:-default}` 只取 `VAR`；把 `default` 当变量名去 `.env.example` 里找会**假报缺失**。
 - **`LEGACY_ONLY` ≠ 无用项**：`scripts/env-catalog.mjs` 的 `LEGACY_ONLY` 是「**不被 `src/` 直接读取、但被 `deploy/` / `monitoring/` 编排消费**」的变量，**禁止删除**；`GROUPS`（源码直接读取）与 `LEGACY_ONLY`（编排层消费）**不可混为一谈**，否则生成器会把它们错标成源码变量。
-- **「编排引用但示例缺失」的正确修法是补示例，不是删编排引用**：先登记 `scripts/env-catalog.mjs` → `node scripts/generate-env-examples.mjs --write` 重生成 → 复跑校验。确属「纯注入、用户无需配置」的变量，**必须在代码中以显式白名单常量 + 逐条理由**标注，并写进报告 —— **禁止**为了让门禁变绿而删断言或加隐式白名单。
+- **「编排引用但示例缺失」的正确修法是补示例，不是删编排引用**：先登记 `scripts/env-catalog.mjs` → `node scripts/generate-env-examples.mjs --write` 重生成 → 复跑校验。确属「纯注入、用户无需配置」的变量，**必须逐条登记进 catalog 并写明注入方与场景** —— **禁止**为了让门禁变绿而删断言、加隐式白名单，或引入「白名单常量」这种实现里并不存在的出口。
 - **仓库真实存在的编排变量必须全绿**：至少覆盖 `SESSION_SECRET`（`deploy/docker/docker-compose.prod.yml`）、`ALERTMANAGER_SMTP_HOST`（`monitoring/docker-compose.yml`）、`ALERTMANAGER_SMTP_FROM` / `ALERTMANAGER_SMTP_USERNAME` / `ALERTMANAGER_SMTP_PASSWORD`、`ALERTMANAGER_WEBHOOK_URL`（`monitoring/`）。
+  2026-12-28 R347-C 实测（R344-A + R346-A 落地后）：**36 个「仅被编排消费、源码不直接引用」的变量**已全部登记进 `scripts/env-catalog.mjs`
+  （R344-A 的 24 个 + R346-A 新增 12 个：`ALERT_EMAIL_ENABLED` / `ALERT_SLACK_ENABLED` / `ALERT_SLACK_WEBHOOK` /
+  `APP1_PORT` / `APP2_PORT` / `APP3_PORT` / `APP_PORT` / `HTTPS_PORT` / `HTTP_PORT` /
+  `REDIS_MASTER_PORT` / `REDIS_REPLICA1_PORT` / `REDIS_REPLICA2_PORT`，
+  消费点见 `deploy-scripts/docker/docker-compose.v170.yml` 与 `deploy-scripts/cluster/docker-compose.cluster.yml`），
+  `node scripts/check-env-example.mjs` → **exit 0**、`ENV-DEPLOY-REF-MISSING` 条目 **0 条**。
 
 #### 出问题时怎么查
 
 1. 跑 `node scripts/check-env-example.mjs`，看输出里是否出现 `ENV-DEPLOY-REF-MISSING` 条目（含**变量名 + 编排文件路径 + 行号**）以及「其中 M 个被部署编排消费」的分开统计。
 2. 定位到编排文件的具体那一行，确认它**不是注释**、**不是默认值里的字面量**。
-3. 修法二选一：
-   - 该变量确实需要用户配置 → 登记进 `scripts/env-catalog.mjs` → `node scripts/generate-env-examples.mjs --write` → 复跑 `node scripts/check-env-example.mjs`；
-   - 该变量是纯注入（由部署流程注入、用户无需配置）→ 在代码中加**显式白名单常量 + 逐条理由**，并在报告里写明「为什么不需要用户配置」。
+3. 修法（**R344-A 后只有一条路**）：
+   - **登记进 `scripts/env-catalog.mjs`** → `node scripts/generate-env-examples.mjs --write` → 复跑 `node scripts/check-env-example.mjs`。
+   - 若该变量确属「纯 CI 注入、用户永远无需配置」（如 `BUILD_DATE` / `GIT_COMMIT` / `VERSION`），
+     **同样必须逐条登记进 catalog**并在说明里写清「谁在什么场景注入它」。
+     ⚠️ 当前实现**没有**白名单常量这个出口 —— 任何「加白名单」的写法都与实现不符（`scripts/check-env-example.mjs` 顶部已注明）。
 4. **不要**删编排引用来消错（那会让部署静默缺变量）。
 
 ## 8️⃣ 统一门禁执行器（`scripts/run-quality-gates.mjs`）
@@ -860,12 +1010,12 @@ node scripts/gen-docs-index.mjs --write   # 写入（新增/删除 docs 下文�
 - [ ] 定向 `npx vitest run <受影响目录>` → 全绿（写清子集范围）
 - [ ] （涉及构建时）`npm run build:check` → 三档阈值全绿（写明 eager 数与超限项；急加载上限 **500KB** / 懒加载病态上限 **2MB** / 服务端 **300KB**）
 - [ ] （改文档时）`node scripts/gen-docs-index.mjs --check` → 一致
-- [ ] `node scripts/check-env-example.mjs` → 退出码 0（无「缺少变量」/「未登记 env-catalog」）
+- [ ] `node scripts/check-env-example.mjs` → 退出码 0（无「缺少变量」/「未登记 env-catalog」/**无 `ENV-DEPLOY-REF-MISSING`**）；输出含「未被源码直接引用（其中 M 个被部署编排消费）」的分开统计
 - [ ] `node scripts/generate-openapi-paths.mjs --check` → 4 项严格校验全过
 - [ ] `node scripts/openapi-lint.mjs --strict` → error 0 / warning 0
 - [ ] `node scripts/openapi-sync.mjs --strict` → 路径 138/138、方法 243/243
 - [ ] `node scripts/ci/gate-registry-check.cjs` → Registered 36 / Unregistered 0
-- [ ] `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` → 零测试路由 0
+- [ ] `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` → 零测试路由 0（**注意：本项只管路由契约覆盖，不含函数级分支覆盖**，详见 7.5）
 - [ ] 脚本单测层 → node:test 层**全绿、0 失败**（用例总数以当次实测为准）+ `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` 全绿（**绝不用裸通配符 `node --test scripts/*.test.mjs`**）
 - [ ] 环境变量总表同步 → `node scripts/gen-env-doc-table.mjs --check` → exit 0
 - [ ] 环境变量示例生成物同步 → `node scripts/generate-env-examples.mjs --check` → exit 0
