@@ -17,12 +17,28 @@
  * 2. T988（8 路由）+ T993（3 路由）已迁移文件（AUTO_EXEMPT_FILES）；
  * 3. ALLOWLIST 逐项锚点豁免（每项含文件、锚点、具体理由）。
  *
+ * R348-A：**豁免自愈（self-healing）—— 死豁免检测**。
+ *   问题根因：豁免清单（AUTO_EXEMPT_FILES）一旦积压就没人清理。
+ *   条目对应的代码早已迁移干净、条目却还留在清单里 → 守卫的约束力被
+ *   「空白豁免」悄悄稀释，而「清单是否还与现实一致」此前没有任何机器检测。
+ *   本次实现：把「腐化豁免」变成机器可检测、可收敛的机制：
+ *     - 死豁免检测：某条豁免路径下的文件已无任何真实命中（排除注释）→
+ *       判定为腐化（stale）。文件不存在 / 已不在扫描范围内同样判腐化。
+ *     - 默认行为**保持向后兼容**：腐化豁免**仅报告**（JSON 里体现 stale 列表），
+ *       **不影响退出码** —— 现有门禁不会突然变红。
+ *     - `--check-stale`：存在腐化豁免 → 退出码非 0（让 CI 能把腐化当门禁）。
+ *     - `--prune-stale`：**只打印**建议删除的清单（绝不落盘、绝不自动删除）——
+ *       删除豁免是破坏性操作（会让守卫突然对历史文件变红），须人工裁定。
+ *
  * 用法：
  *   node scripts/check-numeric-parse.mjs            # 人类可读分组输出
  *   node scripts/check-numeric-parse.mjs --json     # JSON 输出
  *   node scripts/check-numeric-parse.mjs --check    # --json 的别名（CI 卡口用）
+ *   node scripts/check-numeric-parse.mjs --check-stale  # 腐化豁免判红（退出码非 0）
+ *   node scripts/check-numeric-parse.mjs --prune-stale  # 只打印建议删除的腐化清单
  *
- * 退出码：无未豁免命中 -> 0；有未豁免命中 -> 1；参数错误/根目录不存在 -> 2。
+ * 退出码：无未豁免命中 -> 0；有未豁免命中 -> 1；参数错误/根目录不存在 -> 2；
+ *         `--check-stale` 下额外叠加：存在腐化豁免 -> 1。
  *
  * 局限（简单词法过滤，不是完整 AST）：
  * - 模板字符串内的 ${…} 插值代码被保留扫描（字面量部分置空），
@@ -35,6 +51,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import {
+  detectStaleExemptions,
+  formatStaleLines,
+  STALE_REASON,
+} from './lib/guard-stale.mjs';
 
 export const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', '.next', 'coverage']);
 
@@ -299,12 +321,73 @@ function isAllowed(file, hit, allowlist) {
   return allowlist.find((a) => a.file === file && hit.excerpt.includes(a.anchor));
 }
 
+/**
+ * R348-A：检测 AUTO_EXEMPT_FILES 里的**死豁免（腐化条目）**。
+ *
+ * 判定口径（逐条独立判定，先到先得）：
+ *   1. file-missing : 条目指向的文件在仓库里已不存在；
+ *   2. not-scanned  : 文件还在，但已不在守卫的扫描范围内（搬家/改名/不再匹配 route 规则）；
+ *   3. no-hits      : 文件仍在扫描范围内，但**真实代码行**里已无任何命中
+ *                     （注释/字符串里的字面量不算命中 —— scanContent 已剥离）。
+ *
+ * 「已无任何命中」的含义：这条豁免当初存在的唯一理由就是「该文件里有裸解析」，
+ * 现在裸解析清零 → 豁免已不再承担任何作用 → 腐化。
+ *
+ * **绝不自动删除条目**：删豁免是破坏性操作（会让守卫突然对历史文件变红），
+ * 本函数只做检测 + 报告，删除与否由人工裁定。
+ *
+ * @param {string} root 仓库根目录
+ * @param {{autoExemptFiles?:string[], trees?:object[]}} [overrides] 单测可注入临时清单
+ * @returns {{stale:Array<{file:string,reason:string,hits:number}>, active:Array<{file:string,hits:number}>}}
+ */
+export function detectStaleAutoExemptions(root, overrides = {}) {
+  const autoExempt = overrides.autoExemptFiles ?? AUTO_EXEMPT_FILES;
+  const trees = overrides.trees ?? SCAN_TREES;
+  const scanned = new Set(
+    collectRouteFiles(root, trees).map((abs) => toPosix(path.relative(root, abs)))
+  );
+  const entries = autoExempt.map((file) => {
+    const abs = path.join(root, file);
+    let exists = false;
+    let hits = 0;
+    try {
+      const stat = fs.statSync(abs);
+      if (stat.isFile()) {
+        exists = true;
+        const content = fs.readFileSync(abs, 'utf8');
+        hits = scanContent(content).length;
+      }
+    } catch {
+      exists = false;
+    }
+    return { file, exists, scanned: scanned.has(file), hits };
+  });
+  return detectStaleExemptions(entries);
+}
+
+/**
+ * R348-A：退出码计算（抽成纯函数，便于单测断言「默认向后兼容 / 显式判红」两种口径）。
+ *
+ * @param {{violations:Array<any>, staleExemptions?:Array<any>}} result
+ * @param {{checkStale?:boolean}} [opts]
+ * @returns {number} 0 = 绿；1 = 有未豁免命中，或（--check-stale 下）有腐化豁免
+ */
+export function computeExitCode(result, opts = {}) {
+  if ((result.violations ?? []).length > 0) return 1;
+  if (opts.checkStale && (result.staleExemptions ?? []).length > 0) return 1;
+  return 0;
+}
+
 export function parseArgs(argv) {
   let json = false;
+  let checkStale = false;
+  let pruneStale = false;
   let root = process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--check') json = true;
+    else if (a === '--check-stale') { checkStale = true; json = true; }
+    else if (a === '--prune-stale') { pruneStale = true; json = true; }
     else if (a === '--root') {
       if (i + 1 >= argv.length) return { error: '--root 缺少路径参数' };
       root = path.resolve(argv[++i]);
@@ -312,7 +395,7 @@ export function parseArgs(argv) {
     else if (a === '--help' || a === '-h') return { help: true };
     else return { error: `未知参数: ${a}` };
   }
-  return { json, root };
+  return { json, checkStale, pruneStale, root };
 }
 
 export function runCheck(root, overrides = {}) {
@@ -349,7 +432,20 @@ export function runCheck(root, overrides = {}) {
       }
     }
   }
-  return { root, scannedFiles, violations, exempt, ok: violations.length === 0 };
+  // R348-A：腐化（死）豁免检测。**仅报告**，不影响 ok / 退出码 —— 默认行为向后兼容。
+  const staleInfo = detectStaleAutoExemptions(root, {
+    trees,
+    autoExemptFiles: [...autoExempt],
+  });
+  return {
+    root,
+    scannedFiles,
+    violations,
+    exempt,
+    ok: violations.length === 0,
+    staleExemptions: staleInfo.stale,
+    activeExemptions: staleInfo.active,
+  };
 }
 
 export function formatHuman(result) {
@@ -375,6 +471,12 @@ export function formatHuman(result) {
       lines.push(`  ${e.file}:${e.line} ${e.kind}( … [${e.exemptReason}] ${e.excerpt}`);
     }
   }
+  // R348-A：腐化豁免报告（默认仅报告，不影响退出码）。
+  const stale = result.staleExemptions ?? [];
+  lines.push(...formatStaleLines(stale, { title: 'Stale exemptions (腐化豁免，仅报告不判红)' }));
+  if (stale.length > 0) {
+    lines.push('  → 建议：人工裁定后用 `node scripts/check-numeric-parse.mjs --prune-stale` 打印待删清单（本命令不落盘、不自动删除）。');
+  }
   return lines.join('\n');
 }
 
@@ -387,19 +489,55 @@ export function formatJson(result) {
       scannedFiles: result.scannedFiles,
       violations: result.violations,
       exempt: result.exempt,
+      // R348-A：腐化豁免（仅报告；默认不影响 ok / exitCode，保持向后兼容）
+      staleExemptions: result.staleExemptions ?? [],
+      activeExemptions: result.activeExemptions ?? [],
+      staleExemptionCount: (result.staleExemptions ?? []).length,
     },
     null,
     2
   );
 }
 
-const USAGE = `用法: node scripts/check-numeric-parse.mjs [--json|--check] [--root <dir>]
+/**
+ * R348-A：渲染「建议删除的腐化豁免清单」。
+ *
+ * **只打印，绝不落盘、绝不自动删除** —— 删除豁免条目是破坏性操作
+ * （会让守卫突然对历史文件变红），须由人工裁定后手动改源码。
+ *
+ * @param {{stale:Array<{file:string,reason:string,hits:number}>}} info
+ * @returns {string[]}
+ */
+export function formatPruneSuggestion(info) {
+  const stale = info?.stale ?? [];
+  const lines = [
+    '# R348-A：建议删除的腐化豁免清单（本命令只打印，不写任何文件）',
+    `# 腐化条目数：${stale.length}`,
+    '',
+  ];
+  if (stale.length === 0) {
+    lines.push('# （无腐化条目 —— 无需清理）');
+    return lines;
+  }
+  lines.push('# 建议从 scripts/check-numeric-parse.mjs 的 AUTO_EXEMPT_FILES 中删除下列条目：');
+  for (const s of stale) {
+    lines.push(`#   ${s.file}  [${s.reason}]`);
+  }
+  lines.push('');
+  lines.push('# 人工确认后再手动编辑 AUTO_EXEMPT_FILES；本脚本不会替你改文件。');
+  return lines;
+}
 
-  （默认）   人类可读分组输出
-  --json     JSON 输出
-  --check    --json 别名（CI 卡口）
-  --root     仓库根目录（默认当前工作目录）
-退出码：无未豁免命中 0，有未豁免命中 1，参数错误 2。
+const USAGE = `用法: node scripts/check-numeric-parse.mjs [--json|--check] [--check-stale] [--prune-stale] [--root <dir>]
+
+  （默认）       人类可读分组输出
+  --json         JSON 输出
+  --check        --json 别名（CI 卡口）
+  --check-stale  JSON 输出 + 腐化豁免判红（存在腐化豁免则退出码非 0）
+  --prune-stale  只打印「建议删除的腐化豁免清单」（不落盘、不自动删除）
+  --root         仓库根目录（默认当前工作目录）
+退出码：无未豁免命中 0，有未豁免命中 1，参数错误 2；
+        --check-stale 下额外叠加：存在腐化豁免 1。
 `;
 
 function main(argv) {
@@ -411,8 +549,23 @@ function main(argv) {
     return 2;
   }
   const result = runCheck(parsed.root);
+
+  if (parsed.pruneStale) {
+    // 只打印建议清单 —— 不写任何文件。
+    console.log(formatPruneSuggestion({ stale: result.staleExemptions }).join('\n'));
+    return result.ok ? 0 : 1;
+  }
+
   console.log(parsed.json ? formatJson(result) : formatHuman(result));
-  return result.ok ? 0 : 1;
+
+  const exitCode = computeExitCode(result, { checkStale: parsed.checkStale });
+  if (parsed.checkStale && result.staleExemptions.length > 0) {
+    console.error(
+      `FAIL: ${result.staleExemptions.length} 条腐化豁免（stale）—— 清单已与现实脱节，` +
+        `请人工裁定后清理（可用 --prune-stale 打印建议清单）。`
+    );
+  }
+  return exitCode;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

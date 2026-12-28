@@ -20,10 +20,21 @@
  *     流体布局下 sizes="100vw" + className 含 w-full（sizes 与 width 不一致但合法）。
  *     **没有**删检查项、**没有**加隐式白名单、**没有**扩大 priority 豁免。
  *   - CLI 现有输出格式（逐文件逐标签 OK/FAIL + 末行 checked=/failures=）保持不变。
+ *
+ * R348-A：**附加清单 vs 自动发现的漂移检测**。
+ *   问题根因：FILES（手工声明的 9 条）与 discoverImageFiles()（自动发现的 26 文件）
+ *   两套口径并存且无一致性检测 —— 清单腐化（文件已删/已不用图）与
+ *   覆盖面遗漏都只能靠人记得比对才看得见。
+ *   处置：新增 detectFilesDrift(root) 与 CLI 末尾的漂移报告：
+ *     - declaredMissing（附加清单里已不在自动发现结果中）→ **仅报告**，不判红；
+ *     - discoveredUndeclared（自动发现但未登记）→ **仅信息**，不判红。
+ *   退出码语义**不变**（仍只看 failures），保持既有门禁绿灯。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { detectListDrift, formatDriftLines } from './lib/guard-stale.mjs'
 
 /** 附加清单（历史检查点文件）：与自动发现结果合并，不再是唯一覆盖面。 */
 export const FILES = ['src/components/rating/ReviewItem.tsx','src/components/EnhancedFeedbackModal.tsx','src/components/dashboard/RecentActivity.tsx','src/components/ActivityLog.tsx','src/app/[locale]/portfolio/components/ProjectCard.tsx','src/app/[locale]/portfolio/[slug]/page.tsx','src/app/[locale]/tasks/page.tsx','src/components/TeamActivityTracker.tsx','src/components/collaboration/ConnectionStatus.tsx']
@@ -332,19 +343,53 @@ export function parseArgs(argv) {
   return { explicit: hasExplicit ? explicit : null }
 }
 
+/**
+ * R348-A：附加清单（FILES）与自动发现结果之间的**漂移检测**。
+ *
+ * 问题根因：两套口径并存（手工声明的 FILES + 自动发现的 discoverImageFiles）
+ * 且无任何一致性检测 —— 清单条目腐化（文件已删/已不用图）与
+ * 覆盖面遗漏（自动发现但没登记）都只能靠人记得比对才看得见。
+ *
+ * 口径：
+ *   - declaredMissing    : 附加清单里的条目在自动发现结果中已不存在
+ *                           （可能是文件已删，或该文件已不再使用 next/image）
+ *                           —— **腐化候选**，但默认仅报告、不影响退出码；
+ *   - discoveredUndeclared: 自动发现但不在附加清单里的文件 —— **仅信息**，不判红
+ *                           （自动发现本就是覆盖面主口径，附加清单本就是"附加"）。
+ *
+ * @param {string} root 仓库根
+ * @param {{declared?:string[], discovered?:string[]}} [opts]
+ * @returns {{declaredMissing:string[], discoveredUndeclared:string[]}}
+ */
+export function detectFilesDrift(root = process.cwd(), opts = {}) {
+  const declared = opts.declared ?? FILES
+  const discovered = opts.discovered ?? discoverImageFiles(root)
+  return detectListDrift(declared, discovered)
+}
+
 function main() {
   const { explicit } = parseArgs(process.argv.slice(2))
   const root = process.cwd()
   let files
+  let drift = null
   if (explicit) {
     files = explicit
   } else {
     const discovered = discoverImageFiles(root)
     files = [...new Set([...discovered, ...FILES])].sort()
+    // R348-A：报告附加清单与自动发现结果的漂移（仅报告，不影响退出码）。
+    drift = detectListDrift(FILES, discovered)
   }
   const result = runImageCheck(files)
   for (const line of formatCheckReport(result)) console.log(line)
   console.log(`\nchecked=${result.checked} failures=${result.fail}`)
+  if (drift) {
+    console.log('')
+    for (const line of formatDriftLines(drift)) console.log(line)
+    console.log(
+      '注：漂移为**信息性报告**，不影响退出码（清除附加清单属破坏性操作，须人工裁定）。'
+    )
+  }
   process.exit(result.fail ? 1 : 0)
 }
 

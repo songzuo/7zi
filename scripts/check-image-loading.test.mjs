@@ -32,6 +32,7 @@ import {
   runImageCheck,
   formatCheckReport,
   discoverImageFiles,
+  detectFilesDrift,
   parseArgs,
   hasDimension,
   hasPriority,
@@ -43,6 +44,7 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_SCRIPT = path.join(HERE, 'check-image-loading.mjs');
+const SOURCE_LIB = path.join(HERE, 'lib', 'guard-stale.mjs');
 
 /**
  * 造 fixture 仓库：复制脚本 + 按 files 映射写入目标文件。
@@ -52,6 +54,9 @@ function makeRepo(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r333b-image-'));
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
   fs.copyFileSync(SOURCE_SCRIPT, path.join(dir, 'scripts', 'check-image-loading.mjs'));
+  // R348-A：脚本依赖共享库 scripts/lib/guard-stale.mjs —— 一并复制到 fixture 仓库。
+  fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+  fs.copyFileSync(SOURCE_LIB, path.join(dir, 'scripts', 'lib', 'guard-stale.mjs'));
   for (const rel of FILES) {
     const abs = path.join(dir, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -204,6 +209,9 @@ function makeRepoWithDiscovery(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r343c-image-'));
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
   fs.copyFileSync(SOURCE_SCRIPT, path.join(dir, 'scripts', 'check-image-loading.mjs'));
+  // R348-A：脚本依赖共享库 scripts/lib/guard-stale.mjs —— 一并复制到 fixture 仓库。
+  fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+  fs.copyFileSync(SOURCE_LIB, path.join(dir, 'scripts', 'lib', 'guard-stale.mjs'));
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(dir, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -344,4 +352,90 @@ test('R343-C: 规则口径 —— 动态表达式尺寸算已声明、unoptimize
 test('R343-C: SCAN_ROOTS 覆盖仓库两侧源码目录', () => {
   assert.ok(SCAN_ROOTS.includes('src'));
   assert.ok(SCAN_ROOTS.includes('7zi-frontend/src'));
+});
+
+// ===================== R348-A：附加清单 vs 自动发现 —— 漂移检测 =====================
+
+test('R348-A: detectFilesDrift —— 报告「附加清单条目已不在自动发现结果里」', () => {
+  const root = makeRepoWithDiscovery({
+    'src/components/A.tsx': REAL_IMPORT + 'export const A = () => <Image src="/a.png" alt="a" width={1} height={1} />;',
+    // 附加清单里的条目：文件存在但已不再使用 next/image -> 自动发现不到
+    'src/components/ActivityLog.tsx': 'export const X = () => <div>no image anymore</div>;',
+  });
+  try {
+    const drift = detectFilesDrift(root);
+    assert.ok(
+      drift.declaredMissing.includes('src/components/ActivityLog.tsx'),
+      `应报告该条目漂移: ${JSON.stringify(drift)}`
+    );
+    // 其余附加清单条目若本就不含 next/image 也会被判为 declaredMissing —— 语义正确
+    assert.ok(drift.declaredMissing.length >= 1);
+    // 自动发现但未登记 -> 仅信息
+    assert.ok(drift.discoveredUndeclared.includes('src/components/A.tsx'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R348-A: detectFilesDrift —— 全部登记一致时 declaredMissing 为空（无漂移不误报）', () => {
+  const drift = detectFilesDrift(process.cwd(), { discovered: [...FILES] });
+  assert.deepEqual(drift.declaredMissing, []);
+  assert.deepEqual(drift.discoveredUndeclared, []);
+});
+
+test('R348-A: detectFilesDrift —— 注入声明/发现结果时纯函数行为正确', () => {
+  const drift = detectFilesDrift(process.cwd(), {
+    declared: ['x.ts', 'y.ts'],
+    discovered: ['y.ts', 'z.ts'],
+  });
+  assert.deepEqual(drift.declaredMissing, ['x.ts']);
+  assert.deepEqual(drift.discoveredUndeclared, ['z.ts']);
+});
+
+test('R348-A: CLI —— 漂移信息出现在报告里，且不影响退出码（默认 exit 0）', () => {
+  const root = makeRepoWithDiscovery({
+    'src/components/A.tsx': REAL_IMPORT + 'export const A = () => <Image src="/a.png" alt="a" width={1} height={1} sizes="1px" loading="lazy" decoding="async" />;',
+  });
+  try {
+    // 附加清单里的文件必须真实存在（CLI 会逐个读取），否则是 ENOENT 而非漂移语义。
+    for (const rel of FILES) {
+      const abs = path.join(root, rel);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      if (!fs.existsSync(abs)) fs.writeFileSync(abs, '', 'utf8');
+    }
+    const r = runCli(root);
+    assert.equal(r.code, 0, `漂移不得影响退出码，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /附加清单 vs 自动发现 —— 漂移/);
+    assert.match(r.stdout, /附加清单中已不在自动发现结果里的条目/);
+    assert.match(r.stdout, /自动发现但不在附加清单里的文件/);
+    assert.match(r.stdout, /仅信息/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R348-A: CLI —— 显式 --files 时不做漂移报告（覆盖面由调用方指定）', () => {
+  const root = makeRepoWithDiscovery({
+    'src/components/A.tsx': REAL_IMPORT + 'export const A = () => <Image src="/a.png" alt="a" width={1} height={1} sizes="1px" loading="lazy" decoding="async" />;',
+  });
+  try {
+    const stdout = execFileSync(
+      process.execPath,
+      [path.join(root, 'scripts', 'check-image-loading.mjs'), '--files=src/components/A.tsx'],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    assert.ok(!/漂移/.test(stdout), `--files 模式不应输出漂移报告:\n${stdout}`);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('R348-A 真实仓库: 自动发现覆盖面不小于附加清单（FILES 不含自动发现不到的死条目）', () => {
+  const root = path.join(HERE, '..');
+  const drift = detectFilesDrift(root);
+  assert.deepEqual(
+    drift.declaredMissing,
+    [],
+    `附加清单存在腐化条目（自动发现不到），需人工裁定: ${JSON.stringify(drift.declaredMissing)}`
+  );
 });
