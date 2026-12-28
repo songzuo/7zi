@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { generateSecureId } from '@/lib/utils'
 import { QueryOptimizer } from '@/lib/db/query-optimizer'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 /**
  * 告警规则接口
@@ -232,7 +233,11 @@ export async function GET(request: NextRequest) {
     // 获取告警列表
     const severity = searchParams.get('severity')
     const acknowledged = searchParams.get('acknowledged')
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // 未传 limit -> undefined（不截断，保持「不限制条数」语义）；传了但非法 -> NaN -> 视为不限制。
+    // 语义差异（本次修复目标）："10abc" 不再被截前缀当成 10。
+    const rawLimit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: Number.NaN })
+    const limit = Number.isFinite(rawLimit) ? rawLimit : undefined
 
     let filteredAlerts = [...alerts]
 

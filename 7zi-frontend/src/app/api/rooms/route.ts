@@ -89,6 +89,7 @@ import type {
 } from './types'
 import { withCSRF } from '@/lib/middleware/csrf'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 // Cache for rooms list (short TTL due to frequent updates)
 const roomsCache = createHotDataCache<unknown>(CachePresets.SHORT)
@@ -178,8 +179,12 @@ export async function GET(request: NextRequest) {
     const user = getCurrentUser(request)
     const { searchParams } = new URL(request.url)
 
-    const rawPage = Number.parseInt(searchParams.get('page') ?? '', 10)
-    const rawLimit = Number.parseInt(searchParams.get('limit') ?? '', 10)
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // defaultValue=NaN：缺失/空串与非法值同样产出 NaN，交由下方 isFinite 守卫回落默认
+    // （保持原 Number.parseInt('') -> NaN 的行为）。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 NaN -> 回落默认。
+    const rawPage = parseIntParamStrict(searchParams.get('page'), { defaultValue: Number.NaN })
+    const rawLimit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: Number.NaN })
     const rawSortBy = searchParams.get('sortBy')
     const rawSortOrder = searchParams.get('sortOrder')
 

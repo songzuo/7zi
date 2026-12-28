@@ -17,6 +17,7 @@ import {
 } from '../../../../lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 /**
  * GET /api/notifications/enhanced
@@ -49,8 +50,16 @@ export async function GET(request: NextRequest) {
         : searchParams.get('read') === 'false'
           ? false
           : undefined
-    const since = searchParams.get('since') ? parseInt(searchParams.get('since')!, 10) : undefined
-    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 50
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // 未传 -> undefined / 50（保持原「不传即默认」语义）；
+    // 传了但非法 -> NaN（与原 parseInt 行为一致，由下游 service 自行处理）。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 NaN。
+    const since = searchParams.get('since')
+      ? parseIntParamStrict(searchParams.get('since'), { defaultValue: Number.NaN })
+      : undefined
+    const limit = searchParams.get('limit')
+      ? parseIntParamStrict(searchParams.get('limit'), { defaultValue: Number.NaN })
+      : 50
 
     const notifications = enhancedNotificationService.getNotifications({
       userId,

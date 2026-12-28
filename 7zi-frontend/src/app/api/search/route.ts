@@ -13,6 +13,7 @@ import {
   createErrorResponse,
 } from '@/lib/api/error-handler'
 import { getSuggestions } from '@/lib/search/suggestions'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 function createNotImplementedResponse(message: string) {
   // 7zi-frontend 子项目尚未接入真实搜索索引/存储层；在接通前明确返回 501，
@@ -34,8 +35,12 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
 
   const query = searchParams.get('q')
-  const page = parseInt(searchParams.get('page') || '1')
-  const limit = parseInt(searchParams.get('limit') || '10')
+  // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+  // 缺失 -> 默认值（1 / 10），与原 `|| '1'` / `|| '10'` 一致；
+  // 非法 -> NaN，交由下方 searchSchema 判为非法并返回 400（保留原 400 语义）。
+  // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 400。
+  const page = parseIntParamStrict(searchParams.get('page'), { defaultValue: 1 })
+  const limit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: 10 })
   const type = searchParams.get('type') as 'all' | 'projects' | 'users' | 'notifications' | null
   const sortBy = searchParams.get('sort') as 'relevance' | 'date' | 'name' | null
 

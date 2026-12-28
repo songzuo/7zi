@@ -22,8 +22,11 @@ import {
   stripLine,
   runCheck,
   parseArgs,
+  collectRouteFiles,
   ALLOWLIST,
   AUTO_EXEMPT_FILES,
+  PAGINATION_LIBS,
+  SCAN_TREES,
 } from './check-numeric-parse.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-numeric-parse.mjs');
@@ -259,4 +262,184 @@ test('parseArgs: --json/--check 别名、--root 两种写法、缺参报错', ()
   assert.ok(parseArgs(['--root=/tmp/y']).root.endsWith('/tmp/y'));
   assert.ok(parseArgs(['--root']).error);
   assert.ok(parseArgs(['--nope']).error);
+});
+
+// ===================== R347-A：扫描根扩展到前端树 =====================
+
+// ---------- 扫描根覆盖两棵树 ----------
+test('collectRouteFiles: 同时扫描根树 src/ 与前端树 7zi-frontend/src/', () => {
+  const root = makeTree({
+    'src/app/api/a/route.ts': 'export async function GET() { return Response.json({}); }\n',
+    'src/lib/b/route.ts': 'export const x = 1;\n',
+    '7zi-frontend/src/app/api/c/route.ts': 'export async function GET() { return Response.json({}); }\n',
+    '7zi-frontend/src/lib/d/route.ts': 'export const y = 1;\n',
+    '7zi-frontend/src/app/api/c/helper.ts': 'export const z = 1;\n',
+    '7zi-frontend/src/app/api/c/__tests__/route.test.ts': 'export const t = 1;\n',
+    'other/src/app/api/e/route.ts': 'export const w = 1;\n',
+  });
+  try {
+    const rels = collectRouteFiles(root).map((f) => path.relative(root, f).split(path.sep).join('/')).sort();
+    assert.deepEqual(rels, [
+      '7zi-frontend/src/app/api/c/route.ts',
+      '7zi-frontend/src/lib/d/route.ts',
+      'src/app/api/a/route.ts',
+      'src/lib/b/route.ts',
+    ]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 前端树的裸命中必须被报出来 ----------
+test('runCheck: 前端树裸 parseInt 命中 -> violations 非空且 file 带 7zi-frontend/ 前缀', () => {
+  const root = makeTree({
+    '7zi-frontend/src/app/api/foo/route.ts':
+      'export async function GET(req) { const n = parseInt(req.nextUrl.searchParams.get("limit") || "10", 10); return Response.json({ n }); }\n',
+  });
+  try {
+    const r = runCheck(root);
+    assert.equal(r.ok, false);
+    assert.equal(r.violations.length, 1);
+    assert.equal(r.violations[0].file, '7zi-frontend/src/app/api/foo/route.ts');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 前端树 pagination.ts 本体豁免（两棵树各一份） ----------
+test('runCheck: pagination 本体豁免对两棵树同时生效（overrides.paginationLibs 定向）', () => {
+  const root = makeTree({
+    'src/lib/api/route-pagination.ts': 'export function f(x) { return parseInt(x, 10); }\n',
+    '7zi-frontend/src/lib/api/route-pagination.ts': 'export function f(x) { return parseInt(x, 10); }\n',
+  });
+  try {
+    const r = runCheck(root, {
+      paginationLibs: [
+        'src/lib/api/route-pagination.ts',
+        '7zi-frontend/src/lib/api/route-pagination.ts',
+      ],
+    });
+    assert.equal(r.ok, true, `两棵树的 helper 本体都应豁免: ${JSON.stringify(r.violations)}`);
+    assert.equal(r.exempt.length, 2);
+    for (const e of r.exempt) assert.match(e.exemptReason, /本体/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('PAGINATION_LIBS: 覆盖根树与前端树各一份 helper', () => {
+  assert.ok(PAGINATION_LIBS.includes('src/lib/api/pagination.ts'));
+  assert.ok(PAGINATION_LIBS.includes('7zi-frontend/src/lib/api/pagination.ts'));
+});
+
+// ---------- 豁免机制对前端树同样生效 ----------
+test('runCheck: AUTO_EXEMPT_FILES 豁免机制对前端树路径同样生效（按整条相对路径精确匹配）', () => {
+  const root = makeTree({
+    '7zi-frontend/src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
+  });
+  try {
+    // 前端树路径以显式条目登记进自动豁免清单后，豁免机制同样生效。
+    const r = runCheck(root, {
+      autoExemptFiles: ['7zi-frontend/src/app/api/tasks/route.ts'],
+    });
+    assert.equal(r.ok, true, `前端树路径登记进自动豁免后应豁免: ${JSON.stringify(r.violations)}`);
+    assert.equal(r.exempt.length, 1);
+    assert.equal(r.exempt[0].file, '7zi-frontend/src/app/api/tasks/route.ts');
+    assert.match(r.exempt[0].exemptReason, /自动豁免/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('runCheck: ALLOWLIST 锚点豁免对前端树文件同样生效', () => {
+  const root = makeTree({
+    '7zi-frontend/src/app/api/health/route.ts':
+      'export function f(x) { return Number.parseInt(trimmed, 10); }\n',
+  });
+  try {
+    // 白名单条目以「文件 + 锚点」精确匹配；前端树文件登记进白名单后同样豁免。
+    const r = runCheck(root, {
+      allowlist: [
+        {
+          file: '7zi-frontend/src/app/api/health/route.ts',
+          anchor: 'Number.parseInt(trimmed, 10)',
+          reason: '单测用：验证前端树文件走同一条白名单锚点豁免分支',
+        },
+      ],
+    });
+    assert.equal(r.ok, true, `前端树白名单锚点应豁免: ${JSON.stringify(r.violations)}`);
+    assert.equal(r.exempt.length, 1);
+    assert.match(r.exempt[0].exemptReason, /白名单/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('runCheck: 真实仓库里前端树两项逐项锚点豁免确实生效（email SMTP 端口 / rollback 版本号）', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const r = runCheck(repoRoot);
+  const frontendExempt = r.exempt.filter((e) => e.file.startsWith('7zi-frontend/'));
+  assert.equal(frontendExempt.length, 2, `前端树应恰有 2 项豁免: ${JSON.stringify(frontendExempt)}`);
+  const files = frontendExempt.map((e) => e.file).sort();
+  assert.deepEqual(files, [
+    '7zi-frontend/src/app/api/email/route.ts',
+    '7zi-frontend/src/app/api/workflows/[workflowId]/rollback/route.ts',
+  ]);
+  for (const e of frontendExempt) assert.match(e.exemptReason, /白名单/);
+});
+
+// ---------- 跨树同名文件不得互相豁免 ----------
+test('runCheck: 两棵树同名文件不互相豁免（豁免按整条相对路径精确匹配）', () => {
+  const root = makeTree({
+    'src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
+    '7zi-frontend/src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
+  });
+  try {
+    const r = runCheck(root);
+    // 根树 tasks/route.ts 在 AUTO_EXEMPT_FILES 内 -> 豁免；
+    // 前端树同名文件不在豁免清单 -> 必须报出。
+    assert.equal(r.ok, false);
+    assert.equal(r.violations.length, 1);
+    assert.equal(r.violations[0].file, '7zi-frontend/src/app/api/tasks/route.ts');
+    assert.equal(r.exempt.length, 1);
+    assert.equal(r.exempt[0].file, 'src/app/api/tasks/route.ts');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 真实仓库：扩根后前端树裸解析为 0 ----------
+test('真实仓库: 扩根后前端树 7zi-frontend/src/app/api 下无裸 parseInt/parseFloat 残留', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const r = runCheck(repoRoot);
+  const frontendViolations = r.violations.filter((v) => v.file.startsWith('7zi-frontend/'));
+  assert.equal(
+    frontendViolations.length,
+    0,
+    `前端树仍有裸解析残留: ${JSON.stringify(frontendViolations, null, 2)}`
+  );
+  assert.equal(r.ok, true, `真实仓库应 exit 0: ${JSON.stringify(r.violations.slice(0, 5))}`);
+  assert.ok(r.scannedFiles > 141, `scannedFiles 应明显大于 141（扩根后），实际 ${r.scannedFiles}`);
+});
+
+// ---------- R347-A 两个逐项锚点豁免必须在 ALLOWLIST 内且理由具体 ----------
+test('ALLOWLIST: R347-A 前端两项逐项锚点豁免存在、理由具体、锚点与真实代码一致', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const smtp = ALLOWLIST.find((a) => a.file === '7zi-frontend/src/app/api/email/route.ts');
+  assert.ok(smtp, 'SMTP 端口解析必须有逐项锚点豁免');
+  assert.equal(smtp.anchor, 'Number.parseInt(portRaw, 10)');
+  assert.ok(smtp.reason.length >= 60, 'SMTP 豁免理由须具体');
+  assert.match(smtp.reason, /环境变量/);
+
+  const rollback = ALLOWLIST.find(
+    (a) => a.file === '7zi-frontend/src/app/api/workflows/[workflowId]/rollback/route.ts'
+  );
+  assert.ok(rollback, '回滚版本号解析必须有逐项锚点豁免');
+  assert.equal(rollback.anchor, 'parseInt(parts[parts.length - 1], 10)');
+  assert.ok(rollback.reason.length >= 60, '回滚豁免理由须具体');
+  assert.match(rollback.reason, /版本/);
+
+  // 锚点必须真实存在于被豁免文件中（防止豁免清单腐化后静默失效）
+  for (const a of [smtp, rollback]) {
+    const content = fs.readFileSync(path.join(repoRoot, a.file), 'utf8');
+    assert.ok(content.includes(a.anchor), `${a.file} 中应包含锚点 ${a.anchor}`);
+  }
+});
+
+// ---------- SCAN_TREES 配置 ----------
+test('SCAN_TREES: 声明根树与前端树两棵扫描树', () => {
+  assert.equal(SCAN_TREES.length, 2);
+  assert.deepEqual(SCAN_TREES.map((t) => t.prefix), ['', '7zi-frontend/']);
+  for (const t of SCAN_TREES) {
+    assert.ok(t.dirs.includes('src/app/api'));
+    assert.ok(t.dirs.includes('src/lib'));
+  }
 });

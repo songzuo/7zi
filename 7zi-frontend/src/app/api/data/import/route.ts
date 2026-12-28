@@ -16,6 +16,7 @@ import { validateAndSanitizeBody } from '@/shared/lib/validation-schemas'
 import { z } from 'zod'
 import { createBadRequestError, createErrorResponse } from '@/lib/api/error-handler'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 function createNotImplementedResponse(message: string) {
   // 7zi-frontend 子项目尚未接入真实导入存储层；在接通前明确返回 501，
@@ -113,8 +114,12 @@ export async function GET(request: NextRequest) {
   const _userId = request.headers.get('x-user-id')
   const { searchParams } = new URL(request.url)
 
-  const page = parseInt(searchParams.get('page') || '1')
-  const limit = parseInt(searchParams.get('limit') || '20')
+  // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+  // 缺失 -> 默认值（1 / 20），与原 `|| '1'` / `|| '20'` 一致；
+  // 非法 -> NaN，由下方有限值守卫拦下并返回 400（保留原 400 语义）。
+  // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 400。
+  const page = parseIntParamStrict(searchParams.get('page'), { defaultValue: 1 })
+  const limit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: 20 })
 
   // 验证分页参数（有限值守卫：NaN 比较恒为 false，原检查会让非数字参数穿透）
   if (!Number.isFinite(page) || !Number.isFinite(limit) || page < 1 || limit < 1 || limit > 100) {

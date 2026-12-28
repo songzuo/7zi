@@ -16,6 +16,7 @@ import {
   createErrorResponse,
 } from '@/lib/api/error-handler'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 // ============================================
 // In-Memory Store (Replace with database in production)
@@ -116,8 +117,11 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
-    const rawPage = parseInt(searchParams.get('page') || '1')
-    const rawPageSize = parseInt(searchParams.get('pageSize') || '10')
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // 缺失 -> 默认值；非法 -> NaN -> 下方 isFinite 守卫回落默认值。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 NaN -> 回落默认。
+    const rawPage = parseIntParamStrict(searchParams.get('page'), { defaultValue: 1 })
+    const rawPageSize = parseIntParamStrict(searchParams.get('pageSize'), { defaultValue: 10 })
     const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
     const pageSize =
       Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 100) : 10

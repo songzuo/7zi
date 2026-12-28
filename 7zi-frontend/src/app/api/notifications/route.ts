@@ -22,6 +22,7 @@ import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { withCSRF } from '@/lib/middleware/csrf'
 import { createHotDataCache, CachePresets } from '@/lib/cache'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 // Cache for notifications (short TTL due to frequent updates)
 const notificationsCache = createHotDataCache<unknown>(CachePresets.SHORT)
@@ -92,12 +93,16 @@ export async function GET(request: NextRequest) {
       filter.read = searchParams.get('read') === 'true'
     }
 
-    const rawSince = parseInt(searchParams.get('since') ?? '', 10)
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // since：缺失 -> NaN（不设置 filter.since）；非法 -> NaN（同样不设置）。
+    // limit：缺失 -> NaN -> 回落默认 50；非法 -> NaN -> 回落默认 50。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是非法值回落。
+    const rawSince = parseIntParamStrict(searchParams.get('since'), { defaultValue: Number.NaN })
     if (Number.isFinite(rawSince)) {
       filter.since = rawSince
     }
 
-    const rawLimit = parseInt(searchParams.get('limit') ?? '', 10)
+    const rawLimit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: Number.NaN })
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50
 
     // Generate cache key (user-specific)

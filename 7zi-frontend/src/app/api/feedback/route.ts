@@ -32,6 +32,7 @@ import {
 } from '@/lib/api/error-handler'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
 import { withCSRF } from '@/lib/middleware/csrf'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 /**
  * Initialize feedback storage
@@ -83,11 +84,18 @@ async function handleGET(request: NextRequest, context: { user: AuthResult }) {
     const { userId, role: userRole } = context.user
     const { searchParams } = new URL(request.url)
 
-    const rawPage = parseInt(searchParams.get('page') || '1', 10)
-    const rawLimit = parseInt(searchParams.get('limit') || '20', 10)
-    const rawRating = parseInt(searchParams.get('rating') || '', 10)
-    const rawDateFrom = parseInt(searchParams.get('dateFrom') || '', 10)
-    const rawDateTo = parseInt(searchParams.get('dateTo') || '', 10)
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // page/limit：缺失 -> 默认值；非法 -> NaN -> 下方 isFinite 守卫回落默认值（不钳制，
+    // 以保留原 page<1 / limit<1 / limit>100 的 400 边界语义）。
+    // rating/dateFrom/dateTo：缺失或非法 -> NaN，由下方 Number.isFinite 守卫跳过入 filter。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是非法值回落。
+    const rawPage = parseIntParamStrict(searchParams.get('page'), { defaultValue: 1 })
+    const rawLimit = parseIntParamStrict(searchParams.get('limit'), { defaultValue: 20 })
+    const rawRating = parseIntParamStrict(searchParams.get('rating'), { defaultValue: Number.NaN })
+    const rawDateFrom = parseIntParamStrict(searchParams.get('dateFrom'), {
+      defaultValue: Number.NaN,
+    })
+    const rawDateTo = parseIntParamStrict(searchParams.get('dateTo'), { defaultValue: Number.NaN })
     const page = Number.isFinite(rawPage) ? rawPage : 1
     const limit = Number.isFinite(rawLimit) ? rawLimit : 20
     const searchQuery = searchParams.get('q')

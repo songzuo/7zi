@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import type { WorkflowVersion, WorkflowVersionHistoryResponse } from '@/types/workflow-version'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 // ============================================
 // In-Memory Store (Replace with database in production)
@@ -240,8 +241,13 @@ export async function GET(
     const { workflowId } = await params
     const { searchParams } = new URL(request.url)
 
-    const rawPage = parseInt(searchParams.get('page') || '1')
-    const rawPageSize = parseInt(searchParams.get('pageSize') || '10')
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // defaultValue=NaN：缺失/空串与非法值同样产出 NaN，由下方 isFinite 守卫回落默认。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 NaN -> 回落默认。
+    const rawPage = parseIntParamStrict(searchParams.get('page'), { defaultValue: Number.NaN })
+    const rawPageSize = parseIntParamStrict(searchParams.get('pageSize'), {
+      defaultValue: Number.NaN,
+    })
     const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1
     const pageSize =
       Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 100) : 10

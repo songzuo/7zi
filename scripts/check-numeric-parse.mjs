@@ -2,12 +2,18 @@
 /**
  * T997 — 全仓裸数值解析守卫（只读扫描器，无副作用）。
  *
- * 扫描 src/app/api/**\/route.ts 与 src/lib/**\/route*.ts（排除 __tests__、*.test.*、*.spec.*），
- * 检测未经过 src/lib/api/pagination.ts helper 的裸 parseInt(/parseFloat(
+ * 扫描两棵树（R347-A 起）：
+ *   - src/app/api/**\/route.ts 与 src/lib/**\/route*.ts
+ *   - 7zi-frontend/src/app/api/**\/route.ts 与 7zi-frontend/src/lib/**\/route*.ts
+ * （排除 __tests__、*.test.*、*.spec.*）
+ * 检测未经过 pagination.ts helper 的裸 parseInt(/parseFloat(
  * （含 Number.parseInt(/Number.parseFloat( 形式）。
  *
+ * 路径一律相对仓库根，故两棵树天然可区分（'src/...' vs '7zi-frontend/src/...'），
+ * 豁免清单按整条相对路径精确匹配 —— 不会出现「同名文件跨树误豁免」。
+ *
  * 豁免：
- * 1. src/lib/api/pagination.ts 本体（helper 实现本身）；
+ * 1. pagination.ts 本体（两棵树各一份，见 PAGINATION_LIBS）；
  * 2. T988（8 路由）+ T993（3 路由）已迁移文件（AUTO_EXEMPT_FILES）；
  * 3. ALLOWLIST 逐项锚点豁免（每项含文件、锚点、具体理由）。
  *
@@ -32,8 +38,27 @@ import { fileURLToPath } from 'node:url';
 
 export const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', '.next', 'coverage']);
 
-/** pagination.ts 本体：helper 实现，自动豁免。 */
+/**
+ * 扫描树定义（R347-A）：根树 + 前端树。
+ *
+ * 每棵树给出「树前缀」（相对仓库根的路径片段）与该树下的扫描子目录。
+ * 命中的文件路径一律拼成相对**仓库根**的 posix 路径，
+ * 因此两棵树的文件天然可区分（'src/...' vs '7zi-frontend/src/...'），
+ * 豁免清单按整条路径精确匹配 —— 不会出现跨树同名文件误豁免。
+ */
+export const SCAN_TREES = [
+  { prefix: '', dirs: ['src/app/api', 'src/lib'] },
+  { prefix: '7zi-frontend/', dirs: ['src/app/api', 'src/lib'] },
+];
+
+/** pagination.ts 本体（根树）：helper 实现，自动豁免。 */
 export const PAGINATION_LIB = 'src/lib/api/pagination.ts';
+
+/** pagination.ts 本体（两棵树各一份）：helper 实现，自动豁免。 */
+export const PAGINATION_LIBS = [
+  'src/lib/api/pagination.ts',
+  '7zi-frontend/src/lib/api/pagination.ts',
+];
 
 /**
  * T988（8 路由）+ T993（3 路由）已迁移文件，自动豁免。
@@ -82,6 +107,26 @@ export const ALLOWLIST = [
     reason:
       '与 github/issues/route.ts 同型：解析上游 GitHub API 响应头 x-ratelimit-reset（Unix 秒），' +
       '非客户端入参，仅用于错误文案展示，已有三元判空守卫包裹。',
+  },
+  // ---- R347-A：前端树（7zi-frontend）逐项锚点豁免 ----
+  {
+    file: '7zi-frontend/src/app/api/email/route.ts',
+    anchor: 'Number.parseInt(portRaw, 10)',
+    reason:
+      'R347-A 实测：解析的是运维环境变量 SMTP_PORT / EMAIL_SMTP_PORT（env，非客户端入参），' +
+      '属于「环境变量语义」而非分页/范围参数语义 —— pagination helper 定义的是' +
+      '「客户端缺失/非法 -> 回退默认值」口径，而此处 env 端口需要「非法 -> 回落 587」且 ' +
+      'secure 判定依赖 port === 465（Number() 全串语义会把 "465 " 之类直接判非法）。' +
+      '强行塞进 helper 会改变 SMTP 连通行为，故按逐项锚点豁免并在此说明理由。',
+  },
+  {
+    file: '7zi-frontend/src/app/api/workflows/[workflowId]/rollback/route.ts',
+    anchor: 'parseInt(parts[parts.length - 1], 10)',
+    reason:
+      'R347-A 实测：解析的是工作流版本号字符串的 patch 段（形如 "1.2.3" 的最后一段），' +
+      '属于「语义化版本号语义」而非客户端数值入参 —— pagination helper 的钳制/回退语义' +
+      '（min/max/默认值）与「版本段自增 +1」语义完全不相干（NaN+1 会得到 NaN 版本号，' +
+      '而 parseInt 前缀语义在此处恰好是想要的宽松行为）。故按逐项锚点豁免。',
   },
 ];
 
@@ -185,28 +230,40 @@ export function stripLine(line, state = { inBlockComment: false }) {
   return out;
 }
 
-/** 收集待扫描文件：src/app/api/**\/route.ts 与 src/lib/**\/route*.ts，排除 __tests__/测试文件。 */
-export function collectRouteFiles(root) {
-  const targets = [
-    { dir: path.join(root, 'src/app/api'), test: (n) => n === 'route.ts' },
-    { dir: path.join(root, 'src/lib'), test: (n) => /^route.*\.ts$/.test(n) },
-  ];
+/**
+ * 收集待扫描文件：每棵树下的 src/app/api/**\/route.ts 与 src/lib/**\/route*.ts，
+ * 排除 __tests__/测试文件。
+ *
+ * 返回绝对路径数组（去重 + 排序）。
+ */
+export function collectRouteFiles(root, trees = SCAN_TREES) {
   const files = [];
-  for (const { dir, test } of targets) {
-    if (!fs.existsSync(dir)) continue;
-    const stack = [dir];
-    while (stack.length > 0) {
-      const cur = stack.pop();
-      let entries;
-      try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { continue; }
-      for (const e of entries) {
-        const full = path.join(cur, e.name);
-        if (e.isDirectory()) {
-          if (EXCLUDED_DIRS.has(e.name) || e.name === '__tests__') continue;
-          stack.push(full);
-        } else if (e.isFile()) {
-          if (/\.test\.|\.spec\./.test(e.name)) continue;
-          if (test(e.name)) files.push(full);
+  const seen = new Set();
+  for (const tree of trees) {
+    const targets = [
+      { dir: path.join(root, tree.prefix, 'src/app/api'), test: (n) => n === 'route.ts' },
+      { dir: path.join(root, tree.prefix, 'src/lib'), test: (n) => /^route.*\.ts$/.test(n) },
+    ];
+    for (const { dir, test } of targets) {
+      if (!fs.existsSync(dir)) continue;
+      const stack = [dir];
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        let entries;
+        try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { continue; }
+        for (const e of entries) {
+          const full = path.join(cur, e.name);
+          if (e.isDirectory()) {
+            if (EXCLUDED_DIRS.has(e.name) || e.name === '__tests__') continue;
+            stack.push(full);
+          } else if (e.isFile()) {
+            if (/\.test\.|\.spec\./.test(e.name)) continue;
+            if (!test(e.name)) continue;
+            const key = toPosix(full);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            files.push(full);
+          }
         }
       }
     }
@@ -261,11 +318,16 @@ export function parseArgs(argv) {
 export function runCheck(root, overrides = {}) {
   const allowlist = overrides.allowlist ?? ALLOWLIST;
   const autoExempt = new Set(overrides.autoExemptFiles ?? AUTO_EXEMPT_FILES);
-  const paginationLib = overrides.paginationLib ?? PAGINATION_LIB;
+  // pagination.ts 本体豁免集合：默认覆盖两棵树各一份。
+  // overrides.paginationLib 可定向为单个路径（单测用）；overrides.paginationLibs 可整体替换。
+  const paginationLibs = new Set(
+    overrides.paginationLibs ?? (overrides.paginationLib ? [overrides.paginationLib] : PAGINATION_LIBS)
+  );
+  const trees = overrides.trees ?? SCAN_TREES;
   const violations = [];
   const exempt = [];
   let scannedFiles = 0;
-  for (const abs of collectRouteFiles(root)) {
+  for (const abs of collectRouteFiles(root, trees)) {
     const rel = toPosix(path.relative(root, abs));
     scannedFiles += 1;
     let content;
@@ -273,7 +335,7 @@ export function runCheck(root, overrides = {}) {
     const hits = scanContent(content);
     for (const hit of hits) {
       const entry = { file: rel, ...hit };
-      if (rel === paginationLib) {
+      if (paginationLibs.has(rel)) {
         exempt.push({ ...entry, exemptReason: 'pagination.ts 本体（helper 实现）' });
       } else if (autoExempt.has(rel)) {
         exempt.push({ ...entry, exemptReason: 'T988/T993 已处理文件（自动豁免）' });

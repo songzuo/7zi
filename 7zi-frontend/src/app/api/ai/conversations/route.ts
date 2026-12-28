@@ -12,6 +12,7 @@
 import { NextRequest } from 'next/server'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
 import { conversationsStore } from '@/lib/ai/conversations/store'
+import { parseIntParamStrict } from '@/lib/api/pagination'
 
 // ============================================
 // GET /api/ai/conversations
@@ -24,8 +25,11 @@ export async function GET(request: NextRequest) {
     const rawStatus = url.searchParams.get('status')
     const status =
       rawStatus === 'active' || rawStatus === 'archived' ? rawStatus : null
-    const rawLimit = parseInt(url.searchParams.get('limit') || '20', 10)
-    const rawOffset = parseInt(url.searchParams.get('offset') || '0', 10)
+    // R347-A：裸 parseInt 收敛到 @/lib/api/pagination。
+    // 缺失 -> 默认值；非法 -> NaN -> 下方 isFinite 守卫回落默认值。
+    // 语义差异（本次修复目标）："10abc" 这类尾随垃圾串不再被截前缀当成 10，而是 NaN -> 回落默认。
+    const rawLimit = parseIntParamStrict(url.searchParams.get('limit'), { defaultValue: 20 })
+    const rawOffset = parseIntParamStrict(url.searchParams.get('offset'), { defaultValue: 0 })
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20
     const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0
 
