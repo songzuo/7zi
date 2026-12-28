@@ -142,6 +142,7 @@ export function ImageUploader({
           width={800}
           height={600}
           sizes="100vw"
+          loading="lazy"
           decoding="async"
           className="h-auto w-full rounded-lg shadow-lg"
         />

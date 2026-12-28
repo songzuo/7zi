@@ -117,6 +117,8 @@ export const Avatar: FC<AvatarProps> = ({ src, name, size = 'md', status, showSt
           width={pixelSize}
           height={pixelSize}
           sizes={pixelSize ? `${pixelSize}px` : '48px'}
+          loading="lazy"
+          decoding="async"
           className="rounded-full"
           unoptimized
         />

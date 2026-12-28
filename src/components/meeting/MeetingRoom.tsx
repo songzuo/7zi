@@ -193,6 +193,9 @@ function ParticipantCard({
               alt={participant.name}
               width={40}
               height={40}
+              sizes="40px"
+              loading="lazy"
+              decoding="async"
               className="h-full w-full rounded-full object-cover"
             />
           ) : (
@@ -245,6 +248,9 @@ function ParticipantSidebar({ participants }: { participants: Map<string, Meetin
                     alt={participant.name}
                     width={40}
                     height={40}
+                    sizes="40px"
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full rounded-full object-cover"
                   />
                 ) : (

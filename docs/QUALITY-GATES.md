@@ -4,7 +4,17 @@
 > 版本口径：以根 `package.json` 的 `version`（当前 **1.14.4**）为唯一事实源，本手册不记录版本号、不 bump 版本。
 > 同步修订：README「🛡️ R160–R168 质量收口摘要」+「R169 补充」小节+「🛡️ R170–R171 质量收口摘要」章节；CHANGELOG `[未发布] / 2026-12-11` 与 `[未发布] / 2026-12-12` 两段段落；`T895_报告.md`（lint/去重）、`T896_报告.md`（直测）、`T905_报告.md`（R171 文档路/零直测 v3 口径）。
 
-本手册收纳仓库现行的**五道质量门禁**（外加第六节「零直测收敛口径 v3」的选点方法论），每道给出「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」。**任何一路子代理收口前、发版/合并前都应逐项复跑**，并把结果贴进报告（见文末「收口复核清单」）。
+本手册收纳仓库现行的 **21 道质量门禁**（见下方「一览表」第 1–21 行；默认安全子集 **17 道**，另 4 道需 `--all`）。每道给出「命令 + 期望结果 + 常见假阳性与口径 + 出问题时怎么查」。**任何一路子代理收口前、发版/合并前都应逐项复跑**，并把结果贴进报告（见文末「收口复核清单」）。
+
+> ℹ️ **计数口径（R342-C 对齐，2026-12-28）**：本手册「一览表」的 **21 行 ↔ 统一执行器 `scripts/run-quality-gates.mjs` 的 `GATES` 清单 21 项，一一对应**（行号即门禁 id 的索引，映射见 §8「一览表 ↔ 执行器门禁 id 对照」）。
+> 其中 **17 道**属于**默认安全子集**（不依赖构建产物、不吃大内存），另 **4 道**需 `--all`（`type-check` / `unit-tests` / `bundle-size` / `zero-direct-test`）。
+> 历史版本本手册写的是「十五道」，与执行器的 21 项已产生**静默漂移**，R342-C 起以本文为准。
+
+> 章节结构说明：**第六节「零直测收敛口径 v3」是选点方法论、第七节「CI 脚本门禁层」是门禁条目的详解**，二者都是**附加章节**，不属于「门禁计数」的一部分 —— 第十五道门禁（§7.6 脚本单测层 · node:test 子集）虽在第七节展开，但它本身是独立门禁，已计入 21 道之内。
+>
+> **推荐入口**：本手册所有门禁已收敛到统一执行器 `scripts/run-quality-gates.mjs`（详见第 8 节），收口时优先用 `node scripts/run-quality-gates.mjs` 跑默认安全子集，再用 `--all` 补跑需要构建 / 大内存的门禁。
+>
+> ✅ **第 14 道门禁（脚本单测层）已在 CI 中真正执行（R338 起）**：node:test 层由 `.github/workflows/ci.yml` 的 `script-tests` job 执行，Vitest 层由 `.github/workflows/script-tests.yml` 的 `script-tests-vitest` job 执行 —— 详见 §7.6。
 
 ---
 
@@ -16,8 +26,34 @@
 | 2 | 循环依赖 | `npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` | `✔ No circular dependency found!`（约 2579 文件） |
 | 3 | lint | `npx eslint src` | **errors = 0、warnings ≤ 6**（47 → ≤6；超上限即回归） |
 | 4 | 单元测试 | `pnpm test:run`（分片时 `npx vitest run <dir>`） | 全绿；覆盖率阈值 lines/functions/statements 50、branches 40 |
-| 5 | bundle size | `node scripts/check-bundle-size.mjs`（含 `npm run build:check` 前提） | 急加载块 ≤250KB、懒加载块 ≤2MB（病态上限）、服务端产物 ≤300KB |
+| 5 | bundle size | `node scripts/check-bundle-size.mjs`（含 `npm run build:check` 前提） | 急加载块 ≤500KB、懒加载块 ≤2MB（病态上限）、服务端产物 ≤300KB |
 | 6 | 零直测选点 | 见第 6️⃣ 节「零直测收敛口径 v3」 | 现场重扫；**只用 v3 数字**（`Z∩≥120行`=39、`Z∩活∩≥120行`=15，2026-12-12 实测），历史数字不可比较 |
+| 7 | 环境变量示例一致性 | `node scripts/check-env-example.mjs` | 退出码 0、无「✖ 缺少 N 个变量」/「⚠ 尚未登记到 env-catalog」 |
+| 8 | OpenAPI 契约同步 | `node scripts/openapi-sync.mjs --strict` | 路径 **138/138**、方法 **243/243**（138 个 route 文件），「无缺失路径 / 无虚构路径 / 方法级完全一致」 |
+| 9 | OpenAPI 规范 lint | `node scripts/openapi-lint.mjs --strict` | **error 0 / warning 0**（R1–R7 七条规则全过） |
+| 10 | OpenAPI 路径生成器自洽 | `node scripts/generate-openapi-paths.mjs --check` | 「✅ --check 通过：4 项严格校验全部无违规」，丢弃人工条目 0 条 |
+| 11 | CI 门禁注册表零漂移 | `node scripts/ci/gate-registry-check.cjs` | `Registered: 36 / Unregistered: 0`、总 continue-on-error 36 |
+| 12 | 文档索引一致性 | `node scripts/gen-docs-index.mjs --check` | 「✓ docs/INDEX.md 自动区块与磁盘现状一致」（退出码 0） |
+| 13 | API 路由契约测试覆盖 | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | 零测试路由 **0**、覆盖率 **100.0%**（196/196：根仓 138 + 前端 58） |
+| 14 | 脚本单测层 | **两套执行器**：node:test 层 `node scripts/ci/run-script-tests.cjs`（或 `node --test <显式清单>`）；Vitest 层 `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`（**详见 7.6**） | node:test 层**全绿、0 失败** + Vitest 层全绿（用例总数随用例增删漂移，**以当次实测为准**；详见 7.6） |
+| 15 | 环境变量总表同步 | `node scripts/gen-env-doc-table.mjs --check`（+ `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`） | exit 0 / **22-22 全绿**（详见 7.7） |
+| 16 | 环境变量示例生成物同步 | `node scripts/generate-env-examples.mjs --check` | exit 0、无「示例文件与 env-catalog 漂移」提示（详见 7.1「三门禁联动流程」） |
+| 17 | 脚本单测层 · Vitest 子集 | `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` | 全绿（**绝不用** `node --test scripts/*.test.mjs` 通配符；详见 7.6） |
+| 18 | 裸数值解析守卫 | `node scripts/check-numeric-parse.mjs --json` | exit 0、`violations: []`；扫描 141 文件、3 条白名单豁免（详见 7.9） |
+| 19 | i18n key 静态审计 | `node scripts/check-i18n-keys.mjs` | exit 0、「没有新增缺失 key」；基线 147 条（详见 7.10） |
+| 20 | next/image 加载属性守卫 | `node scripts/check-image-loading.mjs` | exit 0、`checked=33 failures=0`（详见 7.11） |
+| 21 | PWA 资产校验 | `node scripts/validate-pwa.js` | exit 0、`TOTAL: 19/19 checks passed`（详见 7.12） |
+
+> 📌 **第 16–21 行是 R341-C / R342-C 期间补齐的部分**：
+> - 第 16、17 行是把原先**折叠在**第 7、14 行里的两条门禁（`env-examples-generated` / `script-units-vitest`）**单列**出来 —— 第 7、14 行的编号与语义**保持不变**，只是本表现在能一一覆盖执行器的 21 个门禁 id。
+> - 第 18–21 行是 R341-C 收录的 4 道新门禁（`numeric-parse-guard` / `i18n-keys-audit` / `image-loading-guard` / `pwa-validation`），此前**已写好脚本但执行器从未收录**（静默漏跑），R341-C 起纳入默认安全子集。
+> - 对照表见 §8「一览表 ↔ 执行器门禁 id 对照」。
+
+> ⚠️ **第 14 行的通配符写法不要直接照抄**：`node --test scripts/*.test.mjs` 会把 Vitest 用例（`gen-env-doc-table.test.mjs`）卷进来而**假红**（详见 §7.6）。实际执行请用**显式文件清单** —— 第 8 节的统一执行器 `node scripts/run-quality-gates.mjs` 已把这条门禁固化为显式清单（`script-units-node`）+ 独立的 Vitest 门禁（`script-units-vitest`）。
+>
+> ✅ **第 14 道门禁已在 CI 中真正执行（R338 起）** —— 详见 §7.6「脚本单测层 · CI 执行位置」：
+>   - **node:test 层** → `.github/workflows/ci.yml` 的 `script-tests` job，执行 `node scripts/ci/run-script-tests.cjs`（按**磁盘实测**自动分层，退出码原样透传 → job 红）。
+>   - **Vitest 层** → `.github/workflows/script-tests.yml` 的 `script-tests-vitest` job，执行 `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`（无 `continue-on-error`、无 `|| true` → vitest 非 0 即 job 红）。
 
 ---
 
@@ -150,21 +186,32 @@ npm run build && node scripts/check-bundle-size.mjs   # 等价脚本：pnpm buil
 
 | 阈值常量 | 值 | 作用域 |
 | -------- | -- | ------ |
-| `MAX_ASSET_SIZE` | 250000（250KB） | **急加载 chunk**（首屏必下载：从 `build-manifest.json` 的 `rootMainFiles`/`pages` 与预渲染 HTML `<script src>` 收集，见 `collectEagerChunks()`） |
-| `MAX_LAZY_CHUNK_SIZE` | 2097152（2MB） | **懒加载 chunk** 病态膨胀上限（超 250KB 仅信息提示、超 2MB 才拦截） |
+| `MAX_ASSET_SIZE` | 500000（500KB） | **两用阈值**：① **急加载 chunk**（首屏必下载：从 `build-manifest.json` 的 `rootMainFiles`/`pages` 与预渲染 HTML `<script src>` 收集，见 `collectEagerChunks()`）的**阻断**上限；② **懒加载 chunk** 的**信息提示**阈值（超此值仅打印 ℹ️、不阻断） |
+| `MAX_LAZY_CHUNK_SIZE` | 2097152（2MB） | **懒加载 chunk** 病态膨胀上限（超 500KB 仅信息提示、超 2MB 才拦截） |
 | `MAX_ENTRYPOINT_SIZE` | 300000（300KB） | 服务端产物（entrypoint）上限 |
+
+> ⚠️ **`MAX_ASSET_SIZE` 是两用阈值，最容易误读**：脚本里它是**一个常量、两处引用**——急加载块走 `checkFile(filePath, MAX_ASSET_SIZE, 'chunk')`，超了即 **exit 1 阻断构建**；懒加载块走「`size > MAX_LAZY_CHUNK_SIZE` 才阻断，否则 `size > MAX_ASSET_SIZE` 只记进 `lazyOversized` 打印 ℹ️」的分支，**不阻断**。所以「懒块 600KB」不是超急加载限（急加载限已是 500KB），「懒块 600KB」也不是超病态上限（病态上限 2MB）；判定懒块必须看它是否 >2MB。
+
+#### 为什么急加载上限是 500KB（口径出处）
+
+- **原口径**：0.25 MB（250×1000 字节）。R168 前后曾对**所有** chunk 一刀切该门限，导致 `build:check` 长期恒红 —— 门禁恒红之后就没人再看，等于失去意义（历史教训，见下方「常见假阳性」）。
+- **上调出处**：**R185-A P0-1 / §3-1**（提交 `afb53b52`「bundle 门禁急加载上限上调至可达成的 500KB」），并经 **R188 复核**；脚本内常量注释亦标注 `R185-A §3-1 / R188 复核`。
+- **上调依据（R185-A 定量结论，R190/R191 复核）**：`2829` chunk（约 449KB，gzip 132KB）中 react-dom 主模块约 205KB、Next 客户端运行时其余模块合计约 36KB，二者同属框架底线**不可拆**；`vendors` chunk（约 371KB，gzip 125KB）由 lucide 图标集（约 55–59KB）、socket.io 客户端（约 41KB）、use-intl/intl-messageformat（约 40KB）、immer、zustand、Sentry 等跨页共享库构成。原 0.25MB 门限对这两块**在物理上不现实**。
+- **取值结论**：**500KB = 可达成的防回归线**，仍能拦住「新增单块膨胀」这类真回归，而不是装饰性数字；黑盒直测同步放宽到 600KB 边界。
+- **本手册旧版曾长期写 0.25MB 口径（口径漂移，R335-C 已修正）**：照旧口径排查会把「框架底线的 2829/vendors chunk」误判成体积缺陷，做无用功。
 
 ### 常见假阳性与口径
 
-- **懒块大不是超限**：three.js 3D 场景（~1MB）、echarts/recharts（~380KB）等懒加载块按 2MB 病态上限判，只超 250KB 时脚本仅打印 ℹ️ 信息行，不阻断构建。R168 前一刀切 250KB 曾导致门禁恒红，**不要把单块体积直接与 250KB 比而不分急/懒**。
+- **懒块大不是超限**：three.js 3D 场景（~1MB）、echarts/recharts（~380KB）等懒加载块按 2MB 病态上限判，只超 500KB 时脚本仅打印 ℹ️ 信息行，不阻断构建。R168 前一刀切 0.25MB 曾导致门禁恒红，**不要把单块体积直接与 500KB 比而不分急/懒**（且懒块与急加载块的判定路径完全不同，见上文「两用阈值」提示框）。
 - 没先构建就跑 size 脚本会读到旧产物或缺失 manifest：必须先 `npm run build`（或用 `build:check`），且构建产物路径与脚本预期一致。
-- 急加载块定义看 `collectEagerChunks()`：新增首屏静态 import 会把它推入急加载集合而触发 250KB 限 —— 这是预期拦截信号，不是脚本 bug。
+- 急加载块定义看 `collectEagerChunks()`：新增首屏静态 import 会把它推入急加载集合而触发 500KB 限 —— 这是预期拦截信号，不是脚本 bug。
 
 ### 出问题时怎么查
 
-1. 先看是哪一档超限（急加载 250KB / 懒加载 2MB / 服务端 300KB）：急加载超限优先把重依赖改动态 `import()` 或移出首屏；懒加载超 2MB 基本是误把重库打进首屏或重复打包。
+1. 先看是哪一档超限（急加载 500KB / 懒加载 2MB / 服务端 300KB）：急加载超限优先把重依赖改动态 `import()` 或移出首屏；懒加载超 2MB 基本是误把重库打进首屏或重复打包。
 2. 查是否把图表/3D 类懒库改成了静态导入（最常见的体积跳变来源）。
 3. 改完重走 `build:check` 全链路（三档全绿才算过），并在报告贴脚本输出关键行（eager entries 数、超限文件与大小）。
+4. **看到 `❌ Chunks exist but no eager chunks were collected` 时不要去查体积** —— 这条报红**与体积无关**（R186-A / R185-A P1-3 加固）。它的含义是：**`static/chunks` 目录存在，但脚本一个急加载 chunk 都没收集到**，而急加载上限检查在这种情况下会**整体落空**（所有 chunk 被当懒块放行）= 门禁失效还绿灯，脚本因此**主动拒绝放行**（exit 1）。只有两种成因：① `.next/build-manifest.json` **缺失或损坏**；② 预渲染 HTML 扫描**没找到任何 `<script src>`**（产物结构变了 / 构建未真正完成）。**正确修法是重建**：先 `npm run build`（或 `pnpm build:check`）重新产出完整构建产物，再确认 `.next/build-manifest.json` 存在且可解析；**不要**去改阈值、也**不要**改 `collectEagerChunks()` 来「绕过」这条报错 —— 它是防「门禁假绿」的最后一道闸。
 
 ---
 
@@ -254,6 +301,535 @@ npm run build && node scripts/check-bundle-size.mjs   # 等价脚本：pnpm buil
 
 ---
 
+## 7️⃣ CI 脚本门禁层（一览表第 7–21 行详解）
+
+> 本节覆盖 CI 里**实际在跑、但旧版本手册未收录**的门禁。每条给出「命令 + 期望结果（实测）+ 出问题时怎么查」。
+> **期望结果里的数字均为 2026-12-27 现场实测**，复核时若数字变了以脚本实际输出为准，并在报告里注明复测日期。
+
+### 7.1 环境变量示例一致性（`check-env-example`）
+
+```bash
+node scripts/check-env-example.mjs
+```
+
+- **期望结果**：退出码 **0**；输出**无**「✖ `.env.example` 缺少 N 个变量」「✖ `.env.production.example` 缺少 N 个变量」「⚠ 有 N 个源码变量尚未登记到 env-catalog」。允许出现的只有 ℹ️ 级别的「未被源码直接引用（保留项）」清单与「本地存在真实值文件」提示。
+- **CI 位置**：`.github/workflows/ci.yml` Job `contract-check`（Job 5.5 契约一致性卡口）。
+
+#### 报「缺少变量」时的**正确**修法（不要手工编辑示例文件）
+
+脚本报「✖ 缺少 N 个变量」时，**正确顺序**是：
+
+1. **登记到 `scripts/env-catalog.mjs`** —— 把缺失变量加进对应分组的 `entries`，形如 `['VAR_NAME', '用途说明', 'required'|'recommended'|'optional'|'dev', '示例值']`（第 4 项示例值留空串或明显占位符）。
+2. **重新生成示例文件**：`node scripts/generate-env-examples.mjs`（脚本由 `scripts/env-catalog.mjs` + `scripts/env-scan.mjs` 扫描源码渲染生成；`--check` 只比对不写盘）。
+3. **复跑校验**：`node scripts/check-env-example.mjs` → 退出码 0。
+
+> ❌ **禁止手工编辑 `.env.example` / `.env.production.example`**：这两个文件是**生成产物**，手工改的内容会被下一次 `generate-env-examples` 覆盖，而且不会进入 `env-catalog`，于是 `check-env-example` 仍会报同一个变量缺失（表现为「改了文件却还是红灯」）。
+
+- **`dev` 级变量不进 `.env.production.example`**：`env-catalog.mjs` 的 level 为 `'dev'` 表示「仅开发/测试/CI 工具链使用」，生成器在渲染生产示例文件时会**过滤掉** dev 级条目（`renderGroups(groups, { includeDev: false })`）。所以：若一个变量只被开发脚本引用（如 `TODO_STATE_FILE`、`BASE_URL`、`CI`），它**只应出现在 `.env.example`**；若 `check-env-example` 报「`.env.production.example` 缺少 X」，说明你把 X 登记成了 `required`/`recommended`/`optional` —— 正确修法是**改 level 为 `dev`**（或确实需要生产就补真用途说明），而不是手工往生产示例里塞一行。
+- **真实值文件绝对不要碰**：脚本检测到 `.env.production` / `.env.secrets` / `.env.test` 存在时只打印提示、**不读取其内容**；这些文件已被 `.gitignore` 排除，任何门禁修复都不应涉及它们。
+
+### 7.2 OpenAPI 契约三件套
+
+```bash
+node scripts/generate-openapi-paths.mjs --check   # 生成器自身 + 人工条目自洽（必须最先跑）
+node scripts/openapi-lint.mjs --strict            # OpenAPI 文档自身规范
+node scripts/openapi-sync.mjs --strict            # OpenAPI ↔ 实际路由 双向一致
+```
+
+- **期望结果**：
+  - `generate-openapi-paths --check` → 「✅ --check 通过：4 项严格校验全部无违规」，本次丢弃人工条目 **0** 条；4 项校验为：① 人工条目路径 ↔ `source` ↔ `toOpenApiPath` 基准一致；② 无人工条目被丢弃；③ 路径占位符 ↔ `parameters[in=path]` 一一对应；④ 无 `tags:[Misc]` 兜底 operation。
+  - `openapi-lint --strict` → **error 0 / warning 0**，R1–R7 七条规则全过（扫描 138 个路径 / 243 个操作 / 1237 个响应定义）。
+  - `openapi-sync --strict` → 路径覆盖率 **138/138 = 100%**、方法覆盖率 **243/243 = 100%**（实际 route 文件 138 个、方法总数 243），并输出「✅ 无缺失路径 / ✅ 无虚构路径 / ✅ 方法级完全一致」。
+- **CI 位置**：`.github/workflows/backend-ci.yml` Job `openapi-lint`（**顺序不能换**：`generate-openapi-paths --check` 必须排在 `openapi-sync --strict` 之前 —— 先校验「生成器 + 人工条目」，再校验「文档 ↔ 路由」）。
+- **排查**：路径对不上先跑 `generate-openapi-paths --check`（人工条目被丢弃 / 占位符不匹配都会在这里先报）；`openapi-lint` 报 `x-source` 指向的文件不存在 → 路由文件被删/改名；报 `operationId` 重复 → 人工条目与生成条目撞名。
+
+### 7.3 CI 门禁注册表零漂移（`gate-registry-check`）
+
+```bash
+node scripts/ci/gate-registry-check.cjs      # 等价脚本：pnpm ci:gate:check
+```
+
+- **期望结果**：退出码 0；末段输出 `Total continue-on-error occurrences: 36` / `Registered: 36` / `Unregistered: 0`，并以「✅ All continue-on-error occurrences are properly registered.」收尾。
+- **口径**：它统计**全部 workflow**（`ci.yml` / `performance-audit.yml` / `security-scan-daily.yml` / `tests.yml` / `v191-e2e-tests.yml` / `7zi-frontend/ci*.yml`）里的 `continue-on-error:` 出现次数，与 `CI-GATE-REGISTRY.json` 注册表比对 —— 目的是让「允许失败」的每一处都有登记，防止有人随手加 `continue-on-error` 把真红灯变绿。
+- **排查**：`Unregistered: N > 0` → 要么在 `CI-GATE-REGISTRY.json` 登记该处（确属「允许失败」），要么把 `continue-on-error` 去掉让门禁真正生效；**不要**改脚本绕过。
+
+### 7.4 文档索引一致性（`gen-docs-index --check`）
+
+```bash
+node scripts/gen-docs-index.mjs --check   # 校验；不一致退出码 1
+node scripts/gen-docs-index.mjs --write   # 写入（增删 docs 下文档后执行）
+```
+
+- **期望结果**：退出码 **0**，输出「✓ docs/INDEX.md 自动区块与磁盘现状一致」。
+- **注意**：本手册自身也在自动清单根目录条目里 —— **改完 `docs/QUALITY-GATES.md` 若新增/删除文档，必须跑 `--write` 再 `--check`**；只改本文正文内容（不改文档数量）时 `--check` 仍应 exit 0。
+- **排查**：`--check` 报不一致 → 先跑 `--write`，再人工核对「导航 / 最新更新」等手工区（脚本不覆盖手工区）。
+
+### 7.5 API 路由契约测试覆盖审计
+
+```bash
+node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt
+```
+
+- **期望结果**：退出码 0；「零测试路由 **0**」；覆盖率 **100.0%**（总计 **196** 个路由 = 根仓 `src/app/api` **138** + 前端子应用 `7zi-frontend/src/app/api` **58**，全部已覆盖）；基线豁免 **0** 条、基线外新增零测试 **0** 条。
+- **基线文件**：`.github/api-test-coverage-baseline.txt`（当前 0 条）。存量零测试路由走基线豁免；**基线外新增零测试 = 门禁红灯**。
+- **CI 位置**：`.github/workflows/api-test-coverage.yml`。
+- **相关单测**：`node --test scripts/audit-api-test-coverage.test.mjs`。
+  > 📌 脚本单测层**已整体接入 CI**（R338 起）：本文件所在的 node:test 层由 `.github/workflows/ci.yml` 的 `script-tests` job 执行，不再依赖 `api-test-coverage.yml` 单独跑那一个文件。详见 §7.6。
+
+### 7.6 脚本单测层
+
+#### 7.6.0 CI 执行位置 —— **第 14 道门禁已真正在 CI 执行（R338 起）**
+
+本层由**两套执行器**承担，**各跑各的、互不混用**：
+
+| 层 | 执行器 | CI 位置 | 命令 | 门禁强度 |
+| - | ---- | -------- | ---- | -------- |
+| **node:test 层** | Node 内置 `node --test` | `.github/workflows/ci.yml` → job `script-tests` | `node scripts/ci/run-script-tests.cjs`（退出码原样透传） | **硬门**：无 `continue-on-error` → 非 0 即 job 红 |
+| **Vitest 层** | `vitest` | `.github/workflows/script-tests.yml` → job `script-tests-vitest` | `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` | **硬门**：无 `continue-on-error`、无 `|| true` → vitest 非 0 即 job 红 |
+
+- **node:test 层**由 `scripts/ci/run-script-tests.cjs` 负责：它**实测**每个测试文件的 import（`node:test` vs `vitest`）来分层，动态得出 node:test 层清单，再一次性交给 `node --test`。
+  → 新增 node:test 用例**自动**被纳入 CI（不会漏跑），Vitest 用例**永远**不会混入 node:test 层（不会假红）。
+- **Vitest 层**此前**不在任何 CI job 内**（只在人工本地跑），**R338-C 起**由独立 workflow `.github/workflows/script-tests.yml` 真正执行（该文件不修改 `ci.yml`，避免与 R338-B 并行编辑同一文件产生冲突）。
+  → 路径过滤为 **fail-safe**：workflow 级 `paths:` 只在确定相关时触发；job 内再基于 git diff 判一次，**判断不出来 / 基线缺失 / diff 失败 → 一律照跑**，绝不因判定逻辑坏了而漏跑。
+- **统一执行器与磁盘实测同源**：`scripts/run-quality-gates.mjs` 的 `script-units-node` / `script-units-vitest` 两条门禁，与 `scripts/ci/run-script-tests.cjs` 的分层口径一致（**单点事实源**）；本地收口时用它跑一遍，与 CI 结论对得上。
+
+> ⚠️ **两套执行器绝不能混用，也绝不能用裸通配符 `node --test scripts/*.test.mjs`**：
+> `scripts/gen-env-doc-table.test.mjs` 用的是 **Vitest API**（`describe/it/expect`），被 node:test 加载会抛
+> `TypeError: Cannot read properties of undefined (reading 'config')`（`@vitest/runner` 的 `initSuite` 拿不到 runner.config）→ **假红**。
+> `vitest.config.mts` 的 `include` 也只白名单了这一个文件，注释里写明「直接把整个 `scripts/` 纳入 include 会让全量 `npm test` 失败」。
+
+#### 7.6.1 命令
+
+```bash
+# node:test 层（scripts/ 下用 node:test API 的用例）
+# 推荐：走统一入口（自动分层，防漂移）
+node scripts/ci/run-script-tests.cjs
+node scripts/ci/run-script-tests.cjs --list        # 只看分层清单
+node scripts/ci/run-script-tests.cjs --check-only  # 只做清单自检，不跑测
+
+# 等价的显式写法（清单会随用例增删漂移，以 --list 当次输出为准）
+node --test scripts/analyze-docker-context.test.mjs \
+              scripts/audit-api-test-coverage.test.mjs \
+              scripts/check-bundle-size.test.mjs \
+              scripts/check-enum-param.test.mjs \
+              scripts/check-env-example.test.mjs \
+              scripts/check-i18n-keys.test.mjs \
+              scripts/check-image-loading.test.mjs \
+              scripts/check-numeric-parse.test.mjs \
+              scripts/ci/gate-registry-check.test.cjs \
+              scripts/ci/generate-registry-md.test.cjs \
+              scripts/ci/generate-registry.test.cjs \
+              scripts/dev-task-health-summary.test.mjs \
+              scripts/env-catalog.test.mjs \
+              scripts/env-scan-catalog.test.mjs \
+              scripts/env-scan.test.mjs \
+              scripts/gen-docs-index.test.mjs \
+              scripts/generate-env-examples.test.mjs \
+              scripts/generate-openapi-paths.test.mjs \
+              scripts/openapi-lint.test.mjs \
+              scripts/openapi-sync.test.mjs \
+              scripts/performance-audit.test.mjs \
+              scripts/run-quality-gates.list.test.mjs \
+              scripts/run-quality-gates.test.mjs \
+              scripts/strip-standalone-env.test.mjs \
+              scripts/type-check-tests.test.mjs
+
+# Vitest 层（scripts/ 下唯一用 vitest API 的用例）
+pnpm exec vitest run scripts/gen-env-doc-table.test.mjs
+# 等价：npx vitest run scripts/gen-env-doc-table.test.mjs
+```
+
+- **期望结果**：node:test 层**全部通过、0 失败**；Vitest 层全绿（2026-12-27 实测 22/22 passed，约 9s）。
+  > ⚠️ **用例总数会随用例增删漂移，不要在文档里写死**：本层的用例总数随 R336 系列等批次的新增/删除用例而变化（例如 2026-12-27 实测为 **299 个测试、298 pass / 1 fail**，其中那 1 个 fail 正是下述「已知假红」）。**任何汇报里的用例总数一律以当次实测为准**，不要引用历史数字。
+  > 📌 **文件清单同理**：node:test 层当前实测 25 个文件 + 1 个 Vitest 文件（`node scripts/ci/run-script-tests.cjs --list` 输出），但**不要写死** —— 清单会随用例增删漂移，一律以 `--list` 当次输出为准（CI 用的就是它，不是本文档里的复制品）。
+- **⚠️ 不要对 `scripts/*.test.mjs` 直接跑通配符 `node --test scripts/*.test.mjs`**：`scripts/gen-env-doc-table.test.mjs` 用的是 **vitest API**（`describe/it`），被 node:test 加载会抛 `TypeError: Cannot read properties of undefined (reading 'config')`（`@vitest/runner` 的 `initSuite` 拿不到 runner.config）而**假红**。`vitest.config.mts` 的 `include` 也只白名单了这一个文件，注释里写明「直接把整个 `scripts/` 纳入 include 会让全量 `npm test` 失败」。
+- **已知假红（1 个，非真故障）**：直接跑 `node --test scripts/*.test.mjs` 通配符时，**有且仅有 1 个失败** —— `gen-env-doc-table.test.mjs`（vitest API 被 node:test 加载所致）。这是**预期内**的失败，不代表门禁坏了；该文件属**独立的 Vitest 层**，**不在 `node --test` 通配符范围内**，必须单独跑 `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`。
+  > ✅ **CI 里不会再出现这个假红**：node:test 层由 `scripts/ci/run-script-tests.cjs` 按磁盘实测分层（Vitest 文件自动排除），Vitest 层由 `.github/workflows/script-tests.yml` 单独用 `vitest` 跑。两层各自硬门、各自判红。
+- **排查**：脚本报红时先确认是 node:test 用例还是 vitest 用例，用对应的 runner 跑；不要因为「通配符跑出一个红」就判定门禁坏了。
+  - node:test 层报红 → `node scripts/ci/run-script-tests.cjs --list` 看分层是否正确，再单独 `node --test <文件>` 复现。
+  - Vitest 层报红 → `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` 复现；若报「22 个用例里某个红」，多半是 `scripts/env-catalog.mjs` 与 `docs/ENVIRONMENT-VARIABLES.md` 漂移 —— 先跑 `node scripts/gen-env-doc-table.mjs --check` 定位。
+
+---
+
+### 7.7 环境变量总表一致性（`gen-env-doc-table`）
+
+```bash
+node scripts/gen-env-doc-table.mjs --check                    # 校验文档总表区块是否与 catalog 同步
+pnpm exec vitest run scripts/gen-env-doc-table.test.mjs        # 生成器自身的单测（独立 Vitest 层）
+```
+
+- **期望结果**：
+  - `gen-env-doc-table --check` → **exit 0**（无「✗ docs/ENVIRONMENT-VARIABLES.md 变量总表已漂移」提示）。
+  - `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` → **22-22 全绿**（22 个用例全部通过；2026-12-27 实测总数为 22，用例数若随增删变化，**以当次实测为准**）。
+- **作用**：把 `docs/ENVIRONMENT-VARIABLES.md` 里「📚 变量总表」区块（HTML 标记 `<!-- ENV_CATALOG_TABLE_START -->` / `<!-- ENV_CATALOG_TABLE_END -->` 之间）与单一事实源 `scripts/env-catalog.mjs` 的 `GROUPS` 做逐行比对，一旦不一致就 exit 1。**脚本只读 catalog，不修改 catalog。**
+- **规模口径**：`node scripts/gen-env-doc-table.mjs --json` 可直接读出当前 catalog 的变量数/分组数（2026-12-27 实测：**294 个变量 / 20 组**）。该数字随 catalog 增删变化，**文档里不要写死**，一律以 `--json` 当次输出为准。
+
+#### 三门禁联动流程（`env-catalog` 是唯一事实源）
+
+`check-env-example`（§7.1）、`generate-env-examples` 与本节的 `gen-env-doc-table` **共享 `scripts/env-catalog.mjs`** 这一个单一事实源，三者的产物互相影响，**必须按顺序联动执行**：
+
+```bash
+# 1) 改了 scripts/env-catalog.mjs 之后 —— 重新生成示例文件
+node scripts/generate-env-examples.mjs
+
+# 2) 再重新生成文档里的变量总表区块
+node scripts/gen-env-doc-table.mjs --write
+
+# 3) 最后复跑校验，确认一切同步
+node scripts/check-env-example.mjs
+node scripts/gen-env-doc-table.mjs --check
+```
+
+- **漏任何一步都会红**，且报错形态各不相同：
+  - **漏第 1 步** → `check-env-example` 报「✖ `.env.example` 缺少 N 个变量」（示例文件没跟着 catalog 更新）。
+  - **漏第 2 步** → `gen-env-doc-table --check` 报「✗ docs/ENVIRONMENT-VARIABLES.md 变量总表已漂移」并打印首个差异行。
+  - **漏第 3 步**（只写盘不复验）→ 改动没被任何门禁确认，容易带着不一致进 CI。
+- **⚠️ 禁止手工编辑 `docs/ENVIRONMENT-VARIABLES.md` 的标记区块**：该区块与 `.env.example` / `.env.production.example` **同为生成产物**（都由 `scripts/env-catalog.mjs` 渲染）。手工加的行会被下一次 `--write` 覆盖，而且不会进入 catalog，于是 `gen-env-doc-table --check` 仍报同一个漂移（表现为「改了文档却还是红灯」）。**正确修法永远是改 `scripts/env-catalog.mjs` 后重跑上面三步。**
+- **排查**：`--check` 报漂移时它会打印「期望 X 个变量 / Y 组」与首个差异行的期望/实际内容，先按这行定位是「缺组」还是「缺变量行」；确认是 catalog 侧缺项就补 catalog，不是就重跑 `--write`。
+- **CI 位置**：
+  - `node scripts/gen-env-doc-table.mjs --check` —— ⚠️ 该**校验**此前未接入 `.github/workflows/`（2026-12-27 实测 `grep -rn "gen-env-doc-table" .github/workflows/` 无匹配），因此 CI 不会报红，**必须在本地/收口前手动跑**。
+  - 该脚本的 **Vitest 层单测**已由 R338-C 接入 CI：`.github/workflows/script-tests.yml` → job `script-tests-vitest`（`pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`，硬门）。
+
+---
+
+### 7.8 环境变量保留项与部署编排引用
+
+> 本节说明 `LEGACY_ONLY` 类的环境变量语义、早期 `check-env-example` 为何只扫 `src/` 会漏判，以及新增的守卫错误码 `ENV-DEPLOY-REF-MISSING`。
+
+#### 7.8.1 `LEGACY_ONLY` 的准确语义
+
+- **不是「无用项」，而是「不被 `src/` 直接读取、但被 `deploy/`、`monitoring/` 的 compose / k8s 编排消费」的变量；**禁止删除**。
+- 在 `scripts/env-catalog.mjs` 中它是一个独立导出（`export const LEGACY_ONLY = [...]`），条目注「保留项：被 deploy/ 与 monitoring/ 的 compose 编排消费，非 src/ 直接读取」。`GROUPS`（本仓源码直接读取的变量）与 `LEGACY_ONLY`（编排层消费）**不可混为一谈**，否则 `generate-env-examples` 会把它们错标成源码变量。
+
+#### 7.8.2 为什么早期 `check-env-example` 只扫 `src/` 会漏判
+
+- 早期实现只遍历 `src/` 下的源码文件，`check-env-example` 看不到 `deploy/docker/docker-compose.prod.yml`、`monitoring/docker-compose.yml`、`docker-compose*.yml`、`k8s-auth-deployment.yaml` 中的 `${VAR}` 引用，因此「变量被部署编排消费」这一事实对门禁不可见。
+- 根治口径：`check-env-example` 改为以「已使用」集合为 `usedBySource ∪ usedByDeployment`，即计算「未被源码直接引用的保留项」时，把编排层引用也计入「已使用」；输出时分开统计「ℹ .env.example 中有 N 个变量未被源码直接引用（其中 M 个被部署编排消费，属预期保留项）」。
+
+#### 7.8.3 `ENV-DEPLOY-REF-MISSING` 错误码
+
+- **含义**：某变量在编排层（`deploy/`、`monitoring/`、`docker-compose*`、`k8s-auth-deployment.yaml`）出现 `${VAR}` 形式引用，但该变量**不在** `.env.example` 中时，判为 `ENV-DEPLOY-REF-MISSING` 并**以非 0 退出码报红**（与 `ENV-UNDECLARED` 区分开）。
+- **触发条件**：运行 `node scripts/check-env-example.mjs` 时发现「编排引用但示例缺失」。
+- **修法**：补进 `.env.example`（通过 `node scripts/generate-env-examples.mjs --write` 重生成），**不是**删编排引用。该守卫对当前仓库真实存在的所有编排变量必须为绿（如 `SESSION_SECRET`、`ALERTMANAGER_SMTP_HOST` 等）；若某变量是纯注入而非用户需配置，请在代码中以显式白名单标注并写明理由，禁止为让门禁变绿而删断言。
+
+### 7.9 裸数值解析守卫（`numeric-parse-guard`）
+
+> 一览表第 **18** 行 ｜ 执行器门禁 id：`numeric-parse-guard` ｜ R341-C 收录（纳入默认安全子集）
+
+#### 命令
+
+```bash
+node scripts/check-numeric-parse.mjs --json
+# 等价：node scripts/run-quality-gates.mjs --only numeric-parse-guard
+```
+
+#### 期望结果
+
+- **退出码 0**，stdout 为纯 JSON，核心字段：
+  `ok: true` / `exitCode: 0` / `scannedFiles: 141` / `violations: []`。
+- `exempt[]` 列出**白名单豁免**条目（每条含 `file` / `line` / `column` / `kind` / `excerpt` / `exemptReason`）—— 豁免项**不计失败**，2026-12-28 实测为 **3 条**。
+- 失败语义：**exit 1** = 命中未豁免的裸 `parseInt`/`parseFloat`（未走 `src/lib/api/pagination.ts` helper）→ 门禁红；**exit 2** = 参数错误 / 根目录不存在 → 门禁红；**exit 0** = 无未豁免命中。
+
+#### 常见假阳性与口径
+
+- **扫描范围是「路由文件」不是全仓**：`src/app/api/**/route.ts` 与 `src/lib/**/route*.ts`，排除 `__tests__` / `*.test.*` / `*.spec.*`。业务组件里的 `parseInt` **不在本门禁范围**，别拿组件里的命中来判定这条门禁红了。
+- **白名单命中不是违规**：2026-12-28 实测 3 条豁免分别是 `src/app/api/github/commits/route.ts`、`src/app/api/github/issues/route.ts`（解析上游 GitHub API 响应头 `x-ratelimit-reset`，非客户端入参）、`src/app/api/health/route.ts`（解析运维环境变量 `HEALTH_MEMORY_LIMIT_MB`）。它们**只出现在 `exempt[]` 里**，`violations` 仍为空、退出码仍为 0。
+- **扫描器是词法过滤、不是完整 AST**（脚本自述的已知局限）：模板字符串 `${…}` 插值代码会保留扫描；正则字面量含 `//` / `/*` 时可能误判；动态别名（`const p = parseInt; p(x)`）**不在检测范围**。因此「门禁绿」不等于「全仓没有裸解析」，只代表**当前规则集覆盖范围内**没有。
+- **自动豁免文件清单会漂移**：`AUTO_EXEMPT_FILES`（T988/T993 已迁移路由）只作「仍扫描但不计失败」处理，迁移完应从清单里移除，避免新写的裸解析被旧豁免吞掉。
+
+#### 出问题时怎么查
+
+1. 读 `--json` 的 `violations[]`（含 `file` / `line` / `column` / `kind` / `excerpt`），定位到具体那一处裸解析。
+2. 判断它到底是不是「客户端入参」：是 → 改用 `src/lib/api/pagination.ts` 的 helper（如 `parseBoundedIntParam`），并确认调用点有缺失/非法值的默认值语义；不是（解析上游响应头 / 环境变量）→ 走 `ALLOWLIST` 逐项锚点豁免，**每项必须写具体理由**（文件 + 锚点 + 为什么不适用 helper），禁止写泛泛的 `legacy`。
+3. 改完复跑 `node scripts/check-numeric-parse.mjs --json` → `violations: []` 且退出码 0。
+
+### 7.10 i18n key 静态审计（`i18n-keys-audit`）
+
+> 一览表第 **19** 行 ｜ 执行器门禁 id：`i18n-keys-audit` ｜ R341-C 收录（纳入默认安全子集）
+
+#### 命令
+
+```bash
+node scripts/check-i18n-keys.mjs
+# 等价：node scripts/run-quality-gates.mjs --only i18n-keys-audit
+```
+
+#### 期望结果
+
+- **退出码 0**，末行输出「**没有新增缺失 key。**」
+- 2026-12-28 实测摘要：扫到 **232** 处 `t('…')` 字面量调用，`en.json` 里缺失 **39** 处；基线 `.github/i18n-missing-baseline.json` 记 **147** 条历史缺失，其中 **108** 条已不再缺失（可 `--update` 缩基线）。
+- 失败语义：**退出码非 0** = 相对基线**新增**了缺失 i18n key → 门禁红；**exit 0** = 无新增缺失。
+- 基线文件：`.github/i18n-missing-baseline.json`（`count` + `entries[]`，`entries` 形如 `src/components/dashboard/RoomCreateModal.tsx|allowGuests`）。
+
+#### 常见假阳性与口径
+
+- **只看「新增」，不看「全量」**：基线内的历史缺失**只打印、不计失败**（属既有技术债，集中在 dashboard / rooms / multimodal 那一批）。看到脚本输出一长串缺失 key **不等于门禁红** —— 判定看的是**退出码**。
+- **`--all` 不是门禁形态**：`--all` 只打印全量缺失、**不判失败**；`--update` 会**改写基线文件**（写操作）—— 收口复核时**不要**随手跑 `--update`，否则会掩盖真实新增缺失。
+- **扫描语言口径**：以 `src/i18n/messages/en.json` 为基准语言（`BASE='en'`），比对语言集为 `de/en/es/fr/ja/ko/zh`；只扫 `src/` 下的 `.ts/.tsx`（排除 `__tests__` 与 `*.test.*`/`*.spec.*`）。
+- **命名空间漂移是本门禁的真正目标**：`useTranslations('nav')` 里要 `nav.siteNameShort`、而 catalog 里实际是 `common.siteNameShort` 这类「命名空间与 key 归属不一致」，单测常因 mock 掉 `useTranslations` 而假绿 —— 所以本门禁**不能**用「已有单测」来替代。
+
+#### 出问题时怎么查
+
+1. 看脚本输出里「**新增缺失**」段落（不是「基线里有 N 条已经不再缺失」那段），逐条拿到 `文件|key`。
+2. 在 `src/i18n/messages/en.json` 里确认该 key 是否存在但**挂错命名空间**（最常见）→ 改组件里的 key 路径，或改 catalog 归属；确实不存在 → 补进 `en.json`（及其余语言）。
+3. 修完复跑 `node scripts/check-i18n-keys.mjs` → 末行回到「没有新增缺失 key。」且退出码 0。
+
+### 7.11 next/image 加载属性守卫（`image-loading-guard`）
+
+> 一览表第 **20** 行 ｜ 执行器门禁 id：`image-loading-guard` ｜ R341-C 收录（纳入默认安全子集）
+
+#### 命令
+
+```bash
+node scripts/check-image-loading.mjs
+# 等价：node scripts/run-quality-gates.mjs --only image-loading-guard
+```
+
+#### 期望结果
+
+- **退出码 0**，末行输出 `checked=33 failures=0`，前面逐文件逐标签打印 `OK   <file>: <Image …>`。
+- **覆盖面（R343-C 起从「固定 10 文件」升级为「自动发现全仓用点」）**：
+  - 守卫调用 `discoverImageFiles(root)` 遍历 `src/**` 与 `7zi-frontend/src/**`（`.tsx`/`.jsx`），
+    命中「真正 `import` 了 `next/image`」或「出现 `<Image>` 标签」的文件；
+    跳过 `node_modules` / `.next` / `dist` / `build` / `coverage` 等目录。
+  - 2026-12-28 实测：全仓 `next/image` 导入文件 **26 个**、`<Image>` 标签 **33 个**；
+    旧口径只查 10 个文件 / 10 个标签 —— **覆盖面从约 1/3 提升到全量**。
+  - `FILES` 常量保留，但**降级为「附加清单」**（与自动发现结果合并去重），
+    保留历史检查点以便回归对照；**不再需要**手工往 `FILES` 里加新文件。
+  - 显式覆盖入口：`node scripts/check-image-loading.mjs --files=a.tsx,b.tsx`（只跑指定文件，不做自动发现）。
+- 失败语义：**exit 1** = 命中文件里的 `<Image>` 标签缺 `alt` / `width`+`height` / `loading="lazy"` / `decoding="async"` / `sizes` → 门禁红；**exit 0** = `checked>0` 且 `failures=0`。
+- 规则豁免项（**不是**放松规则，是「这条规则本就不适用」）：
+  - `priority` 首屏图豁免 lazy / decoding / sizes 三项，**不豁免** `alt`；
+  - `fill` 标签豁免 `width`/`height`（`fill` 与 `width/height` 互斥）；
+  - `unoptimized` 标签豁免 `sizes`（不走优化器，不生成 srcset 变体，`sizes` 无实际意义）。
+- 2026-12-28 实测：自动发现暴露出的 **19 处真实缺失**已在 R343-C 全部补齐
+  （`MemberCard` ×2、`ParticipantList` ×2、`RoomParticipantList` ×2、`MeetingRoom` ×2、
+  `TaskBoard`、`TaskBoardSearch`、`TaskCardMobile`、`SearchFilter`、`UserProfile`、
+  `AvatarUpload`、`shared/ui`、`OptimizedImage`、`LazyLoadImage`、`ImageUploader`、
+  `7zi-frontend/src/components/ui/LazyImage`），**待裁决缺陷清单：0 条**。
+
+#### 常见假阳性与口径
+
+- **`priority` 首屏图豁免 lazy / decoding / sizes 三项**，但**不豁免** `alt`；带 `fill` 的标签豁免 `width`/`height`（`fill` 与 `width/height` 互斥，同时写反而是错）。本门禁的判定逻辑在 `analyzeImageTag()` 里，改之前先读它。
+- **`sizes` 必须与 `width` 对齐**：脚本按 `sizes` 字符串里**是否含 `"{width}px"`** 来判，不是「有 sizes 就算过」—— 只写 `sizes="100vw"` 而 `width={80}` 仍会报 `missing sizes="80px"`。
+- **动态尺寸算「已声明」**：`width={pixelSize}` / `width={w || 640}` 视为已声明尺寸 —— 静态守卫无法求值动态表达式，其有效性由 TS 类型与运行时保证（历史口径要求字面量数字，会把合法的动态尺寸误报为缺陷）。
+- **`sizes` 与 `width` 不一致但合法**：流体布局（`sizes` 用 `vw`/`%` 且 `className` 含 `w-full` 等响应式宽度类）视为对齐通过。
+- **文档代码块豁免**：模板字符串（design-system 规范页里的 ``<Image … />`` 示例）不是真实 JSX 用点，**不计入** `checked`。
+- **失败计数是「标签数」不是「文件数」**：`failures` 统计有问题的 `<Image>` 标签个数，一个文件里多个标签会多次计入。
+
+#### 出问题时怎么查
+
+1. 脚本逐条打印 `FAIL <file>: <Image …> → missing alt / missing width/height (CLS risk) / missing loading="lazy" … / missing decoding="async" / missing sizes="80px"…`，按标签逐个补属性。
+2. 补 `sizes` 时按 `width` 的像素值写（如 `width={80}` → `sizes="80px"`），首屏关键图改用 `priority` 而不是硬塞 lazy；`unoptimized` 图片不必写 `sizes`。
+3. 改完复跑 → `checked=33 failures=0`、退出码 0。
+
+### 7.12 PWA 资产校验（`pwa-validation`）
+
+> 一览表第 **21** 行 ｜ 执行器门禁 id：`pwa-validation` ｜ R341-C 收录（纳入默认安全子集）
+
+#### 命令
+
+```bash
+node scripts/validate-pwa.js
+# 等价：node scripts/run-quality-gates.mjs --only pwa-validation
+```
+
+#### 期望结果
+
+- **退出码 0**，报告末段输出 `TOTAL: 19/19 checks passed` 与「🎉 All PWA validation checks passed!」。
+- 2026-12-28 实测分组结果（**19 项**全过）：
+  `MANIFEST 4/4`（manifest 存在 / 合法 JSON / 必需字段 / 有 icons）、
+  `SERVICEWORKER 4/4`（存在 / `addEventListener('install'` / `activate` / `fetch`）、
+  `ICONS 5/5`（favicon / apple-touch-icon / 192x192 / 512x512 / maskable）、
+  `OFFLINE 1/1`（离线页存在）、`COMPONENTS 2/2`（`ServiceWorkerRegistration` / `PWAInstallPrompt`）、
+  `METATAGS 3/3`（`theme-color` / `apple-mobile-web-app-capable` / manifest link）。
+- 失败语义：**exit 1** = manifest / service worker / icons / offline 页 / PWA 组件 / meta 标签**任一必需检查项缺失** → 门禁红；**exit 0** = 全部必需项通过。
+
+#### 常见假阳性与口径
+
+- **只看必需项、不看浏览器兼容性**：脚本尾部那段「Browser PWA Support Information」（Chrome/Edge 全支持、Safari 有限支持、**生产环境需要 HTTPS**）是**提示文本**，不参与判定；**不要**因为 Safari「limited support」就认为门禁该红。
+- **它只校验仓库内的静态资产**：manifest / `public/sw.js` / icons / 离线页 / PWA 组件 / meta 标签 —— **不启动服务、不跑 Lighthouse**（Lighthouse 由独立的 `performance-audit.yml` workflow 承担，见 §8 豁免清单）。
+- **`ServiceWorkerRegistration` / `PWAInstallPrompt` 是按文件名/组件名匹配的**：删改组件文件或改导出名会让这一项直接红，别以为是「误报」。
+
+#### 出问题时怎么查
+
+1. 报告是分组的（MANIFEST / SERVICEWORKER / ICONS / OFFLINE / COMPONENTS / METATAGS），先看哪一组是 `x/y` 未通过。
+2. 按组定位：`MANIFEST` → 查 `public/manifest.json` 的 `name`/`short_name`/`start_url`/`display`/`background_color`/`theme_color`/`icons`；`SERVICEWORKER` → 查 `public/sw.js` 是否注册了 `install`/`activate`/`fetch` 三个监听；`ICONS` → 查 `public/` 下 192/512/maskable 图标是否齐全；`OFFLINE` → 查 `src/app/offline/page.tsx`；`COMPONENTS` → 查两个 PWA 组件是否还在仓内；`METATAGS` → 查 `src/app/layout.tsx` 的 meta。
+3. 修完复跑 → `TOTAL: 19/19 checks passed`、退出码 0。
+
+### 7.13 部署编排层环境变量引用守卫（`ENV-DEPLOY-REF-MISSING`）
+
+> 一览表第 **7** 行的**加强子语义**（同一道门禁 `env-example-consistency`，错误码独立）。
+> ⚠️ **本节口径状态：按 §7.8 已对外承诺的口径成文，R342-A 正在实现 `collectDeploymentEnvRefs` 并接入门禁，落地后需按实现实测校准**（R342-C 报告已标注「待 R342-A 实现实测校准」）。
+> 当前仓库实测状态（2026-12-28）：`node scripts/check-env-example.mjs` → **exit 0**，但输出仍是**旧的单一口径**「ℹ .env.example 中有 **22** 个变量当前未被源码直接引用（保留项）」，**尚未**出现「其中 M 个被部署编排消费」的分开统计，也**尚未**出现 `ENV-DEPLOY-REF-MISSING` 错误码 —— 即该守卫**代码层面尚未落地**，本节为承诺口径。
+
+#### 错误码语义
+
+| 错误码 | 触发条件 | 语义 | 与其它码的区别 |
+| ------ | -------- | ---- | -------------- |
+| `ENV-DEPLOY-REF-MISSING` | 编排层文件里出现 `${VAR}` 引用，但 `VAR` **不在** `.env.example` 中 | 「**编排要用的变量，示例文件里没登记**」→ **非 0 退出码报红** | 与 `ENV-UNDECLARED`（源码直接引用但未登记 env-catalog）**区分开**，两者是不同来源的缺口 |
+| `ENV-UNDECLARED` | 源码直接引用了某变量，但它**没登记到** `scripts/env-catalog.mjs` | 「catalog 侧缺项」 | 修法是登记 catalog，不是补示例 |
+
+- **判定集合口径**：`usedBySource ∪ usedByDeployment` —— 「已使用」= **源码直接引用** ∪ **部署编排引用**。
+  计算「未被源码直接引用的保留项」时，**编排层引用也计入「已使用」**（这是 §7.8.2 的根治口径）。
+- **输出分开统计**（R342-A 落地后的期望形态）：
+  `ℹ .env.example 中有 N 个变量未被源码直接引用（其中 M 个被部署编排消费，属预期保留项）`
+  —— N 与 M 必须**分别**给出，不能合成一个数。
+
+#### 扫描范围
+
+编排层扫描目标（YAML / compose 文件）：
+
+- `deploy/**/*.yml`、`deploy/**/*.yaml`
+- `monitoring/**/*.yml`、`monitoring/**/*.yaml`
+- 仓库根 + `deploy/` + `monitoring/` 下的 `docker-compose*.yml`
+- `k8s-auth-deployment.yaml`（仓库根）
+
+**解析两种引用形态**：
+
+| 形态 | 例子 | 取值 |
+| ---- | ---- | ---- |
+| 变量插值 | `${VAR}` / `${VAR:-default}` / `${VAR-default}` | 取**变量名本身** `VAR`；**默认值部分不算变量名** |
+| compose `environment:` 列表项 | `- NAME=` | 取 `NAME` |
+
+**必须排除**：
+
+- **注释行**中的引用（行首 `#` 或行内 ` #` 之后的内容）—— 注释里的 `${VAR}` **不是**引用。
+- **真实值文件**：`.env` / `.env.production` / `.env.secrets` / `.env.test` 等**绝不读取**（脚本只提示「本地存在真实值文件」）。
+
+#### 常见假阳性与口径
+
+- **注释里的 `${VAR}` 不算引用**：compose / k8s YAML 里大量被注释掉的旧配置，只要在 `#` 之后就不应触发 `ENV-DEPLOY-REF-MISSING`；反过来，**行尾注释之前的真实引用**仍要计入 —— 判定的是「行首 `#`」与「行内 ` #` 之后」两处。
+- **默认值不是变量名**：`${VAR:-default}` 只取 `VAR`；把 `default` 当变量名去 `.env.example` 里找会**假报缺失**。
+- **`LEGACY_ONLY` ≠ 无用项**：`scripts/env-catalog.mjs` 的 `LEGACY_ONLY` 是「**不被 `src/` 直接读取、但被 `deploy/` / `monitoring/` 编排消费**」的变量，**禁止删除**；`GROUPS`（源码直接读取）与 `LEGACY_ONLY`（编排层消费）**不可混为一谈**，否则生成器会把它们错标成源码变量。
+- **「编排引用但示例缺失」的正确修法是补示例，不是删编排引用**：先登记 `scripts/env-catalog.mjs` → `node scripts/generate-env-examples.mjs --write` 重生成 → 复跑校验。确属「纯注入、用户无需配置」的变量，**必须在代码中以显式白名单常量 + 逐条理由**标注，并写进报告 —— **禁止**为了让门禁变绿而删断言或加隐式白名单。
+- **仓库真实存在的编排变量必须全绿**：至少覆盖 `SESSION_SECRET`（`deploy/docker/docker-compose.prod.yml`）、`ALERTMANAGER_SMTP_HOST`（`monitoring/docker-compose.yml`）、`ALERTMANAGER_SMTP_FROM` / `ALERTMANAGER_SMTP_USERNAME` / `ALERTMANAGER_SMTP_PASSWORD`、`ALERTMANAGER_WEBHOOK_URL`（`monitoring/`）。
+
+#### 出问题时怎么查
+
+1. 跑 `node scripts/check-env-example.mjs`，看输出里是否出现 `ENV-DEPLOY-REF-MISSING` 条目（含**变量名 + 编排文件路径 + 行号**）以及「其中 M 个被部署编排消费」的分开统计。
+2. 定位到编排文件的具体那一行，确认它**不是注释**、**不是默认值里的字面量**。
+3. 修法二选一：
+   - 该变量确实需要用户配置 → 登记进 `scripts/env-catalog.mjs` → `node scripts/generate-env-examples.mjs --write` → 复跑 `node scripts/check-env-example.mjs`；
+   - 该变量是纯注入（由部署流程注入、用户无需配置）→ 在代码中加**显式白名单常量 + 逐条理由**，并在报告里写明「为什么不需要用户配置」。
+4. **不要**删编排引用来消错（那会让部署静默缺变量）。
+
+## 8️⃣ 统一门禁执行器（`scripts/run-quality-gates.mjs`）
+
+> **R337-C 新增。** 前面 15 道门禁此前**没有统一入口** —— 每次收口要手工逐条敲 15 个命令，口径还散落在正文各处，容易漏跑、口径漂移。本节说明统一执行器的用法；它是**入口收敛**，不改变任何门禁的判定口径与实测数字。
+>
+> 📌 **计数已对齐（R342-C，2026-12-28）**：执行器 `GATES` 清单现为 **21 项**，其中 **17 项**属默认安全子集（`default: true`）、**4 项**需 `--all`（`type-check` / `unit-tests` / `bundle-size` / `zero-direct-test`）。本节以下的数字均为该口径。
+
+### 一览表 ↔ 执行器门禁 id 对照（R342-C 新增）
+
+| 一览表行 | 执行器门禁 id | 默认子集 | 本手册章节 |
+| -------- | ------------ | -------- | ---------- |
+| 1 | `type-check` | ✗（需 `--all`） | §1️⃣ |
+| 2 | `circular-deps` | ✓ | §2️⃣ |
+| 3 | `lint` | ✓ | §3️⃣ |
+| 4 | `unit-tests` | ✗（需 `--all`） | §4️⃣ |
+| 5 | `bundle-size` | ✗（需 `--all`） | §5️⃣ |
+| 6 | `zero-direct-test` | ✗（需 `--all`） | §6️⃣ |
+| 7 | `env-example-consistency` | ✓ | §7.1 / §7.13 |
+| 8 | `openapi-sync` | ✓ | §7.2 |
+| 9 | `openapi-lint` | ✓ | §7.2 |
+| 10 | `openapi-paths-generator` | ✓ | §7.2 |
+| 11 | `ci-gate-registry` | ✓ | §7.3 |
+| 12 | `docs-index` | ✓ | §7.4 / 附 |
+| 13 | `api-test-coverage` | ✓ | §7.5 |
+| 14 | `script-units-node` | ✓ | §7.6 |
+| 15 | `env-doc-table` | ✓ | §7.7 |
+| 16 | `env-examples-generated` | ✓ | §7.1「三门禁联动流程」 |
+| 17 | `script-units-vitest` | ✓ | §7.6 / §7.7 |
+| 18 | `numeric-parse-guard` | ✓ | §7.9 |
+| 19 | `i18n-keys-audit` | ✓ | §7.10 |
+| 20 | `image-loading-guard` | ✓ | §7.11 |
+| 21 | `pwa-validation` | ✓ | §7.12 |
+
+> 「默认子集」列合计 **17 个 ✓**、**4 个 ✗** = 执行器 `GATES` 清单 **21 项**。
+> 口径自检命令：`node scripts/run-quality-gates.mjs --list`（看清单条数）与 `node scripts/run-quality-gates.mjs --list --json`（机器可读）。
+
+### 命令与参数
+
+```bash
+node scripts/run-quality-gates.mjs                # 默认跑「安全子集」（推荐入口）
+node scripts/run-quality-gates.mjs --all          # 跑全部门禁（含需构建 / 大内存 / 需人工的）
+node scripts/run-quality-gates.mjs --only a,b,c   # 只跑指定门禁（逗号分隔）
+node scripts/run-quality-gates.mjs --list         # 只列清单（id / 标题 / 默认与否 / 跳过原因），不执行
+node scripts/run-quality-gates.mjs --json         # 机器可读汇总（stdout 为纯 JSON）
+node scripts/run-quality-gates.mjs --timeout 120  # 全局超时覆盖（秒）
+node scripts/run-quality-gates.mjs --help
+```
+
+| 参数 | 含义 |
+| ---- | ---- |
+| （无） | 跑默认「安全子集」：所有**不依赖构建产物、不吃大内存**的门禁（当前 **17 道**） |
+| `--all` | 跑全部门禁（当前 **21 条清单项**，含被跳过项） |
+| `--only <id[,id]>` | 只跑指定 `id`；未知 `id` → **exit 2** |
+| `--list` | 只列清单不执行；与 `--json` 同用时输出 JSON 清单 |
+| `--json` | stdout 输出纯 JSON 汇总（`total/passed/failed/skipped/ok/results[]`） |
+| `--timeout <秒>` | 覆盖所有门禁的默认超时（正整数） |
+
+### 退出码
+
+| 退出码 | 含义 |
+| ------ | ---- |
+| `0` | 全部通过（**被跳过的门禁不算失败**，但会在输出里明确标注 SKIP + 原因） |
+| `1` | 至少一道门禁失败或超时 |
+| `2` | 参数错误（未知参数、未知 gate id、非法 `--timeout`、缺 `--only` 值） |
+
+### 清单结构
+
+清单是**声明式**的（`GATES` 数组），每项包含：
+
+| 字段 | 说明 |
+| ---- | ---- |
+| `id` | 机器可读标识（如 `openapi-lint`），`--only` 用它 |
+| `title` | 中文标题 |
+| `section` | 追溯到本手册的章节（§1️⃣…§7.7） |
+| `argv` | 命令参数数组（**不用 shell**，避免引号/转义问题） |
+| `expectExit` | 期望退出码（默认 0） |
+| `timeout` | 单道门禁的独立超时（秒） |
+| `requires` | `none` / `build` / `memory` / `manual` —— 外部环境要求 |
+| `default` | 是否纳入默认安全子集 |
+| `skipReason` | 被跳过时的**原因说明**（不得假装通过） |
+| `failSemantics` | 该门禁的**失败语义**（什么退出码代表什么失败）；R341-C 起新增，缺失时 `--list` 也会提示 |
+
+### 关键口径
+
+- **单道失败不中断其余**：所有门禁依次跑完，最后统一汇总；有失败则退出码 1。
+- **每道门禁独立超时**：超时按**失败**计入并标注「超时（>Ns）」，不会拖死整轮。子进程以 `detached: true` 启动，超时**整组 kill**（vitest / tsc 会 fork 子进程）。
+- **node:test 层与 Vitest 层是两条独立门禁**（`script-units-node` / `script-units-vitest`）：
+  - `script-units-node` 用**显式文件清单**（`node --test <file...>`），**绝不用 `scripts/*.test.mjs` 通配符** —— 通配符会把 Vitest 用例（`gen-env-doc-table.test.mjs`，用的是 `describe/it`）卷进来，在 node:test 下抛 `TypeError: Cannot read properties of undefined (reading 'config')` 而**假红**。
+  - `script-units-vitest` 必须用 `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs`（等价 `npx vitest run ...`）。
+  - 该约束由 `scripts/run-quality-gates.test.mjs` 的回归断言守住（Vitest 文件不得出现在 node:test 门禁命令里）。
+- **统一执行器与磁盘实测同源（单点事实源）**：`scripts/run-quality-gates.mjs` 的 `NODE_TEST_FILES` / `VITEST_FILES` 与 `scripts/ci/run-script-tests.cjs` 的**磁盘实测分层**口径一致 —— CI 跑什么，本地执行器就跑什么，两边结论对得上。新增脚本单测时：
+  - node:test 用例 → 无需改清单（`run-script-tests.cjs` 自动按 import 实测纳入），但**要**登记进 `scripts/run-quality-gates.mjs` 的 `NODE_TEST_FILES`；
+  - Vitest 用例 → **两处都要登记**：`scripts/run-quality-gates.mjs` 的 `VITEST_FILES` + `.github/workflows/script-tests.yml` 的 `VITEST_TEST_FILES`。
+  - **都不要改成通配符**。
+- **CI 执行位置**：node:test 层由 `.github/workflows/ci.yml` 的 `script-tests` job 执行（`node scripts/ci/run-script-tests.cjs`）；Vitest 层由 `.github/workflows/script-tests.yml` 的 `script-tests-vitest` job 执行（`pnpm exec vitest run ...`）。两者都是**硬门**（无 `continue-on-error`、无 `|| true`）。详见 §7.6。
+- **「已写但没人跑」不允许静默发生（R341-C）**：仓内凡**未收录**为门禁的检查器，必须在 `scripts/run-quality-gates.mjs` 的 `UNREGISTERED_CHECKER_RATIONALE` 里**逐一写明豁免理由**；`--list` 会把豁免清单（当前 **17 个**）打印出来。新增检查器脚本时，请同步决定「收录为门禁」还是「写豁免理由」，**二者必居其一**。详见 §7.9–§7.12 新收录的 4 道门禁。
+- **文档与执行器的计数必须一致（R342-C）**：本手册「一览表」的 **21 行** ↔ 执行器 `GATES` 的 **21 项**，映射见上文「一览表 ↔ 执行器门禁 id 对照」。**改动任一侧都要同步另一侧**，并在报告里贴 `node scripts/run-quality-gates.mjs --list` 的实测计数 —— 避免再出现「文档写 15 道、执行器跑 21 道」的静默漂移。
+
+### 默认跳过的门禁及原因
+
+| 门禁 id | requires | 跳过原因 |
+| -------- | -------- | -------- |
+| `type-check` | `memory` | 全量 `tsc --noEmit` 在本机 7.8GiB 内存下有 **OOM 风险**（R267-D 已证）；请带 `NODE_OPTIONS=--max-old-space-size=8192` 手工跑 |
+| `unit-tests` | `memory` | 全量 `vitest run` 同样吃大内存；请分片 `npx vitest run <dir>` 手工跑 |
+| `bundle-size` | `build` | 需要先 `npm run build` 产出 `.next/build-manifest.json`；**执行器不代跑构建**（缺产物会报「Chunks exist but no eager chunks were collected」假红） |
+| `zero-direct-test` | `manual` | 仓库内**无自动化脚本**，v3 口径需按 §6.1 规则现场重扫 |
+
+> `--all`（以及显式 `--only <memory 类 id>`）会**尝试**跑 `memory` 类门禁（`type-check` / `unit-tests`），OOM / 被 kill 会**如实计入失败**；`build` / `manual` 类在任何模式下都跳过并写明原因。
+
+### 已知限制
+
+- 执行器**不负责** `npm run build`、不负责内存参数调优 —— 这些仍需人工按上文命令跑。
+- `lint` / `circular-deps` 单道耗时较长（本机实测约 3 分钟量级），默认子集整轮约 5–8 分钟。
+- 退出码语义只区分「全过 / 有失败 / 参数错」，不区分失败类型（门禁级失败原因见失败摘要）。
+
+---
+
 ## 附：文档自动清单门禁（docs/INDEX.md）
 
 ```bash
@@ -266,11 +842,34 @@ node scripts/gen-docs-index.mjs --write   # 写入（新增/删除 docs 下文�
 
 ## 收口复核清单（每路子代理报告应贴的复现结果）
 
+> **推荐入口（R337-C 起）**：先跑统一执行器的默认安全子集，它已覆盖下列清单里除「类型检查 / 单元测试 / bundle size」之外的全部门禁：
+>
+> ```bash
+> node scripts/run-quality-gates.mjs              # 默认安全子集（17 道）
+> node scripts/run-quality-gates.mjs --all        # 补跑需大内存/需构建的门禁
+> node scripts/run-quality-gates.mjs --json       # 需要把汇总贴进报告时用
+> ```
+>
+> 报告里贴执行器的表格输出 + 失败摘要即可；**仍需人工补跑**的三项（类型检查 / 单元测试 / bundle size）见下方清单。
+
 完成工作前逐项复跑并把真实结果写进报告（禁止编造数字）：
 
 - [ ] `npx tsc --noEmit --incremental false`（带 `--max-old-space-size=8192`）→ 0 错误
 - [ ] `npx madge --circular --extensions ts,tsx --ts-config ./tsconfig.json src/` → 无环
 - [ ] `npx eslint src` → errors = 0、warnings ≤ 6（或写明夹具残留与理由）
 - [ ] 定向 `npx vitest run <受影响目录>` → 全绿（写清子集范围）
-- [ ] （涉及构建时）`npm run build:check` → 三档阈值全绿（写明 eager 数与超限项）
+- [ ] （涉及构建时）`npm run build:check` → 三档阈值全绿（写明 eager 数与超限项；急加载上限 **500KB** / 懒加载病态上限 **2MB** / 服务端 **300KB**）
 - [ ] （改文档时）`node scripts/gen-docs-index.mjs --check` → 一致
+- [ ] `node scripts/check-env-example.mjs` → 退出码 0（无「缺少变量」/「未登记 env-catalog」）
+- [ ] `node scripts/generate-openapi-paths.mjs --check` → 4 项严格校验全过
+- [ ] `node scripts/openapi-lint.mjs --strict` → error 0 / warning 0
+- [ ] `node scripts/openapi-sync.mjs --strict` → 路径 138/138、方法 243/243
+- [ ] `node scripts/ci/gate-registry-check.cjs` → Registered 36 / Unregistered 0
+- [ ] `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` → 零测试路由 0
+- [ ] 脚本单测层 → node:test 层**全绿、0 失败**（用例总数以当次实测为准）+ `pnpm exec vitest run scripts/gen-env-doc-table.test.mjs` 全绿（**绝不用裸通配符 `node --test scripts/*.test.mjs`**）
+- [ ] 环境变量总表同步 → `node scripts/gen-env-doc-table.mjs --check` → exit 0
+- [ ] 环境变量示例生成物同步 → `node scripts/generate-env-examples.mjs --check` → exit 0
+- [ ] 裸数值解析守卫 → `node scripts/check-numeric-parse.mjs --json` → `violations: []`、exit 0（详见 7.9）
+- [ ] i18n key 静态审计 → `node scripts/check-i18n-keys.mjs` → 「没有新增缺失 key。」、exit 0（详见 7.10）
+- [ ] next/image 加载属性守卫 → `node scripts/check-image-loading.mjs` → `checked=33 failures=0`、exit 0（详见 7.11）
+- [ ] PWA 资产校验 → `node scripts/validate-pwa.js` → `TOTAL: 19/19 checks passed`、exit 0（详见 7.12）

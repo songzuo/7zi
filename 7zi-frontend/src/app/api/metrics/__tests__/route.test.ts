@@ -125,7 +125,10 @@ describe('Metrics API - GET /api/metrics', () => {
   })
 
   it('production 且未配置 METRICS_TOKEN 应 fail-closed 返回 401', async () => {
-    process.env.NODE_ENV = 'production'
+    // NODE_ENV 在类型定义上是只读属性，直接赋值会触发 TS2540；
+    // vi.stubEnv 是 vitest 官方的环境变量替身 API，行为与直接赋值等价
+    // （afterEach 里的 process.env 快照还原同样会把它复原）。
+    vi.stubEnv('NODE_ENV', 'production')
     delete process.env.METRICS_TOKEN
 
     const response = await GET(metricsReq())

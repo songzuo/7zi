@@ -77,13 +77,13 @@ function buildEnvExample(used) {
 
   const legacy = [
     BAR,
-    '# 保留项（当前源码未直接读取，为兼容历史部署保留）',
+    '# 保留项（不被 src/ 直接读取，但被 deploy/ 与 monitoring/ 的 compose 编排消费，勿删）',
     BAR,
   ];
-  for (const [name, desc, , sample] of LEGACY_ONLY) {
+  for (const [name, desc, level, sample] of LEGACY_ONLY) {
     legacy.push('');
     legacy.push(`# ${desc}`);
-    legacy.push(`# [${LEVEL_LABEL.optional}] ${name}`);
+    legacy.push(`# [${LEVEL_LABEL[level] ?? LEVEL_LABEL.optional}] ${name}`);
     legacy.push(`${name}=${sample}`);
   }
   legacy.push('');
@@ -163,13 +163,13 @@ function buildProdExample(used) {
 
   const legacy = [
     BAR,
-    '# 保留项（当前源码未直接读取，为兼容历史部署保留）',
+    '# 保留项（不被 src/ 直接读取，但被 deploy/ 与 monitoring/ 的 compose 编排消费，勿删）',
     BAR,
   ];
-  for (const [name, desc, , sample] of LEGACY_ONLY) {
+  for (const [name, desc, level, sample] of LEGACY_ONLY) {
     legacy.push('');
     legacy.push(`# ${desc}`);
-    legacy.push(`# [${LEVEL_LABEL.optional}] ${name}`);
+    legacy.push(`# [${LEVEL_LABEL[level] ?? LEVEL_LABEL.optional}] ${name}`);
     legacy.push(`${name}=${sample}`);
   }
   legacy.push('');

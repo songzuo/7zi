@@ -114,6 +114,8 @@ export function OptimizedImage({
               width={width || 640}
               height={height || 480}
               unoptimized
+              loading="lazy"
+              decoding="async"
               className="h-full w-full scale-110 object-cover blur-sm"
               aria-hidden="true"
             />

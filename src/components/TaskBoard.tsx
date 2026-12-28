@@ -169,6 +169,8 @@ const TaskCardBase: React.FC<TaskCardProps> = ({ issue }) => {
                   width={16}
                   height={16}
                   sizes="16px"
+                  loading="lazy"
+                  decoding="async"
                   className="rounded-full"
                   unoptimized
                 />

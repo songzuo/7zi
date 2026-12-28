@@ -47,11 +47,21 @@ vi.mock('@/lib/services/notification', () => ({
 
 const listen = vi.fn()
 
-vi.mock('http', () => ({
-  createServer: vi.fn(() => ({
+// Node 的 'http' 在 ESM interop 下同时提供具名导出与 default 导出。
+// 这里若只给具名导出，传递依赖（socket.io 内部 `import http from 'http'`）
+// 在 vitest 4 上会抛 `No "default" export is defined on the "http" mock`，
+// 导致整个测试文件加载失败（vitest 5 宽容、vitest 4 严格 → 跨大版本结果不一致）。
+// 补齐 default 导出（与真实模块形状一致）后，两个 vitest 大版本行为统一，
+// 用例逻辑与断言均未改动。
+vi.mock('http', () => {
+  const createServer = vi.fn(() => ({
     listen: (...args: unknown[]) => listen(...args),
-  })),
-}))
+  }))
+  return {
+    createServer,
+    default: { createServer },
+  }
+})
 
 import { GET, POST } from '../route'
 

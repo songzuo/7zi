@@ -20,8 +20,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { scanEnvUsage, parseEnvKeys } from './env-scan.mjs';
-import { GROUPS, LEGACY_ONLY } from './env-catalog.mjs';
+import { scanEnvUsage, parseEnvKeys, collectDeploymentEnvRefs } from './env-scan.mjs';
+import { GROUPS } from './env-catalog.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -89,7 +89,6 @@ function main() {
   // 目录登记的变量及其级别（dev 级不要求出现在生产示例文件中）
   const catalogLevel = new Map();
   for (const g of GROUPS) for (const [name, , level] of g.entries) catalogLevel.set(name, level);
-  for (const [name, , level] of LEGACY_ONLY) if (!catalogLevel.has(name)) catalogLevel.set(name, level);
 
   const missingEnv = used.filter((v) => !envKeys.has(v));
   // dev 级变量仅要求出现在 .env.example，不强制出现在 .env.production.example
@@ -98,6 +97,16 @@ function main() {
   );
   // 源码在用但目录未登记的变量（需要人工补用途与级别）
   const uncataloged = used.filter((v) => !catalogLevel.has(v));
+
+  // 部署编排层引用（source ∪ deployment）
+  const deploymentRefs = collectDeploymentEnvRefs(ROOT);
+  const deploymentNames = new Set(deploymentRefs.map((r) => r.name));
+  const usedBySource = new Set(usage.keys());
+  const combinedUsed = new Set([...usedBySource, ...deploymentNames]);
+  const missingDeploy = combinedUsed.filter(
+    (v) => !envKeys.has(v) && !prodKeys.has(v) && catalogLevel.get(v) !== 'dev',
+  );
+  const ENV_DEPLOY_REF_MISSING = 'ENV-DEPLOY-REF-MISSING';
 
   // 示例文件中声明但代码未读取的（仅提示，不作为失败条件）
   const unusedEnv = [...envKeys].filter((v) => !usage.has(v)).sort();
@@ -109,7 +118,11 @@ function main() {
   // 真实值文件：仅检查存在性，不读取内容（用于提醒确认 .gitignore 覆盖）
   const realValueFilesPresent = FORBIDDEN_FILES.filter((f) => fs.existsSync(path.join(ROOT, f)));
 
-  const failed = missingEnv.length > 0 || missingProd.length > 0 || leaks.length > 0;
+  const failed =
+    missingEnv.length > 0 ||
+    missingProd.length > 0 ||
+    leaks.length > 0 ||
+    missingDeploy.length > 0;
 
   const result = {
     ok: !failed,
@@ -125,9 +138,10 @@ function main() {
       unused: unusedProd,
     },
     possibleSecretLeaks: leaks,
-    // 与 missing* 区分：这些变量可能已写入示例文件，但尚未在 env-catalog 登记用途与级别。
     uncataloged,
     realValueFilesPresent,
+    deployRefMissing: missingDeploy,
+    missingDeployCount: missingDeploy.length,
   };
 
   if (asJson) {
@@ -162,6 +176,15 @@ function main() {
   if (leaks.length) {
     console.log(`✖ 示例文件中疑似包含真实凭据 ${leaks.length} 处（不打印值）:`);
     for (const l of leaks) console.log(`   - ${l.file}:${l.line}  KEY=${l.key}`);
+    console.log('');
+  }
+
+  if (missingDeploy.length) {
+    console.log(`✖ ${ENV_DEPLOY_REF_MISSING}: ${missingDeploy.length} 个变量在示例文件中未声明（已在源码或编排中引用）:`);
+    for (const v of missingDeploy) {
+      const where = [...(usage.get(v) ?? [])].slice(0, 2).join(', ');
+      console.log(`   - ${v}   (引用: ${where})`);
+    }
     console.log('');
   }
 

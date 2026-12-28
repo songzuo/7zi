@@ -447,12 +447,6 @@ components:
 # 本段由 scripts/generate-openapi-paths.mjs 生成，请勿手工编辑。
 # 改动请编辑生成脚本元数据表后重新运行：`node scripts/generate-openapi-paths.mjs`
 # 校验：`node scripts/openapi-sync.mjs --strict`（OpenAPI 路径 vs src/app/api 实际 route 文件）
-# 本段由 scripts/generate-openapi-paths.mjs 生成，请勿手工编辑。
-# 改动请编辑生成脚本元数据表后重新运行：`node scripts/generate-openapi-paths.mjs`
-# 校验：`node scripts/openapi-sync.mjs --strict`（OpenAPI 路径 vs src/app/api 实际 route 文件）
-# 本段由 scripts/generate-openapi-paths.mjs 生成，请勿手工编辑。
-# 改动请编辑生成脚本元数据表后重新运行：`node scripts/generate-openapi-paths.mjs`
-# 校验：`node scripts/openapi-sync.mjs --strict`（OpenAPI 路径 vs src/app/api 实际 route 文件）
 paths:
   /health:
     get:
@@ -566,8 +560,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthSessionResponse"
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
           description: 凭据错误
           content:
@@ -580,11 +573,9 @@ paths:
                   code: AUTH_FAILED
                   message: Invalid email or password
         "429":
-          "429":
-            $ref: "#/components/responses/RateLimited"
+          $ref: "#/components/responses/RateLimited"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/login/route.ts
   /auth/register:
@@ -608,8 +599,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthSessionResponse"
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "409":
           description: 邮箱已存在（以实现 message/code 为准）
           content:
@@ -617,8 +607,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/register/route.ts
   /auth/refresh:
@@ -655,14 +644,11 @@ paths:
                         type: string
                         format: date-time
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/refresh/route.ts
   /auth/token:
@@ -753,14 +739,11 @@ paths:
                       user:
                         $ref: "#/components/schemas/User"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "429":
-          "429":
-            $ref: "#/components/responses/RateLimited"
+          $ref: "#/components/responses/RateLimited"
       x-implementation-status: verified
       x-source: src/app/api/auth/me/route.ts
   /auth/logout:
@@ -774,11 +757,9 @@ paths:
         "200":
           description: 已登出并清理 Cookie，响应为统一成功格式
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
       x-implementation-status: verified
       x-source: src/app/api/auth/logout/route.ts
   /auth/permissions:
@@ -832,11 +813,9 @@ paths:
                     type: object
                     additionalProperties: true
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/permissions/route.ts
   /auth/change-password:
@@ -869,17 +848,13 @@ paths:
         "200":
           description: 密码已更新，所有令牌已吊销
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/change-password/route.ts
   /auth/audit-logs:
@@ -988,14 +963,11 @@ paths:
                     type: object
                     additionalProperties: true
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/auth/audit-logs/route.ts
   /user/preferences:
@@ -1026,11 +998,9 @@ paths:
                   data:
                     $ref: "#/components/schemas/UserPreferences"
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/preferences/route.ts
     post:
@@ -1049,14 +1019,11 @@ paths:
         "201":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "409":
-          "409":
-            $ref: "#/components/responses/Conflict"
+          $ref: "#/components/responses/Conflict"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/preferences/route.ts
     put:
@@ -1077,11 +1044,9 @@ paths:
         "201":
           description: 不存在故新建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/preferences/route.ts
     delete:
@@ -1110,17 +1075,13 @@ paths:
                   data:
                     $ref: "#/components/schemas/UserPreferences"
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/preferences/route.ts
   /user/settings:
@@ -1154,20 +1115,15 @@ paths:
                     type: object
                     additionalProperties: true
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/settings/route.ts
     put:
@@ -1187,20 +1143,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/settings/route.ts
     patch:
@@ -1220,20 +1171,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/settings/route.ts
     post:
@@ -1252,17 +1198,13 @@ paths:
         "200":
           description: 已重置
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/settings/route.ts
   /users/settings:
@@ -1276,14 +1218,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/users/settings/route.ts
     put:
@@ -1303,17 +1242,13 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/users/settings/route.ts
     patch:
@@ -1333,17 +1268,13 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/users/settings/route.ts
     post:
@@ -1356,14 +1287,11 @@ paths:
         "200":
           description: 已重置
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/users/settings/route.ts
   /user/avatar:
@@ -1389,17 +1317,13 @@ paths:
         "200":
           description: 已上传
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/avatar/route.ts
     delete:
@@ -1411,14 +1335,11 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/user/avatar/route.ts
   /tasks:
@@ -1505,11 +1426,9 @@ paths:
                   data:
                     $ref: "#/components/schemas/PaginatedTasks"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "429":
-          "429":
-            $ref: "#/components/responses/RateLimited"
+          $ref: "#/components/responses/RateLimited"
       x-implementation-status: verified
       x-source: src/app/api/tasks/route.ts
     post:
@@ -1527,11 +1446,9 @@ paths:
         "201":
           description: 已创建，返回 Task
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
       x-implementation-status: verified
       x-source: src/app/api/tasks/route.ts
   /metrics/performance:
@@ -1583,11 +1500,9 @@ paths:
                     type: string
                     format: date-time
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/metrics/performance/route.ts
   /metrics/prometheus:
@@ -1607,8 +1522,7 @@ paths:
         "401":
           description: unauthorized
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/metrics/prometheus/route.ts
   /monitoring/apm:
@@ -1627,8 +1541,7 @@ paths:
                 additionalProperties: true
                 description: APM 状态快照
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/monitoring/apm/route.ts
     head:
@@ -1640,8 +1553,7 @@ paths:
         "200":
           description: 存活即 200
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/monitoring/apm/route.ts
   /monitoring/realtime:
@@ -1655,8 +1567,7 @@ paths:
         "200":
           description: 实时监控服务状态
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/monitoring/realtime/route.ts
   /performance/metrics:
@@ -1670,11 +1581,9 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/metrics/route.ts
     post:
@@ -1693,14 +1602,11 @@ paths:
         "201":
           description: 已记录
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/metrics/route.ts
     delete:
@@ -1712,11 +1618,9 @@ paths:
         "200":
           description: 已清空
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/metrics/route.ts
   /performance/report:
@@ -1729,11 +1633,9 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/report/route.ts
   /performance/alerts:
@@ -1746,11 +1648,9 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/alerts/route.ts
     post:
@@ -1769,14 +1669,11 @@ paths:
         "201":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/alerts/route.ts
     put:
@@ -1795,17 +1692,13 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/alerts/route.ts
     delete:
@@ -1817,14 +1710,11 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/alerts/route.ts
   /performance/clear:
@@ -1838,14 +1728,11 @@ paths:
         "200":
           description: 已清空
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/performance/clear/route.ts
   /analytics/metrics:
@@ -1859,11 +1746,9 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/analytics/metrics/route.ts
     post:
@@ -1882,11 +1767,9 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/analytics/metrics/route.ts
   /analytics/export:
@@ -1899,11 +1782,9 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/analytics/export/route.ts
     post:
@@ -1922,11 +1803,9 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/analytics/export/route.ts
   /v2/permissions:
@@ -1955,14 +1834,11 @@ paths:
                     type: object
                     additionalProperties: true
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/route.ts
     post:
@@ -2005,17 +1881,13 @@ paths:
         "200":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/route.ts
   /v2/permissions/{permissionId}:
@@ -2042,20 +1914,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/[permissionId]/route.ts
     delete:
@@ -2074,17 +1941,13 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/[permissionId]/route.ts
   /v2/permissions/roles:
@@ -2112,14 +1975,11 @@ paths:
                     type: object
                     additionalProperties: true
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/route.ts
     post:
@@ -2155,17 +2015,13 @@ paths:
         "200":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/route.ts
   /v2/permissions/roles/{roleId}:
@@ -2185,17 +2041,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
     put:
@@ -2221,20 +2073,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
     delete:
@@ -2253,17 +2100,13 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/route.ts
   /v2/permissions/roles/{roleId}/permissions:
@@ -2283,17 +2126,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/permissions/route.ts
     post:
@@ -2319,17 +2158,13 @@ paths:
         "200":
           description: 已授予
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/permissions/route.ts
     delete:
@@ -2355,17 +2190,13 @@ paths:
         "200":
           description: 已撤销
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/roles/[roleId]/permissions/route.ts
   /v2/permissions/user/{id}:
@@ -2385,17 +2216,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/user/[id]/route.ts
   /v2/permissions/assign-role:
@@ -2428,17 +2255,13 @@ paths:
         "200":
           description: 已分配
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/assign-role/route.ts
   /v2/permissions/remove-role:
@@ -2467,17 +2290,13 @@ paths:
         "200":
           description: 已移除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/remove-role/route.ts
   /v2/permissions/audit:
@@ -2490,14 +2309,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/audit/route.ts
   /v2/permissions/audit/export:
@@ -2510,14 +2326,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v2/permissions/audit/export/route.ts
   /rbac/roles:
@@ -2530,14 +2343,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/route.ts
     post:
@@ -2556,17 +2366,13 @@ paths:
         "201":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/route.ts
   /rbac/roles/{roleId}:
@@ -2586,17 +2392,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/route.ts
     put:
@@ -2622,20 +2424,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/route.ts
     delete:
@@ -2654,17 +2451,13 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/route.ts
   /rbac/roles/{roleId}/permissions:
@@ -2684,17 +2477,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/permissions/route.ts
     post:
@@ -2720,17 +2509,13 @@ paths:
         "200":
           description: 已添加
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/permissions/route.ts
     delete:
@@ -2756,17 +2541,13 @@ paths:
         "200":
           description: 已移除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/roles/[roleId]/permissions/route.ts
   /rbac/permissions:
@@ -2779,14 +2560,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/permissions/route.ts
   /rbac/system:
@@ -2799,14 +2577,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/system/route.ts
     post:
@@ -2825,17 +2600,13 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/system/route.ts
     delete:
@@ -2847,14 +2618,11 @@ paths:
         "200":
           description: 已重置
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/system/route.ts
   /rbac/users/{userId}/roles:
@@ -2874,17 +2642,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/users/[userId]/roles/route.ts
     post:
@@ -2910,17 +2674,13 @@ paths:
         "200":
           description: 已分配
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/users/[userId]/roles/route.ts
     delete:
@@ -2939,17 +2699,13 @@ paths:
         "200":
           description: 已移除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/users/[userId]/roles/route.ts
   /rbac/users/{userId}/permissions:
@@ -2969,17 +2725,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/users/[userId]/permissions/route.ts
     post:
@@ -3005,17 +2757,13 @@ paths:
         "200":
           description: 已授予
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rbac/users/[userId]/permissions/route.ts
   /admin/rate-limit/rules:
@@ -3028,14 +2776,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/rules/route.ts
     post:
@@ -3054,17 +2799,13 @@ paths:
         "201":
           description: 已创建
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/rules/route.ts
     options:
@@ -3095,17 +2836,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/rules/[id]/route.ts
     put:
@@ -3131,20 +2868,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/rules/[id]/route.ts
     delete:
@@ -3163,17 +2895,13 @@ paths:
         "200":
           description: 已删除
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/rules/[id]/route.ts
     options:
@@ -3182,6 +2910,13 @@ paths:
       summary: CORS 预检
       operationId: optionsRateLimitRule
       security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 规则 ID
+          schema:
+            type: string
       responses:
         "200":
           description: 预检响应
@@ -3197,14 +2932,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/rate-limit/statistics/route.ts
     options:
@@ -3228,14 +2960,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/security/blacklist/route.ts
     post:
@@ -3254,17 +2983,13 @@ paths:
         "201":
           description: 已加入
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/admin/security/blacklist/route.ts
     options:
@@ -3288,11 +3013,9 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rate-limit/route.ts
     post:
@@ -3311,17 +3034,13 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rate-limit/route.ts
   /audit/logs:
@@ -3334,14 +3053,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/audit/logs/route.ts
   /audit/logs/{id}:
@@ -3361,17 +3077,13 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/audit/logs/[id]/route.ts
   /audit/export:
@@ -3384,14 +3096,11 @@ paths:
         "200":
           description: OK
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/audit/export/route.ts
   /projects:
@@ -3470,8 +3179,7 @@ paths:
                     type: string
                     format: date-time
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
       x-implementation-status: verified
       x-source: src/app/api/status/route.ts
   /a2a/jsonrpc:
@@ -3494,20 +3202,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/jsonrpc/route.ts
   /a2a/queue:
@@ -3520,20 +3223,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/queue/route.ts
     get:
@@ -3545,20 +3243,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/queue/route.ts
     post:
@@ -3570,20 +3263,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/queue/route.ts
   /a2a/registry:
@@ -3596,20 +3284,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/route.ts
     post:
@@ -3621,20 +3304,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/route.ts
   /a2a/registry/{id}:
@@ -3653,20 +3331,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/[id]/route.ts
     get:
@@ -3684,20 +3357,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/[id]/route.ts
     patch:
@@ -3715,20 +3383,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/[id]/route.ts
     put:
@@ -3746,20 +3409,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/[id]/route.ts
   /a2a/registry/{id}/heartbeat:
@@ -3778,20 +3436,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/a2a/registry/[id]/heartbeat/route.ts
   /backup:
@@ -3804,20 +3457,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/backup/route.ts
     post:
@@ -3829,20 +3477,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/backup/route.ts
   /backup/{id}:
@@ -3861,20 +3504,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/backup/[id]/route.ts
     get:
@@ -3892,20 +3530,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/backup/[id]/route.ts
   /contact:
@@ -3919,20 +3552,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/contact/route.ts
   /csp-violation:
@@ -3946,20 +3574,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/csp-violation/route.ts
     post:
@@ -3972,20 +3595,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/csp-violation/route.ts
   /csrf-token:
@@ -3999,20 +3617,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/csrf-token/route.ts
     post:
@@ -4025,20 +3638,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/csrf-token/route.ts
   /data/export:
@@ -4051,20 +3659,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/data/export/route.ts
     post:
@@ -4076,20 +3679,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/data/export/route.ts
   /data/import:
@@ -4102,20 +3700,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/data/import/route.ts
     post:
@@ -4127,20 +3720,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/data/import/route.ts
   /database/health:
@@ -4153,20 +3741,25 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/database/health/route.ts
+    options:
+      tags:
+        - Database
+      summary: CORS 预检：数据库健康检查
+      operationId: optionsDatabaseHealth
+      responses:
+        "200":
+          description: 预检响应
       x-implementation-status: verified
       x-source: src/app/api/database/health/route.ts
   /database/optimize:
@@ -4179,20 +3772,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/database/optimize/route.ts
     post:
@@ -4204,20 +3792,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/database/optimize/route.ts
     put:
@@ -4229,20 +3812,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/database/optimize/route.ts
   /demo/task-status:
@@ -4255,20 +3833,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/demo/task-status/route.ts
     post:
@@ -4280,20 +3853,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/demo/task-status/route.ts
   /export/async:
@@ -4306,20 +3874,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/async/route.ts
   /export/jobs:
@@ -4332,20 +3895,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/jobs/route.ts
   /export/jobs/{jobId}:
@@ -4364,20 +3922,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/jobs/[jobId]/route.ts
     get:
@@ -4395,20 +3948,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/jobs/[jobId]/route.ts
   /export/jobs/{jobId}/download:
@@ -4427,20 +3975,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/jobs/[jobId]/download/route.ts
   /export/sync:
@@ -4453,20 +3996,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/sync/route.ts
     post:
@@ -4478,20 +4016,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/export/sync/route.ts
   /feedback:
@@ -4504,20 +4037,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/route.ts
     patch:
@@ -4529,20 +4057,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/route.ts
     post:
@@ -4554,20 +4077,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/route.ts
   /feedback/{id}:
@@ -4586,20 +4104,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/[id]/route.ts
     get:
@@ -4617,20 +4130,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/[id]/route.ts
     patch:
@@ -4648,20 +4156,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/feedback/[id]/route.ts
   /github/commits:
@@ -4674,20 +4177,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/github/commits/route.ts
   /github/issues:
@@ -4700,20 +4198,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/github/issues/route.ts
   /import:
@@ -4726,20 +4219,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/import/route.ts
     post:
@@ -4751,20 +4239,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/import/route.ts
   /import/preview:
@@ -4777,20 +4260,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/import/preview/route.ts
   /import/{taskId}:
@@ -4809,20 +4287,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/import/[taskId]/route.ts
     get:
@@ -4840,20 +4313,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/import/[taskId]/route.ts
   /issues/{number}:
@@ -4872,20 +4340,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/issues/[number]/route.ts
   /issues/{number}/assignees:
@@ -4904,20 +4367,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/issues/[number]/assignees/route.ts
   /issues/{number}/labels:
@@ -4936,20 +4394,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/issues/[number]/labels/route.ts
   /issues/{number}/state:
@@ -4968,20 +4421,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/issues/[number]/state/route.ts
   /multimodal/audio:
@@ -4994,20 +4442,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/multimodal/audio/route.ts
     post:
@@ -5019,20 +4462,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/multimodal/audio/route.ts
   /multimodal/image:
@@ -5045,20 +4483,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/multimodal/image/route.ts
     post:
@@ -5070,22 +4503,211 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/multimodal/image/route.ts
+  /notifications:
+    get:
+      tags:
+        - Notifications
+      summary: 查询：通知列表与创建
+      operationId: getNotifications
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/route.ts
+    post:
+      tags:
+        - Notifications
+      summary: 创建/提交：通知列表与创建
+      operationId: postNotifications
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/route.ts
+  /notifications/bulk:
+    post:
+      tags:
+        - Notifications
+      summary: 创建/提交：批量通知操作
+      operationId: postNotificationsBulk
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/bulk/route.ts
+  /notifications/{id}:
+    delete:
+      tags:
+        - Notifications
+      summary: 删除：通知详情 / 更新 / 删除
+      operationId: deleteNotificationsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已删除
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/[id]/route.ts
+    get:
+      tags:
+        - Notifications
+      summary: 查询：通知详情 / 更新 / 删除
+      operationId: getNotificationsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/[id]/route.ts
+    patch:
+      tags:
+        - Notifications
+      summary: 局部更新：通知详情 / 更新 / 删除
+      operationId: patchNotificationsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已更新
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/notifications/[id]/route.ts
+  /projects/{id}:
+    delete:
+      tags:
+        - Projects
+      summary: 删除：项目详情 / 删除
+      operationId: deleteProjectsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已删除
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/projects/[id]/route.ts
+    get:
+      tags:
+        - Projects
+      summary: 查询：项目详情 / 删除
+      operationId: getProjectsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/projects/[id]/route.ts
   /ratings:
     get:
       tags:
@@ -5096,20 +4718,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/route.ts
     post:
@@ -5121,20 +4738,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/route.ts
   /ratings/{id}:
@@ -5153,20 +4765,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/[id]/route.ts
     get:
@@ -5184,20 +4791,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/[id]/route.ts
     patch:
@@ -5215,20 +4817,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/[id]/route.ts
   /ratings/{id}/helpful:
@@ -5247,20 +4844,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/ratings/[id]/helpful/route.ts
   /rca/analyze/{incidentId}:
@@ -5279,20 +4871,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/analyze/[incidentId]/route.ts
     post:
@@ -5310,20 +4897,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/analyze/[incidentId]/route.ts
   /rca/knowledge:
@@ -5336,20 +4918,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/knowledge/route.ts
     get:
@@ -5361,20 +4938,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/knowledge/route.ts
     post:
@@ -5386,20 +4958,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/knowledge/route.ts
     put:
@@ -5411,20 +4978,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/knowledge/route.ts
   /rca/propagation/{incidentId}:
@@ -5443,20 +5005,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/propagation/[incidentId]/route.ts
     post:
@@ -5474,20 +5031,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/rca/propagation/[incidentId]/route.ts
   /reports/custom:
@@ -5500,20 +5052,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/reports/custom/route.ts
   /reports/generate:
@@ -5526,20 +5073,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/reports/generate/route.ts
     post:
@@ -5551,20 +5093,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/reports/generate/route.ts
   /reports/templates:
@@ -5577,20 +5114,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/reports/templates/route.ts
   /revalidate:
@@ -5603,20 +5135,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/revalidate/route.ts
     post:
@@ -5628,20 +5155,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/revalidate/route.ts
   /search:
@@ -5654,20 +5176,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/route.ts
   /search/autocomplete:
@@ -5680,20 +5197,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/autocomplete/route.ts
   /search/history:
@@ -5706,20 +5218,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/history/route.ts
     get:
@@ -5731,20 +5238,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/history/route.ts
     post:
@@ -5756,20 +5258,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/history/route.ts
   /search/v2:
@@ -5782,20 +5279,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/v2/route.ts
     post:
@@ -5807,20 +5299,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/search/v2/route.ts
   /sentry-test:
@@ -5833,20 +5320,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/sentry-test/route.ts
   /stream/analytics:
@@ -5859,20 +5341,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/stream/analytics/route.ts
   /stream/health:
@@ -5885,22 +5362,79 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/stream/health/route.ts
+  /user/profile:
+    get:
+      tags:
+        - Users
+      summary: 查询：用户资料读取与更新
+      operationId: getUserProfile
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/user/profile/route.ts
+    patch:
+      tags:
+        - Users
+      summary: 局部更新：用户资料读取与更新
+      operationId: patchUserProfile
+      responses:
+        "200":
+          description: 已更新
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/user/profile/route.ts
+  /v1/feedback:
+    get:
+      tags:
+        - Feedback
+      summary: 查询：用户反馈提交与查询
+      operationId: getV1Feedback
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/feedback/route.ts
   /v1/tenants:
     get:
       tags:
@@ -5911,20 +5445,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/route.ts
     post:
@@ -5936,20 +5465,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/route.ts
   /v1/tenants/accept:
@@ -5962,20 +5486,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/accept/route.ts
   /v1/tenants/invite:
@@ -5988,20 +5507,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/invite/route.ts
   /v1/tenants/login:
@@ -6014,20 +5528,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/login/route.ts
   /v1/tenants/switch:
@@ -6040,20 +5549,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/switch/route.ts
   /v1/tenants/transfer:
@@ -6066,22 +5570,150 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/v1/tenants/transfer/route.ts
+  /v1/tenants/{id}:
+    delete:
+      tags:
+        - Tenants
+      summary: 删除：/v1/tenants/{id}
+      operationId: deleteV1TenantsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已删除
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/tenants/[id]/route.ts
+    get:
+      tags:
+        - Tenants
+      summary: 查询：/v1/tenants/{id}
+      operationId: getV1TenantsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/tenants/[id]/route.ts
+    put:
+      tags:
+        - Tenants
+      summary: 更新：/v1/tenants/{id}
+      operationId: putV1TenantsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 已更新
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/tenants/[id]/route.ts
+  /v1/tenants/{id}/quota:
+    get:
+      tags:
+        - Tenants
+      summary: 查询：/v1/tenants/{id}/quota
+      operationId: getV1TenantsIdQuota
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/tenants/[id]/quota/route.ts
+  /v1/tenants/{id}/stats:
+    get:
+      tags:
+        - Tenants
+      summary: 查询：/v1/tenants/{id}/stats
+      operationId: getV1TenantsIdStats
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-implementation-status: verified
+      x-source: src/app/api/v1/tenants/[id]/stats/route.ts
   /vitals:
     delete:
       tags:
@@ -6092,20 +5724,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/vitals/route.ts
     get:
@@ -6117,20 +5744,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/vitals/route.ts
     post:
@@ -6142,20 +5764,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/vitals/route.ts
   /web-vitals:
@@ -6168,20 +5785,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/web-vitals/route.ts
     post:
@@ -6193,20 +5805,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/web-vitals/route.ts
   /workflow:
@@ -6219,20 +5826,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/route.ts
     post:
@@ -6244,20 +5846,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/route.ts
   /workflow/history/export:
@@ -6270,20 +5867,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/history/export/route.ts
   /workflow/{id}:
@@ -6302,20 +5894,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/route.ts
     get:
@@ -6333,20 +5920,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/route.ts
     put:
@@ -6364,20 +5946,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/route.ts
   /workflow/{id}/executions:
@@ -6396,20 +5973,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/executions/route.ts
   /workflow/{id}/executions/{execId}:
@@ -6433,20 +6005,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/executions/[execId]/route.ts
   /workflow/{id}/executions/{execId}/cancel:
@@ -6470,20 +6037,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/executions/[execId]/cancel/route.ts
   /workflow/{id}/history:
@@ -6502,20 +6064,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/history/route.ts
   /workflow/{id}/metrics:
@@ -6534,20 +6091,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/metrics/route.ts
   /workflow/{id}/run:
@@ -6566,20 +6118,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/run/route.ts
     post:
@@ -6597,20 +6144,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/run/route.ts
   /workflow/{id}/stream:
@@ -6629,20 +6171,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/stream/route.ts
   /workflow/{id}/versions:
@@ -6661,20 +6198,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/route.ts
     post:
@@ -6692,20 +6224,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/route.ts
   /workflow/{id}/versions/compare:
@@ -6724,20 +6251,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/compare/route.ts
   /workflow/{id}/versions/settings:
@@ -6756,20 +6278,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/settings/route.ts
     put:
@@ -6787,20 +6304,15 @@ paths:
         "200":
           description: 已更新
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/settings/route.ts
   /workflow/{id}/versions/{versionId}:
@@ -6824,20 +6336,15 @@ paths:
         "200":
           description: 已删除
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/[versionId]/route.ts
     get:
@@ -6860,20 +6367,15 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/[versionId]/route.ts
   /workflow/{id}/versions/{versionId}/rollback:
@@ -6897,19 +6399,14 @@ paths:
         "200":
           description: OK
         "400":
-          "400":
-            $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequest"
         "401":
-          "401":
-            $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/Unauthorized"
         "403":
-          "403":
-            $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/Forbidden"
         "404":
-          "404":
-            $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFound"
         "500":
-          "500":
-            $ref: "#/components/responses/InternalError"
+          $ref: "#/components/responses/InternalError"
       x-implementation-status: verified
       x-source: src/app/api/workflow/[id]/versions/[versionId]/rollback/route.ts

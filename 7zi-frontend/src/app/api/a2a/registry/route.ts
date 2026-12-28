@@ -7,10 +7,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateSecureId } from '@/lib/utils'
 import { agentScheduler } from '@/lib/agents/scheduler/scheduler'
-import type { RegisterAgentRequest } from '@/lib/agents/scheduler/types'
+import type { AgentStatus, RegisterAgentRequest } from '@/lib/agents/scheduler/types'
 import { createSuccessResponse, createErrorResponse } from '@/lib/api/error-handler'
 import { authenticateJWT } from '@/lib/auth/api-auth'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
+
+/** 运行期校验：把 status 收窄为 AgentStatus 联合类型（与 scheduler.updateAgentStatus 对齐）。 */
+function isAgentStatus(value: string): value is AgentStatus {
+  return (['idle', 'busy', 'offline', 'error'] as readonly string[]).includes(value)
+}
 
 // GET /api/a2a/registry - List all agents
 export async function GET(request: NextRequest) {
@@ -145,8 +150,8 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    const validStatuses = ['idle', 'busy', 'offline', 'error']
-    if (!validStatuses.includes(status)) {
+    const validStatuses = ['idle', 'busy', 'offline', 'error'] as const satisfies readonly AgentStatus[]
+    if (!isAgentStatus(status)) {
       return NextResponse.json(
         {
           success: false,

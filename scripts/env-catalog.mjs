@@ -42,6 +42,13 @@ export const GROUPS = [
     ],
   },
   {
+    title: '本地开发工具（本地 CLI 专用）',
+    note: '仅本地命令行工具使用；生产服务不读取，故不收录进 .env.production.example。',
+    entries: [
+      ['TODO_STATE_FILE', 'scripts/todo.js 的本地待办快照文件路径（用于跨进程共享状态），默认 scripts/todo-state.json', 'dev', ''],
+    ],
+  },
+  {
     title: '数据库',
     note: 'DATABASE_URL（Prisma/调度器）与 DATABASE_PATH（better-sqlite3）指向不同文件，属预期行为。',
     entries: [
@@ -416,9 +423,25 @@ export const GROUPS = [
   },
 ];
 
-/** 已在示例文件中存在、但当前代码未直接读取的保留项（兼容历史部署，不参与缺失判定） */
+/**
+ * 保留项：被 deploy/ 与 monitoring/ 的 compose 编排消费，非 src/ 直接读取。
+ *
+ * ⚠ 语义说明（R340-A 恢复）：这些变量**不是**「无用项」，而是
+ * 「不被本仓 `src/` 源码直接读取，但被部署编排层（docker-compose / k8s）注入」的变量。
+ * 例如：
+ *   - `SESSION_SECRET`              ← deploy/docker/docker-compose.prod.yml:40
+ *   - `ALERTMANAGER_SMTP_*`          ← monitoring/docker-compose.yml:78-81
+ *
+ * 因此：
+ *   - 不得把它们塞进 `GROUPS` 的某个组 —— `GROUPS` 的语义是「本仓源码直接读取」，
+ *     混在一起会让 generate-env-examples 把它们错标成源码变量；
+ *   - 不得删除本导出 —— 删除会让 `.env.example` / `.env.production.example`
+ *     丢失生产部署真正需要的变量（例如生产示例缺 `SESSION_SECRET`）。
+ *
+ * 字段与 GROUPS 同口径： [NAME, 说明, level, 示例值]
+ */
 export const LEGACY_ONLY = [
-  ['REDIS_TLS', 'Redis TLS 开关（保留项，当前代码未直接读取）', 'optional', 'false'],
+  ['REDIS_TLS', 'Redis TLS 开关（保留项，被部署编排消费，非 src/ 直接读取）', 'optional', 'false'],
   ['REDIS_TLS_CERT', 'Redis TLS 证书路径（保留项）', 'optional', ''],
   ['REDIS_TLS_KEY', 'Redis TLS 私钥路径（保留项）', 'optional', ''],
   ['REDIS_TLS_CA', 'Redis TLS CA 路径（保留项）', 'optional', ''],
@@ -433,10 +456,10 @@ export const LEGACY_ONLY = [
   ['MINIMAX_API_KEY', 'MiniMax API Key（保留项，供应商已下线但历史配置仍可能存在）', 'optional', ''],
   ['DASHSCOPE_API_KEY', '阿里云 DashScope API Key（保留项，改用 BAILIAN_API_KEY）', 'optional', ''],
   ['EMAIL_ALERTING_ENABLED', '邮件告警总开关（保留项，通道级开关见 EMAIL_ENABLED）', 'optional', 'true'],
-  ['SESSION_SECRET', '会话签名密钥（保留项，由 deploy/docker/docker-compose.prod.yml 消费）', 'required', ''],
+  ['SESSION_SECRET', '会话签名密钥（保留项，被 deploy/docker/docker-compose.prod.yml 消费）', 'required', ''],
   ['ALERTMANAGER_SMTP_HOST', 'Alertmanager SMTP 主机（保留项，monitoring/docker-compose.yml 注入）', 'required', ''],
-  ['ALERTMANAGER_SMTP_FROM', 'Alertmanager 发件地址（保留项）', 'required', ''],
-  ['ALERTMANAGER_SMTP_USERNAME', 'Alertmanager SMTP 用户名（保留项）', 'optional', ''],
-  ['ALERTMANAGER_SMTP_PASSWORD', 'Alertmanager SMTP 密码（保留项，真实值只放本地 env 文件）', 'required', ''],
+  ['ALERTMANAGER_SMTP_FROM', 'Alertmanager 发件地址（保留项，monitoring/docker-compose.yml 注入）', 'required', ''],
+  ['ALERTMANAGER_SMTP_USERNAME', 'Alertmanager SMTP 用户名（保留项，monitoring/docker-compose.yml 注入）', 'optional', ''],
+  ['ALERTMANAGER_SMTP_PASSWORD', 'Alertmanager SMTP 密码（保留项，monitoring/docker-compose.yml 注入；真实值只放本地 env 文件）', 'required', ''],
   ['ALERTMANAGER_WEBHOOK_URL', 'Alertmanager webhook 兜底地址（保留项，默认不启用）', 'optional', ''],
 ];

@@ -280,7 +280,14 @@ export function LazyImage({
           }}
         >
           {placeholder === 'blur' && blurDataURL && (
-            <Image src={blurDataURL} alt="" fill className="object-cover" />
+            <Image
+              src={blurDataURL}
+              alt=""
+              fill
+              loading="lazy"
+              decoding="async"
+              className="object-cover"
+            />
           )}
         </div>
       )}

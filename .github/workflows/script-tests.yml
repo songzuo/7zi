@@ -1,0 +1,204 @@
+# ==========================================
+# 脚本单测层 · Vitest 子集（R338-C 新增）
+# ==========================================
+# 目标：把仓库里**唯一的 Vitest 层脚本单测**
+#       `scripts/gen-env-doc-table.test.mjs`（22 个用例）
+#       真正接入 CI —— 此前它**不在任何 CI job 内**，
+#       只在人工本地跑（`npx vitest run scripts/gen-env-doc-table.test.mjs` → 22 passed）。
+#
+# 为什么必须单独一个 workflow：
+#   `.github/workflows/ci.yml` 的 `script-tests` job 由 R338-B 独占（node:test 层，
+#   走 `node scripts/ci/run-script-tests.cjs`）。本文件**不碰 ci.yml**，避免并行冲突。
+#
+# ⚠️ 为什么 Vitest 层**绝不能**用 `node --test` 跑：
+#   scripts/gen-env-doc-table.test.mjs 用的是 Vitest API（describe/it/expect）。
+#   被 node --test 加载会抛
+#     TypeError: Cannot read properties of undefined (reading 'config')
+#   （@vitest/runner 的 initSuite 拿不到 runner.config）→ **假红**。
+#   实测：该文件走 `npx vitest run` → 22 passed / ~9s；走 node --test → not ok。
+#   因此**绝不能**用裸通配符 `node --test scripts/*.test.mjs`：
+#   那会把本文件卷进去 → 假红。node:test 层与 Vitest 层是两套执行器，各跑各的。
+#
+# 硬门禁语义：
+#   - 本 job **无** continue-on-error、**无** `|| true` → vitest 非 0 退出码即 job 红。
+#   - 退出码原样透传（不吞、不改写）。
+#
+# 依赖说明：
+#   vitest 已在根 package.json 的 devDependencies（^4.1.12）中声明，
+#   **本 workflow 不新增任何依赖**（不改 package.json / pnpm-lock.yaml）。
+#   必须 `pnpm install --frozen-lockfile` 才能拿到 node_modules/.bin/vitest。
+#
+# 路径过滤（fail-safe：判断不出来就当"要跑"）：
+#   ① workflow 级 `paths:` —— 只在**确定相关**时触发本 workflow。
+#      清单刻意包含 `docs/ENVIRONMENT-VARIABLES.md`（被测脚本的对照文档）、
+#      `scripts/**`、`src/**`、`messages/**`、`tests/**`、依赖与锁文件等。
+#   ② job 内再判一次（基于 git diff）：**判断失败 / 无法判定 → run=true**，
+#      绝不因为"判定逻辑坏了"而漏跑。详见下方「判断本次提交是否影响 Vitest 层」步骤。
+#
+# 文档：docs/QUALITY-GATES.md §7.6（脚本单测层）与 §8（统一门禁执行器）。
+# 报告：docs/reports/2026-12-27-R338-C-vitest-ci-and-docs.md
+# ==========================================
+
+name: Script Tests (Vitest)
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'scripts/**'
+      - 'docs/ENVIRONMENT-VARIABLES.md'
+      - 'src/**'
+      - 'messages/**'
+      - 'tests/**'
+      - 'vitest.config.mts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.env.example'
+      - '.env.production.example'
+      - '.github/workflows/script-tests.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'scripts/**'
+      - 'docs/ENVIRONMENT-VARIABLES.md'
+      - 'src/**'
+      - 'messages/**'
+      - 'tests/**'
+      - 'vitest.config.mts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.env.example'
+      - '.env.production.example'
+      - '.github/workflows/script-tests.yml'
+  # 手动触发：用于「改完门禁想立刻验一遍」的场景（fail-safe 兜底入口）。
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  # Vitest 层脚本单测清单（与 scripts/run-quality-gates.mjs 的 VITEST_FILES 同源）。
+  # 新增 Vitest 层脚本单测时，两处都要登记（CI 与统一执行器）。
+  VITEST_TEST_FILES: 'scripts/gen-env-doc-table.test.mjs'
+
+jobs:
+  script-tests-vitest:
+    name: 脚本单测层 (Vitest)
+    runs-on: ubuntu-latest
+    # 本地实测 22 个用例 ≈ 9s；CI runner 更慢，留足余量（jsdom 环境初始化较慢）。
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 判断变更范围需要完整的 diff（浅克隆会拿不到基线）→ fetch depth 0。
+          fetch-depth: 0
+
+      # ✅ 共享 node_modules 缓存（与仓库既有 workflow 一致）
+      - name: 缓存 node_modules
+        uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: |
+            node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      # 依赖是**必需的**（不是可选加速）：
+      #   vitest 本身是 devDependency，必须真实安装才能拿到 node_modules/.bin/vitest。
+      - name: 安装依赖
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+      # ③ 二次判断（fail-safe：判断不出来 / 判定逻辑出错 → 一律照跑）：
+      #    workflow 级 paths: 只在"确定相关"时触发本 workflow；
+      #    这里再判一次，用来兜住「浅克隆拿不到基线」「diff 命令失败」等情形。
+      #    ⚠️ 绝不能因为"判定失败"就 skip —— 那等于悄悄漏跑门禁。
+      - name: 判断本次提交是否影响 Vitest 层
+        id: scope
+        run: |
+          set -uo pipefail
+          run=true
+          reason=""
+          BASE=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+          fi
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "未能取得基线 commit（BASE 为空或全零）→ 照常运行（fail-safe）"
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "基线 commit 不在本地（浅克隆 / base 已被 force push）→ 照常运行（fail-safe）"
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGES="$(git diff --name-only "$BASE" "$GITHUB_SHA" 2>/dev/null)" || CHANGES=""
+          if [ -z "$CHANGES" ]; then
+            echo "无法取得变更文件列表 → 照常运行（fail-safe）"
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          RELEVANT='^(scripts/|docs/ENVIRONMENT-VARIABLES\.md$|src/|messages/|tests/|vitest\.config\.mts$|package\.json$|pnpm-lock\.yaml$|\.env)'
+          if printf '%s\n' "$CHANGES" | grep -qE "$RELEVANT"; then
+            run=true
+            reason="变更命中相关路径"
+          else
+            run=true
+            reason="变更与 Vitest 层无直接关系，但为 fail-safe 仍照跑"
+          fi
+          echo "变更文件："
+          printf '%s\n' "$CHANGES" | sed -n '1,30p'
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      # 门禁本体：真正执行 Vitest 层脚本单测。
+      # ⚠️ 硬门禁：无 continue-on-error、无 `|| true`，vitest 非 0 → 本 job 红。
+      # ⚠️ 绝不用 `node --test` 跑这些文件（Vitest API → 假红）。
+      - name: 运行 Vitest 层脚本单测
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          echo "--- vitest 版本 ---"
+          pnpm exec vitest --version
+          echo "--- 待跑文件（VITEST_TEST_FILES）---"
+          printf '%s\n' "$VITEST_TEST_FILES"
+          echo "--- 开始执行 ---"
+          pnpm exec vitest run $VITEST_TEST_FILES
+
+      # 结果汇总（if: always()：红的时候也要把现场写进 Step Summary）
+      - name: 汇总 Vitest 层脚本单测结果
+        if: always()
+        run: |
+          {
+            echo "### 脚本单测层 · Vitest 子集"
+            echo ""
+            echo "- 文件：\`$VITEST_TEST_FILES\`"
+            echo "- 执行器：\`pnpm exec vitest run\`（**不是** \`node --test\` —— Vitest API 用 node --test 会假红）"
+            echo "- 步骤结论：${{ steps.scope.outputs.reason || '未判定（fail-safe 照跑）' }}"
+            echo "- 本 job 为**硬门**：无 continue-on-error、无 \`|| true\`，vitest 非 0 → job 红。"
+            echo ""
+            echo "node:test 层由 \`.github/workflows/ci.yml\` 的 \`script-tests\` job 执行"
+            echo "（\`node scripts/ci/run-script-tests.cjs\`，按磁盘实测自动分层）；"
+            echo "两套执行器各跑各的，详见 \`docs/QUALITY-GATES.md\` §7.6。"
+          } >> "$GITHUB_STEP_SUMMARY"

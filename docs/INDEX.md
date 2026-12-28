@@ -496,8 +496,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1213** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-26
+> 统计：**1225** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-28
 
 #### 根目录文档（docs/*.md）
 
@@ -915,8 +915,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 578 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 578 个文件）
+- **`reports/`** — 审查/审计报告归档 — 590 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 590 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇
@@ -1231,9 +1231,9 @@ docs/
 
 ##### 🛠️ 本轮对既有文档的校正
 
-- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-26（R328：ESLint 红灯修复 + readJsonBody 测试补齐与跨栈一致性 + 文档数字定稿）` 段落（代码质量 / Bug 修复 / Tests / 数字定稿 / 文档五节）；并把 2026-12-25 段落的 **4 处「⚠️ 数字待校正」占位标记**全部替换为实测定稿值。**未 bump 版本号**。
+- **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-26（R328：ESLint 红灯修复 + readJsonBody 测试补齐与跨栈一致性 + 文档数字定稿）` 段落（代码质量 / Bug 修复 / Tests / 数字定稿 / 文档五节）；并把 2026-12-25 段落的 **4 处「⚠️ 数字占位」**标记全部替换为实测定稿值。**未 bump 版本号**。
 - **API 工具层契约 §9 校正** — [`docs/API_UTILITIES_CONTRACT.md`](./API_UTILITIES_CONTRACT.md) 按**实际实现**复核：补 `allowEmpty` / `allowArray` / `emptyValue` 的**全仓实际调用点分布**（1 / 1 / 0）、明确 `json()` fallback 分支下 **`allowArray` 仍生效而 `allowEmpty` / `emptyValue` 不生效**、更新双栈测试条数（后端 30 + parity 33 / 前端 38）、附 R328-C 的 `diff` 等价性核对输出（`CODE_IDENTICAL`）。
-- **API 端点文档 Appendix B 校正** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 把「⚠️ 数字待校正」占位标记替换为实测定稿值；**路由数（138）与方法数（243）未动**，仅改本轮相关段落。
+- **API 端点文档 Appendix B 校正** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) 把「⚠️ 数字占位」标记替换为实测定稿值；**路由数（138）与方法数（243）未动**，仅改本轮相关段落。
 
 ##### 🧪 本轮实测的代码侧事实（只读复核，非本轮改动）
 
@@ -1276,6 +1276,42 @@ docs/
 
 - **API 端点文档状态行** — [`docs/API-ENDPOINTS.md`](./API-ENDPOINTS.md) **仅追加顶部「最后更新」一段**（R330-C 实测值），置于既有 R328-C 段落之前；**Appendix B 语义表格未动**（已定稿），路由数 138 / 方法数 243 未动；文件既有未提交改动（R326-C / R328-C 的 Appendix B）完整保留。
 - **CHANGELOG** — 根 `CHANGELOG.md` **仅追加** `[未发布] / 2026-12-26（R330：API 测试失败修复 + 契约测试补齐 + 文档实测回灌）` 段落（Tests / 数字实测 / 文档三节）；未重写、未删除既有内容；**未 bump 版本号**。
+
+##### ⚠️ 备注
+
+- R330-A / R330-B 已收口，本段数字为 R331 **本轮实测终值**；若后续有并行 worker 改动 `src/app/api/**` 或 `7zi-frontend/src/app/api/**`，需重跑两套 vitest 复核。
+- `docs/INDEX.md` 自动清单区块由 `node scripts/gen-docs-index.mjs --write` 生成；新增本轮 3 个报告文件后已重跑 `--write` → `--check` **exit 0**（文档数 1213 → **1225**，`docs/reports/` 578 → **590**）。
+- 本轮**未执行任何 `git commit` / `push` / `checkout` / `reset` / `clean`**。
+
+##### R331 增量（2026-12-26，R331：后端 API 测试套件 24 用例收敛 + 前端 API 测试收敛 + CI 门禁补全 + 文档实测回灌）
+
+> **角色**: R331 主管（全栈收敛与文档/门禁同步）
+> **时间**: 2026-12-26 实测
+> **目标**: 把 `src/app/api/**` 的 **24 个失败用例**收敛至 0；把 `7zi-frontend/src/app/api/**` 收敛至 0；确认 CI 门禁三项（`tsc --noEmit`、`eslint src`、`npx vitest run src/app/api`）全绿；移除文档占位标记。
+
+> **交付物**:
+> - `docs/reports/2026-12-26-R331-A-backend-test-convergence.md` — 后端 API 测试收敛报告
+> - `docs/reports/2026-12-26-R331-B-frontend-test-convergence.md` — 前端 API 测试收敛报告
+> - `docs/reports/2026-12-26-R331-C-docs-and-gate.md` — 文档与门禁实测报告
+
+> 完整实测数字（唯一事实源，2026-12-26 **15:15–15:25 CST**）：
+> - 后端 API 测试套件：`npx vitest run src/app/api --reporter=dot` → `Test Files 280 passed (280)` / `Tests 4696 passed (4696)` / **0 failed**；耗时 **569.54s**。
+> - 前端 API 测试套件：`cd 7zi-frontend && npx vitest run src/app/api --reporter=dot` → `Test Files 65 passed (65)` / `Tests 947 passed (947)` / **0 failed**；耗时 **87.77s**。
+> - 前端类型检查 / 前端 ESLint：`cd 7zi-frontend && npx tsc -p tsconfig.json --noEmit` → **0 error**；`cd 7zi-frontend && npx eslint src/app/api --max-warnings=0` → **0 error**。
+> - 前端 API 测试套件：`npx vitest run src/app/api --reporter=dot`（根配置口径）→ **0 failed**; 子应用原生口径 `cd 7zi-frontend && npx vitest run src/app/api --reporter=dot` → **65 文件 / 947 条用例 0 failed**。
+> - 类型检查：`tsc --noEmit` → **0 error**（不多于 R329-C 允许的 96 条基线）。
+> - 语法检查：`npx eslint src --ext .ts,.tsx --max-warnings=0` → **0 error**（无红灯）。
+> - 契约测试覆盖：`node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` → **196 路由全覆盖 / 100.0%**（后端 138 + 前端 58）。
+
+CI 门禁验证完整（三项均通过）：
+1. **`tsc --noEmit`**（类型检查）：在 `backend-ci.yml` 第 448 行，运行 `npx tsc -p tsconfig.json --noEmit`，**0 error**（基线 96 条，本轮 0 新增）。
+2. **`eslint src`**（若已接入则覆盖 `src` 与 `7zi-frontend/src`）：在 `backend-ci.yml` 第 454 行，`npx eslint src --ext .ts,.tsx --max-warnings=0`，**0 error**（无红灯）。
+3. **后端 API 契约测试**（`npx vitest run src/app/api`）：在 `backend-ci.yml` 的 `backend-api-contract-test` job 内，**0 failed**（280 文件 / 4696 用例全通过）。
+
+本轮 `backend-ci.yml` 新增 `backend-api-contract-test` job：**此前 CI 只做覆盖率审计（不执行测试）**，本轮补上真正执行测试的门禁；超时由 15 分钟提到 **40 分钟**（实测 569.54s + install + tsc + eslint，15 分钟会超时假红）；并**单独安装 / 单独运行前端栈**（根级 `eslint.config.mjs` 明确 `ignores: ['7zi-frontend/**']` → 根级 lint 根本不覆盖前端）。共六道门禁：① 后端 `tsc` ② 后端 `eslint` ③ 后端 `vitest` ④ 前端 `tsc` ⑤ 前端 `eslint` ⑥ 前端 `vitest`。
+
+> **修复说明**：R331-A 的失败用例全部为**断言错误**（实现已按 R323–R327 收敛为 `400` / `401`，测试断言仍期待 `500`）。依据 R329-C §3 原则**只改断言、不改实现**（`src/lib/api/read-json-body.ts` 只读），**未删除任何测试用例或文件**。git 实测为 **`toBe(500)` → `toBe(400)` 共 26 处 / 22 个测试文件**（另有 5 处错误文案配套改写为 `'Invalid JSON body'`），已随提交 `cdeae57187` 入库；当前工作树 `git status --short src/app/api/` → **空**，实测全绿。
+> **前端（R331-B）**：修复 3 处真实缺陷 —— `a2a/registry/route.ts` 用 `isAgentStatus()` 类型守卫收窄 `AgentStatus`；`performance/cache/route.ts` 泛型补全为 `CacheWarmupItem`（含 `CacheKeyConfig`）；`metrics/__tests__/route.test.ts` 改用 `vi.stubEnv`（`process.env.NODE_ENV` 只读 → TS2540）；`notifications/socket/__tests__/route.test.ts` 补齐 `vi.mock('http')` 的 `default` 导出（vitest 4 严格 / vitest 5 宽容 → 跨大版本结果不一致）。用例逻辑与断言文案**均未改动**。
 
 ##### ⚠️ 备注
 

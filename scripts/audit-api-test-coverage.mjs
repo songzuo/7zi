@@ -474,6 +474,39 @@ export function createLivenessChecker(root) {
 }
 
 /**
+ * 推导「路由根（route root）」绝对路径 —— 失效测试文件路径口径的基准（R333-A）。
+ *
+ * 优先级：
+ *   1. 显式传入 `options.routeRootAbs`；
+ *   2. 由 `options.root` + ROUTE_ROOTS 逐个匹配（取包含 routeDirAbs 的那个）；
+ *   3. 兜底：向上找到最近一层名为 `api` 的目录（Next.js App Router 约定）。
+ *
+ * @param {string} routeDirAbs 路由目录绝对路径
+ * @param {{ root?: string, routeRootAbs?: string }} [options]
+ * @returns {string|null} 路由根绝对路径；无法推导时返回 null
+ */
+function resolveRouteRootAbs(routeDirAbs, options = {}) {
+  const opts = options || {};
+  if (opts.routeRootAbs) return opts.routeRootAbs;
+  if (opts.root) {
+    for (const r of ROUTE_ROOTS) {
+      const abs = path.join(opts.root, r.rel);
+      const rel = path.relative(abs, routeDirAbs);
+      if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) return abs;
+    }
+  }
+  // 兜底：向上找最近的 `api` 目录
+  let cur = path.resolve(routeDirAbs);
+  for (let i = 0; i < 12; i += 1) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    if (path.basename(parent) === 'api') return parent;
+    cur = parent;
+  }
+  return null;
+}
+
+/**
  * 判定某个路由目录（route.ts 所在目录）是否具备契约测试。
  *
  * R321-B 起：除「文件存在」外，还须通过**活性校验**（语法合法 + 相对导入可解析）。
@@ -484,8 +517,15 @@ export function createLivenessChecker(root) {
  *     但失效文件会在输出中单独列出（`broken` 字段），不掩盖问题；
  *   - 目录内**全部**测试文件都失效 → 计为未覆盖，原因码取第一个失效文件的原因。
  *
+ * R333-A：`broken[].file` 的**路径口径统一**为「相对路由根（route root）」的路径。
+ *   - 历史口径不一致：同级文件只记**文件名**（`route.test.ts`），
+ *     `__tests__/` 内文件记 `__tests__/x.test.ts` → JSON 消费方无法定位失效文件；
+ *   - 现口径：恒为 `broken/route.test.ts`（相对 `src/app/api` 路由根）这种形式；
+ *   - JSON **字段名不变**（`brokenTests[].file`），仅取值口径由「文件名」改为
+ *     「路由根相对路径」；`brokenTests[].route` 仍是相对仓库根的路由路径。
+ *
  * @param {string} routeDirAbs 路由目录绝对路径
- * @param {{ liveness?: boolean, root?: string, checker?: object }} [options]
+ * @param {{ liveness?: boolean, root?: string, checker?: object, routeRootAbs?: string }} [options]
  * @returns {{ covered: boolean, via: string|null, detail: string|null, reason: string|null, broken: Array<{file: string, reason: string, detail: string}> }}
  */
 export function hasContractTest(routeDirAbs, options = {}) {
@@ -493,6 +533,8 @@ export function hasContractTest(routeDirAbs, options = {}) {
   const enableLiveness = opts.liveness !== false;
   const checker =
     opts.checker || (enableLiveness ? createLivenessChecker(opts.root) : null);
+  // 路由根（用于把失效测试文件换算成「路由根相对路径」）
+  const routeRootAbs = resolveRouteRootAbs(routeDirAbs, opts);
 
   // ---- 候选测试文件收集 ----
   const siblingFiles = [];
@@ -559,7 +601,11 @@ export function hasContractTest(routeDirAbs, options = {}) {
     for (const c of candidates) {
       const r = checker.check(c.abs);
       if (!r.ok) {
-        broken.push({ file: c.file, reason: r.reason, detail: r.detail });
+        // R333-A：路径口径统一为「相对路由根」的路径（两种候选来源一致）
+        const relToRouteRoot = routeRootAbs
+          ? toPosix(path.relative(routeRootAbs, c.abs))
+          : c.file;
+        broken.push({ file: relToRouteRoot, reason: r.reason, detail: r.detail });
       }
     }
     if (broken.length > 0 && broken.length === candidates.length) {
@@ -1136,7 +1182,16 @@ export function audit(root) {
     const checker = createLivenessChecker(root);
     livenessMode = checker.mode;
     for (const f of files) {
-      verdicts.set(f, hasContractTest(path.dirname(f), { liveness: true, root, checker }));
+      verdicts.set(
+        f,
+        hasContractTest(path.dirname(f), {
+          liveness: true,
+          root,
+          checker,
+          // R333-A：显式给出路由根，失效测试文件路径以此为基准
+          routeRootAbs: abs,
+        }),
+      );
     }
     const covered = [...verdicts.values()].filter((v) => v.covered).length;
     roots.push({
@@ -1169,7 +1224,9 @@ export function audit(root) {
       }
       for (const b of verdict.broken ?? []) {
         brokenTests.push({
+          // route：相对**仓库根**的路由路径（保持不变）
           route: rel,
+          // file（R333-A）：相对**路由根**的失效测试文件路径（口径已统一）
           file: b.file,
           reason: b.reason,
           detail: b.detail,
@@ -1364,7 +1421,7 @@ export function formatHuman(result, threshold = null, exemption = null, jsonGuar
   const brokenAll = result.brokenTests ?? [];
   if (brokenAll.length > 0) {
     L.push('');
-    L.push(`失效测试文件明细（R321-B 活性校验，共 ${brokenAll.length} 个文件）：`);
+    L.push(`失效测试文件明细（R321-B 活性校验，共 ${brokenAll.length} 个文件；文件路径相对路由根）：`);
     for (const b of brokenAll) {
       L.push(`  · ${b.route} → ${b.file}：${b.reason} — ${b.detail}`);
     }
@@ -1433,8 +1490,16 @@ export function formatJson(result, threshold = null, gateExitCode = null, exempt
       livenessMode: result.livenessMode ?? 'unknown',
       // R321-B：失效测试文件明细（存在但语法非法 / 相对导入无法解析）
       brokenTests: result.brokenTests ?? [],
-      // R321-B：未覆盖原因码（null = 单纯没有测试文件）
-      uncoveredReasons: Object.fromEntries(result.uncoveredReasons ?? new Map()),
+      // R321-B：未覆盖原因码
+      //   - 只列出**确有原因码**的路由（test-file-unloadable / import-unresolved）；
+      //   - 「单纯没有测试文件」的路由**不出现在本对象里**（值为 undefined），
+      //     避免消费方把「无原因码」误读成「有一个空原因码」。
+      //     （R333-A：与 `brokenTests[].file` 的路径口径一并收口）
+      uncoveredReasons: Object.fromEntries(
+        [...(result.uncoveredReasons ?? new Map()).entries()].filter(
+          ([, v]) => v !== null && v !== undefined,
+        ),
+      ),
       threshold: t,
       // R325-B：裸 JSON 解析静态门禁信息（未启用 --check-json-guard 时 applied=false）
       jsonGuard: {

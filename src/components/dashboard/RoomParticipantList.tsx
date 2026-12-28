@@ -264,6 +264,9 @@ const ParticipantItem: React.FC<ParticipantItemProps> = ({
               alt={participant.name}
               width={40}
               height={40}
+              sizes="40px"
+              loading="lazy"
+              decoding="async"
               className="h-full w-full rounded-full object-cover"
             />
           ) : (
@@ -519,6 +522,9 @@ export const RoomParticipantListCompact: React.FC<RoomParticipantListCompactProp
                 alt={participant.name}
                 width={32}
                 height={32}
+                sizes="32px"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full rounded-full object-cover"
               />
             ) : (

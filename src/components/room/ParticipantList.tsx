@@ -141,6 +141,9 @@ function ParticipantItem({
                 alt={participant.name}
                 width={48}
                 height={48}
+                sizes="48px"
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full rounded-full object-cover"
               />
             ) : (
@@ -188,6 +191,9 @@ function ParticipantItem({
               alt={participant.name}
               width={40}
               height={40}
+              sizes="40px"
+              loading="lazy"
+              decoding="async"
               className="h-full w-full rounded-full object-cover"
             />
           ) : (

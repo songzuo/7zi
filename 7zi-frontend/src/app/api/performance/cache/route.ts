@@ -6,7 +6,10 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { readJsonBody } from '@/app/api/_lib/read-json-body'
-import { HotDataCache, CachePresets } from '@/lib/cache/hot-data-cache'
+import { HotDataCache, CachePresets, type CacheKeyConfig } from '@/lib/cache/hot-data-cache'
+
+/** POST /api/performance/cache/warmup 的单个预热条目形状（与 HotDataCache.warmup 对齐）。 */
+type CacheWarmupItem = { keyConfig: CacheKeyConfig; value: unknown; ttl?: number }
 
 // 全局实例
 let cacheInstance: HotDataCache | null = null
@@ -102,7 +105,7 @@ export async function POST(request: NextRequest) {
   try {
     const cache = getCacheInstance()
     // R323-C：非法 JSON / null / 数组 body 属于客户端输入错误，返回 400 而非 500。
-    const parsed = await readJsonBody<{ items?: unknown[] }>(request)
+    const parsed = await readJsonBody<{ items?: CacheWarmupItem[] }>(request)
     if (!parsed.ok) {
       return NextResponse.json(
         {

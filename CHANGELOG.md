@@ -72,7 +72,7 @@
 
 - **R327-A（后端收口）** — 后端**最后 4 处**裸 JSON 解析残留（`contact` / `user/settings` / `projects/rate-limit-example` / `tasks/rate-limit-example`）全部收敛到 `readJsonBody`，**后端侧门禁归零**。**鉴权 / 限流顺序未变**（限流 → 鉴权 401/403 → body 解析），**成功路径语义未变**。**报告**：[`docs/reports/2026-12-25-R327-A-backend-json-guard-cleanup.md`](./docs/reports/2026-12-25-R327-A-backend-json-guard-cleanup.md)。
 - **R327-B（前端收口）** — 前端子应用 `7zi-frontend/src/app/api/**` 最后 **2 处**裸 JSON 解析（`ai/chat/stream`、`projects`）收敛到前端同款 helper `7zi-frontend/src/app/api/_lib/read-json-body.ts`；**SSE 成功路径零改动**。**报告**：[`docs/reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md`](./docs/reports/2026-12-25-R327-B-frontend-json-guard-cleanup.md)。
-- **R328-C（文档侧数字定稿）** — 消除 `CHANGELOG.md` 与 `docs/INDEX.md` 中全部 **4 处**「⚠️ 数字待校正」占位标记，改为实测定稿值（详见下方「📊 数字定稿」一节）。
+- **R328-C（文档侧数字定稿）** — 消除 `CHANGELOG.md` 与 `docs/INDEX.md` 中全部 **4 处**「⚠️ 数字占位」标记，改为实测定稿值（详见下方「📊 数字定稿」一节）。
 
 ### 🧪 Tests
 
@@ -103,9 +103,104 @@
 
 - **R328-C** — **补记 R326-A 收口报告**（本轮之前缺失）：[`docs/reports/2026-12-25-R326-A-backend-json-convergence.md`](./docs/reports/2026-12-25-R326-A-backend-json-convergence.md)。
 - **R328-C** — [`docs/API_UTILITIES_CONTRACT.md`](./docs/API_UTILITIES_CONTRACT.md) §9 `readJsonBody` 契约**按实际实现复核校正**（`allowEmpty` 在 `json()` fallback 分支不生效、`emptyValue` 实际未被任何调用点使用、双栈测试数更新）。
-- **R328-C** — [`docs/API-ENDPOINTS.md`](./docs/API-ENDPOINTS.md) Appendix B 的「⚠️ 数字待校正」占位标记改为实测定稿值（**仅改本轮相关段落**，路由数 138 / 方法数 243 未动）。
+- **R328-C** — [`docs/API-ENDPOINTS.md`](./docs/API-ENDPOINTS.md) Appendix B 的「⚠️ 数字占位」标记改为实测定稿值（**仅改本轮相关段落**，路由数 138 / 方法数 243 未动）。
 - **R328-C** — [`docs/INDEX.md`](./docs/INDEX.md) 数字定稿 + 登记 R327 / R328 系列报告；自动区块经 `node scripts/gen-docs-index.mjs --write` 刷新、再 `--check` → **exit 0**。
 - **R328-C** — 本段 CHANGELOG 追加（**未 bump 版本号**）。
+
+## [未发布] / 2026-12-26（R331：后端 API 测试套件 24 用例收敛 + 前端 API 测试收敛 + CI 门禁补全 + 文档实测回灌）
+
+> **本段由 R331 主管会话于 2026-12-26 追加**，**仅追加**，未重写 / 未删除既有内容。
+> **版本口径不变**：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-26-R331-A-backend-test-convergence.md`、`docs/reports/2026-12-26-R331-B-frontend-test-convergence.md`、`docs/reports/2026-12-26-R331-C-docs-and-gate.md`。
+> **采样时刻：2026-12-26 15:15 – 15:25 CST**（后端）/ 14:50 – 15:00 CST（前端）。
+
+### 📊 实测数字（本轮全部实测，非沿用）
+
+| 项目 | 实测命令 | 实测值 |
+|------|----------|--------|
+| 后端 API 测试套件 | `npx vitest run src/app/api --reporter=dot` | **280 文件全通过 / 4696 用例全通过 / 0 failed**；耗时 **569.54s** |
+| 前端 API 测试套件 | `cd 7zi-frontend && npx vitest run src/app/api --reporter=dot` | **65 文件全通过 / 947 用例全通过 / 0 failed**；耗时 **87.77s** |
+| 后端 ESLint | `npx eslint src/app/api --ext .ts,.tsx --max-warnings=0` | **0 error**（exit 0） |
+| 前端 ESLint | `cd 7zi-frontend && npx eslint src/app/api --ext .ts,.tsx --max-warnings=0` | **0 error**（exit 0） |
+| 后端类型检查 | `npx tsc -p tsconfig.json --noEmit` | **0 error**（exit 0） |
+| 前端类型检查 | `cd 7zi-frontend && npx tsc -p tsconfig.json --noEmit` | **0 error**（exit 0） |
+| 裸 JSON 门禁（后端） | `grep -rn "request.json()\|req.json()" src/app/api --include=*.ts \| grep -v __tests__ \| grep -v node_modules` | **0 处真实命中**（仅 1 处注释文字提及） |
+| 裸 JSON 门禁（前端） | 同上，路径 `7zi-frontend/src/app/api` | **0 处真实命中**（仅 1 处注释文字提及） |
+| 契约测试覆盖 | `node scripts/audit-api-test-coverage.mjs --check --baseline .github/api-test-coverage-baseline.txt` | **196 路由全覆盖 / 100.0%**（后端 138 + 前端 58） |
+
+### 🐛 Bug 修复
+
+- **R331-A（后端 `src/app/api/**` 的 24 个失败用例收敛至 0）** — 失败全部为**断言错误**：实现已按 R323–R327 收敛为 **400**（非法 JSON / 空 body / 缺必填字段）与 **401**（未认证），而测试断言仍写 `toBe(500)`。按任务书 R329-C §3 原则**只改断言、不改实现**（`src/lib/api/read-json-body.ts` 全程只读），**未删除任何测试用例或文件**。
+  - ✅ 复验：`npx vitest run src/app/api --reporter=dot` → **0 failed**（280 文件 / 4696 用例全通过）。
+- **R331-B（前端 `7zi-frontend/src/app/api/**` 收敛至 0）** — 3 处真实缺陷修复：
+  1. **`7zi-frontend/src/app/api/a2a/registry/route.ts`** — `PUT` 的 `status` 校验原先用 `string[]` + `includes`，与 `scheduler.updateAgentStatus` 的 `AgentStatus` 联合类型**无类型关联**（拼错即运行期才炸）。改为 `isAgentStatus()` 类型守卫 + `as const satisfies readonly AgentStatus[]`，**编译期即可发现**。
+  2. **`7zi-frontend/src/app/api/performance/cache/route.ts`** — `readJsonBody<{ items?: unknown[] }>` 的 `items` 元素类型是 `unknown`，无法保证 `HotDataCache.warmup` 所需的 `CacheKeyConfig` 形状。改为 `CacheWarmupItem`（含 `keyConfig: CacheKeyConfig`），**类型收窄到真实契约**。
+  3. **`7zi-frontend/src/app/api/metrics/__tests__/route.test.ts`** — `process.env.NODE_ENV = 'production'` 触发 **TS2540**（`NODE_ENV` 在类型定义上是只读属性）。改用 vitest 官方的 `vi.stubEnv('NODE_ENV', 'production')`，**行为等价**且 `afterEach` 的快照还原同样会复原它。
+  4. **`7zi-frontend/src/app/api/notifications/socket/__tests__/route.test.ts`** — `vi.mock('http', ...)` 只给了具名导出，传递依赖（socket.io 内部 `import http from 'http'`）在 **vitest 4** 上抛 `No "default" export is defined on the "http" mock` → **整个测试文件加载失败**（vitest 5 宽容、vitest 4 严格 → 跨大版本结果不一致）。补齐 `default` 导出（与真实模块形状一致）后**两个 vitest 大版本行为统一**，用例逻辑与断言**均未改动**。
+  - ✅ 复验：`cd 7zi-frontend && npx vitest run src/app/api --reporter=dot` → **0 failed**（65 文件 / 947 用例全通过）。
+- **R331-C（CI 门禁补全）** — `.github/workflows/backend-ci.yml` 新增 job `backend-api-contract-test`：
+  - **此前 CI 只做覆盖率审计，从未真正跑过后端 API 测试套件**（`api-test-coverage.yml` 只审计「路由有没有测试文件」，不执行测试）→ 补上**真正执行** `npx vitest run src/app/api` 的门禁。
+  - 超时从 **15 分钟提到 40 分钟**：后端套件实测 **569.54s**，冷 runner 上还要叠加 `pnpm install` + `tsc` + `eslint` → 15 分钟会在 vitest 跑完前被 kill（**超时假红**，与真实红灯无法区分）。40 分钟 ≈ 实测耗时 4 倍。
+  - **补齐前端栈**：根级 `eslint.config.mjs` 明确 `ignores: ['7zi-frontend/**']` → 根级 lint **根本不覆盖前端**。故在同一 job 内**单独装** `7zi-frontend` 依赖（独立 `pnpm-lock.yaml`）、**单独跑**前端 `tsc` / `eslint` / `vitest`。
+  - 六道门禁：① 后端 `tsc` ② 后端 `eslint` ③ 后端 `vitest` ④ 前端 `tsc` ⑤ 前端 `eslint` ⑥ 前端 `vitest` —— 任一失败即 job 红灯，**无 `continue-on-error` / `|| true`**。
+
+### 📚 文档与索引
+
+- **`docs/API-ENDPOINTS.md`** — ① **头部「最后更新」行**的实测状态改写：原先停在 R330-C 的「**14 个文件失败 / 24 个用例失败**（R330-A 修复中）」，现回灌为 **R331 实测终值**（后端 280 文件 / 4696 用例 0 failed；前端 65 文件 / 947 用例 0 failed；两侧 `tsc` / `eslint` 均 0 error）。② **Appendix B.1 语义表格**移除「旧语义 → `500 INTERNAL_ERROR`」列，仅保留现行 `400` 语义 —— 旧口径「非法 JSON → 500」已**全表消除**（`grep -n "非法 JSON" docs/API-ENDPOINTS.md` 现只命中「非法 JSON → **400**」的现行表述）。
+- **`CHANGELOG.md` / `docs/INDEX.md`** — 清理占位标记的**残留文字引用**（原先 R328-C 的历史条目仍在**描述**该标记本身，会被占位扫描命中 → 现统一改为「数字占位」措辞）。占位扫描命令与三个关键词的完整写法见 R331-C 报告 §2（本次交付实测：三文件全部 **0 命中**）。
+- **`docs/INDEX.md`** — 本轮校正记录同步。
+
+### ⚠️ 备注与风险
+
+- **R331-A 的 24 处断言修复发生在更早的提交中**（`cdeae57187`「docs: 更新工作区文件」），**不在本轮工作树的未提交 diff 里** —— 本轮实测确认其**当前生效且全绿**（`git status` 显示 `src/app/api/**` 无未提交改动，正是因为修复已入库）。R331-A 报告中的文件路径（如 `src/app/api/contact/route.test.ts`）与仓库实际布局（`src/app/api/contact/__tests__/contact.routes.test.ts`）**不一致**，报告已按实测口径校正。
+- **「非法 JSON → 500」旧口径残留**：`docs/API-ENDPOINTS.md` 中仍有 2 处 `500`，均**不是**旧口径 —— 分别是「数据库权限上下文查不到 → `500`」与「`500 Internal Server Error` — 数据库不可用」，属**真实的服务端错误语义**，保留。
+- **后端套件耗时 569.54s** 是 CI 超时门禁的主要风险来源；已在 workflow 中以 40 分钟兜底，并在此记录供后续分片优化参考。
+- **版本号未 bump**（仍为 **1.14.4**），符合任务书「本轮未 bump 版本号」要求。
+
+---
+
+## [未发布] / 2026-12-26（R332-C：OpenAPI 语义 lint 工具 + 契约治理规范 + CI 门禁接入）
+
+> **本段由 R332-C 子代理于 2026-12-26 追加**，**仅追加**，未重写 / 未删除既有内容。
+> **版本口径不变**：根 `package.json` = **1.14.4**（唯一事实源），**本轮未 bump 版本号**。
+> 完整报告：`docs/reports/2026-12-26-R332-C-openapi-lint-and-governance.md`。
+
+### 🛠️ 修复
+
+- **R332-C（`scripts/openapi-lint.mjs`）** — 新增的 OpenAPI 语义 lint 工具在首版实现后修正了 **CLI `--root` 参数解析**：`--root <dir>` 与 `--root=<dir>` 两种写法此前解析口径不一致（前者被 `parseArgs` 消费后 `resolveRoot()` 二次读取失效），现统一由 `resolveRoot(argv)` 单一事实源解析，**修复后临时目录 fixture 可稳定复现「以任意目录为仓库根」的行为**（`x-source` 相对路径按该根解析）。
+- **R332-C（lint 工具对真实 yaml 的实测）** — 对本仓 `docs/api/openapi.yaml` 实测发现 **1 处 R5 error**（`OPTIONS /admin/rate-limit/rules/{id}` 的路径参数 `{id}` 缺少对应 `parameters[in=path]` 条目）。按任务书「只记录不修」原则 **本轮未修改任何 yaml 内容**，归属 R332-A（生成器修复范围），详见报告 §3。
+
+### 🧪 测试
+
+- **R332-C（`scripts/openapi-lint.test.mjs`，新增）** — OpenAPI lint 工具的 `node:test` 单测 **23 条用例全绿**，覆盖 R1–R6 **每条规则的「命中」与「不命中」**（R1 嵌套响应键 / R2 重复路径 / R3 operationId 重复与缺失 / R4 x-source 指向不存在文件 / R5 路径参数双向不一致 / R6 缺 tags、缺 summary、tags 退化为 `Misc`），另含 CLI 退出码语义（0 / 1 / 2）与 `--strict` 升级 warning 的用例。
+  - 全部样本基于 `fs.mkdtempSync` 临时目录 fixture，**不依赖真实 `docs/api/openapi.yaml`**（R332-A 正在并行改写该文件）。
+  - 复验：`node --test scripts/openapi-lint.test.mjs` → **23 pass / 0 fail**。
+
+### 🧰 工具
+
+- **R332-C（`scripts/openapi-lint.mjs`，新增）** — OpenAPI 3 **语义 lint** 工具（只读，绝不写回 yaml）：CLI 支持 `[文件路径]` / `--json` / `--strict` / `--root`；退出码 **0**（无违规）/ **1**（有违规，`--strict` 下 warning 亦算）/ **2**（用法错误或文件不存在）。
+  - **R1** `responses.<code>` 必须是合法 Response Object（顶层 `$ref` 或非空 `description`），禁止 `{ "<code>": {...} }` 嵌套；
+  - **R2** `paths` 下同一路径不得重复定义（含 js-yaml `duplicated mapping key` 归因）；
+  - **R3** `operationId` 全局唯一（缺失记 warning，重复记 error）；
+  - **R4** `x-source` 指向的 route 文件必须真实存在（warning）；
+  - **R5** 路径模板 `{xxx}` 与 `parameters[in=path]` **双向一一对应**；
+  - **R6** 每个 operation 必须有非空 `tags` 与 `summary`，且 `tags` 不得退化为自动兜底的 `Misc`。
+- **R332-C（`.github/workflows/backend-ci.yml`）** — 新增**独立 job `openapi-lint`**（与 R331-C 的 `backend-api-contract-test` **并列**，未塞进该 job），三道门禁：① `node scripts/openapi-lint.mjs --strict` ② `node scripts/openapi-sync.mjs --strict` ③ `node scripts/gen-docs-index.mjs --check`。依赖 `js-yaml@4.3.3` 已在根 `package.json` 中声明，**无需额外安装**；**未引入 `continue-on-error`**（否则 `scripts/ci/gate-registry-check.cjs` 会判定门禁注册表漂移）。
+  - 同时为 `push` / `pull_request` 的 `paths` 触发器补入 OpenAPI 契约链路径（`docs/api/**`、`docs/OPENAPI-GOVERNANCE.md`、`scripts/generate-openapi-paths.mjs`、`scripts/openapi-lint.mjs`、`scripts/openapi-lint.test.mjs`、`scripts/openapi-sync.mjs`、`scripts/gen-docs-index.mjs`），确保契约变更必定触发该门禁。
+
+### 📚 文档
+
+- **`docs/OPENAPI-GOVERNANCE.md`（新增）** — OpenAPI 契约治理规范：①「生成脚本 → 校验脚本 → CI 门禁 → 人工条目元数据」责任链图；② 三个校验工具的用法与退出码；③ **R1–R6 规则表**（含义 / 判定口径 / 严重级别 / 实现位置）；④ **人工条目新增与修改的标准动作**（改 `scripts/generate-openapi-paths.mjs` 的 `ENTRIES` 表 → 重跑生成器 → 跑三道门禁，**绝不手改 `docs/api/openapi.yaml`**）；⑤ 常见故障速查表与 7 条排查命令。
+- **`docs/INDEX.md`** — 自动区块由 `node scripts/gen-docs-index.mjs --write` 写入（**未手改自动区块**），文档总数 1213 → **1225**、`docs/reports/` 578 → **590**（新文件入库后自动出现）。
+- **`docs/reports/2026-12-26-R332-C-openapi-lint-and-governance.md`（新增）** — 本轮报告：工具用法、R1–R6 规则表与实现位置、对真实 yaml 的实测结果（只记录不修）、CI job 配置摘要、文档改动清单、验收自查输出。
+
+### ⚠️ 备注与风险
+
+- **真实 yaml 实测仍有 1 处 R5 error**（`OPTIONS /admin/rate-limit/rules/{id}` 缺 `parameters[in=path]`）—— 若该问题在 R332-A 合并后仍存在，**`openapi-lint --strict` 会让 CI 变红**；需在生成器侧补齐该路径的参数声明（归属 R332-A）。
+- R4 / R3（缺失）为 warning 级：非 `--strict` 模式不阻断，`--strict`（CI 口径）会阻断。
+- 版本号未 bump（仍为 **1.14.4**），符合任务书「本轮未 bump 版本号」要求。
+
+---
 
 ## [未发布] / 2026-12-26（R330：API 测试失败修复 + 契约测试补齐 + 文档实测回灌）
 

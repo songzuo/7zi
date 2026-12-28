@@ -293,6 +293,9 @@ export default function UserProfile({ userId: _userId }: { userId: string }) {
                     alt={user.name}
                     width={128}
                     height={128}
+                    sizes="128px"
+                    loading="lazy"
+                    decoding="async"
                     unoptimized
                     className="h-full w-full object-cover"
                   />

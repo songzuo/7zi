@@ -220,6 +220,8 @@ export function TaskCardMobile({
                     width={20}
                     height={20}
                     sizes="20px"
+                    loading="lazy"
+                    decoding="async"
                     className="rounded-full"
                     unoptimized
                   />

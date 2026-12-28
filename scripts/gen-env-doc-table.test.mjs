@@ -3,7 +3,7 @@
  *
  * 选取理由（子代理 T987）：
  *  - docs/ENVIRONMENT-VARIABLES.md 长期只有约 30 个变量，与 scripts/env-catalog.mjs
- *    登记的 293 个变量严重脱节；本脚本负责把两者对齐并提供可复现的 --check 卡口。
+ *    登记的全部变量严重脱节；本脚本负责把两者对齐并提供可复现的 --check 卡口。
  *  - 被测模块为纯函数（renderTable / escapeCell / extractBlock / writeDoc）+ 一层
  *    CLI 副作用（--check / --write），可在临时目录隔离验证。
  *
@@ -35,11 +35,17 @@ import {
 
 const SCRIPT = path.join(ROOT, 'scripts', 'gen-env-doc-table.mjs')
 const ALL_NAMES = GROUPS.flatMap((g) => g.entries.map((e) => e[0]))
+// 期望口径从 catalog 动态派生，避免硬编码变量数/组数随 catalog 演进而漂移
+const EXPECTED_VARIABLES = ALL_NAMES.length
+const EXPECTED_GROUPS = GROUPS.length
 
 describe('gen-env-doc-table: 渲染', () => {
-  it('渲染结果包含 catalog 中全部 293 个变量名', () => {
+  it('渲染结果包含 catalog 中全部变量名', () => {
     const table = renderTable(GROUPS)
-    expect(ALL_NAMES.length).toBe(293)
+    expect(ALL_NAMES.length).toBe(EXPECTED_VARIABLES)
+    // 渲染出的数据行数须与 catalog 登记的变量数一致（不多不少）
+    const renderedRows = table.split('\n').filter((l) => l.startsWith('| `'))
+    expect(renderedRows.length).toBe(EXPECTED_VARIABLES)
     const missing = ALL_NAMES.filter((n) => !table.includes('`' + n + '`'))
     expect(missing).toEqual([])
   })
@@ -66,11 +72,11 @@ describe('gen-env-doc-table: 渲染', () => {
     }
   })
 
-  it('统计：19 组 / 293 个变量', () => {
+  it('统计：组数与变量数均与 catalog 一致', () => {
     const st = stats(GROUPS)
     expect(st.groups).toBe(GROUPS.length)
-    expect(st.groups).toBe(19)
-    expect(st.variables).toBe(293)
+    expect(st.groups).toBe(EXPECTED_GROUPS)
+    expect(st.variables).toBe(EXPECTED_VARIABLES)
   })
 
   it('level 标签映射为可读中文，未知 level 原样输出', () => {
@@ -249,7 +255,7 @@ describe('gen-env-doc-table: CLI', () => {
   it('--json 输出统计', () => {
     const out = execFileSync('node', [SCRIPT, '--json'], { encoding: 'utf8' })
     const st = JSON.parse(out)
-    expect(st.variables).toBe(293)
-    expect(st.groups).toBe(19)
+    expect(st.variables).toBe(EXPECTED_VARIABLES)
+    expect(st.groups).toBe(EXPECTED_GROUPS)
   })
 })

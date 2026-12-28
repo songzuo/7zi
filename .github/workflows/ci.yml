@@ -1000,7 +1000,101 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================
-  # Job 13: CI/CD 总结
+  # Job 13: 脚本单测层 (node:test) —— 质量门禁第 14 道
+  # ============================================
+  # 背景（docs/QUALITY-GATES.md 第 14 道「脚本单测层」）：
+  #   此前**没有任何 CI job 强制执行**这一层。只有 api-test-coverage.yml 单独跑了
+  #   `node --test scripts/audit-api-test-coverage.test.mjs` 一个文件，
+  #   其余 scripts/*.test.mjs 与 scripts/ci/*.test.cjs 全靠人工跑 → 静默漂移。
+  #
+  # ⚠️ 为什么必须显式分层，绝不能用裸通配符 `node --test scripts/*.test.mjs`：
+  #   scripts/gen-env-doc-table.test.mjs 是 **Vitest** 用例（describe/it/expect）。
+  #   用 node --test 加载它会抛
+  #     TypeError: Cannot read properties of undefined (reading 'config')
+  #   （@vitest/runner 的 initSuite 拿不到 runner.config）→ 假红。
+  #   实测：该文件走 `npx vitest run` → 22 passed / 8.17s；走 node --test → not ok。
+  #
+  # 因此本 job 走 scripts/ci/run-script-tests.cjs：
+  #   它**实测**每个测试文件的 import（node:test vs vitest）来分层，
+  #   动态得出 node:test 层清单，再一次性交给 node --test。
+  #   → 新增 node:test 用例**自动**被纳入 CI（不会漏跑），
+  #     Vitest 用例**永远**不会混入 node:test 层（不会假红）。
+  #   退出码原样透传：用例失败 → 非 0 → 本 job 红。
+  #
+  # 本 job 是**硬门**（无 continue-on-error）：脚本单测是「自己写的检查工具」的自测，
+  # 它们坏了 = 质量门禁在裸奔，必须红。
+  script-tests:
+    name: 脚本单测层 (node:test)
+    runs-on: ubuntu-latest
+    # 本地实测 22 个文件 / 402 用例 ≈ 56s（含真实 tsc 与全仓路由解析）；
+    # CI runner 更慢，留足余量。
+    # 不用 5 分钟是因为 scripts/type-check-tests.test.mjs 会起真实 tsc，
+    # scripts/audit-api-test-coverage.test.mjs 会解析全仓 API 路由。
+    timeout-minutes: 15
+    needs: [setup]
+    if: inputs.skip_tests != true
+    steps:
+      - uses: actions/checkout@v4
+
+      # ✅ 共享 node_modules 缓存
+      - name: 缓存 node_modules
+        uses: actions/cache@v4
+        id: node-modules-cache
+        with:
+          path: |
+            node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      # T945-PNPM-SETUP
+      - name: 设置 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      # 依赖是**必需的**（不是可选加速）：
+      #   scripts/type-check-tests.test.mjs → 需要 node_modules/typescript 真实安装
+      #   scripts/openapi-sync.test.mjs       → 需要 node_modules/js-yaml
+      #   scripts/generate-openapi-paths.test.mjs → 需要 node_modules 与 src/ 软链
+      - name: 安装依赖
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+      # ③ 真正跑测（硬门）：**无条件执行**。
+      #
+      # ⚠️ 为什么无条件执行、不做路径过滤（fail-safe）：
+      #   原实现有一个「判断本次提交是否影响脚本单测层」的 step，它读
+      #     `${{ needs.setup.outputs.changes }}`
+      #   但 setup job 的 outputs **只有 `cache-key`**，根本没有 `changes`。
+      #   → 变量恒为空 → 恒判定 run=true；
+      #   → 且该 step 的 id=`scope` **从未被任何后续 step 的 if 引用**；
+      #   → 更致命的是：那个 step **只做判断，从不真正跑测试**，
+      #     于是流水线会绿，但一个用例都没跑 —— 第 14 道门禁形同虚设。
+      #   现按 fail-safe 原则处理：**判断不出来 / 判断逻辑本身可能出错 → 一律照跑**，
+      #   把「省 runner」这种优化彻底让位于「绝不漏跑」这种正确性。
+      #   （若日后要恢复路径过滤，必须先给 setup job 补一个**真实计算出来**的
+      #     `changes` 输出，再由本 step 的 `if:` 真正引用它；否则仍是死代码。）
+      #
+      # 退出码原样透传：
+      #   0 = 清单自检通过且 node:test 层全绿
+      #   1 = 清单自检失败（新增未登记 / 陈旧登记 / 混用 API）
+      #   2 = 环境错误（node --test 不可用）
+      #   其余 = node --test 的原始退出码（有用例失败）
+      # → 任一非 0 都会让本 job 变红。**不得**加 continue-on-error / `|| true`。
+      - name: 运行脚本单测层（node:test，质量门禁 14）
+        run: |
+          set -euo pipefail
+          node scripts/ci/run-script-tests.cjs
+
+  # ============================================
+  # Job 14: CI/CD 总结
   # ============================================
   summary:
     name: CI/CD 总结
@@ -1012,6 +1106,7 @@ jobs:
         typecheck,
         test-unit,
         test-nested-frontend,
+        script-tests,
         build,
         test-e2e,
         docker,
@@ -1039,6 +1134,7 @@ jobs:
           echo "| 类型检查 | ${{ needs.typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 单元测试 | ${{ needs.test-unit.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 嵌套前端 7zi-frontend（报告项） | ${{ needs.test-nested-frontend.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 脚本单测层 node:test（质量门禁 14） | ${{ needs.script-tests.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 构建 | ${{ needs.build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| E2E 测试 | ${{ needs.test-e2e.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Docker | ${{ needs.docker.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY

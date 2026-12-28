@@ -39,6 +39,8 @@ const AvatarUpload = memo(function AvatarUpload({ avatar, onAvatarChange }: Avat
           className="h-full w-full object-cover"
           fill
           sizes="96px"
+          loading="lazy"
+          decoding="async"
           unoptimized
         />
       ) : (

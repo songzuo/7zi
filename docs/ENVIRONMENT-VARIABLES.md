@@ -122,6 +122,14 @@ export async function GET() {
 | `CI` | CI 环境标记（playwright/vitest 配置读取） | dev（仅开发） |  |
 | `GITHUB_ACTIONS` | GitHub Actions 环境标记（playwright 配置读取） | dev（仅开发） |  |
 
+#### 本地开发工具（本地 CLI 专用）
+
+> 仅本地命令行工具使用；生产服务不读取，故不收录进 .env.production.example。
+
+| 变量名 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| `TODO_STATE_FILE` | scripts/todo.js 的本地待办快照文件路径（用于跨进程共享状态），默认 scripts/todo-state.json | dev（仅开发） |  |
+
 #### 数据库
 
 > DATABASE_URL（Prisma/调度器）与 DATABASE_PATH（better-sqlite3）指向不同文件，属预期行为。
@@ -503,6 +511,8 @@ export async function GET() {
 | `WARM_LIMIT` | CJ 目录预热条数上限 | dev（仅开发） |  |
 
 <!-- ENV_CATALOG_TABLE_END -->
+
+> 🔎 **关于「未被 `src/` 直接引用」的保留项（`LEGACY_ONLY`）**：此类变量**不是无用项** —— 它们不被 `src/` 直接读取，但被 `deploy/`、`monitoring/` 的 compose / k8s 编排（如 `docker-compose.prod.yml`、`monitoring/docker-compose.yml`）以 `${VAR}` 形式消费（例如 `SESSION_SECRET`、`ALERTMANAGER_SMTP_HOST` 等），**禁止删除**。早期 `check-env-example` 只扫 `src/` 而看不见编排层引用，会造成此类变量被误判为「无用」而删除，导致示例文件缺项、门禁 `ENV-DEPLOY-REF-MISSING` 报红；新口径以 `usedBySource ∪ usedByDeployment` 判定「已使用」。语义详见 `docs/QUALITY-GATES.md` §7.8「环境变量保留项与部署编排引用」。
 
 ## 💻 开发环境配置
 

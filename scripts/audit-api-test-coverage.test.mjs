@@ -1897,3 +1897,256 @@ test('R325-B: 常量导出 —— BARE_JSON_CALL_RE 与 JSON_GUARD_HELPER 口径
   assert.ok(re().test('const b = await request . json ()'));
   assert.ok(!re().test('const b = request.json()'));
 });
+
+// ================================================================
+// R332-B：补齐既有自测的缺口
+//
+// 上面 R317-C ~ R325-B 的用例已覆盖「判定逻辑 / 输出格式 / 退出码」主干，
+// 但以下分支**只被实现、从未被断言**，属于真实覆盖缺口：
+//   ① applyBaseline 的 stale 原因码区分（now-covered vs route-missing）
+//      —— 原用例只断言 stale.length 与路径集合，未断言 reason；
+//   ② R321-B 豁免条目构成拆分（无测试文件 vs 测试文件失效）
+//      —— 原用例未断言 exemptNoTestFileCount / exemptBrokenTestCount / exemptBrokenTest；
+//   ③ CLI 层「过期基线条目」的 warning 与建议清理文案（只断言了函数层）；
+//   ④ --json-guard-root 的**范围过滤**语义（backend 只扫 backend）；
+//   ⑤ --check-json-guard 在**没有任何路由根**的仓库里 → exit 2；
+//   ⑥ --out 写入失败（目录不存在）→ exit 2；
+//   ⑦ 失效测试文件明细（brokenTests）在文本/JSON 输出中的呈现。
+//
+// 全部使用临时 fixture（makeRepo），不依赖真实仓库状态。
+// ================================================================
+
+/** 造一个含「已覆盖 / 无测试 / 测试文件失效」三类路由的样本仓库。 */
+function makeMixedRepo() {
+  return makeRepo({
+    // 已覆盖（有效测试）
+    'src/app/api/cover/route.ts': 'export async function GET() { return Response.json({}); }\n',
+    'src/app/api/cover/route.test.ts': 'import { test } from "vitest";\n',
+    // 零测试（根本没有测试文件）
+    'src/app/api/miss/route.ts': 'export async function GET() { return Response.json({}); }\n',
+    // 测试文件存在但跑不起来（语法非法）
+    'src/app/api/broken/route.ts': 'export async function GET() { return Response.json({}); }\n',
+    'src/app/api/broken/route.test.ts': 'const a = ;\n',
+  });
+}
+
+// ---------- ① stale 原因码区分 ----------
+test('R332-B: applyBaseline 过期条目的原因码区分 now-covered（已覆盖）与 route-missing（路由不存在）', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = audit(root);
+    const ex = applyBaseline(r, {
+      file: '/tmp/base.txt',
+      entries: parseBaseline(
+        'backend cover/route.ts\nbackend miss/route.ts\nbackend broken/route.ts\nbackend gone/route.ts\n',
+      ).entries,
+    });
+    const byPath = Object.fromEntries(ex.stale.map((s) => [s.routeRelToRoot, s.reason]));
+    assert.equal(byPath['cover/route.ts'], 'now-covered', '已具备有效测试的路由 → now-covered');
+    assert.equal(byPath['gone/route.ts'], 'route-missing', '已不存在的路由 → route-missing');
+    // 已被覆盖 / 不存在的条目都不得计为失败
+    assert.equal(ex.failureCount, 0);
+    assert.equal(ex.exemptCount, 2);
+  } finally { rm(root); }
+});
+
+// ---------- ② 豁免条目构成拆分（R321-B） ----------
+test('R332-B: applyBaseline 豁免条目按成因拆分（无测试文件 vs 测试文件失效）', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = audit(root);
+    const ex = applyBaseline(r, {
+      file: '/tmp/base.txt',
+      entries: parseBaseline('backend miss/route.ts\nbackend broken/route.ts\n').entries,
+    });
+    assert.equal(ex.exemptCount, 2);
+    assert.equal(ex.exemptNoTestFileCount, 1, 'miss 路由根本没有测试文件');
+    assert.equal(ex.exemptBrokenTestCount, 1, 'broken 路由的测试文件跑不起来');
+    assert.equal(ex.exemptBrokenTest.length, 1);
+    assert.equal(ex.exemptBrokenTest[0].routeRelToRoot, 'broken/route.ts');
+    assert.equal(ex.exemptBrokenTest[0].reason, LIVENESS_REASONS.UNLOADABLE);
+  } finally { rm(root); }
+});
+
+test('R332-B: --json 输出的 baseline 字段含豁免构成拆分（exemptNoTestFileCount / exemptBrokenTestCount）', () => {
+  const root = makeMixedRepo();
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend miss/route.ts\nbackend broken/route.ts\n');
+    const r = runCli(['--json', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 0);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.baseline.applied, true);
+    assert.equal(j.baseline.exemptCount, 2);
+    assert.equal(j.baseline.exemptNoTestFileCount, 1);
+    assert.equal(j.baseline.exemptBrokenTestCount, 1);
+    assert.equal(j.baseline.exemptBrokenTest[0].routeRelToRoot, 'broken/route.ts');
+    assert.equal(j.baseline.failureCount, 0);
+  } finally { rm(root); }
+});
+
+// ---------- ③ CLI 层过期基线条目 warning ----------
+test('R332-B（负向）: CLI 对已覆盖 / 已不存在的基线条目打印 warning 并建议清理', () => {
+  const root = makeMixedRepo();
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend cover/route.ts\nbackend gone/route.ts\n');
+    const r = runCli(['--check', '--baseline', base, '--root', root], root);
+    assert.equal(r.code, 1, `期望 exit 1（基线外仍有零测试路由），实际 ${r.code}`);
+    assert.match(r.stderr, /过期条目/);
+    assert.match(r.stderr, /now-covered/);
+    assert.match(r.stderr, /cover\/route\.ts/);
+    // route-missing 条目只在正文清单里逐条列出（stderr 的 warning 只点名 now-covered）
+    assert.match(r.stdout, /route-missing/);
+    assert.match(r.stdout, /gone\/route\.ts/);
+  } finally { rm(root); }
+});
+
+test('R332-B: CLI 文本输出含「豁免条目构成」小节与失效测试明细', () => {
+  const root = makeMixedRepo();
+  try {
+    const base = writeText(root, 'baseline.txt', 'backend miss/route.ts\nbackend broken/route.ts\n');
+    const r = runCli(['--baseline', base, '--root', root], root);
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /豁免条目构成：无测试文件 1 条｜测试文件失效（活性校验不通过）1 条/);
+    assert.match(r.stdout, /\[失效测试\] backend broken\/route\.ts/);
+    assert.match(r.stdout, /失效测试文件明细/);
+  } finally { rm(root); }
+});
+
+// ---------- ④ --json-guard-root 范围过滤 ----------
+test('R332-B: --json-guard-root backend 只扫描 backend 路由根（frontend 命中被排除）', () => {
+  const root = makeRepo({
+    'src/app/api/hit/route.ts':
+      'export async function POST(request: Request) {\n  const body = await request.json();\n  return Response.json(body);\n}\n',
+    '7zi-frontend/src/app/api/fe/route.ts':
+      'export async function POST(request: Request) {\n  const body = await request.json();\n  return Response.json(body);\n}\n',
+  });
+  try {
+    const onlyBackend = runCli(['--check-json-guard', '--json-guard-root', 'backend', '--json', '--root', root], root);
+    const jb = JSON.parse(onlyBackend.stdout);
+    assert.equal(jb.jsonGuard.rootFilter, 'backend');
+    assert.equal(jb.jsonGuard.scanned, 1, '只应扫描 backend 下的 1 个文件');
+    assert.equal(jb.jsonGuard.count, 1);
+    assert.equal(jb.jsonGuard.hits[0].root, 'backend');
+    assert.equal(jb.jsonGuard.hits[0].file, 'src/app/api/hit/route.ts');
+
+    const all = runCli(['--check-json-guard', '--json', '--root', root], root);
+    const ja = JSON.parse(all.stdout);
+    assert.equal(ja.jsonGuard.rootFilter, 'all');
+    assert.equal(ja.jsonGuard.scanned, 2, 'all 应扫描两个路由根下的文件');
+    assert.equal(ja.jsonGuard.count, 2);
+  } finally { rm(root); }
+});
+
+// ---------- ⑤ 无任何路由根 → exit 2 ----------
+test('R332-B（负向）: --check-json-guard 在没有任何路由根的仓库里 → exit 2', () => {
+  const root = makeRepo({ 'README.md': '# 空仓\n' });
+  try {
+    const r = runCli(['--check-json-guard', '--root', root], root);
+    assert.equal(r.code, 2, `期望 exit 2，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /找不到任何路由根/);
+  } finally { rm(root); }
+});
+
+// ---------- ⑥ --out 写入失败 → exit 2 ----------
+test('R332-B（负向）: --out 目标目录不存在 → exit 2（写入失败）', () => {
+  const root = makeMixedRepo();
+  try {
+    const out = path.join(root, 'no-such-dir', 'report.md');
+    const r = runCli(['--out', out, '--root', root], root);
+    assert.equal(r.code, 2, `期望 exit 2，实际 ${r.code}：${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /写入失败/);
+  } finally { rm(root); }
+});
+
+// ---------- ⑦ 失效测试文件明细呈现 ----------
+test('R332-B: 失效测试文件在 JSON 输出的 brokenTests / uncoveredReasons 中可定位', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = runCli(['--json', '--root', root], root);
+    assert.equal(r.code, 0);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.brokenTests.length, 1, 'broken 路由应有 1 个失效测试文件');
+    assert.equal(j.brokenTests[0].reason, LIVENESS_REASONS.UNLOADABLE);
+    assert.match(j.brokenTests[0].file, /broken\/route\.test\.ts$/);
+    assert.equal(j.uncoveredReasons['backend/broken/route.ts'], LIVENESS_REASONS.UNLOADABLE);
+    // miss 路由是「单纯没有测试文件」→ 无原因码
+    assert.equal(j.uncoveredReasons['backend/miss/route.ts'], undefined);
+    assert.equal(j.totals.uncovered, 2);
+  } finally { rm(root); }
+});
+
+// ================================================================
+// R333-A 回归用例：失效测试文件路径口径统一（相对路由根）
+//
+// 背景：R332-B 遗留红灯用例「失效测试文件在 JSON 输出的 brokenTests /
+// uncoveredReasons 中可定位」要求 brokenTests[].file 恒为**相对路由根**的路径
+// （如 broken/route.test.ts）；修复前同级文件只记文件名（route.test.ts），
+// 与 __tests__/ 内文件的 `__tests__/x.test.ts` 口径不一致。
+//
+// 本节只**新增**用例，不删改任何既有用例。
+// ================================================================
+
+test('R333-A: hasContractTest —— 同级失效测试文件的 file 恒为相对路由根的路径', () => {
+  const root = makeRepo({
+    'src/app/api/broken/route.ts': '',
+    'src/app/api/broken/route.test.ts': 'const a = ;\n',
+  });
+  try {
+    const v = hasContractTest(path.join(root, 'src/app/api/broken'), { root });
+    assert.equal(v.covered, false);
+    assert.equal(v.broken.length, 1);
+    assert.equal(v.broken[0].file, 'broken/route.test.ts', '必须是路由根相对路径');
+  } finally { rm(root); }
+});
+
+test('R333-A: hasContractTest —— __tests__/ 内失效测试文件的 file 与同级文件口径一致', () => {
+  const root = makeRepo({
+    'src/app/api/a/route.ts': '',
+    'src/app/api/a/__tests__/route.test.ts': 'const a = ;\n',
+    'src/app/api/b/route.ts': '',
+    'src/app/api/b/route.test.ts': 'const a = ;\n',
+  });
+  try {
+    const dirFile = hasContractTest(path.join(root, 'src/app/api/a'), { root });
+    const siblingFile = hasContractTest(path.join(root, 'src/app/api/b'), { root });
+    assert.equal(dirFile.broken[0].file, 'a/__tests__/route.test.ts');
+    assert.equal(siblingFile.broken[0].file, 'b/route.test.ts');
+    // 两者都必须是「路由根 + 目录层级 + 文件名」，不含仓库根前缀
+    for (const f of [dirFile.broken[0].file, siblingFile.broken[0].file]) {
+      assert.ok(!f.startsWith('src/app/api'), `不得含路由根前缀：${f}`);
+      assert.ok(!f.startsWith('/'), `不得为绝对路径：${f}`);
+    }
+  } finally { rm(root); }
+});
+
+test('R333-A: audit —— brokenTests[].file 为路由根相对路径，route 字段仍为仓库根相对路径', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = audit(root);
+    assert.equal(r.brokenTests.length, 1);
+    assert.equal(r.brokenTests[0].file, 'broken/route.test.ts');
+    assert.equal(r.brokenTests[0].route, 'src/app/api/broken/route.ts', 'route 字段口径不变');
+  } finally { rm(root); }
+});
+
+test('R333-A: --json 输出 —— uncoveredReasons 只含有原因码的路由（无原因码者不出现）', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = runCli(['--json', '--root', root], root);
+    assert.equal(r.code, 0);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.uncoveredReasons['backend/broken/route.ts'], LIVENESS_REASONS.UNLOADABLE);
+    assert.equal(j.uncoveredReasons['backend/miss/route.ts'], undefined);
+    assert.ok(!('backend/miss/route.ts' in j.uncoveredReasons), '无原因码的路由不得出现在 uncoveredReasons 里');
+  } finally { rm(root); }
+});
+
+test('R333-A: 文本输出的「失效测试文件明细」打印路由根相对路径', () => {
+  const root = makeMixedRepo();
+  try {
+    const r = runCli(['--root', root], root);
+    assert.equal(r.code, 0);
+    assert.match(r.stdout, /失效测试文件明细/);
+    assert.match(r.stdout, /broken\/route\.test\.ts/);
+  } finally { rm(root); }
+});

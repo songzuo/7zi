@@ -11,7 +11,7 @@
  */
 
 import { readFile } from 'fs/promises';
-import { join, dirname } from 'path';
+import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +34,41 @@ const DEFAULT_THRESHOLDS = {
   'interactive': 4000,
 };
 
+/**
+ * Core Web Vitals 缩写 → Lighthouse audit id 映射。
+ *
+ * 唯一事实来源：processResults() 与 printResults() 都必须查这张表。
+ * 历史缺陷：printResults() 之前用 `name.toLowerCase().replace(' ', '-')`
+ * 去 DEFAULT_THRESHOLDS 查表，得到的永远是 'fcp'/'lcp'/'cls' 这种缩写，
+ * 而 DEFAULT_THRESHOLDS 的键是 'first-contentful-paint' 这类 audit id，
+ * → 阈值恒查不到 → 所有 Web Vitals 恒判通过（门禁形同虚设）。
+ */
+const VITAL_AUDIT_KEYS = {
+  FCP: 'first-contentful-paint',
+  LCP: 'largest-contentful-paint',
+  CLS: 'cumulative-layout-shift',
+  TBT: 'total-blocking-time',
+  TTI: 'interactive',
+  SI: 'speed-index',
+  TTFB: 'server-response-time',
+};
+
+/** audit id → 缩写（VITAL_AUDIT_KEYS 的反向索引） */
+const AUDIT_KEY_TO_VITAL = Object.fromEntries(
+  Object.entries(VITAL_AUDIT_KEYS).map(([vital, auditKey]) => [auditKey, vital])
+);
+
+/**
+ * 取某个 Core Web Vital 的阈值。
+ * @param {string} vitalName 缩写，如 'FCP' / 'CLS'
+ * @returns {number|undefined} 阈值；该 vital 没有登记阈值时返回 undefined
+ */
+function getVitalThreshold(vitalName) {
+  const auditKey = VITAL_AUDIT_KEYS[vitalName];
+  if (!auditKey) return undefined;
+  return DEFAULT_THRESHOLDS[auditKey];
+}
+
 const DEFAULT_URL = process.env.PERF_AUDIT_URL || 'http://localhost:3000';
 const DEFAULT_BUDGET_PATH = join(__dirname, '..', 'lighthouserc.json');
 
@@ -41,7 +76,11 @@ const DEFAULT_BUDGET_PATH = join(__dirname, '..', 'lighthouserc.json');
 // CLI Arguments
 // ============================================
 
-function parseArgs() {
+/**
+ * 解析命令行参数。
+ * @param {string[]} [argv] 默认为 process.argv.slice(2)；显式传入便于单测。
+ */
+function parseArgs(argv = process.argv.slice(2)) {
   const args = {
     url: DEFAULT_URL,
     ci: false,
@@ -51,7 +90,7 @@ function parseArgs() {
     skipCategories: null,
   };
 
-  for (const arg of process.argv.slice(2)) {
+  for (const arg of argv) {
     if (arg.startsWith('--url=')) {
       args.url = arg.slice(6);
     } else if (arg === '--ci') {
@@ -324,6 +363,14 @@ function processResults(result, options = {}) {
   const categories = lhr.categories || {};
   const audits = lhr.audits || {};
 
+  // Lighthouse 的告警可能挂在 lhr.runWarnings（LHR 本体），
+  // 也可能挂在 result.report.runWarnings（部分调用形态）。
+  // 两个来源都收，交给 printResults 统一打印。
+  const rawWarnings = [
+    ...(Array.isArray(lhr.runWarnings) ? lhr.runWarnings : []),
+    ...(Array.isArray(result?.report?.runWarnings) ? result.report.runWarnings : []),
+  ];
+
   const output = {
     timestamp: new Date().toISOString(),
     url: options.url,
@@ -331,6 +378,7 @@ function processResults(result, options = {}) {
     webVitals: {},
     passed: true,
     failures: [],
+    runWarnings: rawWarnings.map((w) => (typeof w === 'string' ? w : String(w))),
   };
 
   // Process categories
@@ -356,33 +404,34 @@ function processResults(result, options = {}) {
     }
   }
 
-  // Process Core Web Vitals
-  const vitalMappings = {
-    'first-contentful-paint': 'FCP',
-    'largest-contentful-paint': 'LCP',
-    'cumulative-layout-shift': 'CLS',
-    'total-blocking-time': 'TBT',
-    'interactive': 'TTI',
-    'speed-index': 'SI',
-    'server-response-time': 'TTFB',
-  };
-
-  for (const [auditKey, vitalName] of Object.entries(vitalMappings)) {
+  // Process Core Web Vitals（audit id ↔ 缩写映射统一走 VITAL_AUDIT_KEYS）
+  for (const [auditKey, vitalName] of Object.entries(AUDIT_KEY_TO_VITAL)) {
     const audit = audits[auditKey];
     if (audit && audit.numericValue !== undefined) {
+      const threshold = getVitalThreshold(vitalName);
+      const unit = vitalName === 'CLS' ? 'score' : 'ms';
+      // CLS 是无量纲小数，取整会把它抹成 0（0.11 → 0），量级信息全丢，
+      // 打印出来是 "CLS: 0" —— 看着像完美通过。分数型保留 3 位小数。
+      const value =
+        unit === 'score'
+          ? Number(audit.numericValue.toFixed(3))
+          : Math.round(audit.numericValue);
+
       output.webVitals[vitalName] = {
-        value: Math.round(audit.numericValue),
-        unit: vitalName === 'CLS' ? 'score' : 'ms',
+        value,
+        unit,
+        threshold,
+        passed: threshold === undefined ? true : audit.numericValue <= threshold,
       };
 
       // Check against thresholds
-      const threshold = DEFAULT_THRESHOLDS[auditKey];
-      if (threshold && audit.numericValue > threshold) {
+      if (threshold !== undefined && audit.numericValue > threshold) {
         output.passed = false;
         output.failures.push({
           type: 'webvital',
           name: vitalName,
-          value: Math.round(audit.numericValue),
+          value,
+          unit,
           threshold,
         });
       }
@@ -416,13 +465,24 @@ function printResults(results, options = {}) {
   console.log('');
 
   // Web Vitals
+  // 阈值查表必须走「缩写 → audit id」映射（VITAL_AUDIT_KEYS），
+  // 不能用 name.toLowerCase()：webVitals 的键是 FCP/LCP/CLS 这类缩写，
+  // 而 DEFAULT_THRESHOLDS 的键是 'first-contentful-paint' 这类 audit id。
+  // （历史上这里用 name.toLowerCase().replace(' ','-') 查表 → 恒查不到
+  //   → 所有 Web Vitals 恒判通过，阈值门禁形同虚设。）
   console.log('⚡ Core Web Vitals:');
   for (const [name, vital] of Object.entries(webVitals)) {
     const unit = vital.unit === 'score' ? '' : 'ms';
-    const threshold = DEFAULT_THRESHOLDS[name.toLowerCase().replace(' ', '-')];
-    const passed = !threshold || vital.value <= threshold;
+    const threshold = getVitalThreshold(name);
+    const passed =
+      typeof vital.passed === 'boolean'
+        ? vital.passed
+        : threshold === undefined
+          ? true
+          : vital.value <= threshold;
     const emoji = passed ? '✅' : '❌';
-    console.log(`  ${emoji} ${name}: ${vital.value}${unit}`);
+    const thresholdText = threshold === undefined ? '' : ` (threshold: ${threshold}${unit})`;
+    console.log(`  ${emoji} ${name}: ${vital.value}${unit}${thresholdText}`);
   }
 
   console.log('');
@@ -436,15 +496,21 @@ function printResults(results, options = {}) {
       if (failure.type === 'category') {
         console.log(`  - Category "${failure.name}": ${failure.score}% (threshold: ${failure.threshold}%)`);
       } else {
-        console.log(`  - ${failure.name}: ${failure.value}ms (threshold: ${failure.threshold}ms)`);
+        const unit = failure.unit === 'score' ? '' : 'ms';
+        console.log(`  - ${failure.name}: ${failure.value}${unit} (threshold: ${failure.threshold}${unit})`);
       }
     }
   }
 
   // Warnings
-  if (result.report?.runWarnings?.length) {
+  // 旧实现这里引用了本函数作用域内根本不存在的 `result` 变量
+  // （`result.report?.runWarnings`），非 CI 模式跑到打印阶段必定抛
+  // ReferenceError: result is not defined。
+  // 告警随 processResults() 的产物一起传进来（results.runWarnings）。
+  const warnings = Array.isArray(results.runWarnings) ? results.runWarnings : [];
+  if (warnings.length) {
     console.log('\n⚠️  Warnings:');
-    for (const warning of result.report.runWarnings) {
+    for (const warning of warnings) {
       console.log(`  - ${warning}`);
     }
   }
@@ -521,6 +587,28 @@ async function main() {
 }
 
 // Export for testing
-export { runLighthouse, processResults, parseArgs };
+export {
+  runLighthouse,
+  processResults,
+  parseArgs,
+  printResults,
+  printJSON,
+  loadBudget,
+  getVitalThreshold,
+  DEFAULT_THRESHOLDS,
+  VITAL_AUDIT_KEYS,
+  AUDIT_KEY_TO_VITAL,
+};
 
-main();
+/**
+ * 仅当本文件被直接作为入口执行时才跑 main()。
+ *
+ * 历史缺陷：模块末尾无条件 `main();`，被 import 时就会真跑
+ * Lighthouse / Playwright（还要拉起浏览器）→ 无法单测，也会在
+ * 任何 import 场景产生副作用。
+ *
+ * 写法与仓库既有约定一致（见 scripts/gen-env-doc-table.mjs）。
+ */
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

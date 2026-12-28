@@ -13,8 +13,10 @@
  * 用法：
  *   node scripts/generate-openapi-paths.mjs            # 写入 docs/api/openapi.yaml
  *   node scripts/generate-openapi-paths.mjs --dry-run  # 只打印将写入的 paths 段
+ *   node scripts/generate-openapi-paths.mjs --check    # 严格校验（只校验不写盘），违规 exit 1
+ *                                                       # --strict 为 --check 的别名
  */
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -26,21 +28,105 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 const OPENAPI = join(ROOT, 'docs', 'api', 'openapi.yaml')
 
+/** 生成区块的标记注释：head 截断点（保证 header 注释恒为 1 段） */
+const HEADER_MARKER = '# 本段由 scripts/generate-openapi-paths.mjs 生成，请勿手工编辑。'
+
 // ---------------------------------------------------------------------------
 // 通用响应片段（引用 components/responses）
+//
+// ⚠️ OpenAPI 3 语义：`responses.<code>` 的值必须是 **Response Object**
+//    （含 description，或顶层是 $ref），不能是 `{ "<code>": {...} }`。
+//    因此这里的每个 R.* 直接就是 Response Object，调用处写 `401: R.unauthorized`。
+//    （历史 bug：R.* 曾返回 `{ 401: {...} }`，导致生成 YAML 出现
+//      "401": { "401": { $ref: ... } } 的嵌套重复键。）
 // ---------------------------------------------------------------------------
 const R = {
-  ok: (desc = 'OK') => ({ 200: { description: desc } }),
-  created: (desc = '已创建') => ({ 201: { description: desc } }),
-  noContent: (desc = '已删除') => ({ 200: { description: desc } }),
-  badRequest: { 400: { $ref: '#/components/responses/BadRequest' } },
-  unauthorized: { 401: { $ref: '#/components/responses/Unauthorized' } },
-  forbidden: { 403: { $ref: '#/components/responses/Forbidden' } },
-  notFound: { 404: { $ref: '#/components/responses/NotFound' } },
-  conflict: { 409: { $ref: '#/components/responses/Conflict' } },
-  rateLimited: { 429: { $ref: '#/components/responses/RateLimited' } },
-  internal: { 500: { $ref: '#/components/responses/InternalError' } },
+  ok: (desc = 'OK') => ({ description: desc }),
+  created: (desc = '已创建') => ({ description: desc }),
+  noContent: (desc = '已删除') => ({ description: desc }),
+  badRequest: { $ref: '#/components/responses/BadRequest' },
+  unauthorized: { $ref: '#/components/responses/Unauthorized' },
+  forbidden: { $ref: '#/components/responses/Forbidden' },
+  notFound: { $ref: '#/components/responses/NotFound' },
+  conflict: { $ref: '#/components/responses/Conflict' },
+  rateLimited: { $ref: '#/components/responses/RateLimited' },
+  internal: { $ref: '#/components/responses/InternalError' },
   unavailable: { $ref: '#/components/responses/ServiceUnavailable' },
+}
+
+/**
+ * 校验某个 responses 映射是否符合 OpenAPI 3：每个 value 必须是 Response Object。
+ * 防止再次引入 `"401": { "401": ... }` 这类嵌套重复键。
+ *
+ * R333-A 增强：在原有结构校验之外，增加 **`$ref` 目标存在性校验** ——
+ * `responses.*` 中出现的 `#/components/responses/xxx` 目标必须在
+ * `components.responses`（人工维护的 head 段）里真实存在，否则**抛错**。
+ * 背景：R332 报告 §9.3 —— 人工把 `components.responses.NotFound` 删掉后，
+ * `paths` 仍引用它，生成器与 lint 都不报错，契约在运行时才炸。
+ *
+ * @param {string} where 出错时的定位串（如 "GET /foo"）
+ * @param {object} responses responses 映射
+ * @param {Set<string>|null} [componentResponses] components.responses 的键集合
+ */
+function assertValidResponses(where, responses, componentResponses = null) {
+  if (!responses || typeof responses !== 'object') {
+    throw new Error(`${where}: responses 必须是对象`)
+  }
+  for (const [code, value] of Object.entries(responses)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`${where}: responses.${code} 必须是 Response Object`)
+    }
+    const keys = Object.keys(value)
+    if (keys.includes('$ref')) {
+      // R333-A：$ref 目标必须真实存在
+      assertResponseRefExists(where, code, value.$ref, componentResponses)
+      continue
+    }
+    if (keys.includes(String(Number(code)))) {
+      throw new Error(`${where}: responses.${code} 出现嵌套重复键 "${code}"（R1 违规）`)
+    }
+    if (!('description' in value)) {
+      throw new Error(`${where}: responses.${code} 缺少 description`)
+    }
+  }
+}
+
+/** `#/components/responses/` 前缀 */
+const COMPONENT_RESPONSES_REF_PREFIX = '#/components/responses/'
+
+/**
+ * 递归收集某个对象里出现的全部 `$ref` 字符串（含嵌套结构）。
+ */
+function collectRefs(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) {
+    for (const item of node) collectRefs(item, out)
+    return out
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k === '$ref' && typeof v === 'string') out.push(v)
+    else collectRefs(v, out)
+  }
+  return out
+}
+
+/**
+ * R333-A：校验 `#/components/responses/*` 引用目标存在性。
+ * 目标不存在 → 抛错（生成失败），避免契约里留下悬空 $ref。
+ */
+function assertResponseRefExists(where, code, ref, componentResponses) {
+  if (typeof ref !== 'string') return
+  if (!ref.startsWith(COMPONENT_RESPONSES_REF_PREFIX)) return
+  const name = ref.slice(COMPONENT_RESPONSES_REF_PREFIX.length)
+  if (!name) {
+    throw new Error(`${where}: responses.${code} 的 $ref "${ref}" 缺少目标名`)
+  }
+  if (!componentResponses) return
+  if (!componentResponses.has(name)) {
+    throw new Error(
+      `${where}: responses.${code} 引用了不存在的 components.responses.${name}（$ref: ${ref}）`,
+    )
+  }
 }
 
 const qp = (name, schema, description, required = false) => ({
@@ -129,6 +215,13 @@ const OVERRIDES = {
   '/audit/export': { tags: ['Audit'], summary: '审计日志导出' },
   '/database/health': { tags: ['Database'], summary: '数据库健康检查' },
   '/database/optimize': { tags: ['Database'], summary: '数据库优化' },
+  // 自动发现但此前无元数据 → 会退化为 tags: [Misc]（OpenAPI lint R6 违规）
+  '/notifications': { tags: ['Notifications'], summary: '通知列表与创建' },
+  '/notifications/bulk': { tags: ['Notifications'], summary: '批量通知操作' },
+  '/notifications/{id}': { tags: ['Notifications'], summary: '通知详情 / 更新 / 删除' },
+  '/projects/{id}': { tags: ['Projects'], summary: '项目详情 / 删除' },
+  '/user/profile': { tags: ['Users'], summary: '用户资料读取与更新' },
+  '/v1/feedback': { tags: ['Feedback'], summary: '用户反馈提交与查询' },
 }
 
 // 需要人工确认的详细契约（每个方法一条）
@@ -1235,13 +1328,13 @@ const ENTRIES = [
       },
     },
   }),
-  P('/v2/permissions/roles/{id}', 'src/app/api/v2/permissions/roles/[id]/route.ts', {
+  P('/v2/permissions/roles/{roleId}', 'src/app/api/v2/permissions/roles/[roleId]/route.ts', {
     get: {
       tags: ['Permissions'],
       summary: '获取单个角色',
       operationId: 'getV2Role',
       status: 'verified',
-      parameters: [pathParam('id', '角色 ID')],
+      parameters: [pathParam('roleId', '角色 ID')],
       responses: {
         200: { description: 'OK' },
         401: R.unauthorized,
@@ -1255,7 +1348,7 @@ const ENTRIES = [
       summary: '更新角色',
       operationId: 'updateV2Role',
       status: 'verified',
-      parameters: [pathParam('id', '角色 ID')],
+      parameters: [pathParam('roleId', '角色 ID')],
       requestBody: bodySchema({ type: 'object', additionalProperties: true }),
       responses: {
         200: { description: '已更新' },
@@ -1271,7 +1364,7 @@ const ENTRIES = [
       summary: '删除角色',
       operationId: 'deleteV2Role',
       status: 'verified',
-      parameters: [pathParam('id', '角色 ID')],
+      parameters: [pathParam('roleId', '角色 ID')],
       responses: {
         200: { description: '已删除' },
         401: R.unauthorized,
@@ -1465,7 +1558,7 @@ const ENTRIES = [
     get: { tags: ['Admin'], summary: '获取限流规则', operationId: 'getRateLimitRule', status: 'verified', parameters: [pathParam('id', '规则 ID')], responses: { 200: { description: 'OK' }, 401: R.unauthorized, 403: R.forbidden, 404: R.notFound, 500: R.internal } },
     put: { tags: ['Admin'], summary: '更新限流规则', operationId: 'updateRateLimitRule', status: 'verified', parameters: [pathParam('id', '规则 ID')], requestBody: bodySchema({ type: 'object', additionalProperties: true }), responses: { 200: { description: '已更新' }, 400: R.badRequest, 401: R.unauthorized, 403: R.forbidden, 404: R.notFound, 500: R.internal } },
     delete: { tags: ['Admin'], summary: '删除限流规则', operationId: 'deleteRateLimitRule', status: 'verified', parameters: [pathParam('id', '规则 ID')], responses: { 200: { description: '已删除' }, 401: R.unauthorized, 403: R.forbidden, 404: R.notFound, 500: R.internal } },
-    options: { tags: ['Admin'], summary: 'CORS 预检', operationId: 'optionsRateLimitRule', public: true, status: 'verified', responses: { 200: { description: '预检响应' } } },
+    options: { tags: ['Admin'], summary: 'CORS 预检', operationId: 'optionsRateLimitRule', public: true, status: 'verified', parameters: [pathParam('id', '规则 ID')], responses: { 200: { description: '预检响应' } } },
   }),
   P('/admin/rate-limit/statistics', 'src/app/api/admin/rate-limit/statistics/route.ts', {
     get: { tags: ['Admin'], summary: '限流统计', operationId: 'getRateLimitStatistics', status: 'verified', responses: { 200: { description: 'OK' }, 401: R.unauthorized, 403: R.forbidden, 500: R.internal } },
@@ -1687,18 +1780,66 @@ function discoverEntries() {
 const discovered = discoverEntries()
 
 /**
+ * R334-A：**原始**人工条目快照（对账之前的 `[path, { source, ops }]` 原样拷贝）。
+ *
+ * `--check` 严格模式需要拿「人工条目里写的路径」与「由 source 文件推出来的
+ * 规范路径（toOpenApiPath）」做基准比对；如果等对账跑完再看，
+ * `ENTRIES` 已经被修正/丢弃过，原始笔误就再也看不出来了。
+ * 所以这里在对账**之前**先拍一份快照。
+ */
+const RAW_ENTRIES = ENTRIES.map((e) => [e[0], { source: e[1].source, ops: e[1].ops }])
+
+/**
+ * 人工条目 → 真实 route 文件的反查表（source 文件相对路径 → 真实 OpenAPI 路径）。
+ * 用于修正"人工条目路径与真实 route 目录名不一致"的情况
+ * （例如写成 /v2/permissions/roles/{id} 但真实目录是 [roleId]）。
+ */
+const discoveredBySource = new Map()
+for (const [p, { files }] of discovered) {
+  for (const f of files) discoveredBySource.set(f, p)
+}
+
+/**
  * 对账：人工条目也必须与真实 route 文件的方法集合一致。
  * - 真实存在但人工条目缺失的方法 → 用默认模板补齐
  * - 人工条目里存在但真实文件没有的方法 → 删除（避免"文档有、实现没有"）
+ * - 人工条目路径与真实 route 文件对不上 → 先按 source 文件反查修正路径，
+ *   仍找不到才丢弃（虚构端点不得留在契约里）
  */
 const reconciled = []
-for (const [p, entry] of ENTRIES) {
-  const disc = discovered.get(p)
+const seenPaths = new Set()
+/**
+ * R333-A：被丢弃的人工条目汇总表。
+ * 「路径无匹配且 source 文件也不存在」的人工条目 → 丢弃（虚构端点不得留在契约里），
+ * 但**不得静默**：生成结束时打印一条明确的汇总行，便于 CI / 人工发现。
+ * 退出码仍为 0（生成器保持职责单一；严格模式由 --check 承担，见 R333-C）。
+ */
+const discardedEntries = []
+for (const [rawPath, entry] of ENTRIES) {
+  let p = rawPath
+  let disc = discovered.get(p)
+  if (!disc) {
+    // 路径对不上真实路由 → 尝试按 source 文件反查真实路径
+    const realPath = discoveredBySource.get(entry.source)
+    if (realPath) {
+      console.warn(`⚠️  修正人工条目路径: ${rawPath} → ${realPath}（依据 source: ${entry.source}）`)
+      p = realPath
+      disc = discovered.get(p)
+    }
+  }
   if (!disc) {
     // route 文件已不存在 → 整条丢弃（虚构端点不得留在契约里）
-    console.warn(`⚠️  丢弃无对应 route 文件的路径: ${p}`)
+    // R333-A：丢弃不再是「静默」—— 记录到汇总表，生成结束时打印汇总行。
+    console.warn(`⚠️  丢弃无对应 route 文件的路径: ${rawPath}`)
+    discardedEntries.push({ path: rawPath, source: entry.source, reason: 'no-route-file' })
     continue
   }
+  if (seenPaths.has(p)) {
+    console.warn(`⚠️  丢弃重复路径的人工条目: ${rawPath}（已由更早条目覆盖）`)
+    discardedEntries.push({ path: rawPath, source: entry.source, reason: 'duplicate-path' })
+    continue
+  }
+  seenPaths.add(p)
   const ops = { ...entry.ops }
   for (const m of disc.methods) {
     if (!ops[m]) {
@@ -1718,6 +1859,24 @@ for (const [p, entry] of ENTRIES) {
     if (!disc.methods.includes(m)) {
       console.warn(`⚠️  移除无实现的方法: ${m.toUpperCase()} ${p}`)
       delete ops[m]
+    }
+  }
+  // 路径参数名必须与路径占位符一致（例如 /x/{roleId} 必须有 name=roleId 的 path 参数）
+  const placeholders = [...p.matchAll(/\{([^}]+)\}/g)].map((m) => m[1])
+  for (const [m, op] of Object.entries(ops)) {
+    if (!op.parameters) continue
+    const declared = op.parameters
+      .filter((pp) => pp && pp.in === 'path')
+      .map((pp) => pp.name)
+    for (const ph of placeholders) {
+      if (!declared.includes(ph)) {
+        console.warn(`⚠️  ${m.toUpperCase()} ${p} 缺少路径参数 ${ph}`)
+      }
+    }
+    for (const dn of declared) {
+      if (!placeholders.includes(dn)) {
+        console.warn(`⚠️  ${m.toUpperCase()} ${p} 声明了路径占位符中不存在的参数 ${dn}`)
+      }
     }
   }
   reconciled.push([p, { source: disc.files[0] || entry.source, ops }])
@@ -1749,7 +1908,27 @@ for (const [p, { methods, files }] of [...discovered].sort()) {
 // ---------------------------------------------------------------------------
 // 组装 paths 段
 // ---------------------------------------------------------------------------
-function buildPaths() {
+
+/**
+ * R333-A：读取**人工维护**的 `components.responses` 键集合（用于 `$ref` 目标存在性校验）。
+ *
+ * `components:` 段在 openapi.yaml 中位于 `paths:` 之前，由人工维护，生成器不重写它；
+ * 因此这里从现有 yaml 中解析出 `components.responses` 的键，作为 `$ref` 目标白名单。
+ * 解析失败 → 返回 null（跳过存在性校验，但不阻断生成）。
+ */
+function readComponentResponseNames() {
+  try {
+    const raw = readFileSync(OPENAPI, 'utf8')
+    const doc = yaml.load(raw)
+    const responses = doc?.components?.responses
+    if (!responses || typeof responses !== 'object') return null
+    return new Set(Object.keys(responses))
+  } catch {
+    return null
+  }
+}
+
+function buildPaths(componentResponses = null) {
   const paths = {}
   for (const [p, { source, ops }] of ENTRIES) {
     const item = {}
@@ -1764,6 +1943,9 @@ function buildPaths() {
       if (op.parameters) o.parameters = op.parameters
       if (op.requestBody) o.requestBody = op.requestBody
       o.responses = op.responses
+      // 防御性校验：responses.<code> 必须是合法 Response Object
+      // R333-A：并校验 $ref 目标（#/components/responses/*）真实存在
+      assertValidResponses(`${m.toUpperCase()} ${p}`, o.responses, componentResponses)
       o['x-implementation-status'] = op.status
       o['x-source'] = source
       item[m] = o
@@ -1773,29 +1955,235 @@ function buildPaths() {
   return paths
 }
 
+// ---------------------------------------------------------------------------
+// R334-A：严格校验模式（--check / --strict）
+//
+// 目标：把「生成器能悄悄放过的问题」全部变成**非 0 退出码**的硬失败，
+//       供 CI 在**不写盘**的前提下卡口。四项校验：
+//
+//   ① 人工条目「路径 ↔ source ↔ toOpenApiPath 基准」三者一致
+//      —— 人工写的路径必须等于由 source 文件推出来的规范路径
+//         （toOpenApiPath 是唯一基准），否则路径与实现对不上。
+//   ② 无人工条目被丢弃
+//      —— 任何 discardedEntries（非空）都是虚构端点/重复条目，必须暴露。
+//   ③ 路径占位符 ↔ parameters[in=path] 一一对应
+//      —— 每个 {xxx} 都必须有同名 path 参数，且不得有多余的 path 参数。
+//   ④ 无 tags:[Misc] 兜底 operation
+//      —— 自动发现但未归类的端点会退化成 Misc，属于未打标契约。
+//
+// 违规时打印**可定位清单**（含条目/方法/文件行号线索）并 exit 1。
+// ---------------------------------------------------------------------------
+
+/** 校验结果收集器：每一项违规都带「规则号 + 定位串 + 说明」。 */
+function createViolations() {
+  return []
+}
+
+/** 单条违规的定位串：尽量给出「人工条目里的行号」，便于直接跳转修改。 */
+function locateEntry(path, source) {
+  return `${path}（source: ${source}）`
+}
+
+/**
+ * 校验 ①：人工条目路径 ↔ source 文件 ↔ toOpenApiPath 基准一致。
+ *
+ * 基准定义：`toOpenApiPath(join(ROOT, source))` —— 由**真实 route 文件路径**
+ * 推出来的规范 OpenAPI 路径。人工条目里写的 path 必须等于它。
+ */
+function checkPathBaseline(violations) {
+  for (const [rawPath, entry] of RAW_ENTRIES) {
+    const abs = join(ROOT, entry.source)
+    if (!existsSync(abs)) {
+      // source 文件不存在 —— 归入校验 ②（丢弃）处理，这里不重复计入
+      continue
+    }
+    const base = toOpenApiPath(abs)
+    if (base !== rawPath) {
+      violations.push({
+        rule: '①',
+        where: locateEntry(rawPath, entry.source),
+        message: `人工条目路径与 source 文件推导的基准路径不一致：写成「${rawPath}」，应为「${base}」`,
+      })
+    }
+  }
+}
+
+/**
+ * 校验 ②：不得有任何人工条目被丢弃。
+ */
+function checkNoDiscarded(violations) {
+  for (const d of discardedEntries) {
+    violations.push({
+      rule: '②',
+      where: locateEntry(d.path, d.source),
+      message: `人工条目被丢弃（原因：${d.reason}）—— 虚构端点不得留在契约里，请修正路径或补回 route 文件`,
+    })
+  }
+}
+
+/**
+ * 校验 ③：路径占位符 ↔ parameters[in=path] 一一对应。
+ *
+ * 在**最终**的 ENTRIES 上做（覆盖人工条目与自动发现两类来源）。
+ */
+function checkPathParams(violations) {
+  for (const [p, { source, ops }] of ENTRIES) {
+    const placeholders = [...p.matchAll(/\{([^}]+)\}/g)].map((m) => m[1])
+    for (const [m, op] of Object.entries(ops)) {
+      const declared = (op.parameters || [])
+        .filter((pp) => pp && pp.in === 'path')
+        .map((pp) => pp.name)
+      for (const ph of placeholders) {
+        if (!declared.includes(ph)) {
+          violations.push({
+            rule: '③',
+            where: `${m.toUpperCase()} ${p}（source: ${source}）`,
+            message: `路径占位符 {${ph}} 缺少对应的 path 参数声明（parameters[in=path] 中无 name=${ph}）`,
+          })
+        }
+      }
+      for (const dn of declared) {
+        if (!placeholders.includes(dn)) {
+          violations.push({
+            rule: '③',
+            where: `${m.toUpperCase()} ${p}（source: ${source}）`,
+            message: `声明了路径占位符中不存在的 path 参数 ${dn}（路径 ${p} 中无 {${dn}}）`,
+          })
+        }
+      }
+    }
+  }
+}
+
+/**
+ * 校验 ④：不得出现 tags:[Misc] 兜底 operation。
+ */
+function checkNoMiscTags(violations) {
+  for (const [p, { source, ops }] of ENTRIES) {
+    for (const [m, op] of Object.entries(ops)) {
+      const tags = op.tags || []
+      if (tags.includes('Misc')) {
+        violations.push({
+          rule: '④',
+          where: `${m.toUpperCase()} ${p}（source: ${source}）`,
+          message: 'tags 含兜底标签 Misc —— 该端点尚未归类，请在 OVERRIDES 表中补 tags',
+        })
+      }
+    }
+  }
+}
+
+/**
+ * R334-A：执行全部 4 项严格校验，返回违规清单（空数组 = 全绿）。
+ */
+function runStrictChecks() {
+  const violations = createViolations()
+  checkPathBaseline(violations)
+  checkNoDiscarded(violations)
+  checkPathParams(violations)
+  checkNoMiscTags(violations)
+  return violations
+}
+
+/**
+ * R334-A：打印可定位的违规清单，并返回退出码（0 = 全绿，1 = 有违规）。
+ */
+function reportViolations(violations) {
+  if (violations.length === 0) {
+    console.log('✅ --check 通过：4 项严格校验全部无违规')
+    console.log('   ① 人工条目路径 ↔ source ↔ toOpenApiPath 基准一致')
+    console.log('   ② 无人工条目被丢弃')
+    console.log('   ③ 路径占位符 ↔ parameters[in=path] 一一对应')
+    console.log('   ④ 无 tags:[Misc] 兜底 operation')
+    return 0
+  }
+  console.error(`❌ --check 失败：${violations.length} 项违规`)
+  console.error('')
+  const byRule = new Map()
+  for (const v of violations) {
+    if (!byRule.has(v.rule)) byRule.set(v.rule, [])
+    byRule.get(v.rule).push(v)
+  }
+  for (const rule of ['①', '②', '③', '④']) {
+    const items = byRule.get(rule)
+    if (!items || items.length === 0) continue
+    console.error(`── 校验 ${rule}：${items.length} 项违规 ──`)
+    for (const v of items) {
+      console.error(`   · ${v.where}`)
+      console.error(`     ${v.message}`)
+    }
+    console.error('')
+  }
+  console.error(`违规合计：${violations.length} 项（校验 ①${(byRule.get('①') || []).length} / ②${(byRule.get('②') || []).length} / ③${(byRule.get('③') || []).length} / ④${(byRule.get('④') || []).length}）`)
+  return 1
+}
+
 function main() {
   const dry = process.argv.includes('--dry-run')
-  const paths = buildPaths()
+  // R334-A：严格校验模式（--check，--strict 为别名）—— 只校验不写盘
+  const check = process.argv.includes('--check') || process.argv.includes('--strict')
+  // R333-A：$ref 目标存在性校验的前置 —— 解析人工维护的 components.responses 键集合
+  const componentResponses = readComponentResponseNames()
+  const paths = buildPaths(componentResponses)
   const dumped = yaml.dump({ paths }, { lineWidth: 110, noRefs: true, quotingType: '"', forceQuotes: false })
   const header = [
-    '# 本段由 scripts/generate-openapi-paths.mjs 生成，请勿手工编辑。',
+    HEADER_MARKER,
     '# 改动请编辑生成脚本元数据表后重新运行：`node scripts/generate-openapi-paths.mjs`',
     '# 校验：`node scripts/openapi-sync.mjs --strict`（OpenAPI 路径 vs src/app/api 实际 route 文件）',
     '',
   ].join('\n')
   const block = header + dumped
 
+  // R334-A：严格模式 —— 只校验不写盘；违规 exit 1。
+  // （与 --dry-run 互斥语义不同：--dry-run 是「打印将要写入的内容」，--check 是「判定是否合规」。）
+  if (check) {
+    const violations = runStrictChecks()
+    const code = reportViolations(violations)
+    printDiscardedSummary()
+    process.exitCode = code
+    return
+  }
+
   if (dry) {
     process.stdout.write(block)
+    printDiscardedSummary()
     return
   }
 
   const raw = readFileSync(OPENAPI, 'utf8')
   const idx = raw.indexOf('\npaths:')
   if (idx === -1) throw new Error('未在 openapi.yaml 中找到 paths: 段')
-  const head = raw.slice(0, idx + 1)
+  let head = raw.slice(0, idx + 1)
+  // ⚠️ 幂等性修复：上一次生成时写入的 header 注释块位于 `paths:` 之前，
+  //    若原样保留 head，每次运行都会再叠加一段（历史 bug：注释段无限累积）。
+  //    这里从 head 中第一个生成标记处整体截断，保证任何时候最多只有 1 段。
+  const markerIdx = head.indexOf(HEADER_MARKER)
+  if (markerIdx !== -1) head = head.slice(0, markerIdx)
   writeFileSync(OPENAPI, head + block, 'utf8')
   console.log(`✅ 已写入 ${Object.keys(paths).length} 条路径到 docs/api/openapi.yaml`)
+  printDiscardedSummary()
+}
+
+/**
+ * R333-A：打印「本次丢弃的人工条目」汇总行。
+ *
+ * 背景（R332 报告 §9.2）：人工条目路径写错**且** source 文件被删 → 生成器只打 ⚠️
+ * 警告后静默丢弃，CI 不红、契约里悄悄少了一条端点，没人知道。
+ *
+ * 现在：除了逐条 ⚠️ 警告外，结束时**必定**打印一条汇总行（N=0 也打印，
+ * 便于 CI 日志里一眼看到「没有丢弃」）。退出码保持 0（生成器职责单一；
+ * 严格模式下「有丢弃即失败」由 --check 承担，见 R333-C）。
+ */
+function printDiscardedSummary() {
+  const n = discardedEntries.length
+  if (n === 0) {
+    console.log('ℹ️  本次丢弃 0 条人工条目（路径无匹配且 source 不存在）')
+    return
+  }
+  console.log(`⚠️  本次丢弃 ${n} 条人工条目（路径无匹配且 source 不存在）：`)
+  for (const d of discardedEntries) {
+    console.log(`    · ${d.path} → ${d.source}（原因：${d.reason}）`)
+  }
 }
 
 main()
