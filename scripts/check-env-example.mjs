@@ -51,6 +51,14 @@ const SECRET_VALUE_PATTERNS = [
   /=\s*eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}/, // JWT
 ];
 
+// ⚠ 编排层变量**没有**白名单。
+//
+// R344-A 起，编排层引用的每一个变量都必须登记进 scripts/env-catalog.mjs
+// （含 CI 构建期注入的 BUILD_DATE / GIT_COMMIT / VERSION），
+// 「已登记 → 不再报缺失」这一判定**只**依赖 catalog，不存在任何豁免名单。
+// 若将来确有「纯注入、用户永远无需配置」的变量，也必须逐条写明理由再登记，
+// 而不是靠白名单绕过检查。
+
 function detectLeakedSecrets(filePath) {
   let src;
   try {
@@ -103,8 +111,11 @@ function main() {
   const deploymentNames = new Set(deploymentRefs.map((r) => r.name));
   const usedBySource = new Set(usage.keys());
   const combinedUsed = new Set([...usedBySource, ...deploymentNames]);
-  const missingDeploy = combinedUsed.filter(
-    (v) => !envKeys.has(v) && !prodKeys.has(v) && catalogLevel.get(v) !== 'dev',
+  const missingDeploy = [...combinedUsed].filter(
+    (v) =>
+      !envKeys.has(v) &&
+      !prodKeys.has(v) &&
+      catalogLevel.get(v) !== 'dev',
   );
   const ENV_DEPLOY_REF_MISSING = 'ENV-DEPLOY-REF-MISSING';
 
@@ -197,8 +208,10 @@ function main() {
     console.log('');
   }
 
+  const deploymentConsumedUnused = unusedEnv.filter((v) => deploymentNames.has(v));
+
   if (unusedEnv.length) {
-    console.log(`ℹ .env.example 中有 ${unusedEnv.length} 个变量当前未被源码直接引用（保留项）:`);
+    console.log(`ℹ .env.example 中有 ${unusedEnv.length} 个变量未被源码直接引用（其中 ${deploymentConsumedUnused.length} 个被部署编排消费，属预期保留项）:`);
     console.log(`   ${unusedEnv.join(', ')}`);
     console.log('');
   }

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * env-scan.mjs — 扫描仓库源码中实际读取的环境变量
  *
@@ -10,8 +11,8 @@
  *  - 绝不读取 .env / .env.production / .env.secrets 等真实值文件
  *
  * 环境变量扫描排除目录集合
- *   - 采用大小写不敏感匹配：所有目录名比对时统一转换为小写
- *   - 记录系统错误（如权限被拒、循环引用）至 stderr，并继续遍历
+ *   - 所有目录名比对时统一转换为小写，实现大小写不敏感匹配
+ *   - 包含常见构建/运行时目录及 CI/cache 目录（.cache/、.mypy_cache/）
  */
 
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ import path from 'node:path';
 
 /**
  * 环境变量扫描排除目录集合
- *   - 所有目录名比对时统一转换为小写，实现大小写不敏感匹配
+ *   - 所有目录名比对时统一转换为小写，实现大小码不敏感匹配
  *   - 包含常见构建/运行时目录及 CI/cache 目录（.cache/、.mypy_cache/）
  */
 export const EXCLUDED_DIRS = new Set([
@@ -46,39 +47,65 @@ const DEPLOY_YAML_RE = /\.(ya?ml)$/i;
 /** 仓库根 / deploy/ / monitoring/ 下的 docker-compose 文件名 */
 const DEPLOY_COMPOSE_RE = /^docker-compose.*\.ya?ml$/i;
 
-/** 仓库根的 k8s 编排文件 */
+/** 仓库根的 k8s 编排文件名 */
 const DEPLOY_K8S_FILES = ['k8s-auth-deployment.yaml'];
 
-/** 部署编排扫描的一级目录 */
-const DEPLOY_SCAN_DIRS = ['deploy', 'monitoring'];
+/**
+ * 部署编排扫描的一级目录。
+ *
+ * R346-A：`deploy-scripts` 纳入扫描 —— 该目录下的
+ * `docker/docker-compose.v170.yml` 与 `cluster/docker-compose.cluster.yml`
+ * 是真实的生产/集群编排，此前完全在 env 守卫视野之外。
+ *
+ * ⚠ 只递归收集 `.yml` / `.yaml`：
+ *  - `deploy-scripts/Dockerfile.templates/**`、`deploy-scripts/scripts/*.sh`
+ *    不在收集范围（Dockerfile / shell 里的 `${VAR:-default}` 是脚本局部变量，
+ *    不是用户需要配置的环境变量，纳入会制造误报）。
+ */
+const DEPLOY_SCAN_DIRS = ['deploy', 'monitoring', 'deploy-scripts'];
+
+/** 扫描时跳过的目录名（node_modules 等噪声） */
+const DEPLOY_SKIP_DIRS = new Set(['node_modules', '.git']);
 
 /**
- * 变量插值：${VAR} / ${VAR:-default} / ${VAR-default} / ${VAR:?err} / ${VAR?err}
- * 只取变量名，默认值/报错文本部分不算变量名。
+ * 变量插值：`${VAR}` / `${VAR:-default}` / `${Var-default}` / `${VAR:?err}` / `${Var?err}`
+ * 只取变量名，不看默认值内容。
  */
 const DEPLOY_INTERP_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?:[:?-][^}]*)?\}/g;
 
-/** compose environment 列表项：- NAME=value */
-const DEPLOY_LIST_ITEM_RE = /^\s*-\s+([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
+/** compose `environment:` 段的列表项：`- NAME=`（值为空表示从宿主环境透传） */
+const DEPLOY_LIST_ITEM_RE = /^\s*-\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
-/** Alertmanager / Prometheus 模板里的 .Env.VAR 引用 */
+/** 模板里的 `.Env.VAR`（如 Alertmanager / Prometheus 配置模板） */
 const DEPLOY_ENV_TEMPLATE_RE = /\.Env\.([A-Za-z_][A-Za-z0-9_]*)/g;
 
-/** 行内注释：空白 + # 之后的内容 */
+/**
+ * 行内注释：空白 + # 之后的内容
+ */
 const DEPLOY_INLINE_COMMENT_RE = /\s+#.*$/;
 
-/** 绝不读取的真实值文件名（防御性：即使被误传也拒绝） */
-const REAL_VALUE_FILE_RE = /^\.env(\..+)?$/i;
+/**
+ * 绝不读取的真实值文件名（防御性：即使被误传也拒绝）
+ */
+const REAL_VALUE_FILE_RE = /^\.env(?:\.(?!example$)[^.]+)?$/i;
 
-/* ------------------------------------------------------------------ *
- * 部署编排层引用收集（R343-A）
- * ------------------------------------------------------------------ */
-
-/** 部署编排扫描目录（相对仓库根） */
+/**
+ * 收集仓库内的部署编排文件（相对仓库根的 posix 路径，已排序）。
+ *
+ * 覆盖范围：
+ *  - deploy/** 与 monitoring/** 下的 *.yml / *.yaml
+ *  - 仓库根、deploy/、monitoring/ 下的 docker-compose*.yml
+ *  - 仓库根的 k8s-auth-deployment.yaml
+ *
+ * ⚠️ 绝不读取 .env / .env.production / .env.secrets 等真实值文件。
+ *
+ * @param {string} root 仓库根目录
+ * @returns {string[]} 相对仓库根的 posix 路径数组
+ */
 export function collectDeploymentFiles(root) {
   const files = new Set();
 
-  const addIfDeployFile = (abs) => {
+  const addFile = (abs) => {
     const rel = path.relative(root, abs).split(path.sep).join('/');
     if (REAL_VALUE_FILE_RE.test(path.basename(rel))) return; // 防御性：真实值文件绝不读取
     files.add(rel);
@@ -92,6 +119,64 @@ export function collectDeploymentFiles(root) {
       try {
         entries = fs.readdirSync(current, { withFileTypes: true });
       } catch {
+        return;
+      }
+      for (const entry of entries) {
+        const full = path.join(current, entry.name);
+        if (entry.isDirectory()) {
+          if (DEPLOY_SKIP_DIRS.has(entry.name)) continue;
+          walk(full);
+        } else if (entry.isFile() && DEPLOY_YAML_RE.test(entry.name)) {
+          addFile(full);
+        }
+      }
+    };
+    walk(path.join(root, dirName));
+  }
+
+  // 2) 仓库根 / deploy/ / monitoring/ 下的 docker-compose*.yml
+  for (const dirName of ['', ...DEPLOY_SCAN_DIRS]) {
+    const dir = dirName ? path.join(root, dirName) : root;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      if (!DEPLOY_COMPOSE_RE.test(entry.name)) continue;
+      addFile(path.join(dir, entry.name));
+    }
+  }
+
+  // 3) 仓库根的 k8s 编排文件
+  for (const name of DEPLOY_K8S_FILES) {
+    const full = path.join(root, name);
+    if (fs.existsSync(full)) addFile(full);
+  }
+
+  return [...files].sort();
+}
+
+/**
+ * 收集部署编排层引用的环境变量。
+ *
+ * 解析形态：
+ *  - 变量插值 `${VAR}` / `${VAR:-default}` / `${Var-default}` / `${VAR:?err}` / `${Var?err}` → 取 `VAR`
+ *  - compose `environment:` 段的**空值列表项** `- NAME=` → 取 `NAME`
+ *    （compose 语义：`- NAME=` 表示「从宿主环境透传 NAME」；`- NAME=字面量` 里的字面量
+ *      是容器侧常量、不是用户要配置的环境变量，故不计入）
+ *  - 模板里的 `.Env.VAR` → 取 `VAR`
+ *
+ * 排除：
+ *  - 注释行（行首 `#`）与行内注释（` #` 之后）里的引用
+ *  - 真实值文件（.env / .env.production / .env.secrets 等）—— 根本不进入扫描集合
+ *
+ * @param {string} root 仓库根目录
+ * @returns {{file: string, name: string, line: number}[]}
+ *   file = 相对仓库根的 posix 路径，line = 从 1 起的行号
+ */
 export function collectDeploymentEnvRefs(root) {
   const refs = [];
   const seen = new Set();
@@ -114,7 +199,7 @@ export function collectDeploymentEnvRefs(root) {
     for (let i = 0; i < lines.length; i += 1) {
       const raw = lines[i];
       const trimmed = raw.trim();
-      if (trimmed.startsWith('#')) continue;      // 整行注释
+      if (trimmed.startsWith('#')) continue; // 整行注释
       const line = raw.replace(DEPLOY_INLINE_COMMENT_RE, ''); // 去掉行内注释
       const lineNo = i + 1;
 
@@ -133,55 +218,8 @@ export function collectDeploymentEnvRefs(root) {
   return refs;
 }
 
-
 /**
- * 递归收集源码文件
- * @param {string} root 仓库根目录
- * @param {{ignoreDirs?: string[], ignoreTop?: string[]}} [opts]
- * @returns {string[]}
- */
-export function collectSourceFiles(root, opts = {}) {
-  const ignoreTop = new Set(opts.ignoreTop ?? ['botmem', 'bot6']);
-  const ignoreDirs = new Set([...(opts.ignoreDirs ?? [])]);
-  const out = [];
-
-  const walk = (dir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch (err) {
-      const label = `skip: ${dir} (${err.code ?? err.message})`;
-      console.error(label);
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name === '.git') continue;
-        if (ignoreTop.has(entry.name) && dir === root) continue;
-        if (EXCLUDED_DIRS.has(entry.name.toLowerCase()) || ignoreDirs.has(entry.name.toLowerCase())) continue;
-        try {
-          walk(full);
-        } catch (innerErr) {
-          const label = `skip: ${full} (${innerErr.code ?? innerErr.message})`;
-          console.error(label);
-        }
-      } else if (entry.isFile() && SOURCE_EXT_RE.test(entry.name)) {
-        const rel = path.relative(root, full);
-        if (TEST_PATH_RE.test(rel) || TEST_FILE_RE.test(rel)) continue;
-        out.push(full);
-      }
-    }
-  };
-
-  walk(root);
-  return out;
-}
-
-/**
- * 扫描环境变量引用
- * @param {string} root 仓库根目录
- * @returns {Map<string, Set<string>>} 变量名 -> 引用文件集合（相对路径）
+ * 扫描源码文件，返回变量名 -> 引用文件集合（相对路径）。
  */
 export function scanEnvUsage(root) {
   const usage = new Map();
@@ -208,7 +246,49 @@ export function scanEnvUsage(root) {
 }
 
 /**
- * 解析 .env 风格文件中声明的变量名（只读取键名与注释，不输出值）
+ * 找出所有源码文件（.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts），排除测试相关路径和排除目录。
+ */
+export function collectSourceFiles(root, opts = {}) {
+  const ignoreTop = new Set(opts.ignoreTop ?? ['botmem', 'bot6']);
+  const ignoreDirs = new Set(opts.ignoreDirs ?? []);
+  const out = [];
+
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (err) {
+      const label = `skip: ${dir} (${err?.code ?? err?.message})`;
+      console.error(label);
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '.git') continue;
+        if (ignoreTop.has(entry.name) && dir === root) continue;
+        if (EXCLUDED_DIRS.has(entry.name.toLowerCase())) continue;
+        if (ignoreDirs.has(entry.name.toLowerCase())) continue;
+        try {
+          walk(full);
+        } catch (innerErr) {
+          const label = `skip: ${full} (${innerErr?.code ?? innerErr?.message})`;
+          console.error(label);
+        }
+      } else if (entry.isFile() && SOURCE_EXT_RE.test(entry.name)) {
+        const rel = path.relative(root, full);
+        if (TEST_PATH_RE.test(rel) || TEST_FILE_RE.test(rel)) continue;
+        out.push(full);
+      }
+    }
+  };
+
+  walk(root);
+  return out;
+}
+
+/**
+ * 解析 .env 风格文件中声明的变量名（只读取键名与注释，不输出值）。
  * @param {string} filePath
  * @returns {Set<string>}
  */

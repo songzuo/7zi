@@ -166,3 +166,209 @@ test('CLI: 分支 —— 缺少 .env.production.example → exit 2 并指出缺�
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+/* ------------------------------------------------------------------ *
+ * R344-A 新增：部署编排层引用（ENV-DEPLOY-REF-MISSING）语义
+ * ------------------------------------------------------------------ */
+
+/** 造一份只有编排引用的最小仓库（无 src/ 源码） */
+function makeDeployRepo(files) {
+  return makeRepo({
+    '.env.example': '# dev\nMY_SERVICE_TOKEN=\n',
+    '.env.production.example': 'MY_SERVICE_TOKEN=\n',
+    ...files,
+  });
+}
+
+// ---------- 负向：编排引用但示例文件缺失 → exit 1 + ENV-DEPLOY-REF-MISSING ----------
+test('CLI: 负向 —— 编排引用 ${VAR} 但示例文件缺失 → exit 1 且输出含 ENV-DEPLOY-REF-MISSING 与变量名', () => {
+  const root = makeDeployRepo({
+    'deploy/docker/docker-compose.prod.yml': [
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - DEPLOY_ONLY_MISSING_VAR=${DEPLOY_ONLY_MISSING_VAR}',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /ENV-DEPLOY-REF-MISSING/, '必须以 ENV-DEPLOY-REF-MISSING 报错');
+    assert.match(r.stdout, /DEPLOY_ONLY_MISSING_VAR/, '必须点名缺失的编排变量');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 负向：${VAR:-default} 只取 VAR，default 里的变量名不算第二个引用 ----------
+test('CLI: 负向 —— 编排引用 ${VAR:-default} 只取 VAR，default 中的另一变量名不被算作引用', () => {
+  const root = makeDeployRepo({
+    'deploy/docker/docker-compose.prod.yml': [
+      'services:',
+      '  app:',
+      '    ports:',
+      "      - '${DEPLOY_PRIMARY_VAR:-DEPLOY_DEFAULT_VAR}'",
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /ENV-DEPLOY-REF-MISSING/);
+    assert.match(r.stdout, /DEPLOY_PRIMARY_VAR/, '必须点名 ${VAR:-default} 里的主变量');
+    assert.ok(
+      !r.stdout.includes('DEPLOY_DEFAULT_VAR'),
+      'default 里的变量名不得被算作第二个引用（不应出现在缺失清单里）',
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：注释行 / 行内注释里的 ${VAR} 不计入引用 ----------
+test('CLI: 正向 —— 编排文件注释（整行 # 与行内 #）里的 ${VAR} 不计入引用 → exit 0', () => {
+  const root = makeDeployRepo({
+    'deploy/docker/docker-compose.prod.yml': [
+      '# 注释行里的引用不算数：${DEPLOY_FULL_COMMENT_VAR}',
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - REAL_ENV_VAR=1 # 行内注释里的引用不算数：${DEPLOY_INLINE_COMMENT_VAR}',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.ok(
+      !r.stdout.includes('DEPLOY_FULL_COMMENT_VAR'),
+      '整行注释里的变量不得被算作引用',
+    );
+    assert.ok(
+      !r.stdout.includes('DEPLOY_INLINE_COMMENT_VAR'),
+      '行内注释里的变量不得被算作引用',
+    );
+    assert.match(r.stdout, /检查通过/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：编排与示例都存在 → exit 0 ----------
+test('CLI: 正向 —— 编排引用与示例文件同时存在 → exit 0 且无 ENV-DEPLOY-REF-MISSING', () => {
+  const root = makeDeployRepo({
+    '.env.example': '# dev\nMY_SERVICE_TOKEN=\nDEPLOY_PRESENT_VAR=\n',
+    '.env.production.example': 'MY_SERVICE_TOKEN=\nDEPLOY_PRESENT_VAR=\n',
+    'deploy/docker/docker-compose.prod.yml': [
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - DEPLOY_PRESENT_VAR=${DEPLOY_PRESENT_VAR}',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.ok(!r.stdout.includes('ENV-DEPLOY-REF-MISSING'), '不应报编排引用缺失');
+    assert.match(r.stdout, /检查通过/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 负向：CI 构建注入变量不再有白名单豁免 ----------
+test('CLI: 负向 —— CI 构建注入变量（VERSION/GIT_COMMIT）无白名单豁免，示例缺失即报缺失', () => {
+  const root = makeDeployRepo({
+    'deploy/docker/docker-compose.prod.yml': [
+      'services:',
+      '  app:',
+      '    build:',
+      '      args:',
+      '        - VERSION=${VERSION}',
+      '        - GIT_COMMIT=${GIT_COMMIT}',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /ENV-DEPLOY-REF-MISSING/);
+    assert.match(r.stdout, /VERSION/, 'VERSION 不得再被白名单豁免');
+    assert.match(r.stdout, /GIT_COMMIT/, 'GIT_COMMIT 不得再被白名单豁免');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：白名单常量已从被测脚本中移除 ----------
+test('CLI: 正向 —— 被测脚本不再包含编排层白名单常量（收敛 R343-A 的豁免名单）', () => {
+  const src = fs.readFileSync(SOURCE_SCRIPT, 'utf8');
+  assert.ok(
+    !src.includes('DEPLOY_INJECT_ONLY_WHITELIST'),
+    'check-env-example.mjs 不得再保留编排层白名单常量',
+  );
+});
+
+
+/* ------------------------------------------------------------------ *
+ * R346-A 新增：deploy-scripts/** 编排引用纳入 ENV-DEPLOY-REF-MISSING 视野
+ * ------------------------------------------------------------------ */
+
+// ---------- 负向：deploy-scripts 编排引用 ${VAR} 但示例缺失 → exit 1 + ENV-DEPLOY-REF-MISSING ----------
+test('CLI: 负向 —— deploy-scripts 编排引用 ${VAR} 但示例文件缺失 → exit 1 且输出含 ENV-DEPLOY-REF-MISSING', () => {
+  const root = makeDeployRepo({
+    'deploy-scripts/docker/docker-compose.v170.yml': [
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - DEPLOY_SCRIPTS_ONLY_VAR=${DEPLOY_SCRIPTS_ONLY_VAR}',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /ENV-DEPLOY-REF-MISSING/, '必须以 ENV-DEPLOY-REF-MISSING 报错');
+    assert.match(r.stdout, /DEPLOY_SCRIPTS_ONLY_VAR/, '必须点名缺失的编排变量');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 负向：deploy-scripts/cluster 编排引用同样进入缺失清单 ----------
+test('CLI: 负向 —— deploy-scripts/cluster 编排引用 ${VAR} 但示例文件缺失 → exit 1 且输出含 ENV-DEPLOY-REF-MISSING', () => {
+  const root = makeDeployRepo({
+    'deploy-scripts/cluster/docker-compose.cluster.yml': [
+      'services:',
+      '  app1:',
+      '    ports:',
+      "      - '${CLUSTER_ONLY_PORT:-3001}:3000'",
+      '',
+    ].join('\n'),
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /ENV-DEPLOY-REF-MISSING/);
+    assert.match(r.stdout, /CLUSTER_ONLY_PORT/, '必须点名集群编排里的缺失变量');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：deploy-scripts/scripts/*.sh 的局部变量不算编排引用 → exit 0 ----------
+test('CLI: 正向 —— deploy-scripts/scripts/*.sh 里的 ${SH_LOCAL_VAR:-default} 不算编排引用 → exit 0', () => {
+  const root = makeDeployRepo({
+    'deploy-scripts/scripts/deploy.sh': '#!/bin/bash\nAPP_NAME=${SH_LOCAL_VAR:-myapp}\n',
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.ok(!r.stdout.includes('SH_LOCAL_VAR'), 'shell 局部变量不得被算作编排引用');
+    assert.match(r.stdout, /检查通过/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

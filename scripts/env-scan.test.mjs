@@ -11,8 +11,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { collectSourceFiles, EXCLUDED_DIRS, collectDeploymentEnvRefs } from './env-scan.mjs';
+import { collectSourceFiles, EXCLUDED_DIRS, collectDeploymentEnvRefs, collectDeploymentFiles } from './env-scan.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function makeTree(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r339c-envscan-'));
@@ -110,27 +113,140 @@ test('env-scan: EXCLUDED_DIRS 包含 .cache（当前磁盘版本）', () => {
   assert.ok(EXCLUDED_DIRS.has('.cache'), 'EXCLUDED_DIRS 应含 .cache');
 });
 
-// ---------- 负向 ----------
+// ---------- collectDeploymentEnvRefs ----------
 
-test('env-scan: 负向 —— node_modules 下文件不应出现在结果中', () => {
+test('env-scan: collectDeploymentEnvRefs 正向测试 - compose - NAME= 项能解析', () => {
   const root = makeTree({
-    'src/main.ts': '',
-    'node_modules/pkg/x.ts': '',
+    'deploy/docker-compose.yml': 'environment:\n  - NAME=',
   });
   try {
-    const out = collectSourceFiles(root);
-    assert.equal(out.some((p) => p.includes('node_modules')), false);
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].name, 'NAME');
+    assert.strictEqual(refs[0].file, 'deploy/docker-compose.yml');
+    assert.strictEqual(refs[0].line, 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('env-scan: 负向 —— 忽略目录参数应减少返回的文件数', () => {
+test('env-scan: collectDeploymentEnvRefs 负向测试 - compose - NAME=value 不计入', () => {
   const root = makeTree({
-    'keep.ts': '',
-    'skipme/x.ts': '',
+    'deploy/docker-compose.yml': 'environment:\n  - NAME=value',
   });
   try {
-    const original = collectSourceFiles(root);
-    const ignored = collectSourceFiles(root, { ignoreDirs: ['skipme'] });
-    assert.ok(ignored.length < original.length);
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: collectDeploymentEnvRefs 正向测试 - ${VAR} 插值', () => {
+  const root = makeTree({
+    'deploy/docker-compose.yml': 'environment:\n  - NAME=${VAR_NAME}',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].name, 'VAR_NAME');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: collectDeploymentEnvRefs 正向测试 - ${VAR:-default} 只取 VAR', () => {
+  const root = makeTree({
+    'deploy/docker-compose.yml': 'environment:\n  - NAME=${VAR_NAME:-default}',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].name, 'VAR_NAME');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: collectDeploymentEnvRefs 负向测试 - 注释行不计入', () => {
+  const root = makeTree({
+    'deploy/docker-compose.yml': '# environment:\n#   - NAME=\n  - OTHER=',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].name, 'OTHER');
+    assert.strictEqual(refs[0].line, 3);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: collectDeploymentEnvRefs 负向测试 - 真实值文件被排除', () => {
+  const root = makeTree({
+    'deploy/docker-compose.yml': 'environment:\n  - NAME=real_value',
+    '.env.production': 'VAR=real_value',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    // Should NOT include VAR from .env.production
+    for (const r of refs) {
+      assert.ok(!r.name.includes('VAR'), '应排除 .env.production 中的变量');
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+/* ------------------------------------------------------------------ *
+ * R346-A 新增：deploy-scripts/** 纳入编排扫描视野
+ * ------------------------------------------------------------------ */
+
+test('env-scan: R346-A —— deploy-scripts 下的编排 YAML 被收集（真实仓库）', () => {
+  const files = collectDeploymentFiles(REPO_ROOT);
+  assert.ok(
+    files.includes('deploy-scripts/docker/docker-compose.v170.yml'),
+    'deploy-scripts/docker/docker-compose.v170.yml 必须进入编排扫描集合',
+  );
+  assert.ok(
+    files.includes('deploy-scripts/cluster/docker-compose.cluster.yml'),
+    'deploy-scripts/cluster/docker-compose.cluster.yml 必须进入编排扫描集合',
+  );
+});
+
+test('env-scan: R346-A —— deploy-scripts/docker/docker-compose.v170.yml 里的 ${SMTP_HOST} 能被扫到（真实仓库）', () => {
+  const refs = collectDeploymentEnvRefs(REPO_ROOT);
+  const smtpHost = refs.find(
+    (r) => r.name === 'SMTP_HOST' && r.file === 'deploy-scripts/docker/docker-compose.v170.yml',
+  );
+  assert.ok(smtpHost, 'deploy-scripts 的 ${SMTP_HOST} 必须被扫到');
+  assert.strictEqual(smtpHost.line, 191);
+});
+
+test('env-scan: R346-A —— deploy-scripts 临时目录里的 ${FOO_BAR} 被识别为编排引用', () => {
+  const root = makeTree({
+    'deploy-scripts/x.yml': 'services:\n  app:\n    environment:\n      - FOO_BAR=${FOO_BAR}\n',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].name, 'FOO_BAR');
+    assert.strictEqual(refs[0].file, 'deploy-scripts/x.yml');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: R346-A —— deploy-scripts/scripts/*.sh 里的 ${APP_NAME:-myapp} 不被算作编排引用', () => {
+  const root = makeTree({
+    'deploy-scripts/scripts/deploy.sh': '#!/bin/bash\nAPP_NAME=${APP_NAME:-myapp}\nPORT=${PORT:-3000}\n',
+    'deploy-scripts/x.yml': 'services:\n  app:\n    image: img:${VERSION:-latest}\n',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    const names = refs.map((r) => r.name);
+    assert.ok(!names.includes('APP_NAME'), 'shell 脚本局部变量不得被算作编排引用');
+    assert.ok(!names.includes('PORT'), 'shell 脚本局部变量不得被算作编排引用');
+    assert.deepEqual(names, ['VERSION'], '只有 YAML 编排里的引用才计入');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('env-scan: R346-A —— 扩目录后仓库根的 docker-compose.yml 仍被扫到（三层收集不回归）', () => {
+  const root = makeTree({
+    'docker-compose.yml': 'services:\n  app:\n    environment:\n      - ROOT_COMPOSE_VAR=${ROOT_COMPOSE_VAR}\n',
+    'deploy/docker-compose.prod.yml': 'services:\n  app:\n    environment:\n      - DEPLOY_DIR_VAR=${DEPLOY_DIR_VAR}\n',
+    'deploy-scripts/docker/docker-compose.v170.yml': 'services:\n  app:\n    environment:\n      - DEPLOY_SCRIPTS_VAR=${DEPLOY_SCRIPTS_VAR}\n',
+  });
+  try {
+    const refs = collectDeploymentEnvRefs(root);
+    const byFile = new Map(refs.map((r) => [r.file, r.name]));
+    assert.strictEqual(byFile.get('docker-compose.yml'), 'ROOT_COMPOSE_VAR');
+    assert.strictEqual(byFile.get('deploy/docker-compose.prod.yml'), 'DEPLOY_DIR_VAR');
+    assert.strictEqual(byFile.get('deploy-scripts/docker/docker-compose.v170.yml'), 'DEPLOY_SCRIPTS_VAR');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

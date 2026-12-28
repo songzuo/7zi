@@ -421,6 +421,78 @@ export const GROUPS = [
       ['WARM_LIMIT', 'CJ 目录预热条数上限', 'dev', ''],
     ],
   },
+  {
+    title: '数据库与中间件（容器编排注入）',
+    note: '以下变量由 deploy/docker/docker-compose*.yml 注入到容器；src/ 源码不直接读取。' +
+      '示例值一律留空，真实口令只放部署机的密钥管理系统或宿主机 env 文件。',
+    entries: [
+      ['POSTGRES_USER', 'PostgreSQL 容器用户名。消费点：deploy/docker/docker-compose.prod.yml:33、106（注入 app 与 postgres 容器）、:117（pg_isready 健康检查）、deploy/docker/docker-compose.dev.yml:83、93（pg_isready）、deploy/kubernetes/configmap.yaml:76、deploy/helm/openclaw/templates/deployment.yaml:90', 'required', ''],
+      ['POSTGRES_PASSWORD', 'PostgreSQL 容器口令。消费点：deploy/docker/docker-compose.prod.yml:34、107、deploy/docker/docker-compose.dev.yml:84、deploy/deploy.sh:68（拒绝 CHANGE_ME_IN_PRODUCTION 占位符）、deploy/kubernetes/configmap.yaml:77（占位待外部密钥注入）、deploy/helm/openclaw/templates/deployment.yaml:92', 'required', ''],
+      ['POSTGRES_DB', 'PostgreSQL 初始库名。消费点：deploy/docker/docker-compose.prod.yml:35、108、deploy/docker/docker-compose.dev.yml:85、deploy/kubernetes/configmap.yaml:21、deploy/helm/openclaw/templates/deployment.yaml:97', 'required', ''],
+      ['POSTGRES_PORT', 'PostgreSQL 对宿主机发布的端口（容器内固定 5432）。消费点：deploy/docker/docker-compose.prod.yml:103（${POSTGRES_PORT:-5432}:5432 宿主端口映射）、deploy/docker/docker-compose.dev.yml:80、deploy/kubernetes/configmap.yaml:20、deploy/helm/openclaw/templates/deployment.yaml:88', 'recommended', ''],
+    ],
+  },
+  {
+    title: '开发运维工具（容器编排注入）',
+    note: '仅出现在 deploy/docker/docker-compose.dev.yml 的开发环境管理界面容器，' +
+      '生产编排不使用；src/ 源码不直接读取。',
+    entries: [
+      ['PGADMIN_PORT', 'pgAdmin 宿主机发布端口。消费点：deploy/docker/docker-compose.dev.yml:132（${PGADMIN_PORT:-5050}:80）', 'optional', ''],
+      ['PGADMIN_EMAIL', 'pgAdmin 登录邮箱。消费点：deploy/docker/docker-compose.dev.yml:135（注入 PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL:-admin@openclaw.dev}）', 'optional', ''],
+      ['PGADMIN_PASSWORD', 'pgAdmin 登录口令。消费点：deploy/docker/docker-compose.dev.yml:136（注入 PGADMIN_DEFAULT_PASSWORD=${PGADMIN_PASSWORD:-admin}）', 'optional', ''],
+      ['REDIS_COMMANDER_PORT', 'Redis Commander 宿主机发布端口。消费点：deploy/docker/docker-compose.dev.yml:156（${REDIS_COMMANDER_PORT:-8081}:8081）', 'optional', ''],
+    ],
+  },
+  {
+    title: '监控与运维（容器编排注入）',
+    note: '由 deploy/ 与 monitoring/ 的 compose 注入给 Grafana / Prometheus；src/ 源码不直接读取。',
+    entries: [
+      ['GRAFANA_USER', 'Grafana 管理员用户名。消费点：deploy/docker/docker-compose.prod.yml:284（注入 GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}）', 'recommended', ''],
+      ['GRAFANA_PASSWORD', 'Grafana 管理员口令。消费点：deploy/docker/docker-compose.prod.yml:285（注入 GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}，无默认值 → 缺失即 compose 报错）', 'required', ''],
+      ['GRAFANA_PORT', 'Grafana 对宿主机发布的端口。消费点：deploy/docker/docker-compose.prod.yml:281（${GRAFANA_PORT:-3001}:3000）', 'optional', ''],
+      ['GF_SECURITY_ADMIN_PASSWORD', 'Grafana 管理员口令的编排层直供变量（区别于 GRAFANA_PASSWORD：后者是 prod compose 的注入源，本变量是 monitoring/scheduler compose 的直供变量）。消费点：monitoring/docker-compose.yml:108、deploy/scheduler/docker-compose.scheduler.yml:122（${GF_SECURITY_ADMIN_PASSWORD:?...} → 缺失即 compose 直接失败）', 'required', ''],
+      ['PROMETHEUS_PORT', 'Prometheus 对宿主机发布的端口。消费点：deploy/docker/docker-compose.prod.yml:248（${PROMETHEUS_PORT:-9090}:9090）', 'optional', ''],
+    ],
+  },
+  {
+    title: '应用功能开关与注入密钥（容器编排注入）',
+    note: '由 deploy/docker/docker-compose.prod.yml 注入进应用容器；src/ 源码不直接读取这些变量名。',
+    entries: [
+      ['ENABLE_ANALYTICS', '数据统计开关。消费点：deploy/docker/docker-compose.prod.yml:46（注入 app 容器，${ENABLE_ANALYTICS:-true}）、deploy/docker/docker-compose.dev.yml:34（硬编码 false）、deploy/kubernetes/configmap.yaml:34、deploy/helm/openclaw/values.yaml:164', 'optional', ''],
+      ['ENABLE_SENTRY', 'Sentry 错误上报开关。消费点：deploy/docker/docker-compose.prod.yml:47（注入 app 容器，${ENABLE_SENTRY:-true}）、deploy/docker/docker-compose.dev.yml:35（硬编码 false）、deploy/kubernetes/configmap.yaml:35、deploy/helm/openclaw/values.yaml:165', 'optional', ''],
+      ['ENCRYPTION_KEY', '容器级加密密钥（编排层注入，与源码侧的 ENCRYPTION_MASTER_KEY 是两套变量，勿混用）。消费点：deploy/docker/docker-compose.prod.yml:41（${ENCRYPTION_KEY} 无默认值 → 缺失即 compose 报错）、deploy/kubernetes/configmap.yaml:89（占位待外部密钥注入）', 'required', ''],
+    ],
+  },
+  {
+    title: 'deploy-scripts 生产编排注入（v170 单机 / cluster 集群）',
+    note: '以下变量由 deploy-scripts/docker/docker-compose.v170.yml（单机生产编排）与 ' +
+      'deploy-scripts/cluster/docker-compose.cluster.yml（集群编排）引用；' +
+      'src/ 源码不直接读取这些变量名。示例值一律留空，端口类的默认值见各条说明。',
+    entries: [
+      ['APP_PORT', '应用容器对宿主机发布的端口。消费点：deploy-scripts/docker/docker-compose.v170.yml:29（${APP_PORT:-3000}:3000，compose 默认值 3000）', 'recommended', ''],
+      ['APP1_PORT', '集群 app1 实例对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:28（${APP1_PORT:-3001}:3000，compose 默认值 3001）、:331（注入监控容器的 APP_PORTS）', 'recommended', ''],
+      ['APP2_PORT', '集群 app2 实例对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:85（${APP2_PORT:-3002}:3000，compose 默认值 3002）、:331（注入监控容器的 APP_PORTS）', 'recommended', ''],
+      ['APP3_PORT', '集群 app3 实例对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:142（${APP3_PORT:-3003}:3000，compose 默认值 3003）、:331（注入监控容器的 APP_PORTS）', 'recommended', ''],
+      ['HTTP_PORT', 'Nginx 对宿主机发布的 HTTP 端口。消费点：deploy-scripts/docker/docker-compose.v170.yml:147（${HTTP_PORT:-80}:80）、deploy-scripts/cluster/docker-compose.cluster.yml:281（同前，compose 默认值 80）', 'recommended', ''],
+      ['HTTPS_PORT', 'Nginx 对宿主机发布的 HTTPS 端口。消费点：deploy-scripts/docker/docker-compose.v170.yml:148（${HTTPS_PORT:-443}:443）、deploy-scripts/cluster/docker-compose.cluster.yml:282（同前，compose 默认值 443）', 'recommended', ''],
+      ['REDIS_MASTER_PORT', '集群 Redis 主节点对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:194（${REDIS_MASTER_PORT:-6379}:6379，compose 默认值 6379）', 'recommended', ''],
+      ['REDIS_REPLICA1_PORT', '集群 Redis 副本 1 对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:221（${REDIS_REPLICA1_PORT:-6380}:6379，compose 默认值 6380）', 'recommended', ''],
+      ['REDIS_REPLICA2_PORT', '集群 Redis 副本 2 对宿主机发布的端口。消费点：deploy-scripts/cluster/docker-compose.cluster.yml:251（${REDIS_REPLICA2_PORT:-6381}:6379，compose 默认值 6381）', 'recommended', ''],
+      ['ALERT_EMAIL_ENABLED', '告警服务邮件通道开关（compose 注入 alert-service 容器）。消费点：deploy-scripts/docker/docker-compose.v170.yml:50（${ALERT_EMAIL_ENABLED:-true}）、deploy-scripts/scripts/health-check-v170.sh:223（健康检查读取该变量判断告警是否已配置）', 'optional', ''],
+      ['ALERT_SLACK_ENABLED', '告警服务 Slack 通道开关（compose 注入 alert-service 容器）。消费点：deploy-scripts/docker/docker-compose.v170.yml:51（${ALERT_SLACK_ENABLED:-false}）、deploy-scripts/scripts/health-check-v170.sh:223（同上）', 'optional', ''],
+      ['ALERT_SLACK_WEBHOOK', '告警服务使用的 Slack Webhook（compose 注入 alert-service 容器；与源码侧 SLACK_WEBHOOK_URL 是两套变量，勿混用）。消费点：deploy-scripts/docker/docker-compose.v170.yml:52（${ALERT_SLACK_WEBHOOK:-}）、:195（注入 alert-service 的 ALERT_SLACK_WEBHOOK）', 'optional', ''],
+    ],
+  },
+  {
+    title: 'CI 构建注入（docker build arg）',
+    note: '由 CI / deploy.sh 在镜像构建期注入，不是运行期用户配置项；' +
+      'src/ 源码不直接读取（镜像内由 Dockerfile ARG/ENV 落地为 VERSION）。',
+    entries: [
+      ['BUILD_DATE', '构建时间戳。消费点：deploy/github/workflows/ci.yml:191（docker build-arg）、deploy/deploy.sh:94（--build-arg）、deploy/docker/Dockerfile:84（ARG）、:91（org.opencontainers.image.created 标签）、deploy/docker/docker-compose.prod.yml:16（build.args）', 'optional', ''],
+      ['GIT_COMMIT', 'Git 提交 SHA。消费点：deploy/github/workflows/ci.yml:192（docker build-arg）、deploy/deploy.sh:95（--build-arg）、deploy/docker/Dockerfile:85（ARG）、:92（org.opencontainers.image.revision 标签）、deploy/docker/docker-compose.prod.yml:17（build.args）', 'optional', ''],
+      ['VERSION', '镜像版本号（同时是镜像 tag 的来源）。消费点：deploy/github/workflows/ci.yml:190（docker build-arg）、deploy/deploy.sh:92-93（-t openclaw:${VERSION:-v1.11.0} 与 --build-arg）、:156（helm --set image.tag）、deploy/docker/Dockerfile:83（ARG）、:90（image.version 标签）、:101（ENV VERSION）、deploy/docker/docker-compose.prod.yml:15（build.args 默认值）、:18（image: openclaw:${VERSION:-latest}）', 'recommended', ''],
+    ],
+  },
 ];
 
 /**
