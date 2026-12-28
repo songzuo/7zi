@@ -28,6 +28,9 @@ const UNIT_TEST = path.join(TEST_DIR, 'unit.test.js')
 const JWT_TEST = path.join(TEST_DIR, 'jwt-secret.test.js')
 const LOGGER_TEST = path.join(TEST_DIR, 'logger.test.js')
 const INTEGRATION_TEST = path.join(TEST_DIR, 'integration.test.js')
+// R347-B 分支用例：房间/消息分发边界（demo 模式）与 JWT 鉴权失败（demo 关闭）
+const BRANCH_TEST = path.join(TEST_DIR, 'branch-r347b.test.js')
+const AUTH_FAIL_TEST = path.join(TEST_DIR, 'auth-fail-r347b.test.js')
 
 // 单个测试进程的最长运行时间，超时后强制结束，避免 runner 永久挂起。
 const TEST_TIMEOUT_MS = 60_000
@@ -151,6 +154,15 @@ async function main() {
   const integration = await runNodeTest(INTEGRATION_TEST, 'Integration Tests')
   const integrationFailed = integration.code !== 0
 
+  // R347-B 分支用例（demo 模式：房间/消息分发边界）
+  const branch = await runNodeTest(BRANCH_TEST, 'Branch Tests (rooms & dispatch)')
+  const branchFailed = branch.code !== 0
+
+  // R347-B 分支用例（demo 关闭：JWT 鉴权失败）—— 必须独立进程，
+  // 因为 WS_ALLOW_DEMO 在模块加载时只读一次。
+  const authFail = await runNodeTest(AUTH_FAIL_TEST, 'Branch Tests (auth failures)')
+  const authFailFailed = authFail.code !== 0
+
   console.log('\n' + '─'.repeat(60))
   console.log(' Final Results')
   console.log('─'.repeat(60))
@@ -158,6 +170,8 @@ async function main() {
   console.log(` Unit tests (jwt-secret)  : ${jwtFailed ? 'FAILED (exit ' + jwt.code + ')' : 'PASSED'}`)
   console.log(` Unit tests (logger)      : ${loggerFailed ? 'FAILED (exit ' + logger.code + ')' : 'PASSED'}`)
   console.log(` Integration tests        : ${integrationFailed ? 'FAILED (exit ' + integration.code + ')' : 'PASSED'}`)
+  console.log(` Branch tests (rooms)    : ${branchFailed ? 'FAILED (exit ' + branch.code + ')' : 'PASSED'}`)
+  console.log(` Branch tests (auth)     : ${authFailFailed ? 'FAILED (exit ' + authFail.code + ')' : 'PASSED'}`)
 
   if (unitFailed) {
     console.log(`❌ Unit tests failed (exit ${unit.code})`)
@@ -175,9 +189,24 @@ async function main() {
     console.log(`❌ Integration tests failed (exit ${integration.code})`)
     printFailures('Integration Tests', integration)
   }
+  if (branchFailed) {
+    console.log(`❌ Branch tests (rooms & dispatch) failed (exit ${branch.code})`)
+    printFailures('Branch Tests (rooms & dispatch)', branch)
+  }
+  if (authFailFailed) {
+    console.log(`❌ Branch tests (auth failures) failed (exit ${authFail.code})`)
+    printFailures('Branch Tests (auth failures)', authFail)
+  }
 
-  const allFailed = unitFailed && jwtFailed && loggerFailed && integrationFailed
-  const anyFailed = unitFailed || jwtFailed || loggerFailed || integrationFailed
+  const allFailed =
+    unitFailed && jwtFailed && loggerFailed && integrationFailed && branchFailed && authFailFailed
+  const anyFailed =
+    unitFailed ||
+    jwtFailed ||
+    loggerFailed ||
+    integrationFailed ||
+    branchFailed ||
+    authFailFailed
 
   if (!anyFailed) {
     console.log('✅ All tests passed')

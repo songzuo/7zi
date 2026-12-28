@@ -30,6 +30,8 @@ const TEST_DIR = __dirname
 const ENGINE_TEST = path.join(TEST_DIR, 'engine.test.js')
 const HTTP_TEST = path.join(TEST_DIR, 'http.test.js')
 const LOGGER_TEST = path.join(TEST_DIR, 'logger.test.js')
+// R347-B: HTTP 分支用例（输入校验失败 / 状态机非法转移 / checkpoint 缺失 / 鉴权门控）
+const HTTP_BRANCH_TEST = path.join(TEST_DIR, 'http-branch-r347b.test.js')
 
 // 单个子测试的硬超时：即使某个测试内部挂死也不会让整个 runner 无限等待。
 const SUBTEST_TIMEOUT_MS = 120 * 1000
@@ -172,12 +174,25 @@ async function main() {
   })
   const httpFailed = http.code !== 0
 
+  // R347-B: HTTP 分支用例（独立端口，避免与上面那轮 HTTP 集成用例冲突）
+  const branchPort = await findFreePort()
+  const httpBranch = await runNodeTest(
+    HTTP_BRANCH_TEST,
+    'HTTP Branch Tests (port ' + branchPort + ')',
+    {
+      WORKFLOW_TEST_PORT: String(branchPort),
+      PORT: String(branchPort),
+    }
+  )
+  const httpBranchFailed = httpBranch.code !== 0
+
   console.log('\n' + '-'.repeat(60))
   console.log(' Final Results')
   console.log('-'.repeat(60))
   console.log(' Engine unit tests : ' + (engineFailed ? 'FAILED (exit ' + engine.code + ')' : 'PASSED'))
   console.log(' Logger unit tests : ' + (loggerFailed ? 'FAILED (exit ' + logger.code + ')' : 'PASSED'))
   console.log(' HTTP integration  : ' + (httpFailed ? 'FAILED (exit ' + http.code + ')' : 'PASSED'))
+  console.log(' HTTP branch tests : ' + (httpBranchFailed ? 'FAILED (exit ' + httpBranch.code + ')' : 'PASSED'))
 
   if (engineFailed) {
     console.log('X Engine unit tests failed (exit ' + engine.code + ')')
@@ -192,13 +207,18 @@ async function main() {
     printFailures('Unit Tests (logger)', logger)
   }
 
-  if (!engineFailed && !loggerFailed && !httpFailed) {
+  if (httpBranchFailed) {
+    console.log('X HTTP Branch Tests failed (exit ' + httpBranch.code + ')')
+    printFailures('HTTP Branch Tests', httpBranch)
+  }
+
+  if (!engineFailed && !loggerFailed && !httpFailed && !httpBranchFailed) {
     console.log('ALL TESTS PASSED')
     process.exit(0)
   }
 
   // 区分失败来源：引擎失败与 HTTP 失败使用不同退出码，便于 CI 定位
-  process.exit(engineFailed || loggerFailed || httpFailed ? 1 : 0)
+  process.exit(engineFailed || loggerFailed || httpFailed || httpBranchFailed ? 1 : 0)
 }
 
 main().catch((err) => {
