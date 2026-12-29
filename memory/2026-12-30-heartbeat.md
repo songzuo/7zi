@@ -32,3 +32,12 @@
 ## 其他观察
 - bot5 日志出现多次 fetch 失败（第 1/4、2/4 次重试）后成功 → GitHub 代理抖动，自愈中，未影响入库
 - bot5 的 workspace-guard-cron.log 停在 2026-10-27，且只留一行 index.lock 报错；guard 脚本实际在跑（cron 有 */5），但工作区是 7zi 仓、botmem 是独立 clone → 护栏不覆盖同步副本（与 §30「真相来源」一致）
+
+## 补充（01:07 复检）：bot5 误删已自愈，确认闭环
+- 00:53 那一轮同步在我还原源目录之前就已触发清理 → 00:53~01:03 之间 deleted 仍为 5
+- 01:03 手动跑一轮真实同步（rc=0）：**清理触发 0 次**，`git ls-files --deleted`=0，dirty=0
+- 5 个文件三处齐全：源目录 /root/.openclaw/workspace/memory/、仓库副本 bot5/memory/、origin/main
+- HEAD=origin/main=0d346d7166
+- 结论：这是**一次性竞态**（同步轮次先于还原动作），不是持续性 bug；后续每 15 分钟轮次不会再触发
+- 顺带确认：源目录里这些文件是 untracked（工作区是 7zi 仓，非 botmem clone），
+  own-files.py 能正确识别它们归属 bot5（5 个全在过滤后列表内）→ 身份判定无问题
