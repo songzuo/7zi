@@ -375,17 +375,26 @@ class WorkflowEngine extends EventEmitter {
    * 创建检查点
    */
   createCheckpoint(execution) {
+    // execution.nodeExecutions / execution.checkpoints / execution.variables
+    // 可能缺失（例如最小 execution 对象），这里做防御性默认处理
+    const nodeExecutions = Array.isArray(execution.nodeExecutions) ? execution.nodeExecutions : [];
+    const lastNode = nodeExecutions.length > 0 ? nodeExecutions[nodeExecutions.length - 1] : undefined;
     const checkpoint = {
       id: uuidv4(),
+      // 与 this.executions 的 key 语义对齐：写入 executionId，
+      // resumeFromCheckpoint 据此查找 execution
+      executionId: execution.id,
       timestamp: new Date().toISOString(),
-      nodeId: execution.nodeExecutions[execution.nodeExecutions.length - 1]?.nodeId,
+      nodeId: lastNode ? lastNode.nodeId : undefined,
       state: {
-        variables: { ...execution.variables },
-        nodeExecutions: [...execution.nodeExecutions]
+        variables: { ...(execution.variables || {}) },
+        nodeExecutions: [...nodeExecutions]
       }
     };
 
-    execution.checkpoints.push(checkpoint);
+    if (Array.isArray(execution.checkpoints)) {
+      execution.checkpoints.push(checkpoint);
+    }
     this.checkpoints.set(checkpoint.id, checkpoint);
     this.emit('checkpoint:created', { execution, checkpoint });
     

@@ -51,6 +51,71 @@ interface CacheMetadata {
 }
 
 /**
+ * 缓存键中合法的段名（generateKey 生成顺序：tenant? → user? → endpoint → params? → v?）
+ */
+const CACHE_KEY_SEGMENT_NAMES = ['tenant', 'user', 'endpoint', 'params', 'v'] as const
+
+/**
+ * 转义正则元字符（用于把用户输入安全地嵌入 RegExp）
+ *
+ * 段匹配已改为按段解析（不依赖正则），本函数保留并导出，供调用方在自行拼接
+ * RegExp（例如 /api/performance/cache 的 pattern 参数）前安全转义。
+ */
+export function escapeRegExp(input: string): string {
+  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * 查找下一个段起始位置（形如 `|user:`、`|endpoint:`），返回其 `|` 的下标；找不到返回 -1。
+ *
+ * 只在 `allowedNames`（当前段之后按固定顺序可能出现的段名）中查找，
+ * 因此 params 的 JSON 值里出现的 `|` 或 `|user:` 之类文本不会破坏段边界判定。
+ */
+function findNextSegmentStart(key: string, fromIndex: number, allowedNames: readonly string[]): number {
+  for (let i = fromIndex; i < key.length; i++) {
+    if (key[i] !== '|') continue
+    for (const name of allowedNames) {
+      const prefix = `${name}:`
+      if (key.startsWith(prefix, i + 1)) {
+        return i
+      }
+    }
+  }
+  return -1
+}
+
+/**
+ * 解析缓存键为「段名 → 段值」。
+ *
+ * generateKey() 生成的键形如：
+ * `tenant:T|user:U|endpoint:E|params:k=v&k2=v2|v:1`
+ *
+ * 按段解析（而非正则整串匹配）可避免「段值后面必须紧跟分隔符」这类脆弱假设，
+ * 同时天然免疫正则元字符注入。
+ */
+function parseCacheKeySegments(key: string): Partial<Record<(typeof CACHE_KEY_SEGMENT_NAMES)[number], string>> {
+  const segments: Partial<Record<(typeof CACHE_KEY_SEGMENT_NAMES)[number], string>> = {}
+  let pos = 0
+
+  for (let index = 0; index < CACHE_KEY_SEGMENT_NAMES.length; index++) {
+    const name = CACHE_KEY_SEGMENT_NAMES[index]
+    const prefix = `${name}:`
+    if (!key.startsWith(prefix, pos)) continue
+
+    const valueStart = pos + prefix.length
+    // 只允许「当前段之后」的段名作为边界，避免 params 值里的文本干扰
+    const allowedNames = CACHE_KEY_SEGMENT_NAMES.slice(index + 1)
+    const nextStart = findNextSegmentStart(key, valueStart, allowedNames)
+    segments[name] = nextStart === -1 ? key.slice(valueStart) : key.slice(valueStart, nextStart)
+
+    if (nextStart === -1) break
+    pos = nextStart + 1
+  }
+
+  return segments
+}
+
+/**
  * 热点数据缓存类
  */
 export class HotDataCache<T = unknown> {
@@ -59,6 +124,8 @@ export class HotDataCache<T = unknown> {
   private stats: Map<string, number> = new Map() // 键级命中统计
   private globalHits: number = 0
   private globalMisses: number = 0
+  /** 定期清理定时器句柄（Node 环境下可 unref，避免阻塞进程退出） */
+  private cleanupTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(config: CacheConfig) {
     this.config = {
@@ -71,8 +138,26 @@ export class HotDataCache<T = unknown> {
 
     this.storage = new InMemoryStorage<{ value: T; metadata: CacheMetadata }>()
 
-    // 定期清理过期项
-    setInterval(() => this.cleanup(), 60000) // 每分钟清理一次
+    // 定期清理过期项（每分钟一次）
+    this.cleanupTimer = setInterval(() => this.cleanup(), 60000)
+    // Node 环境下 unref，避免定时器阻止进程自然退出（浏览器环境无 unref，安全降级）
+    const timer = this.cleanupTimer as unknown as { unref?: () => void }
+    if (typeof timer?.unref === 'function') {
+      timer.unref()
+    }
+  }
+
+  /**
+   * 销毁缓存实例：清理定时器并清空缓存。
+   *
+   * 用于测试与服务端优雅退出，避免 setInterval 泄漏导致进程无法退出。
+   */
+  destroy(): void {
+    if (this.cleanupTimer !== null) {
+      clearInterval(this.cleanupTimer)
+      this.cleanupTimer = null
+    }
+    this.clear()
   }
 
   /**
@@ -199,8 +284,11 @@ export class HotDataCache<T = unknown> {
     const keys = this.storage.keys()
     let count = 0
 
+    // 重建 RegExp：避免带 g/y 标志时 lastIndex 造成状态化匹配（漏删/重复匹配）
+    const matcher = new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''))
+
     for (const key of keys) {
-      if (pattern.test(key)) {
+      if (matcher.test(key)) {
         this.storage.delete(key)
         this.stats.delete(key)
         count++
@@ -211,24 +299,45 @@ export class HotDataCache<T = unknown> {
   }
 
   /**
+   * 按段名 + 段值删除缓存（按段解析，逐段精确比较）
+   *
+   * 不依赖「段值两侧都有分隔符」的脆弱正则，也天然免疫正则元字符注入。
+   */
+  private deleteBySegment(segmentName: (typeof CACHE_KEY_SEGMENT_NAMES)[number], segmentValue: string): number {
+    const keys = this.storage.keys()
+    let count = 0
+
+    for (const key of keys) {
+      const segments = parseCacheKeySegments(key)
+      if (segments[segmentName] !== segmentValue) continue
+
+      this.storage.delete(key)
+      this.stats.delete(key)
+      count++
+    }
+
+    return count
+  }
+
+  /**
    * 按租户删除缓存
    */
   deleteByTenant(tenantId: string): number {
-    return this.deleteByPattern(new RegExp(`^tenant:${tenantId}\\|`))
+    return this.deleteBySegment('tenant', tenantId)
   }
 
   /**
    * 按用户删除缓存
    */
   deleteByUser(userId: string): number {
-    return this.deleteByPattern(new RegExp(`\\|user:${userId}\\|`))
+    return this.deleteBySegment('user', userId)
   }
 
   /**
    * 按端点删除缓存
    */
   deleteByEndpoint(endpoint: string): number {
-    return this.deleteByPattern(new RegExp(`\\|endpoint:${endpoint}\\|`))
+    return this.deleteBySegment('endpoint', endpoint)
   }
 
   /**

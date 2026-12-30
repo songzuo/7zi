@@ -21,7 +21,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { EXCLUDED_DIRS, collectSourceFiles, scanEnvUsage, parseEnvKeys } from './env-scan.mjs';
+import {
+  EXCLUDED_DIRS,
+  collectSourceFiles,
+  scanEnvUsage,
+  parseEnvKeys,
+  collectEnvConsumption,
+  collectComposeLiteralEnvRefs,
+  collectToolingEnvUsage,
+} from './env-scan.mjs';
 import { GROUPS, LEGACY_ONLY } from './env-catalog.mjs';
 
 function makeTree(files) {
@@ -210,4 +218,112 @@ test('env-scan EXCLUDED_DIRS 含关键目录', () => {
   for (const d of ['node_modules', '.git', 'dist', 'coverage']) {
     assert.ok(EXCLUDED_DIRS.has(d), `EXCLUDED_DIRS 应含 ${d}`);
   }
+});
+
+/* ------------------------------------------------------------------ *
+ * R350-C：登记项腐化检测的底座 —— 消费点扫描
+ * ------------------------------------------------------------------ */
+
+test('R350-C collectEnvConsumption: 解构式读取 const { X } = process.env 也算消费点', () => {
+  const root = makeTree({
+    'src/config/email.ts': [
+      'const {',
+      '  SMTP_HOST,',
+      "  SMTP_PORT = '587',",
+      '  EMAIL_ALERTING_ENABLED,',
+      '  SMTP_REJECT_UNAUTHORIZED: REJECT,',
+      '} = process.env;',
+      'export const t = process.env.OTHER_VAR;',
+      'export const b = process.env["BRACKET_VAR"];',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const c = collectEnvConsumption(root);
+    assert.ok(c.has('SMTP_HOST'), '解构属性名应被识别');
+    assert.ok(c.has('EMAIL_ALERTING_ENABLED'));
+    assert.ok(c.has('SMTP_PORT'), '带默认值的解构项也算');
+    assert.ok(c.has('SMTP_REJECT_UNAUTHORIZED'), '被重命名的解构项取属性名而非本地别名');
+    assert.ok(!c.has('REJECT'), '本地别名不是环境变量名');
+    assert.ok(c.has('OTHER_VAR') && c.get('OTHER_VAR').via.has('dot'));
+    assert.ok(c.has('BRACKET_VAR') && c.get('BRACKET_VAR').via.has('bracket'));
+    assert.equal(c.get('SMTP_HOST').via.has('destructure'), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R350-C collectEnvConsumption: scanEnvUsage 的历史口径不变（不含解构式读取）', () => {
+  const root = makeTree({
+    'src/a.ts': 'const { ONLY_DESTRUCTURED } = process.env; const d = process.env.DOT_VAR;',
+  });
+  try {
+    const usage = scanEnvUsage(root);
+    assert.ok(usage.has('DOT_VAR'));
+    assert.ok(!usage.has('ONLY_DESTRUCTURED'),
+      'scanEnvUsage 历史口径只认 dot/bracket，不得因新增解构而改变');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R350-C collectComposeLiteralEnvRefs: 收集 compose environment 段的字面量注入变量名', () => {
+  const root = makeTree({
+    'docker-compose.prod.yml': [
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - HOSTNAME=0.0.0.0',
+      '      - LITERAL_ONLY=1',
+      '      - PASSTHROUGH=${PASSTHROUGH}',
+      '      MAPPED: "x"',
+      '    ports:',
+      '      - "3000:3000"',
+      '',
+    ].join('\n'),
+    'deploy/docker/docker-compose.dev.yml': [
+      'services:',
+      '  app:',
+      '    environment:',
+      '      - DEV_LITERAL=1',
+      '',
+    ].join('\n'),
+  });
+  try {
+    const m = collectComposeLiteralEnvRefs(root);
+    assert.ok(m.has('HOSTNAME'));
+    assert.ok(m.has('LITERAL_ONLY'));
+    assert.ok(m.has('MAPPED'));
+    assert.ok(m.has('DEV_LITERAL'));
+    assert.ok(m.has('PASSTHROUGH'), '`- NAME=${NAME}` 也算编排层在管这个名字');
+    assert.ok(!m.has('3000'), 'ports 段不在 environment 段里，不得误收');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R350-C collectToolingEnvUsage: 脚本里的 export/赋值算消费点，比较表达式不算', () => {
+  const root = makeTree({
+    'scripts/quick-perf-test.sh': [
+      'export TOOLING_EXPORTED=false',
+      'TOOLING_ASSIGNED=1',
+      '# export TOOLING_COMMENTED=1',
+      'if [ "$TOOLING_COMPARED" = "1" ]; then echo x; fi',
+      '',
+    ].join('\n'),
+    'scripts/other.ps1': '$env:TOOLING_PS = "1"\n',
+  });
+  try {
+    const m = collectToolingEnvUsage(root, [
+      'TOOLING_EXPORTED', 'TOOLING_ASSIGNED', 'TOOLING_COMMENTED',
+      'TOOLING_COMPARED', 'TOOLING_PS', 'NOT_PRESENT',
+    ]);
+    assert.ok(m.has('TOOLING_EXPORTED'));
+    assert.ok(m.has('TOOLING_ASSIGNED'));
+    assert.ok(!m.has('TOOLING_COMMENTED'), '注释行里的赋值不算消费点');
+    assert.ok(!m.has('TOOLING_COMPARED'), '比较表达式不算消费点');
+    assert.ok(!m.has('NOT_PRESENT'));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R350-C collectToolingEnvUsage: 候选名单为空时返回空 Map（不做无谓的全仓扫描）', () => {
+  const root = makeTree({ 'scripts/a.sh': 'export X=1\n' });
+  try {
+    const m = collectToolingEnvUsage(root, []);
+    assert.equal(m.size, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

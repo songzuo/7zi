@@ -30,11 +30,24 @@
  *     - `--prune-stale`：**只打印**建议删除的清单（绝不落盘、绝不自动删除）——
  *       删除豁免是破坏性操作（会让守卫突然对历史文件变红），须人工裁定。
  *
+ * R349-C：**锚点豁免腐化检测（ALLOWLIST）**。
+ *   问题根因：ALLOWLIST 是「(file, anchor) 双键」的逐项豁免，锚点文本一改，
+ *   豁免就会**静默失效**（约束力被稀释，无人察觉）或**失配误伤**
+ *   （本该豁免的命中变成未豁免命中 → 守卫突然变红且原因不明）。
+ *   本次实现：
+ *     - 锚点失配检测：锚点文本在目标文件里找不到 → 豁免失效 → 判腐化；
+ *       锚点还在但已无任何命中行使用它 → 豁免名存实亡 → 判腐化。
+ *     - 复用 scripts/lib/guard-stale.mjs 的 detectStaleAnchors()（不另起炉灶）。
+ *     - 默认行为**向后兼容**：腐化锚点豁免**仅报告**，不影响退出码；
+ *     - `--check-anchor-stale`：存在腐化锚点豁免 → 退出码非 0（供 CI 使用）。
+ *     - **绝不自动删除任何白名单条目**（破坏性，须人工裁定）。
+ *
  * 用法：
  *   node scripts/check-numeric-parse.mjs            # 人类可读分组输出
  *   node scripts/check-numeric-parse.mjs --json     # JSON 输出
  *   node scripts/check-numeric-parse.mjs --check    # --json 的别名（CI 卡口用）
  *   node scripts/check-numeric-parse.mjs --check-stale  # 腐化豁免判红（退出码非 0）
+ *   node scripts/check-numeric-parse.mjs --check-anchor-stale  # 锚点豁免腐化判红
  *   node scripts/check-numeric-parse.mjs --prune-stale  # 只打印建议删除的腐化清单
  *
  * 退出码：无未豁免命中 -> 0；有未豁免命中 -> 1；参数错误/根目录不存在 -> 2；
@@ -54,6 +67,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   detectStaleExemptions,
+  detectStaleAnchors,
   formatStaleLines,
   STALE_REASON,
 } from './lib/guard-stale.mjs';
@@ -86,20 +100,20 @@ export const PAGINATION_LIBS = [
  * T988（8 路由）+ T993（3 路由）已迁移文件，自动豁免。
  * 迁移后这些文件中不应再出现针对客户端入参的裸解析；
  * 仍扫描但命中只列为已豁免（exempt）不计入退出码。
+ *
+ * R349-C：**本清单已清空（11 → 0 条）**。
+ *   逐条人工裁定结论：11 条**全部**已腐化（`no-hits`）——
+ *   每个文件都存在、都在扫描范围内，但真实代码行里的裸 parseInt/parseFloat
+ *   命中数**一律为 0**，且都已改走 `src/lib/api/pagination.ts` 的 helper
+ *   （parseBoundedIntParam / parseIntParamStrict / parseFloatParamStrict）。
+ *   逐条「删一条 → 重跑 → violations 仍为 0」的验证结果见
+ *   docs/reports/2026-12-29-R349-C-anchor-exemption-staleness.md。
+ *
+ *   保留机制：整条路径型豁免（文件级）与逐项锚点型豁免（ALLOWLIST）两套机制
+ *   **都保留**。今后若某文件再次出现真实的客户端入参裸解析，
+ *   正确做法是**先修代码**（走 pagination helper），实在无法迁移才登记进本清单。
  */
-export const AUTO_EXEMPT_FILES = [
-  'src/app/api/analytics/metrics/route.ts',
-  'src/app/api/feedback/route.ts',
-  'src/app/api/ratings/route.ts',
-  'src/app/api/tasks/route.ts',
-  'src/app/api/export/jobs/route.ts',
-  'src/app/api/vitals/route.ts',
-  'src/app/api/rate-limit/route.ts',
-  'src/app/api/web-vitals/route.ts',
-  'src/app/api/export/sync/route.ts',
-  'src/app/api/import/preview/route.ts',
-  'src/app/api/multimodal/image/route.ts',
-];
+export const AUTO_EXEMPT_FILES = [];
 
 /**
  * 逐项白名单：每项含 file（相对路径）、anchor（行内锚点字面量）、
@@ -366,27 +380,116 @@ export function detectStaleAutoExemptions(root, overrides = {}) {
 }
 
 /**
- * R348-A：退出码计算（抽成纯函数，便于单测断言「默认向后兼容 / 显式判红」两种口径）。
+ * 环境变量名：允许在**不修改源码**的前提下追加「整条路径型自动豁免」。
+ * 用途：新增豁免时不必改本文件（改源码仍是最正式的做法；此开关主要是给
+ * 「临时豁免 + 一次性 CI 验证」以及**自动化测试**一条可操作的路径）。
+ * 格式：换行 / 逗号分隔的、相对仓库根的路径。
+ */
+export const AUTO_EXEMPT_ENV = 'NUMERIC_PARSE_AUTO_EXEMPT_FILES';
+
+/**
+ * 从环境变量解析追加的自动豁免路径（无则返回 null → 用源码里的 AUTO_EXEMPT_FILES）。
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {string[]|null}
+ */
+export function autoExemptFromEnv(env = process.env) {
+  const raw = env?.[AUTO_EXEMPT_ENV];
+  if (!raw) return null;
+  const list = raw
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : null;
+}
+
+/**
+ * R349-C：检测 ALLOWLIST（逐项锚点豁免）里的**腐化条目**。
  *
- * @param {{violations:Array<any>, staleExemptions?:Array<any>}} result
- * @param {{checkStale?:boolean}} [opts]
- * @returns {number} 0 = 绿；1 = 有未豁免命中，或（--check-stale 下）有腐化豁免
+ * 背景（为什么锚点型白名单最容易腐化）：
+ *   整文件路径型豁免（AUTO_EXEMPT_FILES）腐化后是「约束力被稀释」——
+ *   条目还在，但文件里已经没违规了，守卫的判红能力被悄悄削弱。
+ *   锚点型豁免（ALLOWLIST）多一个**失配**维度：
+ *     - 锚点文本在文件里找不到 → 豁免**静默失效**（没人知道白名单已经不生效了）；
+ *     - 代码写法改了、锚点没同步 → 本该豁免的命中变成未豁免命中 → **误伤**
+ *       （守卫突然变红，且红得莫名其妙，没人知道该改代码还是改白名单）。
+ *   这两种后果都必须是**机器可见**的，否则白名单腐化永远是静默的。
+ *
+ * 判定口径（逐条独立判定，先到先得）：
+ *   1. file-missing    : 目标文件在仓库里已不存在；
+ *   2. not-scanned    : 文件还在，但已不在守卫的扫描范围内；
+ *   3. anchor-missing : 文件还在，但**锚点文本在整份文件里找不到**；
+ *   4. anchor-unused  : 锚点文本还在（可能只残留在注释/字符串里），
+ *                       但**没有任何真实命中行**包含它 → 豁免名存实亡。
+ *
+ * 「anchorHits」的口径与 `isAllowed()` 完全一致（命中行 excerpt 是否包含锚点），
+ * 保证「检测到的失配」与「实际豁免是否生效」是同一事实，不会两套口径打架。
+ *
+ * **绝不自动删除条目**：删白名单条目是破坏性操作（会让守卫突然对历史文件变红），
+ * 本函数只做检测 + 报告，删除与否由人工裁定。
+ *
+ * @param {string} root 仓库根目录
+ * @param {{allowlist?:Array<{file:string,anchor:string}>, trees?:object[]}} [overrides]
+ * @returns {{stale:Array<{file:string,anchor:string,reason:string,anchorHits:number}>,
+ *            active:Array<{file:string,anchor:string,anchorHits:number}>}}
+ */
+export function detectStaleAllowlistAnchors(root, overrides = {}) {
+  const allowlist = overrides.allowlist ?? ALLOWLIST;
+  const trees = overrides.trees ?? SCAN_TREES;
+  const scanned = new Set(
+    collectRouteFiles(root, trees).map((abs) => toPosix(path.relative(root, abs)))
+  );
+  const entries = allowlist.map((a) => {
+    const file = a.file;
+    const anchor = a.anchor;
+    const abs = path.join(root, file);
+    let exists = false;
+    let anchorFound = false;
+    let anchorHits = 0;
+    try {
+      const stat = fs.statSync(abs);
+      if (stat.isFile()) {
+        exists = true;
+        const content = fs.readFileSync(abs, 'utf8');
+        anchorFound = typeof anchor === 'string' && anchor.length > 0 && content.includes(anchor);
+        // 与 isAllowed() 同一口径：命中行的 excerpt 包含锚点即视为「该豁免在起作用」。
+        anchorHits = scanContent(content).filter((h) => h.excerpt.includes(anchor)).length;
+      }
+    } catch {
+      exists = false;
+    }
+    return { file, anchor, exists, scanned: scanned.has(file), anchorFound, anchorHits };
+  });
+  return detectStaleAnchors(entries);
+}
+
+/**
+ * R348-A / R349-C：退出码计算（抽成纯函数，便于单测断言「默认向后兼容 / 显式判红」两种口径）。
+ *
+ * @param {{violations:Array<any>, staleExemptions?:Array<any>, staleAnchors?:Array<any>}} result
+ * @param {{checkStale?:boolean, checkAnchorStale?:boolean}} [opts]
+ *        checkStale      —— 整文件路径型豁免（AUTO_EXEMPT_FILES）腐化是否判红；
+ *        checkAnchorStale—— 逐项锚点豁免（ALLOWLIST）腐化是否判红。
+ *        两者**默认都不判红**（向后兼容），只有显式开关才叠加。
+ * @returns {number} 0 = 绿；1 = 有未豁免命中，或（显式开关下）有腐化豁免
  */
 export function computeExitCode(result, opts = {}) {
   if ((result.violations ?? []).length > 0) return 1;
   if (opts.checkStale && (result.staleExemptions ?? []).length > 0) return 1;
+  if (opts.checkAnchorStale && (result.staleAnchors ?? []).length > 0) return 1;
   return 0;
 }
 
 export function parseArgs(argv) {
   let json = false;
   let checkStale = false;
+  let checkAnchorStale = false;
   let pruneStale = false;
   let root = process.cwd();
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json' || a === '--check') json = true;
     else if (a === '--check-stale') { checkStale = true; json = true; }
+    else if (a === '--check-anchor-stale') { checkAnchorStale = true; json = true; }
     else if (a === '--prune-stale') { pruneStale = true; json = true; }
     else if (a === '--root') {
       if (i + 1 >= argv.length) return { error: '--root 缺少路径参数' };
@@ -395,12 +498,16 @@ export function parseArgs(argv) {
     else if (a === '--help' || a === '-h') return { help: true };
     else return { error: `未知参数: ${a}` };
   }
-  return { json, checkStale, pruneStale, root };
+  return { json, checkStale, checkAnchorStale, pruneStale, root };
 }
 
 export function runCheck(root, overrides = {}) {
   const allowlist = overrides.allowlist ?? ALLOWLIST;
-  const autoExempt = new Set(overrides.autoExemptFiles ?? AUTO_EXEMPT_FILES);
+  const envAutoExempt = overrides.autoExemptFromEnv ?? autoExemptFromEnv();
+  const autoExempt = new Set([
+    ...(overrides.autoExemptFiles ?? AUTO_EXEMPT_FILES),
+    ...(envAutoExempt ?? []),
+  ]);
   // pagination.ts 本体豁免集合：默认覆盖两棵树各一份。
   // overrides.paginationLib 可定向为单个路径（单测用）；overrides.paginationLibs 可整体替换。
   const paginationLibs = new Set(
@@ -437,6 +544,8 @@ export function runCheck(root, overrides = {}) {
     trees,
     autoExemptFiles: [...autoExempt],
   });
+  // R349-C：锚点型豁免（ALLOWLIST）腐化检测。**仅报告**，不影响 ok / 退出码。
+  const anchorInfo = detectStaleAllowlistAnchors(root, { trees, allowlist });
   return {
     root,
     scannedFiles,
@@ -445,6 +554,8 @@ export function runCheck(root, overrides = {}) {
     ok: violations.length === 0,
     staleExemptions: staleInfo.stale,
     activeExemptions: staleInfo.active,
+    staleAnchors: anchorInfo.stale,
+    activeAnchors: anchorInfo.active,
   };
 }
 
@@ -477,6 +588,12 @@ export function formatHuman(result) {
   if (stale.length > 0) {
     lines.push('  → 建议：人工裁定后用 `node scripts/check-numeric-parse.mjs --prune-stale` 打印待删清单（本命令不落盘、不自动删除）。');
   }
+  // R349-C：锚点型豁免腐化报告（默认仅报告，不影响退出码）。
+  const anchors = result.staleAnchors ?? [];
+  lines.push(...formatStaleLines(anchors, { title: 'Stale anchor exemptions (锚点豁免腐化，仅报告不判红)' }));
+  if (anchors.length > 0) {
+    lines.push('  → 建议：人工核对锚点文本与真实代码；删/改白名单条目是破坏性操作，须人工裁定（本脚本不自动删除）。');
+  }
   return lines.join('\n');
 }
 
@@ -493,6 +610,10 @@ export function formatJson(result) {
       staleExemptions: result.staleExemptions ?? [],
       activeExemptions: result.activeExemptions ?? [],
       staleExemptionCount: (result.staleExemptions ?? []).length,
+      // R349-C：锚点型豁免腐化（仅报告；默认不影响 ok / exitCode）
+      staleAnchors: result.staleAnchors ?? [],
+      activeAnchors: result.activeAnchors ?? [],
+      staleAnchorCount: (result.staleAnchors ?? []).length,
     },
     null,
     2
@@ -528,16 +649,17 @@ export function formatPruneSuggestion(info) {
   return lines;
 }
 
-const USAGE = `用法: node scripts/check-numeric-parse.mjs [--json|--check] [--check-stale] [--prune-stale] [--root <dir>]
+const USAGE = `用法: node scripts/check-numeric-parse.mjs [--json|--check] [--check-stale] [--check-anchor-stale] [--prune-stale] [--root <dir>]
 
-  （默认）       人类可读分组输出
-  --json         JSON 输出
-  --check        --json 别名（CI 卡口）
-  --check-stale  JSON 输出 + 腐化豁免判红（存在腐化豁免则退出码非 0）
-  --prune-stale  只打印「建议删除的腐化豁免清单」（不落盘、不自动删除）
-  --root         仓库根目录（默认当前工作目录）
+  （默认）           人类可读分组输出
+  --json             JSON 输出
+  --check            --json 别名（CI 卡口）
+  --check-stale      JSON 输出 + 腐化豁免（AUTO_EXEMPT_FILES）判红（存在则退出码非 0）
+  --check-anchor-stale  JSON 输出 + 锚点豁免（ALLOWLIST）腐化判红（存在则退出码非 0）
+  --prune-stale      只打印「建议删除的腐化豁免清单」（不落盘、不自动删除）
+  --root             仓库根目录（默认当前工作目录）
 退出码：无未豁免命中 0，有未豁免命中 1，参数错误 2；
-        --check-stale 下额外叠加：存在腐化豁免 1。
+        --check-stale / --check-anchor-stale 下额外叠加：存在对应腐化豁免 1。
 `;
 
 function main(argv) {
@@ -558,11 +680,20 @@ function main(argv) {
 
   console.log(parsed.json ? formatJson(result) : formatHuman(result));
 
-  const exitCode = computeExitCode(result, { checkStale: parsed.checkStale });
+  const exitCode = computeExitCode(result, {
+    checkStale: parsed.checkStale,
+    checkAnchorStale: parsed.checkAnchorStale,
+  });
   if (parsed.checkStale && result.staleExemptions.length > 0) {
     console.error(
       `FAIL: ${result.staleExemptions.length} 条腐化豁免（stale）—— 清单已与现实脱节，` +
         `请人工裁定后清理（可用 --prune-stale 打印建议清单）。`
+    );
+  }
+  if (parsed.checkAnchorStale && result.staleAnchors.length > 0) {
+    console.error(
+      `FAIL: ${result.staleAnchors.length} 条腐化锚点豁免（anchor stale）—— 锚点文本已与真实代码脱节，` +
+        `豁免可能静默失效或误伤，请人工核对 ALLOWLIST（脚本绝不自动删除条目）。`
     );
   }
   return exitCode;

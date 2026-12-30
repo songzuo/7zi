@@ -6,11 +6,20 @@
  *   node scripts/check-env-example.mjs              # 严格模式：有缺失即非零退出
  *   node scripts/check-env-example.mjs --report     # 只打印报告，始终退出 0
  *   node scripts/check-env-example.mjs --json       # 输出 JSON
+ *   node scripts/check-env-example.mjs --check-stale # 登记项腐化检测（判红）
  *
  * 退出码：
  *   0 —— 通过（或 --report 模式）
- *   1 —— 存在未声明的环境变量
+ *   1 —— 存在未声明的环境变量（--check-stale 下额外叠加：存在腐化登记项）
  *   2 —— 用法错误 / 缺少必需文件
+ *
+ * R350-C 新增「登记项腐化检测」（--check-stale）：
+ *   env-catalog.mjs 是环境变量的单一事实来源。登记项会随代码演进而腐化：
+ *     - no-consumer    —— 登记了，但源码 / 编排 / 工具链都**没有任何消费点**（孤儿登记项）；
+ *     - misfiled-legacy —— 登记在 LEGACY_ONLY（声称「非 src/ 直接读取」），
+ *                         却被源码直接消费（归类失真，例：EMAIL_ALERTING_ENABLED）。
+ *   **默认仅报告、不自动删除、不判红**（保持默认 exit code 与输出口径不变），
+ *   显式开关 `--check-stale` 才让 CI/人工核查把腐化当门禁。
  *
  * 安全约束：本脚本只读取源码与 .env*.example，**绝不**读取 .env / .env.production /
  * .env.secrets 等真实值文件，也绝不打印任何真实值。
@@ -20,8 +29,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { scanEnvUsage, parseEnvKeys, collectDeploymentEnvRefs } from './env-scan.mjs';
-import { GROUPS } from './env-catalog.mjs';
+import {
+  scanEnvUsage,
+  parseEnvKeys,
+  collectDeploymentEnvRefs,
+  collectEnvConsumption,
+  collectComposeLiteralEnvRefs,
+  collectToolingEnvUsage,
+} from './env-scan.mjs';
+import { GROUPS, LEGACY_ONLY } from './env-catalog.mjs';
+import {
+  detectStaleCatalogEntries as detectStaleCatalogEntriesPure,
+  formatStaleLines,
+  STALE_REASON,
+} from './lib/guard-stale.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -35,6 +56,8 @@ const FORBIDDEN_FILES = ['.env', '.env.production', '.env.secrets', '.env.test']
 const argv = process.argv.slice(2);
 const asJson = argv.includes('--json');
 const reportOnly = argv.includes('--report');
+/** R350-C：登记项腐化检测的显式开关（默认关闭 → 仅报告、不判红） */
+const checkStale = argv.includes('--check-stale');
 
 /**
  * 从示例文件内容中检测是否疑似写入真实密钥
@@ -79,6 +102,61 @@ function detectLeakedSecrets(filePath) {
     }
   });
   return findings;
+}
+
+/**
+ * R350-C：收集登记项的消费信息并判定腐化。
+ *
+ * 消费点口径（三类，缺一不可）：
+ *   1) source —— 源码直接读取（含 `const { X } = process.env` 解构式读取）
+ *   2) deploy —— 部署编排层引用（`${VAR}` 插值 / `- NAME=` 空值透传 / compose 字面量注入）
+ *   3) tooling—— 工具链脚本（*.sh / *.ps1 / *.bat）里的 `export NAME=...` / `NAME=...`
+ *
+ * @param {string} root 仓库根目录
+ * @returns {{stale:Array<object>, active:Array<object>}}
+ */
+export function detectStaleCatalogEntries(root) {
+  const consumption = collectEnvConsumption(root);
+  const deploymentRefs = collectDeploymentEnvRefs(root);
+  const composeLiterals = collectComposeLiteralEnvRefs(root);
+
+  const deployFiles = new Map();
+  for (const r of deploymentRefs) {
+    if (!deployFiles.has(r.name)) deployFiles.set(r.name, new Set());
+    deployFiles.get(r.name).add(r.file);
+  }
+  for (const [name, files] of composeLiterals) {
+    if (!deployFiles.has(name)) deployFiles.set(name, new Set());
+    for (const f of files) deployFiles.get(name).add(f);
+  }
+
+  const entries = [];
+  for (const g of GROUPS) {
+    for (const [name] of g.entries) {
+      entries.push({
+        name,
+        source: 'GROUPS',
+        group: g.title,
+        sourceFiles: [...(consumption.get(name)?.files ?? [])],
+        deployFiles: [...(deployFiles.get(name) ?? [])],
+      });
+    }
+  }
+  for (const [name] of LEGACY_ONLY) {
+    entries.push({
+      name,
+      source: 'LEGACY_ONLY',
+      sourceFiles: [...(consumption.get(name)?.files ?? [])],
+      deployFiles: [...(deployFiles.get(name) ?? [])],
+    });
+  }
+
+  const toolingUsage = collectToolingEnvUsage(root, entries.map((e) => e.name));
+  for (const entry of entries) {
+    entry.toolingFiles = [...(toolingUsage.get(entry.name) ?? [])];
+  }
+
+  return detectStaleCatalogEntriesPure(entries);
 }
 
 function main() {
@@ -129,6 +207,12 @@ function main() {
   // 真实值文件：仅检查存在性，不读取内容（用于提醒确认 .gitignore 覆盖）
   const realValueFilesPresent = FORBIDDEN_FILES.filter((f) => fs.existsSync(path.join(ROOT, f)));
 
+  /* ------------------------------------------------------------------ *
+   * R350-C：登记项腐化检测（默认仅报告，不判红）
+   * ------------------------------------------------------------------ */
+
+  const staleInfo = detectStaleCatalogEntries(ROOT);
+
   const failed =
     missingEnv.length > 0 ||
     missingProd.length > 0 ||
@@ -155,9 +239,23 @@ function main() {
     missingDeployCount: missingDeploy.length,
   };
 
+  // R350-C：登记项腐化（仅在 --check-stale 下出现在 JSON 里，
+  // 保持 `--json` 单独使用时的输出结构与改动前一致）
+  if (checkStale) {
+    result.staleCatalog = staleInfo.stale.map((s) => ({
+      name: s.name,
+      source: s.source,
+      group: s.group,
+      reason: s.reason,
+      consumers: [...new Set(s.consumers)],
+    }));
+    result.staleCatalogCount = staleInfo.stale.length;
+    result.activeCatalogCount = staleInfo.active.length;
+  }
+
   if (asJson) {
     console.log(JSON.stringify(result, null, 2));
-    process.exit(failed && !reportOnly ? 1 : 0);
+    process.exit((failed || (checkStale && staleInfo.stale.length > 0)) && !reportOnly ? 1 : 0);
   }
 
   console.log('═══ 环境变量示例文件一致性检查 ═══');
@@ -228,12 +326,45 @@ function main() {
     console.log('');
   }
 
+  /* ---- R350-C：登记项腐化 ----
+   *
+   * ⚠ 兼容性铁律：**默认模式的 stdout 必须与改动前逐字节一致**
+   *   （run-quality-gates 的 env-example-consistency 门禁按输出判定，
+   *    且下游可能解析输出）。因此默认模式**不打印**腐化明细，
+   *   腐化信息只出现在 `--check-stale` 与 `--json` 两种显式模式下。
+   */
+  if (checkStale) {
+    if (staleInfo.stale.length > 0) {
+      console.log(
+        `⚠ 登记项腐化 ${staleInfo.stale.length} 条（env-catalog 登记项已无人消费或归类失真，本次 --check-stale 判红）:`,
+      );
+      for (const line of formatStaleLines(staleInfo.stale, { title: '腐化登记项' }).slice(1)) {
+        console.log(line);
+      }
+      console.log('');
+    } else {
+      console.log('ℹ 登记项腐化检测：0 条（env-catalog 登记项均有消费点）。');
+      console.log('');
+    }
+  }
+
   if (failed && !reportOnly) {
     console.error('✖ 检查未通过：请把上述缺失变量登记到 scripts/env-catalog.mjs 并重新生成示例文件。');
+    process.exit(1);
+  }
+
+  if (checkStale && staleInfo.stale.length > 0 && !reportOnly) {
+    console.error(
+      `✖ ENV-CATALOG-STALE: ${staleInfo.stale.length} 条腐化登记项 —— ` +
+        `登记项已与真实消费点脱节，请人工裁定后清理 scripts/env-catalog.mjs。`,
+    );
     process.exit(1);
   }
 
   console.log('✔ 检查通过。');
 }
 
-main();
+// 仅在**直接执行**时跑 main()；被 import 时（例如单测复用导出函数）不产生副作用。
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

@@ -24,8 +24,11 @@ import {
   parseArgs,
   collectRouteFiles,
   detectStaleAutoExemptions,
+  detectStaleAllowlistAnchors,
   computeExitCode,
   formatPruneSuggestion,
+  autoExemptFromEnv,
+  AUTO_EXEMPT_ENV,
   ALLOWLIST,
   AUTO_EXEMPT_FILES,
   PAGINATION_LIBS,
@@ -33,11 +36,32 @@ import {
 } from './check-numeric-parse.mjs';
 import {
   detectStaleExemptions,
+  detectStaleAnchors,
   detectListDrift,
   STALE_REASON,
 } from './lib/guard-stale.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-numeric-parse.mjs');
+
+/**
+ * R349-C：构造一条「整条路径型自动豁免」并**临时注入环境变量**。
+ *
+ * 背景：R349-C 把 AUTO_EXEMPT_FILES 清空（11 → 0 条），因为 11 条全部腐化。
+ * 清理后仍必须能验证「路径型豁免机制本身没坏」——
+ *   ① 用 overrides.autoExemptFiles 注入（纯函数层）；
+ *   ② 用环境变量注入（CLI 层，见 autoExemptFromEnv）。
+ * 环境变量是**运行期临时**的，不落盘、不污染仓库源码。
+ */
+function withAutoExemptEnv(files, fn) {
+  const prev = process.env[AUTO_EXEMPT_ENV];
+  process.env[AUTO_EXEMPT_ENV] = files.join('\n');
+  try {
+    return fn();
+  } finally {
+    if (prev === undefined) delete process.env[AUTO_EXEMPT_ENV];
+    else process.env[AUTO_EXEMPT_ENV] = prev;
+  }
+}
 
 function makeTree(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't997-numparse-'));
@@ -157,19 +181,22 @@ test('runCheck: 白名单锚点命中 -> exempt 收录且 ok=true', () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('runCheck: T988 已处理文件自动豁免（AUTO_EXEMPT_FILES）', () => {
-  // tasks/route.ts 在 AUTO_EXEMPT_FILES 内（走自动豁免分支）；
-  // pagination.ts 不在扫描范围（src/lib/**/route*.ts 不匹配）故不会出现 —
-  // pagination 本体豁免以 overrides.paginationLib 定向验证见下一例。
+test('runCheck: 路径型自动豁免机制仍可用（R349-C 清空 AUTO_EXEMPT_FILES 后以注入方式验证）', () => {
+  // R349-C：源码里的 AUTO_EXEMPT_FILES 已清空（11 → 0 条，全部腐化已裁定）。
+  // 这里用 overrides.autoExemptFiles 注入，验证**机制本身**仍然有效：
+  //   文件在扫描范围内 + 有真实裸解析命中 → 被豁免，不计入 violations。
   const root = makeTree({
     'src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
   });
   try {
-    const r = runCheck(root);
+    const r = runCheck(root, { autoExemptFiles: ['src/app/api/tasks/route.ts'] });
     assert.equal(r.ok, true, JSON.stringify(r.violations));
     assert.equal(r.exempt.length, 1);
     assert.match(r.exempt[0].exemptReason, /自动豁免/);
-    assert.ok(AUTO_EXEMPT_FILES.includes('src/app/api/tasks/route.ts'));
+    // 反向：不注入时同文件必须报出（证明豁免确实是注入项起的作用）
+    const r2 = runCheck(root, { autoExemptFiles: [] });
+    assert.equal(r2.ok, false);
+    assert.equal(r2.violations.length, 1);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -393,9 +420,10 @@ test('runCheck: 两棵树同名文件不互相豁免（豁免按整条相对路�
     '7zi-frontend/src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
   });
   try {
-    const r = runCheck(root);
-    // 根树 tasks/route.ts 在 AUTO_EXEMPT_FILES 内 -> 豁免；
-    // 前端树同名文件不在豁免清单 -> 必须报出。
+    // R349-C：AUTO_EXEMPT_FILES 已清空，改用注入项验证「精确路径匹配」语义：
+    //   根树 tasks/route.ts 被注入豁免 -> 豁免；
+    //   前端树同名文件不在豁免清单 -> 必须报出。
+    const r = runCheck(root, { autoExemptFiles: ['src/app/api/tasks/route.ts'] });
     assert.equal(r.ok, false);
     assert.equal(r.violations.length, 1);
     assert.equal(r.violations[0].file, '7zi-frontend/src/app/api/tasks/route.ts');
@@ -554,17 +582,21 @@ test('R348-A: CLI 默认（--check）与无参数退出码均为 0（存在腐�
     'src/app/api/tasks/route.ts': 'export const a = 1;\n',
   });
   try {
+    // R349-C：AUTO_EXEMPT_FILES 已清空（11 → 0 条，全部腐化已裁定），
+    // 改用环境变量注入一条**腐化**豁免（文件在扫描范围内但无任何真实命中 → no-hits）。
+    withAutoExemptEnv(['src/app/api/tasks/route.ts'], () => {
     for (const args of [[], ['--check'], ['--json']]) {
       const r = runCli([...args, '--root', root], root);
       assert.equal(r.code, 0, `${args.join(' ') || '(无参数)'} 应退出 0，实际 ${r.code}: ${r.stdout} ${r.stderr}`);
     }
-    // JSON 输出里必须体现 stale 列表（tmp 根下默认 11 条豁免均无对应文件 -> 全部腐化）
+    // JSON 输出里必须体现 stale 列表（注入的那条豁免在 tmp 根下无真实命中 -> 腐化）
     const r = runCli(['--json', '--root', root], root);
     const j = JSON.parse(r.stdout);
     assert.equal(j.ok, true);
     assert.equal(j.exitCode, 0);
-    assert.equal(j.staleExemptionCount, AUTO_EXEMPT_FILES.length);
+    assert.equal(j.staleExemptionCount, 1);
     assert.ok(j.staleExemptions.some((s) => s.file === 'src/app/api/tasks/route.ts'));
+    });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -573,25 +605,28 @@ test('R348-A: CLI --check-stale —— 存在腐化豁免则退出码非 0（CI 
     'src/app/api/tasks/route.ts': 'export const a = 1;\n',
   });
   try {
+    withAutoExemptEnv(['src/app/api/tasks/route.ts'], () => {
     const r = runCli(['--check-stale', '--root', root], root);
     assert.notEqual(r.code, 0, `存在腐化豁免时 --check-stale 应非 0，实际 ${r.code}: ${r.stdout}`);
     assert.match(r.stderr, /腐化豁免/);
+    });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('R348-A: CLI --check-stale —— 无腐化豁免时退出码 0', () => {
-  // 构造「11 条默认豁免全部存在且都有真实命中」的仓库 → 无一条腐化
+  // 构造「注入的豁免全部存在且都有真实命中」的仓库 → 无一条腐化
+  const rels = ['src/app/api/tasks/route.ts', 'src/app/api/ratings/route.ts'];
   const files = {};
-  for (const rel of AUTO_EXEMPT_FILES) {
-    files[rel] = 'export const a = parseInt(raw, 10);\n';
-  }
+  for (const rel of rels) files[rel] = 'export const a = parseInt(raw, 10);\n';
   const root = makeTree(files);
   try {
+    withAutoExemptEnv(rels, () => {
     const r = runCli(['--check-stale', '--root', root], root);
     assert.equal(r.code, 0, `无腐化时应退出 0，实际 ${r.code}: ${r.stdout} ${r.stderr}`);
     const j = JSON.parse(r.stdout);
     assert.equal(j.staleExemptionCount, 0);
-    assert.equal(j.activeExemptions.length, AUTO_EXEMPT_FILES.length);
+    assert.equal(j.activeExemptions.length, rels.length);
+    });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -601,6 +636,7 @@ test('R348-A: CLI --prune-stale —— 只打印建议清单，绝不落盘、�
     'src/app/api/tasks/route.ts': 'export const a = 1;\n',
   });
   try {
+    withAutoExemptEnv(['src/app/api/tasks/route.ts'], () => {
     const r = runCli(['--prune-stale', '--root', root], root);
     assert.equal(r.code, 0, `实际 ${r.code}: ${r.stdout} ${r.stderr}`);
     assert.match(r.stdout, /建议删除的腐化豁免清单/);
@@ -608,11 +644,13 @@ test('R348-A: CLI --prune-stale —— 只打印建议清单，绝不落盘、�
     // 仓库里不得出现任何新增的落盘清单文件
     const leftovers = fs.readdirSync(root).filter((f) => /stale|prune/i.test(f));
     assert.deepEqual(leftovers, [], `不得落盘任何清单文件: ${leftovers.join(', ')}`);
-    // 源码里的 AUTO_EXEMPT_FILES 不得被改动（无自动删除）
+    // 源码里的 AUTO_EXEMPT_FILES 不得被本命令改动（无自动删除）
     const src = fs.readFileSync(SCRIPT, 'utf8');
-    for (const rel of AUTO_EXEMPT_FILES) {
-      assert.ok(src.includes(`'${rel}'`), `AUTO_EXEMPT_FILES 条目不得被自动删除: ${rel}`);
-    }
+    assert.ok(
+      !/"src\/app\/api\/tasks\/route\.ts'/.test(src),
+      'AUTO_EXEMPT_FILES 条目不得被自动删除（源码里已由 R349-C 人工清空）',
+    );
+    });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -652,20 +690,229 @@ test('R348-A: parseArgs —— --check-stale / --prune-stale 解析正确且默�
   assert.equal(parseArgs(['--prune-stale']).json, true);
 });
 
-// ---------- 真实仓库：当前 11 条 AUTO_EXEMPT_FILES 全部腐化 ----------
-test('R348-A 真实仓库: AUTO_EXEMPT_FILES 全部条目当前均已腐化（0 处真实裸解析命中）', () => {
+// ---------- 真实仓库：R349-C 清理后 AUTO_EXEMPT_FILES 已清空 ----------
+test('R349-C 真实仓库: AUTO_EXEMPT_FILES 已清空（11 → 0 条），且无残留腐化条目', () => {
   const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  assert.equal(AUTO_EXEMPT_FILES.length, 0,
+    `R349-C 已逐条人工裁定并清空 11 条腐化豁免，实际仍有 ${AUTO_EXEMPT_FILES.length} 条: ${JSON.stringify(AUTO_EXEMPT_FILES)}`);
   const info = detectStaleAutoExemptions(repoRoot);
-  assert.equal(info.stale.length, AUTO_EXEMPT_FILES.length,
-    `预期 ${AUTO_EXEMPT_FILES.length} 条全部腐化，实际 ${info.stale.length}: ${JSON.stringify(info.stale)}`);
+  assert.equal(info.stale.length, 0,
+    `清空后不应再有腐化条目，实际: ${JSON.stringify(info.stale)}`);
   assert.deepEqual(info.active, []);
-  for (const s of info.stale) {
-    assert.equal(s.reason, STALE_REASON.NO_HITS, `${s.file} 腐化原因应为 no-hits`);
-  }
 });
 
 test('R348-A 真实仓库: 默认 CLI 仍 exit 0（腐化不判红，向后兼容）', () => {
   const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const r = runCli(['--check'], repoRoot);
   assert.equal(r.code, 0, `默认行为必须保持绿灯，实际 ${r.code}: ${r.stdout} ${r.stderr}`);
+});
+
+// ============================================================
+// R349-C：锚点豁免腐化检测
+// ============================================================
+
+// ---------- parseArgs 新开关 ----------
+test('R349-C: parseArgs —— --check-anchor-stale 解析正确且默认关闭（向后兼容）', () => {
+  assert.equal(parseArgs([]).checkAnchorStale, false, '默认不得开启锚点判红');
+  assert.equal(parseArgs(['--check']).checkAnchorStale, false);
+  assert.equal(parseArgs(['--check-stale']).checkAnchorStale, false);
+  assert.equal(parseArgs(['--check-anchor-stale']).checkAnchorStale, true);
+  assert.equal(parseArgs(['--check-anchor-stale']).json, true, '判红模式输出必须是 JSON（机器可读）');
+});
+
+// ---------- detectStaleAllowlistAnchors：锚点失配检测 ----------
+test('R349-C: detectStaleAllowlistAnchors —— 锚点文本在目标文件里找不到 → 判腐化（anchor-missing）', () => {
+  const root = makeTree({
+    // 代码改了：原来的锚点表达式已不存在
+    'src/app/api/a/route.ts': 'const n = Number.parseInt(raw, 10);\n',
+  });
+  try {
+    const info = detectStaleAllowlistAnchors(root, {
+      allowlist: [{ file: 'src/app/api/a/route.ts', anchor: 'parseInt(portRaw, 10)' }],
+    });
+    assert.equal(info.stale.length, 1);
+    assert.equal(info.stale[0].reason, STALE_REASON.ANCHOR_MISSING);
+    assert.equal(info.stale[0].anchor, 'parseInt(portRaw, 10)');
+    assert.deepEqual(info.active, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: detectStaleAllowlistAnchors —— 锚点还在但无命中行使用它 → 判腐化（anchor-unused）', () => {
+  const root = makeTree({
+    // 锚点文本还在，但只出现在注释里 → 没有任何真实命中行包含它
+    'src/app/api/b/route.ts': '// parseInt(portRaw, 10) 已迁移\nexport const a = 1;\n',
+  });
+  try {
+    const info = detectStaleAllowlistAnchors(root, {
+      allowlist: [{ file: 'src/app/api/b/route.ts', anchor: 'parseInt(portRaw, 10)' }],
+    });
+    assert.equal(info.stale.length, 1);
+    assert.equal(info.stale[0].reason, STALE_REASON.ANCHOR_UNUSED);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: detectStaleAllowlistAnchors —— 锚点真实生效（命中行含锚点）→ 不判腐化', () => {
+  const root = makeTree({
+    'src/app/api/c/route.ts': 'const n = parseInt(portRaw, 10);\n',
+  });
+  try {
+    const info = detectStaleAllowlistAnchors(root, {
+      allowlist: [{ file: 'src/app/api/c/route.ts', anchor: 'parseInt(portRaw, 10)' }],
+    });
+    assert.deepEqual(info.stale, [], `不应判腐化: ${JSON.stringify(info.stale)}`);
+    assert.equal(info.active.length, 1);
+    assert.equal(info.active[0].anchorHits, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: detectStaleAllowlistAnchors —— 文件不存在也判腐化', () => {
+  const root = makeTree({
+    'src/app/api/d/route.ts': 'export const a = 1;\n',
+  });
+  try {
+    const info = detectStaleAllowlistAnchors(root, {
+      allowlist: [
+        { file: 'src/app/api/gone/route.ts', anchor: 'parseInt(portRaw, 10)' },
+        { file: 'src/app/api/d/route.ts', anchor: 'parseInt(portRaw, 10)' },
+      ],
+    });
+    const byFile = Object.fromEntries(info.stale.map((s) => [s.file, s.reason]));
+    assert.equal(byFile['src/app/api/gone/route.ts'], STALE_REASON.FILE_MISSING);
+    // 文件在、也在扫描范围内，但锚点找不到 → anchor-missing
+    assert.equal(byFile['src/app/api/d/route.ts'], STALE_REASON.ANCHOR_MISSING);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 退出码口径：默认只报告，显式开关才判红 ----------
+test('R349-C: computeExitCode —— 默认口径下锚点腐化不判红；--check-anchor-stale 口径下判红', () => {
+  const withStaleAnchor = { violations: [], staleAnchors: [{ file: 'a.ts' }] };
+  const clean = { violations: [], staleAnchors: [] };
+  const withViolation = { violations: [{ file: 'b.ts' }], staleAnchors: [] };
+  // 默认（向后兼容）：锚点腐化不影响退出码
+  assert.equal(computeExitCode(withStaleAnchor, {}), 0);
+  assert.equal(computeExitCode(clean, {}), 0);
+  // 显式判红
+  assert.equal(computeExitCode(withStaleAnchor, { checkAnchorStale: true }), 1);
+  assert.equal(computeExitCode(clean, { checkAnchorStale: true }), 0);
+  // 未豁免命中恒为红
+  assert.equal(computeExitCode(withViolation, {}), 1);
+  assert.equal(computeExitCode(withViolation, { checkAnchorStale: true }), 1);
+  // 两个开关互不干扰：只开锚点开关时，路径型腐化不判红
+  assert.equal(computeExitCode({ violations: [], staleExemptions: [{ file: 'x' }] }, { checkAnchorStale: true }), 0);
+  // 只开路径开关时，锚点腐化不判红
+  assert.equal(computeExitCode(withStaleAnchor, { checkStale: true }), 0);
+});
+
+// ---------- CLI 行为 ----------
+test('R349-C: CLI 默认（无新参数）—— 存在腐化锚点豁免也不判红（向后兼容）', () => {
+  // 注意：tmp 树里**不能**有真实的未豁免裸解析，否则退出码 1 会掩盖
+  // 「锚点腐化是否影响退出码」这一断言。这里放一个无裸解析的文件。
+  const root = makeTree({
+    'src/app/api/a/route.ts': 'export const a = 1;\n',
+  });
+  try {
+    // 真实仓库的 ALLOWLIST 在 tmp 根下全部「文件不存在」→ 腐化锚点必然存在，
+    // 若默认行为判红，CLI 就会非 0（这正是「向后兼容」必须保证的）。
+    for (const args of [[], ['--check'], ['--json']]) {
+      const r = runCli([...args, '--root', root], root);
+      assert.equal(r.code, 0,
+        `${args.join(' ') || '(无参数)'} 默认不得因锚点腐化判红，实际 ${r.code}: ${r.stdout} ${r.stderr}`);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: CLI --check-anchor-stale —— 存在腐化锚点豁免则退出码非 0（CI 门禁）', () => {
+  const root = makeTree({
+    'src/app/api/a/route.ts': 'export const a = 1;\n',
+  });
+  try {
+    const r = runCli(['--check-anchor-stale', '--root', root], root);
+    assert.notEqual(r.code, 0,
+      `存在腐化锚点豁免时 --check-anchor-stale 应非 0，实际 ${r.code}: ${r.stdout} ${r.stderr}`);
+    assert.match(r.stderr, /腐化锚点豁免/);
+    const j = JSON.parse(r.stdout);
+    assert.ok(j.staleAnchorCount > 0, 'JSON 必须报告腐化锚点数量');
+    assert.ok(Array.isArray(j.staleAnchors));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: CLI --check-stale 不受锚点开关影响（两个开关正交）', () => {
+  const root = makeTree({
+    'src/app/api/a/route.ts': 'export const a = 1;\n',
+  });
+  try {
+    // 只开 --check-stale：tmp 根下没有注入任何路径型豁免 → 无路径型腐化 → 0
+    const r = runCli(['--check-stale', '--root', root], root);
+    assert.equal(r.code, 0, `实际 ${r.code}: ${r.stdout} ${r.stderr}`);
+    // 只开 --check-anchor-stale：ALLOWLIST 在 tmp 根下全部文件不存在 → 有腐化 → 非 0
+    const r2 = runCli(['--check-anchor-stale', '--root', root], root);
+    assert.notEqual(r2.code, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('R349-C: 绝不自动删除任何豁免条目 —— 检测只报告，源码清单保持原样', () => {
+  const root = makeTree({
+    'src/app/api/a/route.ts': 'const n = Number.parseInt(raw, 10);\n',
+  });
+  try {
+    const before = fs.readFileSync(SCRIPT, 'utf8');
+    const info = detectStaleAllowlistAnchors(root, {
+      allowlist: [{ file: 'src/app/api/a/route.ts', anchor: 'parseInt(portRaw, 10)' }],
+    });
+    assert.equal(info.stale.length, 1, '必须检出腐化');
+    const after = fs.readFileSync(SCRIPT, 'utf8');
+    assert.equal(before, after, '检测过程绝不允许改写源码（不得自动删除豁免条目）');
+    // 仓库里不得落盘任何清单文件
+    const leftovers = fs.readdirSync(root).filter((f) => /stale|prune|allowlist/i.test(f));
+    assert.deepEqual(leftovers, [], `不得落盘任何清单文件: ${leftovers.join(', ')}`);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 环境变量注入（不污染源码） ----------
+test('R349-C: autoExemptFromEnv —— 环境变量可注入路径型豁免；未设置时返回 null', () => {
+  assert.equal(autoExemptFromEnv({}), null);
+  assert.equal(autoExemptFromEnv({ [AUTO_EXEMPT_ENV]: '' }), null);
+  assert.equal(autoExemptFromEnv({ [AUTO_EXEMPT_ENV]: '  \n , ' }), null);
+  assert.deepEqual(
+    autoExemptFromEnv({ [AUTO_EXEMPT_ENV]: 'a.ts\nb.ts' }),
+    ['a.ts', 'b.ts'],
+  );
+  assert.deepEqual(
+    autoExemptFromEnv({ [AUTO_EXEMPT_ENV]: 'a.ts, b.ts' }),
+    ['a.ts', 'b.ts'],
+  );
+});
+
+test('R349-C: 环境变量注入的路径型豁免真实生效（豁免机制未被清理破坏）', () => {
+  const root = makeTree({
+    'src/app/api/tasks/route.ts': 'const n = parseInt(raw, 10);\n',
+  });
+  try {
+    withAutoExemptEnv(['src/app/api/tasks/route.ts'], () => {
+      const r = runCheck(root);
+      assert.equal(r.ok, true, JSON.stringify(r.violations));
+      assert.equal(r.exempt.length, 1);
+      assert.equal(r.staleExemptions.length, 0, '有真实命中的豁免不算腐化');
+    });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---------- 真实仓库：当前 ALLOWLIST 全部锚点真实生效 ----------
+test('R349-C 真实仓库: ALLOWLIST 全部条目的锚点都真实生效（无 anchor-missing / anchor-unused）', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const info = detectStaleAllowlistAnchors(repoRoot);
+  assert.deepEqual(info.stale, [],
+    `真实仓库不应有腐化锚点豁免: ${JSON.stringify(info.stale, null, 2)}`);
+  assert.equal(info.active.length, ALLOWLIST.length);
+  for (const a of info.active) {
+    assert.ok(a.anchorHits > 0, `${a.file} 的锚点应至少被一条真实命中行使用`);
+  }
+});
+
+test('R349-C 真实仓库: CLI --check-anchor-stale exit 0（当前无腐化锚点）', () => {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const r = runCli(['--check-anchor-stale'], repoRoot);
+  assert.equal(r.code, 0, `实际 ${r.code}: ${r.stdout} ${r.stderr}`);
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.staleAnchorCount, 0);
 });

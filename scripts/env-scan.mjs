@@ -219,11 +219,50 @@ export function collectDeploymentEnvRefs(root) {
 }
 
 /**
- * 扫描源码文件，返回变量名 -> 引用文件集合（相对路径）。
+ * 解构赋值里的环境变量名（`const { A, B: C = 'x' } = process.env`）。
+ *
+ * ⚠ 只取**属性名**（A、B），不取被重命名的本地变量名（C）——
+ *   C 只是本地别名，真正被读取的仍然是 process.env 上的 B。
  */
-export function scanEnvUsage(root) {
-  const usage = new Map();
+export const DESTRUCTURE_RE = /\{([^{}]*)\}\s*=\s*process\.env/g;
+
+/** 解析解构列表里的单个条目 → 环境变量名（不合法的返回 null）。 */
+export function parseDestructuredName(raw) {
+  if (!raw) return null;
+  // 去掉默认值（`A = 1`）与类型标注（`A: B`）
+  let name = raw.split('=')[0].split(':')[0].trim();
+  // 去掉行内注释残留
+  name = name.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/, '').trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return null;
+  return name;
+}
+
+/**
+ * 扫描源码，返回变量名 -> 消费信息。
+ *
+ * 单次读盘覆盖三种消费形态：
+ *   - dot      : 点式读取（`process` `.env` `.NAME`）
+ *   - bracket  : 括号式读取（`process.env` + 方括号里放变量名）
+ *   - destructure: 解构式读取（`const { NAME } = process.env`）
+ *
+ * ⚠ R350-C 新增 destructure：像 `vendor/szspd-ecommerce/src/config/email.ts` 这种
+ *   「一次性解构整个 process.env」的写法，dot/bracket 两种正则都扫不到，
+ *   会把「确实被源码消费」的登记项误判成「无人消费」（例：EMAIL_ALERTING_ENABLED）。
+ *
+ * @param {string} root 仓库根目录
+ * @returns {Map<string, {files:Set<string>, via:Set<string>}>}
+ *   files = 相对仓库根的 posix 路径集合；via = 消费形态集合
+ */
+export function collectEnvConsumption(root) {
+  const consumption = new Map();
   const files = collectSourceFiles(root);
+
+  const touch = (name, rel, via) => {
+    if (!consumption.has(name)) consumption.set(name, { files: new Set(), via: new Set() });
+    const rec = consumption.get(name);
+    rec.files.add(rel);
+    rec.via.add(via);
+  };
 
   for (const file of files) {
     let src;
@@ -232,17 +271,161 @@ export function scanEnvUsage(root) {
     } catch {
       continue;
     }
-    const rel = path.relative(root, file);
-    const found = new Set();
-    for (const m of src.matchAll(DOT_RE)) found.add(m[1]);
-    for (const m of src.matchAll(BRACKET_RE)) found.add(m[1]);
-    for (const name of found) {
-      if (!usage.has(name)) usage.set(name, new Set());
-      usage.get(name).add(rel);
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    for (const m of src.matchAll(DOT_RE)) touch(m[1], rel, 'dot');
+    for (const m of src.matchAll(BRACKET_RE)) touch(m[1], rel, 'bracket');
+    for (const m of src.matchAll(DESTRUCTURE_RE)) {
+      for (const part of m[1].split(',')) {
+        const name = parseDestructuredName(part);
+        if (name) touch(name, rel, 'destructure');
+      }
     }
   }
 
+  return consumption;
+}
+
+/**
+ * 扫描源码文件，返回变量名 -> 引用文件集合（相对路径）。
+ *
+ * 口径与历史实现完全一致（只认 dot / bracket 两种显式读取），
+ * 供既有调用方使用；需要识别「解构式读取」时用 collectEnvConsumption()。
+ */
+export function scanEnvUsage(root) {
+  const usage = new Map();
+  for (const [name, rec] of collectEnvConsumption(root)) {
+    if (rec.via.has('dot') || rec.via.has('bracket')) usage.set(name, rec.files);
+  }
   return usage;
+}
+
+/* ------------------------------------------------------------------ *
+ * compose 字面量注入扫描（R350-C）
+ * ------------------------------------------------------------------ */
+
+/** compose `environment:` 段里的列表项：`- NAME=value` */
+const COMPOSE_ENV_LIST_RE = /^\s*-\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+
+/** compose `environment:` 段里的映射项：`NAME: value` */
+const COMPOSE_ENV_MAP_RE = /^\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/;
+
+/**
+ * 扫描 compose 文件里 `environment:` 段**显式注入的变量名**。
+ *
+ * 与 collectDeploymentEnvRefs() 的区别：
+ *   - collectDeploymentEnvRefs 只收「用户需要配置」的变量（`${VAR}` 插值 / `- NAME=` 空值透传），
+ *     因为它服务于「示例文件必须声明它」的判定；
+ *   - 本函数收「编排层在管这个名字」的**全部**形态，含硬编码字面量
+ *     （例：`- HOSTNAME=0.0.0.0`）—— 这类变量虽不可配，但编排层确实在管这个名字，
+ *     判定「登记项是否已无人消费」时必须算作消费点，否则会把这类条目误报成孤儿。
+ *
+ * @param {string} root 仓库根目录
+ * @returns {Map<string, Set<string>>} 变量名 -> 相对路径集合
+ */
+export function collectComposeLiteralEnvRefs(root) {
+  const out = new Map();
+  const push = (name, rel) => {
+    if (!out.has(name)) out.set(name, new Set());
+    out.get(name).add(rel);
+  };
+
+  for (const file of collectDeploymentFiles(root)) {
+    if (!/^docker-compose.*\.ya?ml$/i.test(path.basename(file))) continue;
+    let src;
+    try {
+      src = fs.readFileSync(path.join(root, file), 'utf8');
+    } catch {
+      continue;
+    }
+    const lines = src.split(/\r?\n/);
+    let envIndent = null;
+    for (const raw of lines) {
+      if (envIndent === null) {
+        const m = raw.match(/^(\s*)environment:\s*$/);
+        if (m) envIndent = m[1].length;
+        continue;
+      }
+      const trimmed = raw.trim();
+      if (trimmed === '' || trimmed.startsWith('#')) continue;
+      const indent = raw.match(/^\s*/)[0].length;
+      if (indent <= envIndent) {
+        envIndent = null; // 退出 environment 段
+        continue;
+      }
+      const list = raw.match(COMPOSE_ENV_LIST_RE);
+      if (list) {
+        push(list[1], file);
+        continue;
+      }
+      const map = raw.match(COMPOSE_ENV_MAP_RE);
+      if (map && !map[1].endsWith('-')) push(map[1], file);
+    }
+  }
+
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * 工具链脚本消费扫描（R350-C）
+ * ------------------------------------------------------------------ */
+
+/** 工具链脚本后缀 */
+const TOOLING_SCRIPT_EXT_RE = /\.(sh|bash|zsh|ps1|bat|cmd)$/i;
+
+/**
+ * 扫描工具链脚本（shell / powershell / bat）里对指定变量名的**赋值或导出**。
+ *
+ * 只在 `candidates` 名单内匹配（避免把脚本里的普通局部变量也算成消费点），
+ * 且排除比较表达式（`[ "$FOO" = "x" ]`、`X == y`、`X != y`）。
+ *
+ * @param {string} root 仓库根目录
+ * @param {Iterable<string>} candidates 变量名名单
+ * @returns {Map<string, Set<string>>} 变量名 -> 相对路径集合
+ */
+export function collectToolingEnvUsage(root, candidates) {
+  const names = [...new Set([...candidates])].filter((n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n));
+  const out = new Map();
+  if (names.length === 0) return out;
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  // 变量名后面必须紧跟 `=`，且 `=` 后面不能再是 `=` / `~`
+  const re = new RegExp(`(?<![A-Za-z0-9_])(${escaped})\\s*=(?![=~])`, 'g');
+
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '.git') continue;
+        if (EXCLUDED_DIRS.has(entry.name.toLowerCase())) continue;
+        walk(full);
+      } else if (entry.isFile() && TOOLING_SCRIPT_EXT_RE.test(entry.name)) {
+        let src;
+        try {
+          src = fs.readFileSync(full, 'utf8');
+        } catch {
+          continue;
+        }
+        const rel = path.relative(root, full).split(path.sep).join('/');
+        for (const line of src.split(/\r?\n/)) {
+          const code = line.replace(/\s+#.*$/, '').trimStart();
+          if (code.startsWith('#')) continue;
+          for (const m of line.matchAll(re)) {
+            const name = m[1];
+            if (!out.has(name)) out.set(name, new Set());
+            out.get(name).add(rel);
+          }
+        }
+      }
+    }
+  };
+
+  walk(root);
+  return out;
 }
 
 /**

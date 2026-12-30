@@ -26,6 +26,7 @@ import {
   getCategories,
   getPlatformKey,
 } from '../defaults'
+import { ShortcutRegistry } from '../shortcut-registry'
 import { logger } from '@/lib/logger'
 
 afterEach(() => {
@@ -205,5 +206,117 @@ describe('getPlatformKey — Mac 平台分支', () => {
   it('普通按键在 Mac 分支原样返回', () => {
     expect(getPlatformKey('a')).toBe('a')
     expect(getPlatformKey('')).toBe('')
+  })
+})
+
+describe('getDefaultShortcuts — 非常规入参处理（R351-B 新增）', () => {
+  it('undefined 入参：返回 4 项默认快捷键', () => {
+    const result = getDefaultShortcuts(undefined)
+    expect(result).toHaveLength(4)
+    expect(result.map(s => s.key)).toEqual(['cmd+k', 'cmd+s', 'cmd+n', 'cmd+e'])
+  })
+
+  it('null 入参：不抛错，回落默认（actions || {} 兜底）', () => {
+    expect(() => getDefaultShortcuts(null as unknown as never)).not.toThrow()
+    expect(getDefaultShortcuts(null as unknown as never)).toHaveLength(4)
+  })
+
+  it('数字入参：不抛错（原始值解构无属性访问），返回默认', () => {
+    expect(() => getDefaultShortcuts(123 as never)).not.toThrow()
+    expect(getDefaultShortcuts(123 as never)).toHaveLength(4)
+  })
+
+  it('布尔入参：不抛错，返回默认', () => {
+    expect(() => getDefaultShortcuts(true as never)).not.toThrow()
+    expect(getDefaultShortcuts(true as never)).toHaveLength(4)
+  })
+
+  it('含多余未知属性的对象：未知属性被忽略', () => {
+    const result = getDefaultShortcuts({ onUnknownExtra: vi.fn() } as never)
+    expect(result).toHaveLength(4)
+  })
+})
+
+describe('默认值回填语义（R351-B 新增）', () => {
+  beforeEach(() => {
+    vi.mocked(logger.debug).mockClear()
+  })
+
+  it('未提供的 action 回填 defaultShortcuts noop 且调用不抛错并记录日志', () => {
+    const result = getDefaultShortcuts()
+    for (const s of result) {
+      expect(() => s.action()).not.toThrow()
+    }
+    expect(logger.debug).toHaveBeenCalledWith('Shortcut triggered')
+  })
+
+  it('所有回填项 enabled 均为 true', () => {
+    const result = getDefaultShortcuts()
+    expect(result.every(s => s.enabled === true)).toBe(true)
+  })
+
+  it('显式传入 undefined 值的 onSave 同样回填默认 noop', () => {
+    const result = getDefaultShortcuts({ onSave: undefined })
+    expect(result.find(s => s.key === 'cmd+s')?.action).toBe(defaultShortcuts.save.action)
+  })
+
+  it('显式传入 undefined 值的 onNewWorkflow 同样回填默认 noop', () => {
+    const result = getDefaultShortcuts({ onNewWorkflow: undefined })
+    expect(result.find(s => s.key === 'cmd+n')?.action).toBe(defaultShortcuts['new-workflow'].action)
+  })
+
+  it('回填的默认 action 与配置表 noop 为同一引用', () => {
+    const result = getDefaultShortcuts()
+    expect(result.find(s => s.key === 'cmd+k')?.action).toBe(defaultShortcuts['global-search'].action)
+  })
+})
+
+describe('链式调用与 ShortcutRegistry 组合（R351-B 新增）', () => {
+  it('返回数组可直接 .filter/.map 链式处理', () => {
+    const workflowKeys = getDefaultShortcuts()
+      .filter(s => s.category === 'workflow')
+      .map(s => s.key)
+    expect(workflowKeys).toEqual(['cmd+n', 'cmd+e'])
+  })
+
+  it('注册进 ShortcutRegistry 后 getAll 返回 4 项且 getByCategory 可用', () => {
+    const registry = new ShortcutRegistry()
+    getDefaultShortcuts({ onSave: vi.fn() }).forEach(s => registry.register(s))
+    expect(registry.getAll()).toHaveLength(4)
+    expect(registry.getByCategory('workflow').map(s => s.key)).toEqual(['cmd+n', 'cmd+e'])
+  })
+
+  it('registry.update/disable 不影响 getDefaultShortcuts 产出的源对象', () => {
+    const registry = new ShortcutRegistry()
+    const result = getDefaultShortcuts()
+    result.forEach(s => registry.register(s))
+    registry.disable('cmd+k')
+    const inReg = registry.get('cmd+k')
+    expect(inReg?.enabled).toBe(false)
+    expect(result.find(s => s.key === 'cmd+k')?.enabled).toBe(true)
+  })
+
+  it('registry.update 修改 description 后源数组不受影响', () => {
+    const registry = new ShortcutRegistry()
+    const result = getDefaultShortcuts()
+    result.forEach(s => registry.register(s))
+    registry.update('cmd+s', { description: 'changed' })
+    expect(registry.get('cmd+s')?.description).toBe('changed')
+    expect(result.find(s => s.key === 'cmd+s')?.description).toBe(defaultShortcuts.save.description)
+  })
+})
+
+describe('getPlatformKey — 边界与异常入参（R351-B 新增）', () => {
+  it('多词键名中 cmd 作为分隔符一段被替换', () => {
+    expect(getPlatformKey('shift+cmd+p')).toBe('shift+Ctrl+p')
+  })
+
+  it('连续分隔符与空白键名原样返回', () => {
+    expect(getPlatformKey('+')).toBe('+')
+    expect(getPlatformKey(' ')).toBe(' ')
+  })
+
+  it('非字符串入参（undefined）抛 TypeError（现状锁定）', () => {
+    expect(() => getPlatformKey(undefined as unknown as string)).toThrow(TypeError)
   })
 })

@@ -384,6 +384,10 @@ class WorkflowEngine extends EventEmitter {
     const checkpoint = {
       id: uuidv4(),
       timestamp: new Date().toISOString(),
+      // executionId 必须写入：resumeFromCheckpoint() 用它从 this.executions
+      // 取回执行上下文。this.executions 的 key 就是 execution.id（execute() 里
+      // 两者同源），因此这里取 execution.id 保持语义一致。
+      executionId: execution.id,
       nodeId: execution.nodeExecutions[execution.nodeExecutions.length - 1]?.nodeId,
       state: {
         variables: { ...execution.variables },

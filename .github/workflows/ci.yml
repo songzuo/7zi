@@ -1094,6 +1094,203 @@ jobs:
           node scripts/ci/run-script-tests.cjs
 
   # ============================================
+  # Job 13.5: 文档索引一致性硬门（gen-docs-index --check）
+  # ============================================
+  # 背景（R349-B 落地）：
+  #   docs/INDEX.md 的「自动区块」由 `node scripts/gen-docs-index.mjs --write` 生成，
+  #   `--check` 校验「自动区块 == 磁盘（git 已跟踪）现状」，不一致即 exit 1。
+  #   此前该命令**只在 .github/workflows/backend-ci.yml:547 一处执行**，
+  #   主 CI（ci.yml）根本不跑 —— 主线漂移无人拦截。
+  #   R348-A 新增报告后发生的「自动区块漂移」正是活证据：
+  #   主管实测 `node scripts/run-quality-gates.mjs` → 17 道子集里 docs-index 红。
+  #
+  # 为什么单开一个 job 而不是挂在已有 job 里：
+  #   - docs-index 是**文档事实源**门禁，与 lint / typecheck / 单测层互不相干，
+  #     混进任一已有 job 都会让失败定位变模糊；
+  #   - 单开 job 可以让「本 job 红了 = 索引漂移」成为一眼可判的信号。
+  #
+  # ⚠️ 本 job 是**硬门**：
+  #   - 无 `continue-on-error`
+  #   - 无 `|| true`
+  #   - 无「先 --write 再提交」式自动修复（自动修复会让门禁形同虚设：
+  #     谁都能靠重跑脚本把红灯刷绿，而没人再去看「索引为什么漂了」）
+  #   → `--check` 非 0 = 本 job 红。
+  #
+  # ✅ 零新增 continue-on-error：因此**无需**改动仓库根的 CI-GATE-REGISTRY.json
+  #   （该文件不在本路改动范围内），gate-registry-check 的
+  #   「Registered 36 / Unregistered 0」口径保持不变。
+  #
+  # 依赖：两个脚本都是纯 Node 实现（只用 node:fs / node:path / node:child_process），
+  #   **不需要** pnpm install，也不需要 node_modules —— 省 runner 时间。
+  #   gen-docs-index.mjs 会调用 `git ls-files`，GitHub Actions 的 checkout 后 git 可用。
+  docs-index:
+    name: 文档索引一致性 (gen-docs-index --check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [setup]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # 硬门：退出码原样透传，非 0 即 job 红。
+      # 退出码语义：
+      #   0 = 自动区块与磁盘现状一致
+      #   1 = 漂移（需人工跑 --write 后复核并提交）
+      #   2 = 环境错误（docs/ 目录不存在 / git 不可用）
+      - name: 文档索引自动区块校验（--check）
+        run: node scripts/gen-docs-index.mjs --check
+
+  # ============================================
+  # Job 13.6: 守卫豁免腐化硬门（check-numeric-parse --check-stale）
+  # ============================================
+  # 背景（R348-A 落地 + R349-B 接线）：
+  #   `scripts/check-numeric-parse.mjs` 的 AUTO_EXEMPT_FILES 是一份「只增不减」的人工白名单。
+  #   R348-A 落地了腐化检测（scripts/lib/guard-stale.mjs）：
+  #     - 条目指向的文件不存在        → file-missing
+  #     - 文件存在但已不在扫描范围    → not-scanned
+  #     - 文件在扫描范围内、真实代码行上已无任何裸 parseInt/parseFloat → no-hits
+  #   `--check-stale` 在存在腐化条目时 **exit 非 0**；默认（`--json` / `--check`）**口径不变**
+  #   （腐化只报告、不影响退出码，向后兼容）。
+  #
+  # ⚠️ 口径沿革（「红 → 绿」两态都实测到，务必留档）：
+  #   **R349-B 接线当时**（C 路清理前，2026-12-29）：
+  #     `node scripts/check-numeric-parse.mjs --check-stale` → **exit 1**
+  #     `staleExemptionCount = 11`（11 条 AUTO_EXEMPT_FILES 全部 no-hits 腐化，
+  #      `activeExemptions = []`，真实裸解析命中 0）
+  #   → **R349-B 未改 scripts/check-numeric-parse.mjs 的 AUTO_EXEMPT_FILES**
+  #     （清腐化属破坏性操作，且与 R349-C 的范围重叠，由 C 路执行）。
+  #     接线当时本 job 就是**红的** —— 这是**如实暴露**而非误报：
+  #     门禁的价值恰恰在于「腐化存在时它就红」。
+  #   **R349-C 清理完成后**（R349-B 复测，2026-12-29）：
+  #     → **exit 0**，`staleExemptionCount = 0` / `activeExemptions = []`
+  #     → 本 job 现在是**绿的**。
+  #
+  # 本 job 同样是**硬门**：无 `continue-on-error`、无 `|| true`，
+  #   因此**无需**改动 CI-GATE-REGISTRY.json（零新增 continue-on-error）。
+  #
+  # 依赖：纯 Node 实现，**不需要** pnpm install / node_modules。
+  numeric-parse-stale:
+    name: 守卫豁免腐化检查 (check-numeric-parse --check-stale)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [setup]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # 硬门：退出码原样透传，非 0 即 job 红。
+      # 退出码语义：
+      #   0 = 无腐化豁免（清单与现实一致）
+      #   1 = 存在腐化豁免（staleExemptionCount > 0）
+      #   2 = 参数错误 / 根目录不存在
+      # 人工清理时可用（只打印建议清单、不落盘）：
+      #   `node scripts/check-numeric-parse.mjs --prune-stale`
+      - name: 守卫豁免腐化检查（--check-stale）
+        run: node scripts/check-numeric-parse.mjs --check-stale
+
+      # ⚠️ 锚点型腐化检查（R349-C 新增能力 / R349-B 接入 CI）
+      #
+      # 背景：
+      #   R349-C 给 `check-numeric-parse.mjs` 加了第二个正交的腐化开关 `--check-anchor-stale`：
+      #     - `--check-stale`       只管**路径型**腐化（AUTO_EXEMPT_FILES 整文件豁免失效）
+      #     - `--check-anchor-stale` 只管**锚点型**腐化（ALLOWLIST 逐项锚点豁免的锚点失配）
+      #   两者互不干扰（已由 C 路的单测断言）。
+      #   R349-C 报告里明确写了：「`--check-anchor-stale` 尚未接入 CI workflow ——
+      #   本轮未改 `.github/**`（禁改范围）… 当前已 exit 0，可直接接入」。
+      #   `.github/**` 正是本路（文档 + CI 路）的范围，故由本路接入。
+      #
+      # 为什么放在同一个 job 而不是单开：
+      #   两个开关跑的是同一个脚本、同一批文件，只是腐化维度不同；
+      #   合在一个 job 里，失败时看日志即可区分是「路径型」还是「锚点型」腐化。
+      #
+      # 硬门语义：**无 `continue-on-error`、无 `|| true`** → 非 0 即 job 红。
+      #   → 仍然是**零新增 continue-on-error**，`CI-GATE-REGISTRY.json` 无需改动。
+      #
+      # 退出码语义：
+      #   0 = 无锚点型腐化（ALLOWLIST 每条锚点都被真实命中行使用）
+      #   1 = 存在锚点型腐化（staleAnchorCount > 0）
+      #   2 = 参数错误 / 根目录不存在
+      # 实测（2026-12-29）：exit 0、staleAnchorCount = 0、activeAnchors 5 条全部命中。
+      - name: 守卫锚点豁免腐化检查（--check-anchor-stale）
+        run: node scripts/check-numeric-parse.mjs --check-anchor-stale
+
+  # ============================================
+  # Job 13.7: 锚点型豁免腐化硬门（R350-B 独立门）
+  # ============================================
+  # 背景（R350-B 落地）：
+  #   `scripts/check-numeric-parse.mjs` 的 `ALLOWLIST` 是「(file, anchor) 双键」的**逐项锚点豁免** ——
+  #   每条只对「指定文件里的指定锚点文本」生效，且每条必须写明具体理由。
+  #   锚点型豁免比整文件路径型豁免**多一个失配维度**，后果有两个方向：
+  #     1. 锚点文本在文件里找不到（`anchor-missing`）→ 豁免**静默失效**：
+  #        白名单还在，但已经不拦任何东西了 —— 守卫的约束力被悄悄稀释，**无人察觉**；
+  #     2. 锚点文本还在，但已无任何真实命中行使用它（`anchor-unused`，
+  #        锚点只残留在注释/字符串里）→ 豁免**名存实亡**，同上。
+  #   R349-C 落地了检测能力（`scripts/lib/guard-stale.mjs` 的 `detectStaleAnchors()`），
+  #   R349-B 把它作为 `numeric-parse-stale` job 的**第二个 step** 接了进来。
+  #
+  # 为什么 R350-B 还要**单开**一个独立 job（而不是只依赖 R349-B 那一个 step）：
+  #   - **归属清晰**：本 job 是「锚点型腐化」这一维度的**独立拥有者**，
+  #     失败时「本 job 红了 = 锚点豁免失配」是一眼可判的信号，
+  #     不必去 `numeric-parse-stale` 的日志里分辨是路径型还是锚点型。
+  #   - **不依赖在途改动**：R349-B 的接线目前仍是工作区**未提交**的在制品；
+  #     本 job 自成一体，即使那批在制品被回退，锚点硬门依然在。
+  #   - 与 `numeric-parse-stale` 的 `--check-stale`（路径型）**正交**：
+  #     两者跑的是同一个脚本、同一批文件，只是腐化维度不同。
+  #
+  # ⚠️ 与 `numeric-parse-stale` job 的**重复执行说明**：
+  #   R349-B 在制品已在 `numeric-parse-stale` 内跑过一次 `--check-anchor-stale`。
+  #   本 job 是**追加**的独立门，**故意**重复执行一次 —— 目的是让「锚点硬门」
+  #   有自己的归属，不依附于别人尚未入库的 diff。
+  #   （合并收口时可由主管裁决是否保留其中一个；**本轮不改** R349-B 的既有 job。）
+  #
+  # ⚠️ 本 job 是**硬门**：
+  #   - 无 `continue-on-error`
+  #   - 无 `|| true`
+  #   - 无「先 --write / --prune-stale 再提交」式自动修复
+  #     （自动修复会让门禁形同虚设：谁都能靠重跑脚本把红灯刷绿，
+  #      而没人再去看「锚点为什么失配了」）
+  #   → `--check-anchor-stale` 非 0 = 本 job 红。
+  # ✅ 零新增 continue-on-error：因此**无需**改动仓库根的 CI-GATE-REGISTRY.json
+  #   （该文件不在本路改动范围内），gate-registry-check 的
+  #   「Registered 36 / Unregistered 0」口径保持不变。
+  #
+  # 依赖：纯 Node 实现（只用 node:fs / node:path），**不需要** pnpm install，
+  #   也不需要 node_modules —— 省 runner 时间。
+  numeric-parse-anchor-stale:
+    name: 锚点豁免腐化检查 (check-numeric-parse --check-anchor-stale)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [setup]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # 硬门：退出码原样透传，非 0 即 job 红。
+      # 退出码语义：
+      #   0 = 无锚点型腐化（ALLOWLIST 每条锚点都被真实命中行使用）
+      #   1 = 存在锚点型腐化（staleAnchorCount > 0）
+      #   2 = 参数错误 / 根目录不存在
+      # 人工排查时可用（只打印建议清单、不落盘）：
+      #   `node scripts/check-numeric-parse.mjs --prune-stale`
+      #
+      # 实测（2026-12-29 R350-B 实跑）：exit 0、staleAnchorCount = 0、
+      # activeAnchors 5 条、anchorHits 均为 1。
+      - name: 锚点豁免腐化检查（--check-anchor-stale）
+        run: node scripts/check-numeric-parse.mjs --check-anchor-stale
+
+  # ============================================
   # Job 14: CI/CD 总结
   # ============================================
   summary:
@@ -1107,6 +1304,9 @@ jobs:
         test-unit,
         test-nested-frontend,
         script-tests,
+        docs-index,
+        numeric-parse-stale,
+        numeric-parse-anchor-stale,
         build,
         test-e2e,
         docker,
@@ -1135,6 +1335,9 @@ jobs:
           echo "| 单元测试 | ${{ needs.test-unit.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 嵌套前端 7zi-frontend（报告项） | ${{ needs.test-nested-frontend.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 脚本单测层 node:test（质量门禁 14） | ${{ needs.script-tests.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 文档索引一致性（硬门，R349-B） | ${{ needs.docs-index.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 守卫豁免腐化检查（硬门，R349-B） | ${{ needs.numeric-parse-stale.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 锚点豁免腐化检查（硬门，R350-B） | ${{ needs.numeric-parse-anchor-stale.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| 构建 | ${{ needs.build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| E2E 测试 | ${{ needs.test-e2e.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Docker | ${{ needs.docker.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
@@ -1143,14 +1346,26 @@ jobs:
           echo "| Production 部署 | ${{ needs.deploy-production.result || '跳过' }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # 硬门只有两个：类型检查 与 构建。
+          # 硬门清单（R349-B 追加两项）：
+          #   - 类型检查（typecheck）
+          #   - 构建（build）
+          #   - 文档索引一致性（docs-index，R349-B 新增）
+          #   - 守卫豁免腐化检查（numeric-parse-stale，R349-B 新增）
+          #   - 锚点豁免腐化检查（numeric-parse-anchor-stale，R350-B 新增）
           # 其余（代码检查 / 单元测试 / E2E）是报告项，红不红都不该让整条流水线变红。
           if [ "${{ needs.typecheck.result }}" == "success" ] && \
-             [ "${{ needs.build.result }}" == "success" ]; then
-            echo "### ✅ 硬门（类型检查 + 构建）通过" >> $GITHUB_STEP_SUMMARY
+             [ "${{ needs.build.result }}" == "success" ] && \
+             [ "${{ needs.docs-index.result }}" == "success" ] && \
+             [ "${{ needs.numeric-parse-stale.result }}" == "success" ] && \
+             [ "${{ needs.numeric-parse-anchor-stale.result }}" == "success" ]; then
+            echo "### ✅ 硬门（类型检查 + 构建 + 文档索引一致性 + 守卫豁免腐化检查 + 锚点豁免腐化检查）通过" >> $GITHUB_STEP_SUMMARY
           else
             echo "### ❌ 硬门未通过，见上方 Job 状态" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> 代码检查 / 单元测试 / E2E 为报告项：失败只出现在各自 job 与" \
                "这一步的 Summary 里，不阻断流水线。" >> $GITHUB_STEP_SUMMARY
+          echo "> 文档索引一致性 / 守卫豁免腐化检查为**硬门**（R349-B）：失败即阻断流水线，" \
+               "请勿用 continue-on-error / || true 绕过。" >> $GITHUB_STEP_SUMMARY
+          echo "> 锚点豁免腐化检查为**硬门**（R350-B）：失败即阻断流水线，" \
+               "请勿用 continue-on-error / || true 绕过。" >> $GITHUB_STEP_SUMMARY

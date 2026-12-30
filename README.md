@@ -1328,6 +1328,166 @@ node scripts/gen-docs-index.mjs --check
 - **R275 生产 CORS 禁止回退通配 origin（`f31651f3a2`）** — `src/middleware/cors.ts` 生产环境剔除通配 origin `*`、`credentials: true` 时绝不输出 `*`；`src/lib/middleware/cors.ts` 生产路径回退到显式白名单 `ALLOWED_ORIGINS`；开发通配策略保留并加显式「仅限开发」注释；补测试覆盖「生产 + credentials 不得返回 `*`」。
 - **摘除总量与残留（按提交 diff 实测）** — R267-D ~ R273-C 合计删除整文件 `@ts-nocheck` 指令行 **118 处**、遗留行级 `@ts-expect-error` **40 处**；按 HEAD（`4941ca0df0`）实测 `src/**/*.test.ts(x)` 仍带整文件 `@ts-nocheck` 者 **32 个**（含 R273-C 因暴露真实类型错误而主动恢复标记者，详见 `reports/r273-deferred-ts-nocheck.md`），另 `src/lib/plugins/PluginLoader.ts`（2 处）与 `src/lib/plugins/PluginManager.ts`（1 处）保留行级 `@ts-expect-error` 历史残留待真修复。
 
+## 🛡️ R344–R349 质量收口摘要（2026-12-28 ~ 2026-12-29）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，**本轮未 bump 版本号**。
+> 本段由 **R349-B** 追加（2026-12-29），**数字全部来自实跑**；R344–R348 的增量数字**转引自各路报告**，已在下方标注出处。
+> 完整报告：[`docs/reports/2026-12-29-R349-B-docs-and-ci-hard-gates.md`](./docs/reports/2026-12-29-R349-B-docs-and-ci-hard-gates.md)。
+
+#### 1️⃣ 主 CI 新增两道硬门 job / 三道命令（R349-B，本轮核心）
+
+`.github/workflows/ci.yml` 新增**两个独立 job**，均为**硬门**（**无 `continue-on-error`、无 `|| true`**）：
+
+| Job | 命令 | 退出码语义 | 现状 |
+|---|---|---|---|
+| `docs-index` | `node scripts/gen-docs-index.mjs --check` | `0` = 自动区块与磁盘一致；`1` = 漂移；`2` = 环境错误 | ✅ **exit 0** |
+| `numeric-parse-stale`（**两个 step**） | ① `node scripts/check-numeric-parse.mjs --check-stale`<br>② `node scripts/check-numeric-parse.mjs --check-anchor-stale` | `0` = 无腐化豁免；`1` = 存在腐化豁免；`2` = 参数错误 | ✅ **两个 step 都 exit 0**（C 路清理后复测已转绿） |
+
+- **为什么补 `docs-index`**：该命令此前**只在 `.github/workflows/backend-ci.yml:547` 执行**，主 CI 根本不跑 —— 主线索引漂移无人拦截。R348-A 新增报告后出现的漂移就是活证据。
+  **刻意不做「自动 `--write` 再提交」的兜底** —— 自动修复会让门禁形同虚设：谁都能靠重跑脚本把红灯刷绿，而没人再去看「索引为什么漂了」。
+- **为什么补 `numeric-parse-stale`**：R348-A 落地了「豁免腐化」检测（`scripts/lib/guard-stale.mjs`），但此前**没有任何 CI 引用它** —— 腐化仍然只靠「人记得清理」。
+- **为什么有「三道命令」而不是两道**：R349-C 补了第二个**正交**的腐化开关 `--check-anchor-stale`（管 `ALLOWLIST` 逐项锚点豁免的**锚点失配**；`--check-stale` 只管**路径型**腐化）。
+  R349-C 报告明确写了「`--check-anchor-stale` 尚未接入 CI workflow —— 本轮未改 `.github/**`（禁改范围）」，
+  `.github/**` 属本路范围，故由本路接入 —— 作为 `numeric-parse-stale` job 内的**第二个 step**（同一脚本、同一批文件，只是腐化维度不同；失败时看日志即可区分维度）。
+- **零新增 `continue-on-error`** → **不需要**改仓库根的 `CI-GATE-REGISTRY.json`。
+  实测 `node scripts/ci/gate-registry-check.cjs` → `Registered: 36 / Unregistered: 0`、总 continue-on-error **36**（与本轮改动前一致）。
+- **CI/CD 总结 job 同步**：`summary.needs` 增加这两个 job；硬门判定由「类型检查 + 构建」扩展为「**类型检查 + 构建 + 文档索引一致性 + 守卫豁免腐化检查**」。
+- 两个新 job 都**不需要 `pnpm install`**（纯 Node 实现，`node:fs` / `node:path` / `node:child_process`），省 runner 时间。
+
+#### 2️⃣ 裸数值解析守卫：三种口径别搞混（R348-A 能力 + R349-B 接线）
+
+| 口径 | 命令 | 关注对象 | R349-B 实测 | 退出码 |
+|---|---|---|---|---|
+| **违规口径** | `--json` / `--check` / 无参数 | `violations[]`（**未豁免**的裸解析） | **扫描 199 文件 / `violations: []` / `exempt: 5`** | **0** |
+| **腐化口径（stale）** | `--check-stale` | `staleExemptions[]`（**已失效**的豁免条目） | **`staleExemptionCount: 0` / `activeExemptions: []`** | **0**（绿） |
+| **建议口径** | `--prune-stale` | 同上，只打印 `#` 注释形式的删除建议 | 无腐化 → 无建议输出 | 0（只打印，不落盘） |
+
+- **`5 条豁免` ≠ `腐化数`，不可相加、不可互相替代**：
+  `exempt: 5` 是 `ALLOWLIST` 的**逐项锚点豁免**（每条对应一处真实存在的裸解析，都写明了理由）；
+  `staleExemptionCount` 是 `AUTO_EXEMPT_FILES` 的**整文件自动豁免**中**已失效**的条目数（每条对应的文件当前**已无任何真实裸解析命中** → 豁免已不承担作用）。
+  **当前实测 `staleExemptionCount: 0`** —— R349-C 已把 11 条腐化豁免清理完毕，`AUTO_EXEMPT_FILES` 归零。
+- **腐化原因三判定**：`file-missing`（文件已删）/ `not-scanned`（文件在但已不在扫描范围）/ `no-hits`（在扫描范围内、真实代码行上已无命中；**注释与字符串里的字面量不算命中**）。R348-A 检出时 11 条**全部为 `no-hits`**；R349-C 清理后**当前为 0 条**。
+- **默认行为向后兼容**：不带 `--check-stale` 时腐化**只报告、不影响退出码**，`ok` 仍只由 `violations.length === 0` 决定。
+- **「红 → 绿」两态都已实测到**：R349-B **接线当时**（C 路清理前）→ exit **1** / **11 条**腐化；
+  **R349-C 清理后复测** → exit **0** / `staleExemptionCount: 0` / `staleAnchorCount: 0` / `activeAnchors: 5 条全部命中`。
+  门禁的价值恰恰在于「腐化存在时它就红，清理完成后它就绿」—— **不需要**（也不应）用 `continue-on-error` 绕过。
+  **R349-B 未改** `scripts/check-numeric-parse.mjs` 的 `AUTO_EXEMPT_FILES`（删除豁免属破坏性操作，且该数组在 C 路范围内）。
+- 详见 `docs/QUALITY-GATES.md` §7.9「**腐化豁免 (stale) 口径**」。
+
+#### 3️⃣ R344–R348 增量补登（数字转引自各路报告，未逐一复核）
+
+| 路号 | 增量 | 关键数字 | 出处 |
+|---|---|---|---|
+| **R344-A** | 编排层环境变量如实登记进 `scripts/env-catalog.mjs`；删除 `DEPLOY_INJECT_ONLY_WHITELIST`（编排层**不再有任何豁免名单**）；`docs/ENVIRONMENT-VARIABLES.md` 重新生成 | 登记 **19** 个变量 / **5** 个新分组；变量总表 **313** 个变量 / **25** 组 | `docs/reports/2026-12-28-R344-A-env-catalog-deploy-vars.md` |
+| **R344-C** | 守卫覆盖面只读体检：盘点「清单型常量」，逐条判定是否真缺口 | **12 处**清单型常量；「唯一硬编码清单型守卫只有 2 个是真缺口」，其中 `check-numeric-parse.mjs` 未覆盖 `7zi-frontend/src/app/api`（**61 路由 / 13 文件 / 26 处裸解析未判**） | `docs/reports/2026-12-28-R344-C-guard-coverage-audit.md` |
+| **R345** | 文档缺口审计（只读）：产出 §7.1 / §7.13 等章节的口径订正建议 | 建议逐条落地状态见 R347-C 报告 §三 | `docs/reports/2026-12-28-R345-doc-gap-audit.md` |
+| **R346-A** | `deploy-scripts/**` 纳入 env 守卫扫描范围；其引用但此前未登记的变量逐个 grep 确认真实消费点后登记进 catalog | 登记 **12** 个变量；`check-env-example` → exit **0**（缺失 **0 / 0**） | `docs/reports/2026-12-28-R346-A-deploy-scripts-env-coverage.md` |
+| **R347-A** | 前端树裸 `parseInt`/`parseFloat` 收敛到既有 helper；扫描根由「仅 `src/`」扩为「`src/` ∪ `7zi-frontend/src/`」 | **26 处**裸解析收敛；扫描文件数 **141 → 199** | `docs/reports/2026-12-28-R347-A-frontend-numeric-parse-migration.md` |
+| **R347-B** | 后端分支测试补测 | 新增用例 **120** 条（jest **78** + node:test **42**）；Branch **93.62% → 93.72%**、Funcs **89.18%**、Stmts **95.72%** | `docs/reports/2026-12-28-R347-B-backend-branch-tests.md` |
+| **R347-C** | 文档口径对齐（§7.1 / §7.5 / §7.8 / §7.9 / §7.11 / §7.13）+ R345 建议逐条落地状态 | — | `docs/reports/2026-12-28-R347-C-docs-alignment.md` |
+| **R348-A** | 守卫豁免腐化检测落地：新增共享库 `scripts/lib/guard-stale.mjs`；`--check-stale` / `--prune-stale`；`check-image-loading.mjs` 新增清单漂移报告 | **11/11** 条 `AUTO_EXEMPT_FILES` 全部腐化（`no-hits`）；脚本单测层 `# tests 507 / # pass 507 / # fail 0` | `docs/reports/2026-12-28-R348-A-guard-stale-detection.md` |
+| **R349-A** | 断点续跑 `executionId` 缺陷修复 + 后端分支覆盖提升 | 由 A 路自行登记 | `docs/reports/2026-12-29-R349-A-*.md` |
+| **R349-C** | 锚点豁免腐化检测（`ALLOWLIST` 锚点失配判定），复用 `scripts/lib/guard-stale.mjs` | 由 C 路自行登记 | `docs/reports/2026-12-29-R349-C-*.md` |
+
+#### 4️⃣ 本轮收口实测（2026-12-29，R349-B 实跑）
+
+| 门禁 | 命令 | 实测 |
+|---|---|---|
+| 统一执行器（默认安全子集） | `node scripts/run-quality-gates.mjs` | **17/17 PASS、0 失败**、exit **0**（含 `docs-index` PASS） |
+| 文档索引一致性 | `node scripts/gen-docs-index.mjs --check` | exit **0** |
+| 裸数值解析守卫 | `node scripts/check-numeric-parse.mjs --json` | exit **0**、**199 文件 / 0 违规 / 5 豁免** |
+| 守卫豁免腐化检查 | `node scripts/check-numeric-parse.mjs --check-stale` | **exit 0**、`staleExemptionCount: 0` / `staleAnchorCount: 0`（C 路清理后复测已转绿） |
+| CI 门禁注册表 | `node scripts/ci/gate-registry-check.cjs` | exit **0**、`Registered: 36 / Unregistered: 0` |
+| 环境变量示例一致性 | `node scripts/check-env-example.mjs` | exit **0**；源码 **293** 个变量；`.env.example` **346** / `.env.production.example` **315**，缺失均 **0**；未被源码直接引用 **53** 个（其中 **36** 个被部署编排消费） |
+| next/image 加载属性守卫 | `node scripts/check-image-loading.mjs` | exit **0**、`checked=33 failures=0` |
+
+#### 5️⃣ 复现命令
+
+```bash
+# 本轮新增的两道 CI 硬门（本地等价复现）
+node scripts/gen-docs-index.mjs --check        # 期望 exit 0
+node scripts/check-numeric-parse.mjs --check-stale   # 期望 exit 0（当前已绿；C 路清理前为 11 条腐化 → exit 1）
+
+# 门禁注册表零漂移（确认零新增 continue-on-error）
+node scripts/ci/gate-registry-check.cjs         # 期望 Registered 36 / Unregistered 0
+
+# 全量默认安全子集
+node scripts/run-quality-gates.mjs              # 期望 17/17 PASS
+```
+
+> ⚠️ **本轮边界声明（R349-B）**：未改 `scripts/**`、`7zi-backend/**`、`workflow-engine/**`；未改仓库根 `CI-GATE-REGISTRY.json`；
+> 未执行 `git add` / `git commit` / `git reset` / `git clean`。
+
+---
+
+## 🛡️ R350 增量：锚点豁免腐化独立 CI 硬门（2026-12-29）
+
+> 版本口径不变：根 `package.json` = `1.14.4`，**本轮未 bump 版本号**。
+> 本段由 **R350-B** 追加（2026-12-29），**数字全部来自实跑**。
+> 完整报告：[`docs/reports/2026-12-29-R350-B-docs-and-anchor-stale-ci-gate.md`](./docs/reports/2026-12-29-R350-B-docs-and-anchor-stale-ci-gate.md)。
+
+#### 1️⃣ 主 CI 新增第三道独立硬门 job
+
+`.github/workflows/ci.yml` 新增**独立 job** `numeric-parse-anchor-stale`：
+
+| 项 | 值 |
+|---|---|
+| Job 名 | `numeric-parse-anchor-stale` |
+| 显示名 | 锚点豁免腐化检查 (check-numeric-parse --check-anchor-stale) |
+| 命令 | `node scripts/check-numeric-parse.mjs --check-anchor-stale` |
+| 硬门语义 | **无 `continue-on-error`、无 `|| true`**、无「自动 `--write`/`--prune-stale` 后提交」兜底 → 非 0 即 job 红 |
+| 退出码语义 | `0` = 无锚点型腐化；`1` = 存在腐化锚点（`staleAnchorCount > 0`）；`2` = 参数错误 / 根目录不存在 |
+| 依赖 | 纯 Node 实现（`node:fs` / `node:path`）→ **不需要 `pnpm install`** |
+| 实测（2026-12-29 R350-B） | ✅ **exit 0**、`staleAnchorCount: 0`、`activeAnchors: 5` 条（`anchorHits` 均 1） |
+
+- **纯追加，不重写 R349-B 的既有 job**：`docs-index` 与 `numeric-parse-stale` 两个 job **原样保留、未改一字**。
+- **为什么单开 job 而不是只在既有 job 里加 step**：
+  1. **归属清晰** —— 本 job 是「锚点型腐化」的**独立拥有者**；红了就是锚点豁免失配，
+     不必去 `numeric-parse-stale` 的日志里分辨是路径型还是锚点型；
+  2. **不依赖在途改动** —— R349-B 的接线目前仍是工作区**未提交**的在制品，
+     本 job **自成一体**，即使那批在制品被回退，锚点硬门依然在；
+  3. 与 `--check-stale`（路径型）**正交** —— 两者跑同一个脚本、同一批文件，只是腐化维度不同。
+- **⚠️ 重复执行留档**：R349-B 在制品已在 `numeric-parse-stale` 内跑过一次 `--check-anchor-stale`；
+  本 job 是**追加**的独立门，**故意**重复一次。合并收口时是否保留其中一个，由**主管裁决**；本轮未改 R349-B 的既有 job。
+- **`summary` job 同步**：`needs` 增加 `numeric-parse-anchor-stale`；状态表格新增一行；
+  **硬门判定条件**扩展为「类型检查 + 构建 + 文档索引一致性 + 守卫豁免腐化检查 + **锚点豁免腐化检查**」。
+- **零新增 `continue-on-error`** → **不需要**改仓库根 `CI-GATE-REGISTRY.json`
+  （实测仍 `Registered: 36 / Unregistered: 0`、总 continue-on-error **36**）。
+
+#### 2️⃣ 「锚点腐化口径」一句话
+
+> **锚点失配 = 豁免失效 = 判腐化。默认仅报告不删。**
+
+- `ALLOWLIST` 每项是 `(file, anchor)` **双键**豁免；真正生效的判定是「命中行的 excerpt 包含 anchor」。
+  锚点对不上 → 这一项**不再豁免任何东西** → 白名单还在、理由还漂亮，但守卫约束力已被悄悄稀释，**无人察觉**。
+- **四个腐化原因**（先到先得，每条只归因一个）：
+  `file-missing`（文件没了）/ `not-scanned`（文件在但不在扫描范围）/
+  `anchor-missing`（锚点整份文件里都找不到 → **豁免静默失效**）/
+  `anchor-unused`（锚点只剩注释/字符串残骸、已无命中行 → **豁免名存实亡**）。
+- **默认仅报告不删**：无开关时腐化只进 JSON 旁路字段、**不影响退出码**；
+  `--check-anchor-stale` 才判红（exit 1）；`--prune-stale` 只打印建议清单；
+  **任何模式都绝不自动删 `ALLOWLIST` 条目、绝不自动改业务代码**
+  —— 删豁免必须**人工裁定**（删错会让守卫立刻变红，等于把问题换个地方藏起来）。
+- **`anchorHits` 与 `isAllowed()` 口径完全一致** → 不会出现「脚本说这条坏了、守卫其实还在用」的自相矛盾。
+- 完整口径见 [`docs/QUALITY-GATES.md`](./docs/QUALITY-GATES.md) §7.9「**锚点腐化口径**」小节。
+
+#### 3️⃣ R350 收口实测（2026-12-29，R350-B 实跑）
+
+| 门禁 | 命令 | 实测 |
+|---|---|---|
+| 锚点豁免腐化（**本轮新接 CI**） | `node scripts/check-numeric-parse.mjs --check-anchor-stale` | ✅ **exit 0**、`staleAnchorCount: 0`、`activeAnchors: 5` 条（`anchorHits` 均 1） |
+| 守卫豁免腐化（路径型） | `node scripts/check-numeric-parse.mjs --check-stale` | ✅ **exit 0**、`staleExemptionCount: 0` / `activeExemptions: []` |
+| 裸数值解析守卫 | `node scripts/check-numeric-parse.mjs --check` | ✅ **exit 0**、`199` 文件 / `0` 违规 / `5` 豁免 |
+| 腐化建议口径 | `node scripts/check-numeric-parse.mjs --prune-stale` | ✅ exit 0、「腐化条目数：0」 |
+| CI 门禁注册表零漂移 | `node scripts/ci/gate-registry-check.cjs` | ✅ **exit 0**、`Registered: 36 / Unregistered: 0` |
+| 文档索引一致性 | `node scripts/gen-docs-index.mjs --check` | ✅ exit 0 |
+| 统一执行器（定向） | `node scripts/run-quality-gates.mjs --only docs-index` | ✅ **PASS**、exit 0 |
+
+> ⚠️ **本轮边界声明（R350-B）**：未改 `scripts/**`、`7zi-backend/**`、`workflow-engine/**`；
+> 未改仓库根 `CI-GATE-REGISTRY.json`（**零新增** `continue-on-error`）；
+> 未重写 R349-B 的既有 CI job；未把 env-catalog 命令接进 CI 硬门（R350-C 开关尚未收口）；
+> 未执行 `git add` / `git commit` / `git reset` / `git clean` / `git checkout` / force push；**零新增依赖**。
+
 ---
 
 ## 📋 版本历史
@@ -1349,6 +1509,8 @@ node scripts/gen-docs-index.mjs --check
 | **未发布** | 2026-12-14 (R206–R245) | 🧩 前端各分片按基线对照收口、🧪 零覆盖补测 T1111–T1126 批次与测试类型债分批收口（R226–R232 等）、🔧 后端格式化复绿（R233）与 CSV 导入修复（R234）、📄 文档门禁/自动清单与 INDEX 计数登记补全（R235、R244/R245）、🎫 PricingCard 入库（R241）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-15 (R246–R266) | 🧹 ESLint 缓存与 health 桩接（R247/R249）、🔐 凭据轮换清单（仅变量名，R250）、🐛 R251–R256 存量失败/真实缺陷与参数守卫续修、🧪 R257–R264 权限对齐与测试存量逐批解封定性、♻️ errors 双份收敛 shim（R265-A）、🔍 R266 只读审计（rooms 定性、CORS 定级、CSRF 误报）；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-12-15 (R267–R275) | 🧪 `@ts-nocheck` 分片摘除收官（R267-D 试点 → R273-A/B/C）：11 个提交按 diff 实测删除整文件指令行 118 处、遗留行级 `@ts-expect-error` 40 处，分片门禁脚本 `scripts/type-check-tests.mjs` 入库、🔗 websocket 剩余 15 例对齐生产契约归零（1192 例 0 failed）、🌐 API 集成契约 176/176、🩹 websocket/plugins 生产类型真修复非纯删标记、🔐 R275 生产 CORS 禁止回退通配 origin、📋 待真修复清单 `reports/r273-deferred-ts-nocheck.md`；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-29 (R344–R349) | 🚦 **主 CI 新增两道硬门 job / 三道命令**（`.github/workflows/ci.yml`：`docs-index` 跑 `node scripts/gen-docs-index.mjs --check`、`numeric-parse-stale` 跑 `node scripts/check-numeric-parse.mjs --check-stale` **+** `--check-anchor-stale`；**均无 `continue-on-error` / 无 `|| true`**，**零新增** → `CI-GATE-REGISTRY.json` 无需改动，实测 `Registered: 36 / Unregistered: 0`）、🔍 守卫豁免腐化检测落地（R348-A：共享库 `scripts/lib/guard-stale.mjs`、`--check-stale` / `--prune-stale`；实测 **11/11** 条 `AUTO_EXEMPT_FILES` 全部 `no-hits` 腐化，**清理由 C 路执行**）、📈 裸数值解析守卫扩根 + 前端收敛（R347-A：**26 处**裸解析迁移，扫描文件数 **141 → 199**；实测 **199 文件 / 0 违规 / 5 豁免**）、🔐 编排层环境变量如实登记（R344-A **19** 个 / R346-A **12** 个变量；`check-env-example` → exit 0，缺失 **0 / 0**）、🧪 后端分支测试补测（R347-B：新增 **120** 条用例，Branch **93.62% → 93.72%**）、📄 `docs/QUALITY-GATES.md` 新增「**腐化豁免 (stale) 口径**」+ 按实跑回填、`CHANGELOG.md` / `README.md` 补 R344–R349 增量、`docs/INDEX.md` 自动区块刷新（**1265** 个文档文件）；实测 `node scripts/run-quality-gates.mjs` → **17/17 PASS**；版本仍为 `package.json` 的 v1.14.4，未 bump |
+| **未发布** | 2026-12-29 (R350-B) | 🚦 **主 CI 新增第三道独立硬门 job `numeric-parse-anchor-stale`**（`.github/workflows/ci.yml`，跑 `node scripts/check-numeric-parse.mjs --check-anchor-stale`；**无 `continue-on-error` / 无 `|| true`**，**零新增** → `CI-GATE-REGISTRY.json` 无需改动，实测 `Registered: 36 / Unregistered: 0`；**纯追加，未重写 R349-B 的 `docs-index` / `numeric-parse-stale` 两个既有 job**；已接入 `summary` 的 `needs`、状态表格与硬门判定条件）、🪨 **「锚点腐化口径」定稿**（`docs/QUALITY-GATES.md` §7.9 新增小节：**锚点失配 = 豁免失效 = 判腐化；默认仅报告不删**；四个腐化原因 `file-missing` / `not-scanned` / `anchor-missing` / `anchor-unused` + `anchorHits` 与 `isAllowed()` 口径一致性 + R349→R350 实测对照表）、📈 实测：锚点门 exit **0** / `staleAnchorCount: **0**` / `activeAnchors: **5** 条**（`anchorHits` 均 1）、路径型门 exit **0** / `staleExemptionCount: **0**`、违规口径 **199** 文件 / **0** 违规 / **5** 豁免、`--prune-stale` 腐化条目 **0**、`gen-docs-index --check` exit **0**、`run-quality-gates --only docs-index` **PASS**；版本仍为 `package.json` 的 v1.14.4，未 bump |
 | **未发布** | 2026-10-24 (T86) | 🐛 `0ad99bb99e` CollabClient 防御性丢弃非法协作消息（collab-client 19 failed → 15 failed）、🐛 `db6d4a1a94` 抽出 `performPrefetch` 纯函数修 rules-of-hooks 违反、🐛 `399351b6cc` 审计日志过期清理边界 `<` → `<=`、🧹 `3254d4838e` 根级 `src/` ESLint 错误清零 + 恢复被清空的 `eslint.config.mjs`、📄 文档同步 T69–T86 + 新建主人决策清单 `DECISION_PENDING_20261024.md` |
 | **未发布** | 2026-10-24 | 🧹 代码质量门禁全清：后端 ESLint 0 errors / 0 warnings、前端 `7zi-frontend/src` ESLint 0 errors / 0 warnings、根级 `src/` TS 0 errors、🧪 后端 Jest 16 套件 / 342 用例全绿、前端 error-reporting 4 文件 / 89 用例全绿、🐛 `src/lib/utils/retry.ts` 3 个真 Bug 修复（Duration 245s → 3.8s）、📄 文档同步 T69–T76 |
 | **未发布** | 2026-10-23 | 🚦 后端 CI 门禁落地（`.github/workflows/backend-ci.yml`：lint + jest + 覆盖率阈值 + npm audit 门禁）、🐛 workflow-engine 覆盖率 0% → 93.46%（改用 `coverageProvider: v8`）、🛡️ uuid 9.0.1 → 11.1.1（4 个子目录，生产依赖 0 漏洞）、🐛 修复 2 处 `no-dupe-keys` 真 Bug、🧹 前端 lint warnings 312 → 24、后端 ESLint 0 errors、🔧 根级 `src/` 36 个 TS 错误清零 |

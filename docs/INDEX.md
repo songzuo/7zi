@@ -343,6 +343,18 @@
 > **R290–R291 系列（`docs/reports/`）**：[R290-A 中间件 barrel exports](./reports/2026-12-19-R290-A-barrel-exports.md)、[R290-B `withCSP` 中间件](./reports/2026-12-19-R290-B-with-csp.md)、[R291-A search 排序缺陷修复](./reports/2026-12-19-R291-A-search-sort-fix.md)、[R291-B API 工具层直测](./reports/2026-12-19-R291-B-api-utilities-tests.md)、[R291-C 通知 API 端到端](./reports/2026-12-19-R291-C-notifications-api.md)
 >
 > **R291 新增文档**：[API 工具层契约 `src/lib/api/`](../docs/API_UTILITIES_CONTRACT.md)、[通知 API 契约](../docs/NOTIFICATIONS_API.md)
+>
+> **R344–R349 系列（`docs/reports/`）**：[R344-A 编排层环境变量登记](./reports/2026-12-28-R344-A-env-catalog-deploy-vars.md)、[R344-C 守卫覆盖面体检](./reports/2026-12-28-R344-C-guard-coverage-audit.md)、[R345 文档缺口审计](./reports/2026-12-28-R345-doc-gap-audit.md)、[R346-A deploy-scripts 纳入 env 守卫](./reports/2026-12-28-R346-A-deploy-scripts-env-coverage.md)、[R347-A 前端裸数值解析收敛 + 门禁扩根](./reports/2026-12-28-R347-A-frontend-numeric-parse-migration.md)、[R347-B 后端分支测试](./reports/2026-12-28-R347-B-backend-branch-tests.md)、[R347-C 文档口径对齐](./reports/2026-12-28-R347-C-docs-alignment.md)、[R348-A 守卫豁免腐化检测](./reports/2026-12-28-R348-A-guard-stale-detection.md)、[R349-B 文档口径回填 + 主 CI 两道硬门](./reports/2026-12-29-R349-B-docs-and-ci-hard-gates.md)、[R349-C 锚点豁免腐化检测 + AUTO_EXEMPT_FILES 清理](./reports/2026-12-29-R349-C-anchor-exemption-staleness.md)
+>
+> ⚠️ **R349-B 主 CI 新增两道硬门**（`.github/workflows/ci.yml`）：`docs-index` job（`node scripts/gen-docs-index.mjs --check`）与 `numeric-parse-stale` job（`node scripts/check-numeric-parse.mjs --check-stale` + `--check-anchor-stale`），**均无 `continue-on-error` / 无 `|| true`**；**零新增** → `CI-GATE-REGISTRY.json` 无需改动。详见 `docs/QUALITY-GATES.md` §7.4 / §7.9。
+>
+> **R350-B（`docs/reports/`）**：[R350-B 文档更新 + 锚点豁免腐化 CI 硬门](./reports/2026-12-29-R350-B-docs-and-anchor-stale-ci-gate.md)
+>
+> ⚠️ **R350-B 主 CI 新增第三道独立硬门**（`.github/workflows/ci.yml`）：`numeric-parse-anchor-stale` job（`node scripts/check-numeric-parse.mjs --check-anchor-stale`），**无 `continue-on-error` / 无 `|| true`**；**零新增** → `CI-GATE-REGISTRY.json` 无需改动。`docs/QUALITY-GATES.md` §7.9 同步新增「**锚点腐化口径**」小节（**锚点失配 = 豁免失效 = 判腐化；默认仅报告不删**）。
+>
+> **R352（2026-12-29）开发任务生成器**：三条并行任务——① 代码优化：前端零入边死码清理（删除 `7zi-frontend/src/lib/api-clients.ts` / `api-types.ts` / `dynamic-import.tsx`，全树零引用确认）；② 测试编写：`seo/metadata.ts` + `hooks/useDepsVersion.ts` 新增 19 条 vitest 用例并全绿；③ 文档更新：本索引登记 + `DEV_TASKS_20261229_1413_R352.md`。详见 `DEV_TASKS_20261229_1413_R352.md`。
+>
+> **R353-C（2026-12-29）前端 `src/lib` 测试覆盖缺口审计**：[R353-C 前端 src/lib 测试覆盖缺口审计报告](./reports/2026-12-29-R353-C-frontend-test-gap-audit.md) —— 只读审计 `7zi-frontend/src/lib/` 42 个一级子目录（源码 246 文件 / 81 662 行；目录内测试 120 文件 / 3 074 用例），实测确认**真实剩余缺口 4 个目录**：`permissions/`（1 276 行，**P0**，影子副本 `src/lib/permissions.ts` 已有 138 用例）、`auth/`（659 行，**P0**，`api-auth.ts` 21 个生产入边但 20 处测试全为 `vi.mock`、零 `importActual`）、`audit/`（752 行，**P1**，测试寄生在顶层 `src/lib/__tests__/`）、`editor/`（183 行，**P2**）；附 **14 条按风险排序的下一轮补测清单**（含具体文件与函数/分支）。**未修改任何生产源码。**
 
 ---
 
@@ -496,8 +508,8 @@ docs/
 
 ### 🗂️ docs/ 目录自动清单
 
-> 统计：**1264** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
-> 生成日期：2026-12-28
+> 统计：**1265** 个文档文件（.md/.yaml）；其中 **0** 个尚未纳入 git 跟踪。
+> 生成日期：2026-12-29
 
 #### 根目录文档（docs/*.md）
 
@@ -916,8 +928,8 @@ docs/
 - **`releases/`** — 版本发布说明 — 2 篇
   - `releases/changelog-and-readme-update-20260402.md`
   - `releases/v1.7.0-promotion.md`
-- **`reports/`** — 审查/审计报告归档 — 628 篇
-  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 628 个文件）
+- **`reports/`** — 审查/审计报告归档 — 629 篇
+  - 过程/报告流水账，按文件名与日期索引，不逐条展开（共 629 个文件）
 - **`search/`** — 🔍 Search 域 — 1 篇
   - `search/README.md`
 - **`v1.7.0/`** — v1.7.0 版本文档 — 8 篇

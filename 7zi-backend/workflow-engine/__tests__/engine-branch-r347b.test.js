@@ -293,18 +293,22 @@ describe('R347-B workflow 引擎 — checkpoint 缺失 / 重复 / 并发 resume'
     await expect(engine.resumeFromCheckpoint('cp-broken')).rejects.toThrow(TypeError)
   })
 
-  test('createCheckpoint 生成的 checkpoint 没有 executionId，导致 resume 必然失败', async () => {
+  test('createCheckpoint 生成的 checkpoint 必须写入 executionId（与 executions map key 对齐）', async () => {
     const engine = makeEngine()
     engine.registerWorkflow(simpleWorkflow())
     const execution = await engine.execute('wf_r347b')
 
     const cp = engine.createCheckpoint(execution)
 
-    // 实现现状：createCheckpoint 不写 executionId
-    expect(cp.executionId).toBeUndefined()
-    await expect(engine.resumeFromCheckpoint(cp.id)).rejects.toThrow(
-      /Execution not found: undefined/
-    )
+    expect(cp.executionId).toBe(execution.id)
+  })
+
+  test('checkpoint 的 executionId 指向不存在的执行时抛 Execution not found', async () => {
+    const engine = makeEngine()
+    const cp = engine.createCheckpoint({ id: 'ghost-exec' })
+
+    expect(cp.executionId).toBe('ghost-exec')
+    await expect(engine.resumeFromCheckpoint(cp.id)).rejects.toThrow(/Execution not found/)
   })
 
   test('checkpoint 的 executionId 指向已被删除的执行时抛 Execution not found', async () => {

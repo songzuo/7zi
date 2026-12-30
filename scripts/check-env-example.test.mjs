@@ -35,10 +35,17 @@ const DEPS = ['env-scan.mjs', 'env-catalog.mjs'];
 function makeRepo(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r333b-envexample-'));
   fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
   fs.copyFileSync(SOURCE_SCRIPT, path.join(dir, 'scripts', 'check-env-example.mjs'));
   for (const dep of DEPS) {
     fs.copyFileSync(path.join(HERE, dep), path.join(dir, 'scripts', dep));
   }
+  // R350-C：被测脚本 import 了 scripts/lib/guard-stale.mjs，必须一并复制，
+  // 否则 fixture 里的脚本会因找不到模块而崩（exit 1 且无输出）。
+  fs.copyFileSync(
+    path.join(HERE, 'lib', 'guard-stale.mjs'),
+    path.join(dir, 'scripts', 'lib', 'guard-stale.mjs'),
+  );
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(dir, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -368,6 +375,249 @@ test('CLI: 正向 —— deploy-scripts/scripts/*.sh 里的 ${SH_LOCAL_VAR:-defa
     assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
     assert.ok(!r.stdout.includes('SH_LOCAL_VAR'), 'shell 局部变量不得被算作编排引用');
     assert.match(r.stdout, /检查通过/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * R350-C：登记项腐化检测（--check-stale）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 造一份「登记项有/无消费点」可控的 fixture 仓库。
+ *
+ * ⚠ fixture 的 scripts/env-catalog.mjs 是**精简版**目录（只留 3 条登记项），
+ *   因为真实目录有 346 条，任何精简都会连带产生几百条 no-consumer 噪声，
+ *   断言会变得脆弱。真实目录的口径由 scripts/env-catalog.test.mjs 守住。
+ */
+function makeCatalogRepo({ catalog, files }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r350c-stale-'));
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+  fs.copyFileSync(SOURCE_SCRIPT, path.join(dir, 'scripts', 'check-env-example.mjs'));
+  fs.copyFileSync(path.join(HERE, 'env-scan.mjs'), path.join(dir, 'scripts', 'env-scan.mjs'));
+  fs.copyFileSync(
+    path.join(HERE, 'lib', 'guard-stale.mjs'),
+    path.join(dir, 'scripts', 'lib', 'guard-stale.mjs'),
+  );
+  fs.writeFileSync(path.join(dir, 'scripts', 'env-catalog.mjs'), catalog, 'utf8');
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content, 'utf8');
+  }
+  return dir;
+}
+
+/** 精简版 env-catalog：1 条 GROUPS + 2 条 LEGACY_ONLY */
+const MINI_CATALOG = `export const GROUPS = [
+  { title: 'T1', entries: [
+    ['CONSUMED_VAR', 'x', 'optional', ''],
+    ['DEAD_VAR', 'x', 'optional', ''],
+  ] },
+];
+export const LEGACY_ONLY = [
+  ['LEGACY_DEAD_VAR', 'x', 'optional', ''],
+  ['LEGACY_DIRECT_VAR', 'x', 'optional', ''],
+];
+`;
+
+const MINI_EXAMPLE_FILES = {
+  '.env.example': 'CONSUMED_VAR=\nDEAD_VAR=\nLEGACY_DEAD_VAR=\nLEGACY_DIRECT_VAR=\n',
+  '.env.production.example': 'CONSUMED_VAR=\nDEAD_VAR=\nLEGACY_DEAD_VAR=\nLEGACY_DIRECT_VAR=\n',
+};
+
+// ---------- 负向：--check-stale 报出孤儿登记项并判红 ----------
+test('R350-C CLI: 负向 —— --check-stale 报出无消费点的孤儿登记项并 exit 1', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const v = process.env.CONSUMED_VAR;\n',
+    },
+  });
+  try {
+    const r = runCli(['--check-stale'], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /登记项腐化/, '必须打印腐化小节标题');
+    assert.match(r.stdout, /DEAD_VAR/, '必须点名孤儿登记项 DEAD_VAR');
+    assert.match(r.stdout, /LEGACY_DEAD_VAR/, '必须点名 LEGACY_ONLY 里的孤儿登记项');
+    assert.match(r.stdout, /no-consumer/, '必须给出腐化原因');
+    assert.match(r.stderr, /ENV-CATALOG-STALE/, 'stderr 必须给出机器可读的判定码');
+    // 有消费点的登记项不得被误报（用 JSON 精确比对，避免子串误伤）
+    const j = JSON.parse(runCli(['--json', '--check-stale'], root).stdout);
+    assert.ok(
+      !j.staleCatalog.some((s) => s.name === 'CONSUMED_VAR'),
+      '有消费点的 CONSUMED_VAR 不得出现在腐化清单里',
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 兼容性：默认模式不因腐化判红、不打印腐化明细 ----------
+test('R350-C CLI: 兼容性 —— 默认模式（无 --check-stale）不因腐化判红，也不打印腐化明细', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const v = process.env.CONSUMED_VAR;\n',
+    },
+  });
+  try {
+    const r = runCli([], root);
+    assert.equal(r.code, 0, `默认模式必须 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.ok(!r.stdout.includes('登记项腐化'), '默认模式不得打印腐化小节（输出口径必须与现状兼容）');
+    assert.ok(!r.stdout.includes('ENV-CATALOG-STALE'), '默认模式不得输出腐化判定码');
+    assert.match(r.stdout, /检查通过/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 兼容性：--json 单独使用时输出结构不变 ----------
+test('R350-C CLI: 兼容性 —— 单独 --json 的输出结构与改动前一致（无 staleCatalog 字段）', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const v = process.env.CONSUMED_VAR;\n',
+    },
+  });
+  try {
+    const r = runCli(['--json'], root);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.ok, true);
+    assert.ok(!('staleCatalog' in j), '单独 --json 不得新增 staleCatalog 字段');
+    assert.ok(!('staleCatalogCount' in j), '单独 --json 不得新增 staleCatalogCount 字段');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- --json --check-stale 输出可解析的腐化清单 ----------
+test('R350-C CLI: --json --check-stale 输出可解析 JSON，staleCatalog 列出变量名与原因', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const v = process.env.CONSUMED_VAR;\n',
+    },
+  });
+  try {
+    const r = runCli(['--json', '--check-stale'], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    const j = JSON.parse(r.stdout);
+    assert.ok(Array.isArray(j.staleCatalog));
+    const names = j.staleCatalog.map((s) => s.name);
+    assert.ok(names.includes('DEAD_VAR'));
+    assert.ok(names.includes('LEGACY_DEAD_VAR'));
+    const orphan = j.staleCatalog.find((s) => s.name === 'DEAD_VAR');
+    assert.equal(orphan.reason, 'no-consumer');
+    assert.equal(orphan.source, 'GROUPS');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 负向：LEGACY_ONLY 被源码直接消费 → misfiled-legacy ----------
+test('R350-C CLI: 负向 —— LEGACY_ONLY 项被源码直接消费 → 报 misfiled-legacy（归类失真）', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const v = process.env.LEGACY_DIRECT_VAR;\n',
+    },
+  });
+  try {
+    const r = runCli(['--check-stale'], root);
+    assert.equal(r.code, 1, `期望 exit 1，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /LEGACY_DIRECT_VAR/);
+    assert.match(r.stdout, /misfiled-legacy/, '必须报归类失真，而不是 no-consumer');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：解构式读取（const { X } = process.env）也算消费点 ----------
+test('R350-C CLI: 正向 —— 解构式读取 const { X } = process.env 也算消费点（不判腐化）', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': 'export const { CONSUMED_VAR } = process.env;\n',
+    },
+  });
+  try {
+    const r = runCli(['--json', '--check-stale'], root);
+    const j = JSON.parse(r.stdout);
+    const names = j.staleCatalog.map((s) => s.name);
+    assert.ok(
+      !names.includes('CONSUMED_VAR'),
+      '解构式读取的 CONSUMED_VAR 不得被判成腐化',
+    );
+    assert.ok(names.includes('DEAD_VAR'), '其它孤儿登记项仍应被报出');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：编排层消费也算消费点 ----------
+test('R350-C CLI: 正向 —— 编排层 ${VAR} 消费也算消费点（不判 no-consumer）', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'deploy/docker/docker-compose.prod.yml': [
+        'services:',
+        '  app:',
+        '    environment:',
+        '      - DEAD_VAR=${DEAD_VAR}',
+        '',
+      ].join('\n'),
+    },
+  });
+  try {
+    const r = runCli(['--json', '--check-stale'], root);
+    const j = JSON.parse(r.stdout);
+    const names = j.staleCatalog.map((s) => s.name);
+    assert.ok(
+      !names.includes('DEAD_VAR'),
+      '被编排层消费的 DEAD_VAR 不得被判成 no-consumer',
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------- 正向：全部登记项都有消费点 → --check-stale 不判红 ----------
+test('R350-C CLI: 正向 —— 全部登记项都有消费点 → --check-stale exit 0', () => {
+  const root = makeCatalogRepo({
+    catalog: MINI_CATALOG,
+    files: {
+      ...MINI_EXAMPLE_FILES,
+      'src/lib/config.ts': [
+        'export const a = process.env.CONSUMED_VAR;',
+        'export const b = process.env.DEAD_VAR;',
+        '',
+      ].join('\n'),
+      // LEGACY_DIRECT_VAR 由**编排层**消费（符合它「保留项」的登记语义）；
+      // 若改成源码直接消费，会被判 misfiled-legacy（那是另一条用例的职责）。
+      'deploy/docker/docker-compose.prod.yml': [
+        'services:',
+        '  app:',
+        '    environment:',
+        '      - LEGACY_DEAD_VAR=${LEGACY_DEAD_VAR}',
+        '      - LEGACY_DIRECT_VAR=${LEGACY_DIRECT_VAR}',
+        '',
+      ].join('\n'),
+    },
+  });
+  try {
+    const r = runCli(['--check-stale'], root);
+    assert.equal(r.code, 0, `期望 exit 0，实际 ${r.code}\n${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout, /登记项腐化检测：0 条/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
